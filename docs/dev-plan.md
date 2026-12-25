@@ -102,7 +102,7 @@
 | 两边一起发版 | 首次先确保官网基础设施可用。后续先切换软件版本，再发布相应官网代码，合并重复重建请求 |
 
 1. 核对 Git 远端、差异、分支、GitHub Release、在途任务和线上版本。生成真实中英文更新说明，核对 Cargo 工作区、Cargo.lock、Web、Tauri、Python wheel、CHANGELOG 及生成文档版本，执行变更范围内的检查。按锁文件恢复测试数据，检查源码历史和待发布产物。仅推送已审核的文件，保留其他工作。
-2. 推送软件分支并跟踪 Rust、Web 和发布检查。确认远端 `main` 与通过 CI 的 SHA 一致，再推同一 SHA 的带注释标签 `vX.Y.Z`。已存在、倒退或冲突的标签不移动。手动演练继续保留无发布模式。
+2. 日常软件开发和版本准备都在 `develop` 进行。收到发版指令后，先确认远端 `develop` 候选提交的 Rust、Web 等全部 CI 通过，再将该提交快进合并到 `main`。有分叉时先将 `main` 整合回 `develop` 并重新验证，禁止强推。推送后等待 `main` 上全部 CI 通过，确认远端 `main` 仍指向通过检查的候选 SHA，再推同一 SHA 的带注释标签 `vX.Y.Z`。已存在、倒退或冲突的标签不移动。手动演练继续保留无发布模式。
 3. [release.yml](../.github/workflows/release.yml) 编译并检查内嵌界面，完成 7 组桌面构建。官网提供 17 个安装及免安装文件，另有 3 个 macOS 更新包、12 份签名、latest.json 和 SHA256SUMS。校验签名、格式、版本、架构和完整性，详见[打包矩阵](../packaging/README.md#release-matrix)。
 4. 自动模式在草稿校验后发布 GitHub Release。手动审批模式保留草稿，并跳过 R2 分发。稳定版逐文件上传、读回并校验 SHA-256。GitHub 保留历史版本。Beta 使用独立预发布源。
 5. R2 对象按 `releases/vX.Y.Z/<文件名>` 存储。发布 Worker 检查文件集合和线上版本，使用旧对象 ETag 条件写入 `channels/stable.json`。并发发布发生冲突时拒绝切换。

@@ -1,16 +1,13 @@
 # Rust 侧 CI（R3）：格式、clippy（阻断）、测试、一致性向量、wasm32 检查、依赖许可。
 #
-# PR 只跑 Linux；push 到 main 时测试与桌面壳多跑 macOS、Windows。
+# PR 只跑 Linux，推送到 develop 或 main 时测试与桌面壳多跑 macOS、Windows。
 # 读真实录制的 Rust 测试（xv-mcap / xv-playback1 / xv-io 里那几个）默认读入库的小样例，
 # 想对着自己的录制跑就设 XV_TEST_MCAP / XV_TEST_PACKAGE / XV_TEST_V1_PACKAGES 指过去。
-#
-# 这几份工作流还没有在 GitHub 上跑过（仓库没有 remote）：三平台那部分是按各平台的惯例写的，
-# 第一次跑起来要对着日志修一轮。
 name: rust
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
@@ -48,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # PR 只跑 Linux；main 上三个平台
+        # PR 只跑 Linux，分支推送跑三个平台
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     steps:
       - uses: actions/checkout@v4

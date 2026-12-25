@@ -13,7 +13,7 @@ file live.
 are instead of transcoding them into video tracks.
 
 ```sh
-git clone <your fork> && cd xvdata
+git clone --branch develop <your-fork-url> traxis && cd traxis
 pnpm install                          # web viewer deps (the pnpm workspace lives at the repo root)
 rustup target add wasm32-unknown-unknown
 cargo build --release                 # the CLI: target/release/xvdata
@@ -96,8 +96,12 @@ changes to playback or fetching should also run `pnpm perf:gate`. After a `pnpm 
 image and runs the public e2e suites against nginx, which answers `404` for files a package does
 not have (the dev server answers with the app's `index.html` instead).
 
-Pull requests should describe the user-visible change, link the issue it closes, and say how it
-was verified (which suites, on which data). Keep commits focused; a squashed history is fine.
+Start from `develop` and target `develop` in your pull request. Describe the user-visible change,
+link the issue it closes, and say how it was verified (which suites, on which data). Keep commits
+focused. A squashed history is fine.
+
+Maintainers merge `develop` into `main` only for a release, after all checks pass on the
+candidate commit. Wait for all checks on `main` to pass before tagging that exact commit.
 
 ## Developer Certificate of Origin
 
@@ -110,7 +114,7 @@ git commit -s -m "feat(cli): add …"
 ```
 
 This appends `Signed-off-by: Your Name <you@example.com>`. Pull requests need a sign-off on
-every commit; `git rebase --signoff origin/main` adds it to existing ones.
+every commit. Use `git rebase --signoff origin/develop` on your own topic branch to add missing sign-offs.
 
 ## Commit messages
 

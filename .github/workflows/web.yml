@@ -1,17 +1,15 @@
 # 网页查看器 CI（R3）：类型检查、单元测试、静态门禁、wasm 产物一致性、构建、e2e、CSP 检查；
-# 文档站（R7）：生成物与源码一致、英中两种语言都能构建，main 上再发布到 GitHub Pages。
+# 文档站（R7）：生成物与源码一致、英中两种语言都能构建。官网由独立仓库发布。
 #
 # e2e 跑整套里除了长录制样例之外的全部脚本：默认没有脚本依赖私有样例（demo.xvp、shili-40s-v
 # 这些真实录制含公司数据，不进仓库；见 e2e/lib/samples.mjs）。缺样例即失败，只有 drive-long-1h
 # （不入库，由 tests/synth/make-long.sh 现做）除外——它和长稳档、性能门禁留在夜间档。
 # precompress / open-bench 两套要现场构建 xvdata（xvdata precompress / serve），所以这里装 Rust 工具链。
-#
-# 这几份工作流还没有在 GitHub 上跑过（仓库没有 remote）；第一次跑起来要对着日志修一轮。
 name: web
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
