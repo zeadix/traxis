@@ -5616,14 +5616,14 @@ dependencies = [
 
 [[package]]
 name = "xv-bundle"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "xv-format",
 ]
 
 [[package]]
 name = "xv-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -5643,7 +5643,7 @@ dependencies = [
 
 [[package]]
 name = "xv-codec-video"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "xv-format",
  "xv-mcap",
@@ -5651,7 +5651,7 @@ dependencies = [
 
 [[package]]
 name = "xv-convert"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -5668,7 +5668,7 @@ dependencies = [
 
 [[package]]
 name = "xv-convert-wasm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
@@ -5679,7 +5679,7 @@ dependencies = [
 
 [[package]]
 name = "xv-desktop"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5694,11 +5694,11 @@ dependencies = [
 
 [[package]]
 name = "xv-format"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "xv-io"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "memmap2",
  "xv-bundle",
@@ -5708,7 +5708,7 @@ dependencies = [
 
 [[package]]
 name = "xv-mcap"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "lz4_flex",
  "ruzstd",
@@ -5717,7 +5717,7 @@ dependencies = [
 
 [[package]]
 name = "xv-mcp"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde_json",
  "xv-format",
@@ -5726,14 +5726,14 @@ dependencies = [
 
 [[package]]
 name = "xv-plan"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "xv-format",
 ]
 
 [[package]]
 name = "xv-playback1"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ruzstd",
  "xv-format",
@@ -5741,7 +5741,7 @@ dependencies = [
 
 [[package]]
 name = "xv-query"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde_json",
  "xv-format",
@@ -5750,7 +5750,7 @@ dependencies = [
 
 [[package]]
 name = "xv-record"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "xv-convert",
  "xv-format",
@@ -5761,7 +5761,7 @@ dependencies = [
 
 [[package]]
 name = "xv-rosmsg"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bzip2-rs",
  "lz4_flex",
@@ -5771,7 +5771,7 @@ dependencies = [
 
 [[package]]
 name = "xv-wasm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
@@ -5785,7 +5785,7 @@ dependencies = [
 
 [[package]]
 name = "xvdata-py"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "pyo3",
  "serde_json",
@@ -5797,7 +5797,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-agent"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
  "serde_json",

@@ -273,7 +273,9 @@ pnpm --dir apps/web build
 (cd apps/desktop && cargo tauri build)
 ```
 
-右上のバージョン表示から更新を確認できます。Web 版は `version.json` を確認し、承認後に再読み込みします。デスクトップ版は更新元と公開鍵を設定すると毎日確認し、安定版とベータ版を選択できます。インストール前に署名を検証します。[パッケージ設定](packaging/README.md)
+スタート画面右下の「traxis について」またはワークスペース右上のバージョン番号をクリックします。作者 [Kunpeng Wang](mailto:msr.rsm@qq.com) への連絡、メールアドレスのコピー、公式サイトや[ソースコード](https://github.com/zeadix/traxis)の閲覧、[問題の報告](https://github.com/zeadix/traxis/issues)ができます。[MIT ライセンス](LICENSE)の全文はオフラインでも確認できます。設定は右上の歯車から開きます。
+
+Web 版は `version.json` を確認し、承認後に再読み込みします。デスクトップ版は更新元と公開鍵を設定すると毎日確認し、安定版とベータ版を選択できます。インストール前に署名を検証します。[パッケージ設定](packaging/README.md)
 
 ### Linux 端末での収録
 

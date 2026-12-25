@@ -11,8 +11,8 @@ import "./skins.css";
 
 export const windowIcons:Record<string,IconName>={
   layouts:"plan", panels:"grid", topics:"list", settings:"sliders", workspace:"layers", timeline:"timeline",
-  variables:"braces", datasource:"info", compare:"compare", annotations:"target", live:"activity", tf:"frames",
-  extensions:"plus", shortcuts:"table", config:"sliders", batch:"download"
+  variables:"braces", datasource:"info", compare:"compare", annotations:"target", live:"link", tf:"frames",
+  extensions:"box", shortcuts:"table", config:"gauge", batch:"sync"
 };
 const switches = ["topics","panels","settings","layouts","timeline"];
 export function WindowRail({tree,toggle,launch,open,selection,details,detailRef}:{

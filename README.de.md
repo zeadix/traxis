@@ -273,7 +273,9 @@ pnpm --dir apps/web build
 (cd apps/desktop && cargo tauri build)
 ```
 
-Klicken Sie oben rechts auf die Version. Der Webviewer prüft `version.json` und fragt vor dem Neuladen nach. Mit Update-Quelle und öffentlichem Schlüssel prüft die Desktop-App täglich auf stabile oder Beta-Versionen und kontrolliert vor der Installation die Signatur. Siehe [Paketierung](packaging/README.md).
+Klicken Sie auf der Startseite unten rechts auf **Über traxis** oder in der Arbeitsleiste auf die Version. Hier können Sie den Autor [Kunpeng Wang](mailto:msr.rsm@qq.com) kontaktieren, die E-Mail-Adresse kopieren, die Website besuchen, den [Quellcode](https://github.com/zeadix/traxis) einsehen, [Probleme melden](https://github.com/zeadix/traxis/issues) und die [MIT-Lizenz](LICENSE) offline lesen. Das Zahnrad oben rechts öffnet die Einstellungen.
+
+Der Webviewer prüft `version.json` und fragt vor dem Neuladen nach. Mit Update-Quelle und öffentlichem Schlüssel prüft die Desktop-App täglich auf stabile oder Beta-Versionen und kontrolliert vor der Installation die Signatur. Siehe [Paketierung](packaging/README.md).
 
 ### Fernaufzeichnung unter Linux
 

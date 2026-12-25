@@ -49,6 +49,10 @@ export function openPanelGuide(panel: string, locale: string) {
   return invoke()("open_panel_guide", { panel, locale });
 }
 
+export async function openAboutLink(key: "website" | "source" | "issues" | "email"): Promise<void> {
+  await invoke()("open_about_link", { key });
+}
+
 /** 壳回二进制的命令（Rust 那头返回 tauri::ipc::Response）。 */
 async function invokeBinary(cmd: string, args: Record<string, unknown>): Promise<ArrayBuffer> {
   const r = await invoke()(cmd, args);

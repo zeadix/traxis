@@ -6,7 +6,7 @@ outline: [2, 3]
 `xvdata` 把录制转成 XVP 包、查看与校验包、导出通道、给网页查看器提供包。它是一个不依赖运行库的可执行文件。
 
 ```sh
-xvdata --version            # xvdata 0.2.0
+xvdata --version            # xvdata 0.2.1
 xvdata --help               # 全部命令
 xvdata <命令> --help        # 某个命令和它的选项
 ```

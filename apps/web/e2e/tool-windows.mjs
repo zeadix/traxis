@@ -25,6 +25,31 @@ try {
     await at(`[data-dock-leaf="${id}"]`).waitFor();
   };
   await launch();
+  // The compact list contains all three menus. Settings stays in the app bar at both widths.
+  const menu = at(".xv-shell-menus .xv-menu-pop");
+  const settings = at(".xv-look-toggle");
+  for (const [width, name] of [[390,"all"], [1440,"工具"]]) {
+    await page.setViewportSize({width,height:900});
+    const trigger = at(`[data-shell-menu="${name}"]`);
+    await trigger.focus();
+    await page.keyboard.press("ArrowDown");
+    await menu.locator("button:focus").waitFor();
+    const rows = await menu.locator(".xv-menu-category, .xv-menu-item > span").allTextContents();
+    assert.ok(!rows.includes("软件设置"));
+    assert.deepEqual(rows.slice(rows.lastIndexOf("工具")+1), [
+      "选中项详情","渲染监控","运行信息",
+      "数据与连接","实时连接","批量转换","离线整包","通过本地服务打开 XVP",
+      "截图与录屏","导出选定标签页为 PNG","录制选定的浏览器标签页",
+      "扩展",
+    ]);
+    await page.keyboard.press("End");
+    await menu.locator('[data-menu-window="extensions"]:focus').waitFor();
+    await settings.click();
+    await menu.waitFor({state:"hidden"});
+    await at("#xv-app-settings select").waitFor();
+    await page.keyboard.press("Escape");
+    await at(".xv-look-toggle:focus").waitFor();
+  }
   await tools("运行信息");
   const runtime = at(".xv-preferences");
   await runtime.waitFor();

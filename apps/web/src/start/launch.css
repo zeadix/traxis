@@ -67,7 +67,8 @@
 }
 .xv-launch-search .xv-input:focus { border-color: var(--xv-accent); box-shadow: 0 0 0 2px var(--xv-accent-soft); }
 .xv-launch footer { border: 0; border-top: 1px solid var(--xv-border); flex-wrap: wrap; }
-.xv-launch-version {margin-left:auto;font-family:var(--xv-font-mono)}
+.xv-launch-about { margin-inline-start:auto; }
+.xv-launch-version { font-family:var(--xv-font-mono); color:var(--xv-text-mid); }
 .xv-launch-pref { flex: 1 1 auto; gap: 12px; flex-wrap: wrap; }
 .xv-launch-pref label { cursor: pointer; white-space: nowrap; }
 .xv-launch-pref input { margin: 0; width: 15px; height: 15px; accent-color: var(--xv-accent); }

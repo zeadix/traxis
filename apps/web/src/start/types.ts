@@ -12,5 +12,6 @@ export interface LaunchProps extends ReturnType<typeof useSamples> {
   skip: boolean;
   onSkip: (value: boolean) => void;
   onClose: () => void;
+  onAbout: () => void;
   onOpen: (target: LaunchTarget) => void;
 }

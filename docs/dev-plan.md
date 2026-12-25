@@ -55,7 +55,7 @@
 - [x] 官网 main 推送触发 Cloudflare Pages 项目 `traxis-site`。`bash scripts/pages-build.sh` 在隔离目录检出 `scripts/software-revision` 指定的公开软件源码，构建官网和教程，输出 dist。
 - [x] 官网子域名绑定只读 Worker。样例、插件和正式包独立存储。桌面更新从 `/updates/latest.json` 读取。
 - [x] 软件仓库已配置 Tauri 密钥、更新公钥和独立上传令牌。发布由版本标签触发，稳定版逐文件回读校验后切换清单，检查公开入口通过才回收上一份已知清单的对象。保留 GitHub 历史发行。
-- [ ] 取得 Windows Authenticode 与 Apple Developer ID 证书并完成系统验签与公证。系统签名例外仅限仓库变量 `TRAXIS_UNSIGNED_SYSTEM_VERSION` 指定的 0.2.0。升级密钥与其他项目分开保存。
+- [ ] 取得 Windows Authenticode 与 Apple Developer ID 证书并完成系统验签与公证。系统签名例外仅限仓库变量 `TRAXIS_UNSIGNED_SYSTEM_VERSION` 指定的 0.2.1。升级密钥与其他项目分开保存。
 
 #### 3. 官网下载与样例中心
 

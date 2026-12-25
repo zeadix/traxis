@@ -181,6 +181,7 @@ export function App() {
   });
   const tutorialTarget = useRef<string | null>(null);
   const launch = useLaunch(!pkgUrl && !sampleLink && !isDesktop());
+  const [aboutOpen, setAboutOpen] = useState(false);
   const {show:showLaunch,close:closeLaunch,desktopReady}=launch;
   // Direct files and in-memory demos must work without contacting the gallery.
   const catalog=useSamples(launch.page || !!(sampleLink && !demoId("/samples/"+sampleLink.id)));
@@ -1963,7 +1964,7 @@ export function App() {
         <LaunchPage {...catalog} source={launchLabel} recent={recentProjects}
           desktop={isDesktop()} canDirectory={isDesktop() || supportsLocalDir()}
           skip={launch.skip} onSkip={launch.save} onClose={closeLaunch}
-          onOpen={launchSource}/>
+          onAbout={() => setAboutOpen(true)} onOpen={launchSource}/>
       </Suspense>}
       <header className="xv-header xv-appbar">
         <button className="xv-header__brand" data-launch-home="" data-idle={!loaded || undefined}
@@ -2057,7 +2058,7 @@ export function App() {
           </div>
         )}
         <Suspense fallback={null}>
-          <VersionCenter blocked={deviceBusy || loading || !!progress}/>
+          <VersionCenter open={aboutOpen} setOpen={setAboutOpen} blocked={deviceBusy || loading || !!progress}/>
         </Suspense>
       </header>
 

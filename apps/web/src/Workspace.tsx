@@ -1986,6 +1986,7 @@ export function Workspace({
   };
   const winAction=(id:string):Action=>({label:t(VIEW_SINGLETONS[id].title),win:id,icon:windowIcons[id],
     run:()=>openSingleton(id),pressed:visibleLeaves(layout.outerTree).includes(id)});
+  const extensionUpdates = hasExtensionUpdates();
   const menus:Menu[]=[
     {name:t("shell.edit"),items:[
       {label:t("edit.undo"),edit:"undo",key:"Ctrl Z",icon:"undo",run:undoLayout,disabled:!canUndo},
@@ -2010,13 +2011,17 @@ export function Workspace({
     {name:t("shell.tools"),items:[
       {label:t("ux.selection"),icon:"info",run:()=>showDetails(v=>!v),pressed:details},
       {label:monitorTitle,icon:"activity",run:()=>setMonitorOpen(v=>!v),pressed:monitorOpen},
+      winAction(SINGLETON_CONFIG),
+      t("shell.data"),
+      winAction(SINGLETON_LIVE),
+      winAction(SINGLETON_BATCH),
+      {label:t("view.offline"),icon:"download",run:prepareRecording,disabled:!!project||!loaded||pkgKey.startsWith("mem:")},
+      {label:t("app.quickStartTitle"),icon:"book-open",run:onShowGuide},
+      t("shell.capture"),
       {label:t("panel.exportCmd"),icon:"image",run:()=>void capture(false)},
       {label:t(capturing?"lab.stopTab":"lab.recordTab"),icon:capturing?"stop":"video",run:()=>void capture(true)},
-      {label:t("view.offline"),icon:"download",run:prepareRecording,disabled:!!project||!loaded||pkgKey.startsWith("mem:")},
-      t("desk.system"),... [SINGLETON_LIVE,SINGLETON_BATCH,SINGLETON_EXTENSIONS,SINGLETON_CONFIG].map(id=>id===SINGLETON_EXTENSIONS&&hasExtensionUpdates()?{...winAction(id),key:t("ext.updates")}:winAction(id)),
-      {label:t("shell.settings"),icon:"sliders",run:()=>document.querySelector<HTMLButtonElement>(".xv-look-toggle")?.click()},
-      t("shell.help"),
-      {label:t("app.quickStartTitle"),icon:"info",run:onShowGuide},
+      "",
+      {...winAction(SINGLETON_EXTENSIONS),key:extensionUpdates?t("ext.updates"):undefined},
     ]},
   ];
 
@@ -2043,7 +2048,7 @@ export function Workspace({
       {plugins.ui}
       {statusSlot && createPortal(
         <>{plugins.status}
-          {hasExtensionUpdates()&&<button className="xv-btn" data-plugin-updates="" onClick={()=>openSingleton(SINGLETON_EXTENSIONS)}>{t("ext.updates")}</button>}
+          {extensionUpdates&&<button className="xv-btn" data-plugin-updates="" onClick={()=>openSingleton(SINGLETON_EXTENSIONS)}>{t("ext.updates")}</button>}
           {packLoading && <span style={{ color: "var(--xv-accent-strong)" }}>{t("pack.loading")}</span>}
           {saveStatus && <span role="status" className="xv-annotation-status"><button className="xv-btn" onClick={()=>openSingleton(SINGLETON_ANNOTATIONS)}>{t(("ux."+saveStatus) as import("./i18n").StringKey)}</button></span>}
           <span className="xv-menubar-hint">{t("menu.hint")}</span>

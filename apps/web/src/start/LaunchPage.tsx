@@ -159,7 +159,10 @@ export default function LaunchPage(app:LaunchProps) {
           <Button disabled={!changed} data-launch-confirm="" icon="check" onClick={()=>{app.onSkip(skip);confirm(true);}}>{t("start.confirm")}</Button>
           <small role="status">{confirmed?t("start.saved"):t("start.reopen")}</small>
         </div>
-        <small className="xv-launch-version">v{version}</small>
+        <Button variant="ghost" className="xv-launch-about" icon="info" data-launch-about=""
+          aria-haspopup="dialog" title={t("release.title")} onClick={app.onAbout}>
+          {t("about.title")} <span className="xv-launch-version">v{version}</span>
+        </Button>
       </footer>
     </div>
     {sheet && <SourceDialog key={sheet} app={app} sheet={sheet} show={show} open={open} cancel={()=>show(null)}/>}

@@ -653,6 +653,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             guides::open_panel_guide,
+            guides::open_about_link,
             updates::update_info,
             updates::check_update,
             updates::download_update,

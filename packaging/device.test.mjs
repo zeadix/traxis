@@ -80,7 +80,13 @@ try{
   const updates=await browser.newPage();
   await updates.addInitScript(()=>{
     window.actions=[];
+    window.aboutLinks=[];
     window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      if(cmd==='open_about_link'){
+        window.aboutLinks.push(args.key);
+        if(args.key==='email')throw Error('no mail client');
+        return null;
+      }
       if(cmd==='update_info')return {version:'0.2.7',enabled:true};
       if(cmd.includes('update'))window.actions.push(cmd);
       if(cmd==='check_update'){
@@ -101,6 +107,12 @@ try{
   await click('v0.2.7');
   const about=updates.getByRole('dialog',{name:'关于与更新'});
   await about.waitFor();
+  for(const key of ['website','source','issues','email']){
+    await about.locator('[data-about-link="'+key+'"]').click();
+  }
+  assert.deepEqual(await updates.evaluate(()=>window.aboutLinks),['website','source','issues','email']);
+  await about.getByText(/无法打开链接/).waitFor();
+  assert.equal(await about.locator('code').innerText(),'msr.rsm@qq.com');
   assert.equal(await about.getByRole('button',{name:'设备与录制'}).count(),0);
   await updates.waitForFunction(()=>window.actions.length>0);
   assert.deepEqual(await updates.evaluate(()=>window.actions),['check_update']);

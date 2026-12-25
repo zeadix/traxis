@@ -10,7 +10,7 @@
 
 - [x] 固定 `com.zeadix.traxis` 为应用标识，后续更新保持一致。
 - [x] 仓库与维护者链接已替换，保留 MIT 许可及原作者署名。
-- [x] 首版 0.2.0 获准只使用 Tauri 更新签名。官网显示 Windows 未验证发布者和 macOS 未公证提示。以下系统签名检查仍待完成。
+- [x] 0.2.0 和 0.2.1 分别获准只使用 Tauri 更新签名。后续版本仍需系统证书。官网显示 Windows 未验证发布者和 macOS 未公证提示。以下系统签名检查仍待完成。
 - [ ] macOS：Developer ID 证书。把 `APPLE_CERTIFICATE`（base64 的 .p12）、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_SIGNING_IDENTITY` 配成仓库 secret，流水线会自动签名；再配 `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` 就自动公证。标签发布会检查上述凭据
 - [ ] 配置 Windows Authenticode 的 WINDOWS_CERTIFICATE（PFX 的 base64 内容）和 WINDOWS_CERTIFICATE_PASSWORD，验证证书链和时间戳
 - [x] 已配置 TRAXIS_UPDATER_PUBLIC_KEY 和 Tauri 签名密钥。0.2.0 的 12 份更新签名通过内嵌公钥校验，[官方 HTTPS 清单](https://traxis.zeadix.com/updates/latest.json) 可读。真机升级另行验收。

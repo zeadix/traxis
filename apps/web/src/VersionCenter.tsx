@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { version as webVersion } from "../package.json";
+import { About } from "./About";
+import { Brand } from "./ui/Brand";
 import { Button } from "./ui/Button";
 import { t, type StringKey } from "./i18n";
 import { isDesktop, updateCommand } from "./tauri-bridge";
@@ -83,7 +85,9 @@ function useDesktopUpdates(blocked:boolean){
     selectBeta:(v:boolean)=>{setNext(undefined);setPhase("idle");setMessage(undefined);setBeta(v);localStorage.setItem("traxis.channel",v?"beta":"stable");}};
 }
 
-type VersionDialogProps = {
+type Visibility = { open: boolean; setOpen: (open: boolean) => void };
+type CenterProps = Visibility & { blocked: boolean };
+type VersionDialogProps = Visibility & {
   current: string;
   available?: string;
   check: () => void;
@@ -93,38 +97,51 @@ type VersionDialogProps = {
   preferences?: ReactNode;
 };
 
-function VersionDialog({ current, available, check, disabled, status, children, preferences }: VersionDialogProps) {
+function VersionDialog({ open, setOpen, current, available, check, disabled, status, children, preferences }: VersionDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  // Both the launch gallery and the workspace use one updater and one native dialog.
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    if (open && el && !el.open) {
+      el.showModal();
+      el.scrollTop = 0;
+    }
+  }, [open]);
   const close = () => dialog.current?.close();
   const title = t("release.title") + " · v" + current + (available ? " → v" + available : "");
   return <>
     <div className="xv-version-entry">
-      <Button variant="ghost" className="xv-version-button" icon={available ? "download" : undefined}
-        active={!!available} title={title} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+      <Button variant="ghost" className="xv-version-button" icon={available ? "download" : "info"}
+        active={!!available} title={title} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <span>{available ? t("release.update") : "v" + current}</span>
       </Button>
     </div>
-    {createPortal(<dialog ref={dialog} className="xv-version" aria-labelledby="xv-version-title">
+    {createPortal(<dialog ref={dialog} className="xv-version" aria-labelledby="xv-version-title"
+      onKeyDown={e => e.stopPropagation()} onClose={() => setOpen(false)}>
       <header>
         <h2 id="xv-version-title">{t("release.title")}</h2>
         <Button variant="ghost" icon="close" aria-label={t("device.close")} onClick={close}/>
       </header>
-      <div className="xv-version-body">
+      <div className="xv-version-content">
         <div className="xv-version-row">
-          <strong>traxis <span>v{current}</span></strong>
+          <div className="xv-version-brand">
+            <span className="xv-header__brand"><Brand/></span>
+            <span className="xv-version-tag">v{current}</span>
+          </div>
           <Button icon="sync" disabled={disabled} onClick={check}>{t("release.check")}</Button>
         </div>
         <div className="xv-version-status" role="status">{status && t(status)}</div>
         {available && <h3>{t("release.found")} · v{available}</h3>}
         {children}
         {available && <Button variant="ghost" className="xv-version-later" onClick={close}>{t("release.later")}</Button>}
+        {open && <About/>}
         {preferences}
       </div>
     </dialog>, document.body)}
   </>;
 }
 
-function DesktopVersion({ blocked }: {blocked: boolean}) {
+function DesktopVersion({ blocked, ...visibility }: CenterProps) {
   const u = useDesktopUpdates(blocked);
   const status = u.phase === "checking" ? "release.checking" : u.phase === "installing" ? "release.installing"
     : u.message ?? (u.info && !u.info.enabled ? "release.unconfigured" : undefined);
@@ -137,7 +154,7 @@ function DesktopVersion({ blocked }: {blocked: boolean}) {
     <label><input type="checkbox" checked={u.auto} onChange={e => u.toggleAuto(e.target.checked)}/>{t("release.auto")}</label>
     <label><input type="checkbox" checked={u.prefetch} onChange={e => u.toggleDownload(e.target.checked)}/>{t("release.autoDownload")}</label>
   </fieldset>;
-  return <VersionDialog current={u.info?.version || webVersion} available={u.next?.version} preferences={preferences}
+  return <VersionDialog {...visibility} current={u.info?.version || webVersion} available={u.next?.version} preferences={preferences}
     disabled={u.working || !u.info?.enabled} check={() => void u.run("check")} status={status}>
     {u.next && <>
       {u.next.notes && <pre>{u.next.notes}</pre>}
@@ -164,7 +181,7 @@ function newerWebVersion(candidate: unknown) {
   return diff === -1 ? webVersion.split("+")[0].includes("-") : available[diff] > current[diff];
 }
 
-function WebVersion({ blocked }: {blocked: boolean}) {
+function WebVersion({ blocked, ...visibility }: CenterProps) {
   const [available, setAvailable] = useState<string>();
   const [status, setStatus] = useState<StringKey>();
   const [revision, refresh] = useState(0);
@@ -193,7 +210,7 @@ function WebVersion({ blocked }: {blocked: boolean}) {
       controller.abort();
     };
   }, [revision]);
-  return <VersionDialog current={webVersion} available={available} status={status}
+  return <VersionDialog {...visibility} current={webVersion} available={available} status={status}
     disabled={status === "release.checking"} check={() => refresh(n => n + 1)}>
     {available && <>
       <p>{t("release.reloadHint")}</p>
@@ -204,8 +221,8 @@ function WebVersion({ blocked }: {blocked: boolean}) {
   </VersionDialog>;
 }
 
-export default function VersionCenter({ blocked }: {blocked: boolean}) {
+export default function VersionCenter({ blocked, ...visibility }: CenterProps) {
   const capturing = useSyncExternalStore(subscribeCaptures, captureRunning);
   const Center = isDesktop() ? DesktopVersion : WebVersion;
-  return <Center blocked={blocked || capturing}/>;
+  return <Center {...visibility} blocked={blocked || capturing}/>;
 }

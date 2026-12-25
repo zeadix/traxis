@@ -6,7 +6,7 @@ outline: [2, 3]
 `xvdata` converts recordings into XVP packages, inspects and validates them, exports channels and serves packages to the web viewer. It is one executable with no runtime dependencies.
 
 ```sh
-xvdata --version            # xvdata 0.2.0
+xvdata --version            # xvdata 0.2.1
 xvdata --help               # every command
 xvdata <command> --help     # one command, with its options
 ```

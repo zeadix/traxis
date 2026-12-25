@@ -14,6 +14,26 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
+### 中文
+
+本版应用内更新已签名。Windows 可能提示未知发布者，macOS 可能因未经 Apple 公证而阻止打开。
+
+- 在启动页右下角点击「关于 traxis」，或点击工作区右上角的版本号。现在可以查看作者、复制联系邮箱、访问官网和源码、反馈问题，离线也能查看 MIT 协议全文。
+- 「工具」菜单重新分组，数据连接、截图与录屏、扩展更容易找到。软件设置统一从右上角的齿轮打开。
+- 切换数据源时保留项目身份信息，直接打开内置信号示例时无需请求在线目录。
+
+### English
+
+In-app updates are signed. Windows may show an unknown publisher. macOS may block this build because it is not notarized.
+
+- Open About traxis from the start page or click the version in the workspace. Find the author, copy the contact email, open the website or repository, report issues and read the MIT License offline.
+- Tools groups data connections, screen capture and extensions. Open settings from the gear at the top right.
+- Switching sources preserves project identity. Direct links to built-in signal demos work without requesting the online catalog.
+
+[Downloads](https://traxis.zeadix.com/en/download/) · [下载](https://traxis.zeadix.com/zh/download/)
+
 ## [0.2.0] - 2026-12-25
 
 [Download Traxis for Windows, macOS and Linux](https://traxis.zeadix.com/en/download/).

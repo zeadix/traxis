@@ -1,4 +1,4 @@
-//! Narrow IPC for opening a panel manual in the user's default browser.
+//! Narrow IPC for panel manuals and fixed About links in the user's default apps.
 //! No URL, program, flags, recording path or query parameters come from IPC.
 
 fn guide_url(panel: &str, locale: &str) -> Result<String, String> {
@@ -26,7 +26,25 @@ fn guide_url(panel: &str, locale: &str) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn open_panel_guide(panel: String, locale: String) -> Result<(), String> {
-    let url = guide_url(&panel, &locale)?;
+    open_link(guide_url(&panel, &locale)?).await
+}
+
+fn about_url(key: &str) -> Result<&'static str, String> {
+    match key {
+        "website" => Ok("https://traxis.zeadix.com/"),
+        "source" => Ok("https://github.com/zeadix/traxis"),
+        "issues" => Ok("https://github.com/zeadix/traxis/issues"),
+        "email" => Ok("mailto:msr.rsm@qq.com"),
+        _ => Err("Unknown About link".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn open_about_link(key: String) -> Result<(), String> {
+    open_link(about_url(&key)?.to_owned()).await
+}
+
+async fn open_link(url: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(target_os = "macos")]
         let mut command = std::process::Command::new("/usr/bin/open");
@@ -52,7 +70,7 @@ pub async fn open_panel_guide(panel: String, locale: String) -> Result<(), Strin
         if status.success() {
             Ok(())
         } else {
-            Err("Could not open the guide".into())
+            Err("Could not open the link".into())
         }
     })
     .await
@@ -61,7 +79,35 @@ pub async fn open_panel_guide(panel: String, locale: String) -> Result<(), Strin
 
 #[cfg(test)]
 mod tests {
-    use super::guide_url;
+    use super::{about_url, guide_url};
+
+    #[test]
+    fn about_links_have_fixed_destinations() {
+        for (key, expected) in [
+            ("website", "https://traxis.zeadix.com/"),
+            ("source", "https://github.com/zeadix/traxis"),
+            ("issues", "https://github.com/zeadix/traxis/issues"),
+            ("email", "mailto:msr.rsm@qq.com"),
+        ] {
+            assert_eq!(about_url(key).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn about_links_reject_urls_and_unrecognized_keys() {
+        for key in [
+            "",
+            "unknown",
+            " website",
+            "https://traxis.zeadix.com/",
+            "mailto:other@example.org",
+            "email?subject=extra",
+            "issues\n--extra",
+            "source/other",
+        ] {
+            assert!(about_url(key).is_err());
+        }
+    }
 
     #[test]
     fn urls_are_localized_and_pinned_to_the_app_version() {

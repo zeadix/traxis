@@ -273,7 +273,9 @@ pnpm --dir apps/web build
 (cd apps/desktop && cargo tauri build)
 ```
 
-Click the version in the top right to check for updates. With a feed and public key configured, desktop checks daily, supports stable and beta releases and verifies signatures before installation. See [packaging](packaging/README.md).
+Open **About traxis** at the bottom right of the start page or click the version in the workspace toolbar. Contact the author [Kunpeng Wang](mailto:msr.rsm@qq.com), copy the email address, visit the website, [browse the source](https://github.com/zeadix/traxis), [report an issue](https://github.com/zeadix/traxis/issues), or read the [MIT License](LICENSE) offline. The gear in the top right opens the app settings.
+
+With a feed and public key configured, desktop checks daily, supports stable and beta releases and verifies signatures before installation. See [packaging](packaging/README.md).
 
 ### Remote recording on Linux
 
