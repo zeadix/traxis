@@ -9,4 +9,4 @@ license.workspace = true
 [dependencies]
 xv-format = { path = "../xv-format" }
 ruzstd = "0.9"
-lz4_flex = "0.11"
+lz4_flex = "0.14"
