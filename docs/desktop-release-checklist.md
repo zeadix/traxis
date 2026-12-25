@@ -13,13 +13,15 @@
 - [x] 首版 0.2.0 获准只使用 Tauri 更新签名。官网显示 Windows 未验证发布者和 macOS 未公证提示。以下系统签名检查仍待完成。
 - [ ] macOS：Developer ID 证书。把 `APPLE_CERTIFICATE`（base64 的 .p12）、`APPLE_CERTIFICATE_PASSWORD`、`APPLE_SIGNING_IDENTITY` 配成仓库 secret，流水线会自动签名；再配 `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` 就自动公证。标签发布会检查上述凭据
 - [ ] 配置 Windows Authenticode 的 WINDOWS_CERTIFICATE（PFX 的 base64 内容）和 WINDOWS_CERTIFICATE_PASSWORD，验证证书链和时间戳
-- [ ] 根据[签名说明](../packaging/README.md)配置 TRAXIS_UPDATER_PUBLIC_KEY 和 Tauri 签名密钥，确认客户机能访问官方 HTTPS 更新源
+- [x] 已配置 TRAXIS_UPDATER_PUBLIC_KEY 和 Tauri 签名密钥。0.2.0 的 12 份更新签名通过内嵌公钥校验，[官方 HTTPS 清单](https://traxis.zeadix.com/updates/latest.json) 可读。真机升级另行验收。
 - [ ] 仓库变量 `XV_RELEASE_MANUAL_APPROVAL`：要不要人工关卡（见上）
 - [ ] ffmpeg 不随安装包捆绑：批量转换勾了「视频转码」要本机有 ffmpeg（命令行是 `xvdata convert --video`），路径可以在面板里填、`--ffmpeg` 或环境变量 `XV_FFMPEG`。ffmpeg 起不来时转换直接报错、不出没有视频的包，面板列出失败的文件并提示怎么指定路径（**本机**：转换器这一层有测试 `crates/xv-convert/tests/ffmpeg_missing.rs`；面板上的提示没在窗口里看过）
 
 ## 通用（三个平台）
 
 安装与启动
+
+- [ ] 在干净用户环境解压 Windows 便携 ZIP 并启动 `xvdata-desktop.exe`，解压 macOS 便携 ZIP 并启动应用包，检查 x64、ARM64 和 macOS Universal。Linux 的 AppImage 验收见下文。
 
 - [ ] 装得上；开始菜单 / 启动台 / 应用列表里的名字是 traxis、图标对（**本机**：deb 解包看过图标与 desktop 文件；没走 dpkg 安装）
 - [ ] 卸载干净。Linux 上应用首次启动会在 `~/.local/share/mime/packages/xvdata.xml` 登记自己的文件类型，卸载不会带走它，要的话手动删（**本机**）

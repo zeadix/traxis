@@ -324,7 +324,9 @@ pnpm --dir apps/web build
 
 ### 桌面更新与官网下载
 
-工作台顶栏最右侧显示当前版本号，检测到新版后原位显示「版本更新」。点击可打开独立的「关于与更新」窗口。网页版检查当前部署目录的 `version.json`，确认「刷新并更新」后才会重新加载。桌面端使用签名更新源。配置更新源和公钥后，默认每天检查一次，支持手动检查、稳定版与 Beta 切换、后台预下载和点击升级。客户端校验新版安装包签名，安装前检查本地任务状态。更新源、签名和发布变量见[打包说明](packaging/README.md)。官网的 `/download/` 和 `/en/download/` 使用同一仓库的已发布版本，按系统、架构和工具类别筛选。未配置仓库时不会出现无效下载按钮。
+工作台顶栏最右侧显示当前版本号，检测到新版后原位显示「版本更新」。点击可打开独立的「关于与更新」窗口。桌面端默认每天检查一次，支持手动检查、稳定版与 Beta 切换、后台预下载和点击升级。客户端校验新版安装包签名，安装前检查本地任务状态。更新源、签名和发布变量见[打包说明](packaging/README.md)。
+
+[官网下载页](https://traxis.zeadix.com/zh/download/)提供安装包和免安装包。Windows 便携 ZIP 解压后运行 `xvdata-desktop.exe`，macOS 便携 ZIP 解压后打开应用，Linux 可执行 AppImage。0.2.0 的应用内更新已签名，Windows 可能提示未知发布者，macOS 可能因未经 Apple 公证而阻止打开。历史版本保留在 [GitHub Releases](https://github.com/zeadix/traxis/releases)。
 
 ### 车端录制和远程复盘
 
