@@ -10,6 +10,9 @@ import { Button } from "../ui/Button";
 import {PluginPreferences} from "./ShellExtensions";
 import {blockedSources,blockSource,installFromRegistry,newer} from "./manager";
 import { deniedOf } from "./host";
+import { MAX_EXTENSION_BYTES } from "./zipStore";
+import { modelName } from "./modelPacks";
+import words from "./modelPackText.json";
 import {
   DEFAULT_REGISTRY_URL, BUNDLED_REGISTRY_URL, isOfficial,
   errorsOf,
@@ -33,6 +36,11 @@ function useInstalled(): InstalledExt[] {
 
 type Notice = { kind: "ok" | "error"; text: string } | null;
 
+const sections = ["all","models","maps","tools"] as const;
+type Section = typeof sections[number];
+const label = (key:Exclude<keyof typeof words,"names">) =>
+  words[key][["zh","en","de","fr","ja"].indexOf(getLocale())] ?? words[key][1];
+
 const PERM_CLASS: Record<string, string> = { "data:read": "", "playback:control": "", network: "xv-chip--warn", storage: "", "layout:read": "" };
 
 /** 一条贡献项的汇总文字（「面板 1 · 图层 2」）；没有贡献项返回空串 */
@@ -47,6 +55,7 @@ function contributesText(e: InstalledExt): string {
   add(c.transforms?.length, "ext.view.cTransforms");
   add(c.dataSources?.length, "ext.view.cSources");
   if(c.mapProviders?.length)parts.push(t("map.base")+" × "+c.mapProviders.length);
+  if(c.models?.length)parts.push(label("models")+" × "+c.models.length);
   add(c.themes?.length, "ext.view.cThemes");
   if(c.windows?.length)parts.push(t("menu.view")+" × "+c.windows.length);
   if(c.languages?.length)parts.push(c.languages.map(l=>l.title).join(", "));
@@ -60,7 +69,7 @@ function ExtCard({ ext }: { ext: InstalledExt }) {
   return (
     <div className="xv-ext-card" data-ext-installed={ext.manifest.name} data-ext-enabled={ext.disabled ? "0" : "1"}>
       <div className="xv-ext-card__head">
-        <span className="xv-ext-card__title">{ext.manifest.displayName}</span>
+        <span className="xv-ext-card__title">{ext.manifest.contributes.models?.map(modelName).join(" + ") ?? ext.manifest.displayName}</span>
         <code className="xv-ext-card__id">
           {ext.manifest.name}@{ext.manifest.version}
         </code>
@@ -75,6 +84,10 @@ function ExtCard({ ext }: { ext: InstalledExt }) {
         </span>
       </div>
       {ext.manifest.description ? <div className="xv-ext-card__desc">{ext.manifest.description}</div> : null}
+      {!!ext.modelHistory?.length && <div className="xv-ext-card__row" data-ext-model-history="">
+        <span className="xv-ext-card__label">{label("history")}</span>
+        <span>{ext.modelHistory.map(r=>r.manifest.version).join(t("common.listSep"))}</span>
+      </div>}
       <div className="xv-ext-card__row">
         <span className="xv-ext-card__label">{t("ext.view.perms")}</span>
         {ext.manifest.permissions.length === 0 ? (
@@ -101,7 +114,7 @@ function ExtCard({ ext }: { ext: InstalledExt }) {
       {ext.manifest.author&&<div>{t("ext.author")} · {ext.manifest.author}</div>}
       {!isOfficial(ext.from)&&<Button size="sm" variant="ghost" onClick={()=>void blockSource(ext.from,!blocked)}>
         {t(blocked?"ext.allowOrigin":"ext.denyOrigin")}</Button>}
-      {!ext.disabled&&<PluginPreferences ext={ext.manifest.name}/>}
+      {!ext.disabled&&!ext.manifest.contributes.models&&<PluginPreferences ext={ext.manifest.name}/>}
       {denied.size > 0 ? (
         <div className="xv-ext-card__row" data-ext-denied={ext.manifest.name}>
           <span className="xv-ext-card__label">{t("ext.view.denied")}</span>
@@ -138,6 +151,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function ExtManagerView() {
   const installed = useInstalled();
   const [query,search]=useState("");
+  const [section,setSection]=useState<Section>("all");
+  const visible = (name:string, models:boolean) =>
+    section==="all" || section===(models ? "models" : name.startsWith("traxis-map-") ? "maps" : "tools");
   const match=(...fields:unknown[])=>fields.join(" ").toLowerCase().includes(query.trim().toLowerCase());
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState("");
@@ -158,6 +174,7 @@ export function ExtManagerView() {
 
   const installFile = (file: File | null) => {
     if (!file) return;
+    if (file.size>MAX_EXTENSION_BYTES) { setNotice({kind:"error",text:t("ext.large")}); return; }
     void run("file", async () => installExt(new Uint8Array(await file.arrayBuffer()), { from: file.name,review:true }));
   };
   const installUrl = () => {
@@ -185,6 +202,10 @@ export function ExtManagerView() {
   }, []);
 
   const installedByName = new Map(installed.map((e) => [e.manifest.name, e]));
+  const entries=registry.data?.extensions.filter(e=>visible(e.name,!!e.models) &&
+    match(e.name,e.title,e.description,e.permissions,e.models?.flatMap(m=>[m.zh,m.name,modelName(m),m.category]))).sort((a,b)=>Number(newer(b))-Number(newer(a)));
+  const shown=installed.filter(({manifest:m})=>visible(m.name,!!m.contributes.models) &&
+    match(m.name,m.displayName,m.author,m.permissions,m.contributes.models?.flatMap(s=>[s.zh,s.name,modelName(s),s.category])));
 
   return (
     <div className="xv-ext-manager">
@@ -246,18 +267,24 @@ export function ExtManagerView() {
       {registry.error ? <div className="xv-ext-notice xv-ext-notice--error">{t("ext.view.registryFailed", { message: registry.error })}</div> : null}
       {registry.data && registry.data.extensions.length === 0 ? <div className="xv-ext-manager__empty">{t("ext.view.registryEmpty")}</div> : null}
       <input className="xv-input" aria-label={t("ext.lookup")} placeholder={t("ext.lookup")} value={query} onChange={e=>search(e.target.value)}/>
+      <div className="xv-ext-sections" role="group" aria-label={t("ext.view.registry")}>
+        {sections.map(key=><Button key={key} data-ext-category={key} size="sm" active={section===key}
+          aria-pressed={section===key} onClick={()=>setSection(key)}>{label(key)}</Button>)}
+      </div>
+      {section==="models"&&<div className="xv-ext-card__desc">{label("guide")}</div>}
       {blockedSources().map(source=><Button key={source} size="sm" onClick={()=>void blockSource(source,false)}>{t("ext.allowOrigin")} · {source}</Button>)}
       {registry.data?.extensions.some(newer)&&<p role="status">{t("ext.updates")}</p>}
-      {registry.data?.extensions.filter(e=>match(e.name,e.title,e.description,e.permissions)).sort((a,b)=>Number(newer(b))-Number(newer(a))).map((entry) => {
+      {entries?.length===0 && registry.data?.extensions.length ? <div className="xv-ext-manager__empty">{label("empty")}</div> : null}
+      {entries?.map((entry) => {
         const have = installedByName.get(entry.name);
         const same = have&&!newer(entry);
         return (
           <div key={entry.name} className="xv-ext-reg-row" data-ext-registry-entry={entry.name}>
-            <span className="xv-ext-reg-row__title">{entry.title ?? entry.name}{have&&!same&&<small> · {have.manifest.version} → {entry.version}</small>}</span>
+            <span className="xv-ext-reg-row__title">{entry.models?.map(modelName).join(" + ") ?? entry.title ?? entry.name}{have&&!same&&<small> · {have.manifest.version} → {entry.version}</small>}</span>
             <code className="xv-ext-card__id">
               {entry.name}@{entry.version ?? "?"}
             </code>
-            <span className="xv-ext-card__desc">{entry.description}</span>
+            <span className="xv-ext-card__desc">{entry.models ? [entry.description,entry.license,entry.bytes+" B"].join(" · ") : entry.description}</span>
             <span className="xv-ext-reg-row__action">
               {same ? (
                 <span className="xv-chip xv-chip--ok">{t("ext.view.installedMark")}</span>
@@ -280,8 +307,8 @@ export function ExtManagerView() {
         );
       })}
 
-      <div className="xv-section-title xv-ext-manager__section">{t("ext.view.installedTitle", { count: installed.length })}</div>
-      {installed.length === 0 ? <div className="xv-ext-manager__empty">{t("ext.view.none")}</div> : installed.filter(e=>match(e.manifest.name,e.manifest.displayName,e.manifest.author,e.manifest.permissions)).map((e) => <ExtCard key={e.manifest.name} ext={e} />)}
+      <div className="xv-section-title xv-ext-manager__section">{t("ext.view.installedTitle", { count: shown.length })}</div>
+      {shown.length === 0 ? <div className="xv-ext-manager__empty">{installed.length ? label("empty") : t("ext.view.none")}</div> : shown.map((e) => <ExtCard key={e.manifest.name} ext={e} />)}
 
       <details className="xv-ext-manager__how">
         <summary>{t("ext.view.develop")}</summary>

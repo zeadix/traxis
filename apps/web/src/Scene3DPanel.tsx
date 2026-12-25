@@ -1,4 +1,7 @@
-import { useContext } from "react";
+import { lazy, Suspense, useContext } from "react";
+import { modelTitle, modelMessage } from "./models/modelText";
+import { readBindings } from "./models/bindings";
+import type { ModelBinding } from "./models/types";
 import { getPlayheadValue, subscribePlayhead } from "./playheadStore";
 import { PanelControls } from "./panels/controls";
 import { missingTf } from "./wasm";
@@ -26,7 +29,7 @@ import { readSceneStyle, type SceneStyle, type CloudStyle } from "./scene/appear
 import { sceneAppearance } from "./scene/skinEnvironment";
 import { prof } from "./perf";
 import { EntityStore } from "./scene/store";
-import { isRobotInput, useRobot, useRobotGoals, useRobotMeshes } from "./robot/useRobot";
+import { isJoint, isRobotInput, useRobot, useRobotGoals, useRobotMeshes } from "./robot/useRobot";
 import { RobotControls } from "./robot/RobotControls";
 import { pickLink, RobotLayer, robotCamera } from "./robot/robotScene";
 import { rosCloudFields } from "./scene/rosCloudFields";
@@ -69,6 +72,8 @@ import { loadModel, getCachedModel, modelKey, type GltfMesh } from "./scene/gltf
 import { screenToGround, distance3 } from "./scene/measure";
 import { isRosPoseStamped, isRosSceneChannel, poseFrameReady, rosToEntities, type RosDecoded } from "./ros/scene";
 
+const ModelControls=lazy(()=>import("./models/ModelControls").then(m=>({default:m.ModelControls})));
+type ModelRuntime=typeof import("./models/instances");
 const emptyDevice:DeviceStatus={mode:"missing",frame:"",ids:[]};
 
 export interface Scene3DPanelProps extends ObjectLink {
@@ -341,6 +346,28 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const host = useContext(PanelControls);
   const [localPreset,saveLocal] = useState<typeof cameraRef.current>();
   const controls = host?.win.type === "scene3d" ? host : null;
+  const [localBindings,saveBindings]=useState<ModelBinding[]>();
+  const rawBindings=controls?controls.win.settings?.models:localBindings;
+  const bindings=useMemo(()=>readBindings(rawBindings),[rawBindings]);
+  const [models,setModels]=useState<ModelRuntime>();
+  const [assetRevision,setAssetRevision]=useState(0);
+  const [warning,setWarning]=useState("");
+  const primary=bindings[0];
+  const customModels=bindings.length>1 || primary.source!=="auto";
+  useEffect(()=>{
+    if(!customModels)return;
+    let disposed=false;
+    let unsubscribe:(()=>void)|undefined;
+    void import("./models/instances").then(m=>{
+      if(disposed)return;
+      setModels(m);
+      unsubscribe=m.subscribeAssets(()=>setAssetRevision(v=>v+1));
+    }).catch(()=>{if(!disposed)setWarning("missingEntity");});
+    return ()=>{disposed=true;unsubscribe?.();};
+  },[customModels]);
+  const modelKeyPart=useMemo(()=>JSON.stringify(bindings)+"|"+assetRevision+"|"+!!models,[bindings,assetRevision,models]);
+  const modelChannels=useMemo(()=>channels.filter(c=>bindings.some(b=>b.jointTopic===c.topic || b.poseTopic===c.topic)),[bindings,channels]);
+  const modelWarning=customModels ? warning.split(",").map(modelMessage).filter(Boolean).join(" · ") : "";
   const [localSpatial,setLocalSpatial]=useState<SpatialOptions>(()=>spatialOptions());
   const spatial=controls?spatialOptions(controls.win.settings):localSpatial;
   const spatialKey=spatial.view+"|"+spatial.hidden.join(",");
@@ -404,8 +431,13 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const tfFramesRef = useRef<Map<string, FrameXform>>(new Map());
   const isRosCloud = /pointcloud2/i.test(schemaName ?? "");
   const isPointcloud = !/pointcloud2/i.test(schemaName ?? "") && ((!!schemaName && /pointcloud/i.test(schemaName)) || kind === "pointcloud");
-  // B9：模型缓存（已加载的 glb 网格，按 key 索引）
-  const modelsRef = useRef<Map<string, GltfMesh | null>>(new Map());
+  // The shared mesh cache is bounded. Track only requests awaiting a redraw
+  // here, and detach the previous source before a late result can invalidate it.
+  const modelRequests=useRef(new Set<string>());
+  useEffect(()=>{
+    const active=modelRequests.current;
+    return ()=>{active.clear();modelRequests.current=new Set();};
+  },[ds]);
   const [modelEpoch, setModelEpoch] = useState(0);
   /** 通道 → (logTime, 已解析的 SceneUpdate)：避免同一消息重复 JSON 解析 */
   const msgCache = useRef(new Map<number, { t: number; update: unknown }>());
@@ -447,6 +479,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const inputStyle = controls ? controls.win.settings?.sceneStyle : localStyle;
   const style = useMemo(() => readSceneStyle(inputStyle), [inputStyle]);
   const appearance = useMemo(() => sceneAppearance(style), [style, themeEpoch]);
+  const bindingPaint=useMemo(()=>appearance.forTopic(bound?.topic),[appearance,bound?.topic]);
   // Changing a gradient does not invalidate decoded clouds or model geometry.
   // Auto contrast uses a different reference color when switching to a flat fill.
   const paintKey = useMemo(() => {
@@ -484,14 +517,13 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const resolveModel = (model: { url?: string; data?: string | number[] | Uint8Array }): GltfMesh | null | undefined => {
     const key = modelKey(model);
     if (!key) return null;
-    const cached = modelsRef.current.get(key) ?? getCachedModel(key);
-    if (cached === undefined) {
-      // 首次遇到：异步加载，完成后触发重渲染
-      loadModel(model).then((mesh) => {
-        modelsRef.current.set(key, mesh);
-        setModelEpoch((e) => e + 1);
+    const cached = getCachedModel(key);
+    const requests=modelRequests.current;
+    if (cached === undefined && !requests.has(key)) {
+      requests.add(key);
+      void loadModel(model).then(() => {
+        if(requests.delete(key) && requests===modelRequests.current)setModelEpoch(e=>e+1);
       });
-      return null;
     }
     return cached;
   };
@@ -517,7 +549,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     texts: visibility?.texts !== false,
     poses: visibility?.poses !== false,
     grid: visibility?.grid !== false,
-    car: !urdf && !deviceGroup && visibility?.car !== false,
+    car: !urdf && !deviceGroup && visibility?.car !== false && primary.source==="auto",
   };
 
   // 渲染器初始化（共享 device）；设备丢失时自动重建（渲染器内部 onLost 触发）
@@ -711,14 +743,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     };
     // 合成清单与场景重建同源（sceneChannels 非空用它，否则落到 [channelId]）
     const synth = sceneChannels && sceneChannels.length > 0 ? sceneChannels : channelId != null ? [channelId] : [];
-    const ids = [...tfIds, ...synth.filter(sceneCapable)].filter((x): x is number => typeof x === "number");
+    const ids = [...tfIds, ...synth.filter(sceneCapable), ...modelChannels.map(c=>c.id)].filter((x): x is number => typeof x === "number");
     if (ids.length === 0) return;
     let disposed = false;
     ensurePacksForChannels(ds, pkgUrl, [...new Set(ids)]).then((r) => {
       if (!disposed && r.loadedPacks.length > 0) refresh(n=>n+1);
     });
     return () => { disposed = true; };
-  }, [ds, pkgUrl, tfKey, sceneChannels, channelId, channels]);
+  }, [ds, pkgUrl, tfKey, sceneChannels, channelId, channels, modelChannels]);
 
   // TF 快照（声明在场景 effect 之前：同一 playhead 变化先更新变换再重建场景）
   const lastTfSigRef = useRef("");
@@ -1191,7 +1223,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     lastSceneSigRef.current = "";
   }, [ds, pkgUrl, layerKey, channelId]);
   const lastSceneTime = useRef(-1);
-  const pendingDevice=useRef<{info:DeviceStatus;stats?:string}|undefined>(undefined);
+  const pendingDevice=useRef<{info:DeviceStatus;stats?:string;modelWarning?:string}|undefined>(undefined);
   const publishDevice=(info:DeviceStatus)=>{
     setDeviceInfo(prev=>prev.mode===info.mode && prev.frame===info.frame && prev.rpm===info.rpm &&
       prev.kind===info.kind && prev.height===info.height && prev.scale===info.scale &&
@@ -1266,7 +1298,21 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       };
 
       if (single && (isPointcloud || /pointcloud2/i.test(schemaName ?? ""))) lastSceneSigRef.current = "";
+        const override=customModels && models ? models.createFrame({
+          ds,channels,time:timeNs,robot,fixed:transformRoot.current || fixedFrame,tf:tfFramesRef.current,
+          bindings,distance:cameraRef.current.dist,paint:bindingPaint,standalonePose:poseOnly?bound?.topic:undefined
+        }):undefined;
+      // A single cloud has its own decoding, field list, clipping and LOD path.
+      // Overlay the new body there without forcing the multi-topic TF path.
+      const cloudModels=()=>{
+        if(!override)return;
+        const check=override.finish(false);
+        if(!direct)setWarning(check.warning);
+        const layer=mergeScenes(override.extras);
+        if(layer)buffers={...layer};
+      };
       if (single && isPointcloud && channelId !== null) {
+        cloudModels();
         objectRefs.current = [];
         translucentRefs.current = [];
         // ---- 点云路径 ----
@@ -1300,6 +1346,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         sceneRefRaw.current = buffers;
         (window as unknown as { __xvScene?: unknown }).__xvScene = buffers;
       } else if (single && channelId !== null && schemaName && /pointcloud2/i.test(schemaName) && ds.ros_pointcloud2_framed) {
+        cloudModels();
         objectRefs.current = [];
         translucentRefs.current = [];
         const {frame} = loadCloud(channelId,bound?.topic ?? "",ds.latest_log_time?.(channelId,timeNs) ?? -1,true);
@@ -1344,7 +1391,10 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           "|" +
           paintKey + "|" + (playing && list.some(id=>channels.some(c=>c.id===id && (c.kind==="pointcloud" || /pointcloud/i.test(c.schemaName ?? ""))))) +
           "|" +
-          modelEpoch +
+          modelEpoch + "|" + modelKeyPart + "|" + modelChannels.map(c=>{
+            const t=ds.latest_log_time?.(c.id,timeNs);
+            return t!=null && timeNs-t<=2e9 && timeNs>=t?t:-1;
+          }).join(",") +
           "|" +
           (urdf ? [goalSig,robot.jointId,robot.jointTime,robotSettings.mode,robotSettings.tip,robotSettings.trail,robot.selectedJoint].join("|") : "") +
           "|" +
@@ -1355,7 +1405,8 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         const expiryDue = list.some(ch => ch !== null && (storeByChannel.current.get(ch)?.nextExpiryNs ?? Infinity) < timeNs);
         if (!rewind && !expiryDue && lastSceneSigRef.current === sig && sceneRef.current) {
           if(!direct && pendingDevice.current){
-            const {info,stats}=pendingDevice.current;
+            const {info,stats,modelWarning}=pendingDevice.current;
+            if(modelWarning!==undefined)setWarning(modelWarning);
             publishDevice(info);
             if(stats)setStats(stats);
             pendingDevice.current=undefined;
@@ -1389,7 +1440,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               continue;
             }
             if(!deviceLayer.current)continue;
-            const result=deviceLayer.current.build(ds,channel,timeNs,selectedPart,vis,paint,logTimes[li],spatial,channels);
+            const result=deviceLayer.current.build(ds,channel,timeNs,selectedPart,vis,paint,logTimes[li],spatial,channels,override?.replace);
             const info=result?.status??emptyDevice;
             if(direct){
               if(!result){lastSceneSigRef.current="";return;}
@@ -1397,6 +1448,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             }else publishDevice(info);
             if(!result)continue;
             const {scene:one,target,world}=result;
+            if(result.body)scenes.push(result.body);
             primaryBoundsRef.current={center:[...one.center],radius:one.radius};
             const canvas=canvasRef.current;
             const aspect=canvas?.clientHeight?canvas.clientWidth/canvas.clientHeight:1;
@@ -1423,7 +1475,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               lastWorld.current={view:spatial.view,target:[...current.target]};
             }else if(!focusRobot.current || lastWorld.current){
               lastWorld.current=undefined;
-              const camera=robotCamera(one,aspect,false);
+              const camera=robotCamera(result.body??one,aspect,false);
               // Upright robots need the full vertical fit, even in a wide viewport.
               if (camera) focusRobot.current = channel.schemaName === "traxis.pro.biped"
                 ? {...camera, yaw: -.78, pitch: .24, dist: Math.max(1.95, camera.dist * 1.08)}
@@ -1463,7 +1515,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             }
             const ck = `ros|${logTime}|${fixedFrameRef.current}|${tfVersionRef.current}|${paintKey}|${JSON.stringify(vis)}|${modelEpoch}|${pose && single}`;
             const hit = channelSceneCache.current.get(chId);
-            let one = hit && hit.key === ck ? hit.scene : null;
+            let one = !override?.mapEntity && hit && hit.key === ck ? hit.scene : null;
             if (!one) {
               try {
                 const built = prof("3D ROS 场景", () => { // i18n-ignore：prof 性能诊断标签，只进控制台，不是界面文字
@@ -1483,11 +1535,12 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
                     if (!poseFrameReady(frame, fixed, single, resolve)) throw new Error(t("scene3d.poseFrame", { frame }));
                     if (frame === fixed) resolve = undefined;
                   }
-                  return parseSceneUpdate({ entities: sample.entities } as never, resolve, vis, resolveModel, paint);
+                  const entities=override?.mapEntity ? sample.entities.map(e=>override.mapEntity!(channel.topic,e as import("./scene/parse").SceneEntity)) : sample.entities;
+                  return parseSceneUpdate({ entities } as never, resolve, vis, resolveModel, paint);
                 });
                 if (built) {
                   one = built;
-                  channelSceneCache.current.set(chId, { key: ck, scene: built });
+                  if(!override?.mapEntity)channelSceneCache.current.set(chId, { key: ck, scene: built });
                 }
               } catch (e) {
                 // 该通道解不了（消息定义缺失 / 不是 .msg 文本）→ 记下原因，不影响其它通道
@@ -1547,10 +1600,10 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             const tfPart = store.hasForeignFrame(fixedFrameRef.current) ? tfVersionRef.current : 0;
             const ck = `${store.lastAppliedLogTime}|${fixedFrameRef.current}|${tfPart}|${paintKey}|${JSON.stringify(vis)}|${modelEpoch}`;
             const hit = channelSceneCache.current.get(chId);
-            let one = hit && hit.key === ck ? hit.scene : null;
+            let one = !override?.mapEntity && hit && hit.key === ck ? hit.scene : null;
             if (!one) {
-              one = prof("3D buildScene", () => store.buildScene(tfResolver(), vis, resolveModel, paint));
-              if (one) channelSceneCache.current.set(chId, { key: ck, scene: one });
+              one = prof("3D buildScene", () => store.buildScene(tfResolver(), vis, resolveModel, paint, override?.mapEntity ? entity=>override.mapEntity!(channel.topic,entity) : undefined));
+              if (one && !override?.mapEntity) channelSceneCache.current.set(chId, { key: ck, scene: one });
             }
             if (one) {
               // 主通道（面板绑定通道）的包围盒：回中/默认视角永远以它为准，
@@ -1577,17 +1630,23 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         objectRefs.current = refs;
         translucentRefs.current = translucent;
         lastChannelRef.current = channelId;
+        const result=override?.finish(!!deviceGroup && !urdf);
+        if(result){
+          if(!direct)setWarning(result.warning);
+          else if(pendingDevice.current)pendingDevice.current.modelWarning=result.warning;
+        }
+        if(override)scenes.push(...override.extras);
         if (urdf) {
           const layer=robotLayer.current;
           const one=layer.build(robot,robotMeshes,tfFramesRef.current,
-            transformRoot.current || fixedFrame,vis,timeNs,goals,appearance.forTopic(channels.find(c=>c.id===robot.jointId)?.topic ?? bound?.topic));
+            transformRoot.current || fixedFrame,vis,timeNs,goals,appearance.forTopic(channels.find(c=>c.id===robot.jointId)?.topic ?? bound?.topic),result?.hideBody);
           warnRobot(layer.missing.length ? t("scene3d.robotMissing",{name:layer.missing.slice(0,4).join(", ")}) : "");
           if (one) {
             if ((urdf.joints.length || robotFixedFrame) && (!focusRobot.current || lastFitRef.current !== `${channelId}:${fixedFrame}`)) {
               const canvas=canvasRef.current;
               const aspect=canvas?.clientHeight ? canvas.clientWidth/canvas.clientHeight : 1;
               const navigation=fixedFrame==="map" && robotFixedFrame==="map";
-              const context=navigation ? scenes.find(s=>s.stats.cubes>0) : one;
+              const context=navigation ? scenes.find(s=>s.stats.cubes>0) : result?.hideBody ? override?.extras[0] : one;
               if (context && !layer.missing.length) {
                 focusRobot.current=robotCamera(context,aspect,navigation);
                 if (focusRobot.current) lastFitRef.current="";
@@ -1803,7 +1862,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     return subscribePlayhead(ns=>{
       if(rendererRef.current && deviceLayer.current && !document.hidden)drawScene(ns,true);
     });
-  }, [liveDevice, ds, clip, cloudFile, channelId, layerKey, timeNs, playing, isPointcloud, colorMode, colorField, pointSize, visibility, modelEpoch, paintKey, fixedFrame, tfStamp, robot.positions, robot.jointId, robotSettings, robotMeshes, goals, layerEpoch, urdf, dataEpoch,deviceGroup,selectedPart,lang,spatialKey]);
+  }, [liveDevice, poseOnly, bindingPaint, modelKeyPart, ds, clip, cloudFile, channelId, layerKey, timeNs, playing, isPointcloud, colorMode, colorField, pointSize, visibility, modelEpoch, paintKey, fixedFrame, tfStamp, robot.positions, robot.jointId, robotSettings, robotMeshes, goals, layerEpoch, urdf, dataEpoch,deviceGroup,selectedPart,lang,spatialKey]);
 
   // Resolve by channel and entity identity after every rebuild, including paused seeks.
   useEffect(() => {
@@ -1940,7 +1999,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       data-scene-preset={appearance.preset}
       data-scene-background={appearance.environment.backdrop}
       data-scene-stats={stats}
-      data-robot-name={urdf?.name}
+      data-model-source-active={primary.source} data-model-id={primary.model} data-robot-name={urdf?.name}
       data-robot-joint={robot.selectedJoint || undefined}
       data-scene-backend={backendLabel}
       data-media-software={softwareRenderer}
@@ -2038,7 +2097,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         </div>
       </div>
       <canvas key={canvasGen} ref={canvasRef} className="xv-scene-canvas" data-measuring={measureMode} tabIndex={-1} />
-      {!urdf && channelId == null && !sceneChannels?.length && (
+      {!customModels && !urdf && channelId == null && !sceneChannels?.length && (
         <div className="xv-scene-empty">
           <EmptyState icon="cube" title={t("scene3d.noChannelTitle")} hint={t("scene3d.noChannelHint")} />
         </div>
@@ -2077,7 +2136,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               }} />
             <SceneTool icon="cloud-points" label={t("lab.cloud")} title={t("lab.cloud")} data-cloud-toggle
               active={cloudTools} aria-expanded={cloudTools} onClick={() => {showRobot(false); cloudTools ? closeCloud() : showCloud(true);}} />
-            <SceneTool icon="cube" label={t("scene3d.robotModel")} title={t("scene3d.robotModel")} data-robot-toggle
+            <SceneTool icon="cube" label={modelTitle()} title={modelTitle()} data-robot-toggle data-model-toggle
               active={robotTools} aria-expanded={robotTools} onClick={()=>{
                 closeCloud();
                 showRobot(!robotTools);
@@ -2109,7 +2168,16 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             </>:t(({robot:"scene3d.deviceFeet",road:"scene3d.deviceRoad",attitude:"scene3d.deviceAttitude",heading:"scene3d.deviceHeading",
               loading:"app.loading",failed:"scene3d.modelLoadError",missing:flightPosition?"scene3d.missingWorld":"scene3d.deviceMissing",solo:"scene3d.deviceSolo"} as const)[deviceInfo.mode],{frame:deviceInfo.frame})}
           </div>}
-          {robotTools && <RobotControls robot={robot} channels={channels} close={closeRobot}/>}
+          {robotTools && <Suspense fallback={<span className="xv-canvas-note">{modelMessage("loading")}</span>}>
+            <ModelControls bindings={bindings} close={closeRobot} warning={modelWarning}
+              frames={tfInfo?.frames??[]} jointNames={Array.from(robot.positions.keys())}
+              jointTopics={channels.filter(isJoint).map(c=>c.topic)}
+              poseTopics={channels.filter(c=>/PoseStamped|Odometry|TransformStamped/.test(c.schemaName??"") || c.encoding==="json").map(c=>c.topic)}
+              sceneTopics={channels.filter(isSceneChannel).map(c=>c.topic)}
+              recorded={<RobotControls robot={robot} channels={channels}/>}
+              onChange={next=>{if(controls)controls.set("models",next);else saveBindings(next);}} />
+          </Suspense>}
+          {!robotTools && modelWarning && <span role="status" className="xv-canvas-note" data-model-warning>{modelWarning}</span>}
           {!robotTools && !urdf && !urdfError && bound && isRobotInput(bound) && robotSettings.source!=="off" &&
             <Button size="sm" icon="box" onClick={()=>showRobot(true)}>{t("scene3d.robotEmpty")}</Button>}
           {urdfError && <ErrorNote>{t("scene3d.urdfFail",{err:urdfError})}</ErrorNote>}

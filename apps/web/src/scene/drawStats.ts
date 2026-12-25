@@ -1,6 +1,7 @@
 /** Count displayed frames separately from work submitted to a deferred surface. */
 export function sceneDrawStats(canvas: HTMLCanvasElement) {
-  const host = canvas.closest<HTMLElement>(".xv-scene");
+  // Model picker canvases are not frames presented by the playback surface.
+  const host = canvas.hasAttribute("data-model-preview") ? null : canvas.closest<HTMLElement>(".xv-scene");
   const data = host?.dataset;
   if (data) {
     delete data.mediaGpuMs;

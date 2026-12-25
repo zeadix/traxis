@@ -1,0 +1,17 @@
+[
+  { "id":"sedan", "name":"Sedan", "zh":"轿车", "category":"car", "size":[4.6,1.9,1.5], "color":"#2D83DE" },
+  { "id":"suv", "name":"SUV", "zh":"运动型多用途车", "category":"car", "size":[4.75,1.96,1.78], "color":"#258A8D" },
+  { "id":"truck", "name":"Truck", "zh":"货运卡车", "category":"car", "size":[7.8,2.48,3.1], "color":"#EA793B" },
+  { "id":"motorcycle", "name":"Motorcycle", "zh":"摩托车", "category":"car", "size":[2.07,0.87,1.2], "color":"#E64A36" },
+  { "id":"wheeled", "name":"Mobile robot", "zh":"轮式移动机器人", "category":"robot", "size":[0.84,0.6,0.37], "color":"#1396A9" },
+  { "id":"quadruped", "name":"Quadruped", "zh":"四足机器人", "category":"robot", "size":[0.83,0.43,0.6], "color":"#F8AC29" },
+  { "id":"humanoid", "name":"Humanoid", "zh":"人形机器人", "category":"robot", "size":[0.36,0.63,1.55], "color":"#4774CC" },
+  { "id":"arm", "name":"Six-axis arm", "zh":"六轴机械臂", "category":"arm", "size":[1.06,0.4,1.32], "color":"#EC8724" },
+  { "id":"quad", "name":"Quadrotor", "zh":"四旋翼无人机", "category":"air", "size":[0.78,0.78,0.29], "color":"#318EE4" },
+  { "id":"plane", "name":"Fixed-wing aircraft", "zh":"固定翼飞机", "category":"air", "size":[1.7,2.4,0.54], "color":"#D75F36" },
+  { "id":"boat", "name":"Survey boat", "zh":"测量艇", "category":"marine", "size":[4.6,1.88,1.64], "color":"#168CBE" },
+  { "id":"rov", "name":"Underwater ROV", "zh":"水下遥控机器人", "category":"marine", "size":[0.7,0.52,0.42], "color":"#FAB321" },
+  { "id":"sensor", "name":"Spinning LiDAR", "zh":"旋转式激光雷达", "category":"sensor", "size":[0.12,0.12,0.14], "color":"#259DB4" },
+  { "id":"buoy", "name":"Navigation buoy", "zh":"航标浮筒", "category":"marine", "size":[0.8,0.8,1.74], "color":"#EE5429" },
+  { "id":"crate", "name":"Transport crate", "zh":"运输箱", "category":"environment", "size":[1,0.76,0.75], "color":"#AC814A" }
+]

@@ -51,6 +51,14 @@
 - **远程控制设备录制**　在 Linux 设备上用 `traxis-agent` 采集 ROS 1、ROS 2、Foxglove WebSocket 或 rosbridge 数据，在工作台控制录制、分卷和下载。已有 MCAP 可批量转换为 XVP。[设备录制与转换](https://traxis.zeadix.com/docs/zh/guide/toolchain.html)
 - **接入自己的工具**　用扩展 API v3 添加业务面板、独立窗口和菜单命令。已有网页也能嵌入查看器。[开发扩展](https://traxis.zeadix.com/docs/zh/guide/extend.html) · [嵌入查看器](https://traxis.zeadix.com/docs/zh/guide/embed.html)
 
+### 在 3D 面板替换模型
+
+打开「城市紧急制动」示例，点击 3D 面板的立方体按钮「模型与设备」，在「内置模型」里搜索 SUV。拖动预览旋转，点「应用」只替换车辆，街景和播放位置保持不变。选「自动」并应用可恢复默认显示。
+
+- 主设备可用录制中的模型、15 款内置模型、已安装的扩展包或本地 GLB，也可隐藏。「添加设备」可绑定 TF 坐标系或位姿话题。只想替换一件物体时，选择「场景实体」并指定话题、实体 ID 和从 0 开始的模型序号。
+- 在模型选择器或「工具 → 扩展」安装 11 个可选资源包，共有 12 款扩展造型。包内不执行脚本，安装后离线可用。布局保存包版本、尺寸、偏移、角度、外观和关节映射。缺少资源或关节不匹配时面板会提示，静态示意需手动开启。
+- 本地 GLB 只在本次会话中使用，布局仅记录文件摘要，重启后需重新选择同一文件。导入器支持自包含静态三角网格和基础材质色，上限 32 MiB、12 万个三角形。带关节的机器人可在自动模式加载 URDF 及配套网格，绑定关节反馈。
+
 ### 城市点云 · 从整条街到一辆车
 
 [![深色 Cockpit 工作台按反射强度显示城市激光雷达点云，街道中可见车辆、建筑轮廓和路面标线](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/zh/examples/#example-lidar)

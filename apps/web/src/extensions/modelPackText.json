@@ -1,0 +1,23 @@
+{
+  "all": ["全部","All","Alle","Tout","すべて"],
+  "models": ["3D 模型包","3D model packs","3D-Modellpakete","Packs de modèles 3D","3D モデルパック"],
+  "maps": ["地图","Maps","Karten","Cartes","地図"],
+  "tools": ["其他扩展","Other extensions","Weitere Erweiterungen","Autres extensions","その他の拡張機能"],
+  "guide": ["安装后可在 3D 面板中选择模型，支持离线使用。","Select installed models in the 3D panel, even offline.","Installierte Modelle sind im 3D-Panel auch offline verfügbar.","Sélectionnez les modèles installés dans le panneau 3D, même hors ligne.","インストールしたモデルはオフラインでも 3D パネルで選択できます。"],
+  "history": ["为旧布局保留的版本","Versions retained for saved layouts","Versionen für gespeicherte Layouts","Versions conservées pour les dispositions enregistrées","保存したレイアウト用に保持したバージョン"],
+  "empty": ["没有匹配的扩展","No matching extensions","Keine passenden Erweiterungen","Aucune extension correspondante","一致する拡張機能がありません"],
+  "names": {
+    "patrol-suv": ["Patrouillenfahrzeug","SUV de patrouille","パトロール SUV"],
+    "freight-truck": ["Koffer-Lkw","Camion fourgon","箱型トラック"],
+    "circuit-bike": ["Rennmotorrad","Moto de course","レーシングバイク"],
+    "parcel-carrier": ["Lieferroboter","Robot de livraison","配送ロボット"],
+    "rescue-dog": ["Vierbeiniger Rettungsroboter","Robot quadrupède de secours","四足救助ロボット"],
+    "factory-arm": ["Industriegreifarm","Bras de manutention","産業用搬送アーム"],
+    "survey-quad": ["Vermessungsdrohne","Quadrirotor de cartographie","測量用クアッドローター"],
+    "survey-plane": ["Vermessungsflugzeug","Avion de cartographie","測量用固定翼機"],
+    "rescue-launch": ["Rettungsboot","Bateau de sauvetage","救助艇"],
+    "inspection-rov": ["Unterwasser-Inspektionsroboter","Robot d’inspection sous-marine","水中点検ロボット"],
+    "survey-lidar": ["Vermessungs-LiDAR","LiDAR de cartographie","測量用 LiDAR"],
+    "transport-crate": ["Transportkiste","Caisse de transport","産業用輸送箱"]
+  }
+}

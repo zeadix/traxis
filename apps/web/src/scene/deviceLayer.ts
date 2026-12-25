@@ -10,10 +10,11 @@ import {identity,rigid,compose} from "../robot/kinematics";
 import {pickLink} from "../robot/robotScene";
 import {rpyToQuat} from "../ros/urdf";
 import {deviceShape,RotorMotion,type DeviceSample,type DeviceShape} from "./device";
-import {parseSceneUpdate,type ParseVisibility} from "./parse";
+import {parseSceneUpdate,type ParsedScene,type FrameXform,type ParseVisibility} from "./parse";
 import type {ScenePaint} from "./appearance";
 
 type Vec = [number,number,number];
+export type BodyReplacement = (shape:DeviceShape,transform:FrameXform,sample:DeviceSample)=>ParsedScene|null|undefined;
 export type DeviceStatus={mode:DeviceShape["mode"]|"missing"|"solo"|"loading"|"failed";frame:string;ids:string[];rpm?:number;
   kind?:SpatialWorld["kind"]; height?:number; scale?:number; synthetic?:boolean; available?:number; attitudeMissing?:boolean;};
 
@@ -40,7 +41,7 @@ export class DeviceLayer {
   }
 
   build(ds:DataSource,channel:Channel,t:number,selected:string,vis:ParseVisibility,
-      renderStyle?:ScenePaint,logTime?:number,options:SpatialOptions={view:"follow",hidden:[]},channels:Channel[]=[]){
+      renderStyle?:ScenePaint,logTime?:number,options:SpatialOptions={view:"follow",hidden:[]},channels:Channel[]=[], replace?:BodyReplacement){
     if(this.source!==ds || this.channel!==channel.id)this.clear();
     this.source=ds;
     this.channel=channel.id;
@@ -78,7 +79,8 @@ export class DeviceLayer {
     }
     // The moving model is the only scaled frame. All measured geometry,
     // sensor footprints and historical positions stay at metric scale.
-    const entities=[{...shape.entity,frame_id:"__device",data:sample.value} as typeof shape.entity];
+    const body=replace?.(shape,transform,sample);
+    const entities=body!==undefined?[]:[{...shape.entity,frame_id:"__device",data:sample.value} as typeof shape.entity];
     let available=0;
     if(world)for(const [i,key] of spatialLayers.entries()){
       const group=world.layers[key];
@@ -88,7 +90,7 @@ export class DeviceLayer {
     }
     const scene=parseSceneUpdate({entities},id=>id==="__device"?transform:identity,vis,undefined,renderStyle);
     const visible=shape.mode==="robot"?vis.spheres!==false:vis.cubes!==false;
-    const picks=visible?shape.picks:[];
+    const picks=visible && body===undefined?shape.picks:[];
     this.targets=picks.map(({id,center,radius:r})=>({
       joint:id,pose:{...compose(transform,{...identity,t:center}),m:rotation},
       min:[-r*scale,-r*scale,-r*scale] as Vec,max:[r*scale,r*scale,r*scale] as Vec,
@@ -96,6 +98,6 @@ export class DeviceLayer {
     const status:DeviceStatus={mode:shape.mode,frame:shape.frame,ids:picks.map(p=>p.id),rpm:shape.rpm,
       kind:world?.kind,height:world?.height==null?undefined:Math.round(world.height*10)/10,
       scale,synthetic:world?.synthetic,available,attitudeMissing:standard && !shape.rpy};
-    return {scene,status,world,target:shape.origin};
+    return {scene,status,world,body,target:shape.origin};
   }
 }

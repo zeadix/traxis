@@ -124,6 +124,339 @@
         "data:read",
         "playback:control"
       ]
+    },
+    {
+      "name": "traxis-model-road",
+      "title": "Patrol SUV",
+      "description": "4.8 × 1.96 × 1.9 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-road-1.0.0.xvext",
+      "sha256": "15492fd2dd1e3116416c63fec94ab09700fae6f846cf65380ad5f605f7b03344",
+      "permissions": [],
+      "models": [
+        {
+          "id": "patrol-suv",
+          "name": "Patrol SUV",
+          "zh": "巡逻越野车",
+          "category": "car",
+          "shape": "suv",
+          "kit": "patrol",
+          "size": [
+            4.8,
+            1.96,
+            1.9
+          ],
+          "color": "#326CAB"
+        }
+      ],
+      "bytes": 570,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "巡逻越野车|Patrol SUV|Patrouillenfahrzeug|SUV de patrouille|パトロール SUV"
+    },
+    {
+      "name": "traxis-model-freight",
+      "title": "Box truck",
+      "description": "9.6 × 2.5 × 3.75 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-freight-1.0.0.xvext",
+      "sha256": "5cc57ed86a5d4ee9f1e16e47685ed2687587a8c6a966e6d9c6115fa71b61979f",
+      "permissions": [],
+      "models": [
+        {
+          "id": "freight-truck",
+          "name": "Box truck",
+          "zh": "厢式货车",
+          "category": "car",
+          "shape": "truck",
+          "kit": "cargo",
+          "size": [
+            9.6,
+            2.5,
+            3.75
+          ],
+          "color": "#E66630"
+        }
+      ],
+      "bytes": 572,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "厢式货车|Box truck|Koffer-Lkw|Camion fourgon|箱型トラック"
+    },
+    {
+      "name": "traxis-model-moto",
+      "title": "Racing motorcycle",
+      "description": "2.08 × 0.72 × 1.14 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-moto-1.0.0.xvext",
+      "sha256": "fe913f2f8ebd909730996b5dba3b2f7473098b4736ab4d0551d6052b8a38038c",
+      "permissions": [],
+      "models": [
+        {
+          "id": "circuit-bike",
+          "name": "Racing motorcycle",
+          "zh": "赛道摩托车",
+          "category": "car",
+          "shape": "motorcycle",
+          "kit": "racing",
+          "size": [
+            2.08,
+            0.72,
+            1.14
+          ],
+          "color": "#DC4335"
+        }
+      ],
+      "bytes": 597,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "赛道摩托车|Racing motorcycle|Rennmotorrad|Moto de course|レーシングバイク"
+    },
+    {
+      "name": "traxis-model-ground",
+      "title": "Delivery robot",
+      "description": "1.2 × 0.78 × 0.86 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-ground-1.0.0.xvext",
+      "sha256": "70146cd1ae666a9baf9d669df357602dfae58704662979c8985ec49b21eda853",
+      "permissions": [],
+      "models": [
+        {
+          "id": "parcel-carrier",
+          "name": "Delivery robot",
+          "zh": "配送机器人",
+          "category": "robot",
+          "shape": "wheeled",
+          "kit": "cargo",
+          "size": [
+            1.2,
+            0.78,
+            0.86
+          ],
+          "color": "#159A96"
+        }
+      ],
+      "bytes": 591,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "配送机器人|Delivery robot|Lieferroboter|Robot de livraison|配送ロボット"
+    },
+    {
+      "name": "traxis-model-legged",
+      "title": "Search and rescue quadruped",
+      "description": "1.03 × 0.54 × 0.72 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-legged-1.0.0.xvext",
+      "sha256": "6bb7c1217891a832f3d3fa96d2fe90ddd75f0ba6b0d8c7bdc28ca8813f433ac2",
+      "permissions": [],
+      "models": [
+        {
+          "id": "rescue-dog",
+          "name": "Search and rescue quadruped",
+          "zh": "搜救四足机器人",
+          "category": "robot",
+          "shape": "quadruped",
+          "kit": "rescue",
+          "size": [
+            1.03,
+            0.54,
+            0.72
+          ],
+          "color": "#F27E20"
+        }
+      ],
+      "bytes": 624,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "搜救四足机器人|Search and rescue quadruped|Vierbeiniger Rettungsroboter|Robot quadrupède de secours|四足救助ロボット"
+    },
+    {
+      "name": "traxis-model-arm",
+      "title": "Industrial manipulator",
+      "description": "1.4 × 0.52 × 1.68 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-arm-1.0.0.xvext",
+      "sha256": "b3b8719b8776fceae36b11b4910d8a8dc6bb430aedb87116c11c3627f0c8ab7b",
+      "permissions": [],
+      "models": [
+        {
+          "id": "factory-arm",
+          "name": "Industrial manipulator",
+          "zh": "工业搬运机械臂",
+          "category": "arm",
+          "shape": "arm",
+          "kit": "industrial",
+          "size": [
+            1.4,
+            0.52,
+            1.68
+          ],
+          "color": "#D99716"
+        }
+      ],
+      "bytes": 606,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "工业搬运机械臂|Industrial manipulator|Industriegreifarm|Bras de manutention|産業用搬送アーム"
+    },
+    {
+      "name": "traxis-model-aircraft",
+      "title": "Survey quadrotor + Survey plane",
+      "description": "1.28 × 1.28 × 0.52 m · 2.1 × 3.5 × 0.7 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-aircraft-1.0.0.xvext",
+      "sha256": "4d302c952c59c31af50af9453c2f740c68ec94869ff36babcd21708fa066fc3d",
+      "permissions": [],
+      "models": [
+        {
+          "id": "survey-quad",
+          "name": "Survey quadrotor",
+          "zh": "测绘四旋翼",
+          "category": "air",
+          "shape": "quad",
+          "kit": "survey",
+          "size": [
+            1.28,
+            1.28,
+            0.52
+          ],
+          "color": "#307CCA"
+        },
+        {
+          "id": "survey-plane",
+          "name": "Survey plane",
+          "zh": "测绘固定翼",
+          "category": "air",
+          "shape": "plane",
+          "kit": "survey",
+          "size": [
+            2.1,
+            3.5,
+            0.7
+          ],
+          "color": "#D77341"
+        }
+      ],
+      "bytes": 784,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "测绘四旋翼 + 测绘固定翼|Survey quadrotor + Survey plane|Vermessungsdrohne + Vermessungsflugzeug|Quadrirotor de cartographie + Avion de cartographie|測量用クアッドローター + 測量用固定翼機"
+    },
+    {
+      "name": "traxis-model-marine",
+      "title": "Rescue boat",
+      "description": "6.4 × 2.45 × 2.2 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-marine-1.0.0.xvext",
+      "sha256": "6f5c0222aad035f2cf81268ab235419467a73896eaafae205deee5a5bf9f05c3",
+      "permissions": [],
+      "models": [
+        {
+          "id": "rescue-launch",
+          "name": "Rescue boat",
+          "zh": "救援快艇",
+          "category": "marine",
+          "shape": "boat",
+          "kit": "rescue",
+          "size": [
+            6.4,
+            2.45,
+            2.2
+          ],
+          "color": "#E75D25"
+        }
+      ],
+      "bytes": 578,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "救援快艇|Rescue boat|Rettungsboot|Bateau de sauvetage|救助艇"
+    },
+    {
+      "name": "traxis-model-underwater",
+      "title": "Inspection ROV",
+      "description": "0.75 × 0.55 × 0.48 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-underwater-1.0.0.xvext",
+      "sha256": "8ea7c219f9c43ee3578d5c91e5f260a481a45c3da4856f163834054349db633e",
+      "permissions": [],
+      "models": [
+        {
+          "id": "inspection-rov",
+          "name": "Inspection ROV",
+          "zh": "水下巡检机器人",
+          "category": "marine",
+          "shape": "rov",
+          "kit": "industrial",
+          "size": [
+            0.75,
+            0.55,
+            0.48
+          ],
+          "color": "#F4B51E"
+        }
+      ],
+      "bytes": 605,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "水下巡检机器人|Inspection ROV|Unterwasser-Inspektionsroboter|Robot d’inspection sous-marine|水中点検ロボット"
+    },
+    {
+      "name": "traxis-model-sensor",
+      "title": "Survey LiDAR",
+      "description": "0.28 × 0.2 × 0.26 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-sensor-1.0.0.xvext",
+      "sha256": "3b5dd49abd52cba191ff8147c2456639cf24e0c60b47703e7c8f977c6e255143",
+      "permissions": [],
+      "models": [
+        {
+          "id": "survey-lidar",
+          "name": "Survey LiDAR",
+          "zh": "测绘激光雷达",
+          "category": "sensor",
+          "shape": "sensor",
+          "kit": "survey",
+          "size": [
+            0.28,
+            0.2,
+            0.26
+          ],
+          "color": "#137EAC"
+        }
+      ],
+      "bytes": 589,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "测绘激光雷达|Survey LiDAR|Vermessungs-LiDAR|LiDAR de cartographie|測量用 LiDAR"
+    },
+    {
+      "name": "traxis-model-site",
+      "title": "Industrial crate",
+      "description": "1.2 × 0.9 × 0.85 m",
+      "version": "1.0.0",
+      "url": "extensions/traxis-model-site-1.0.0.xvext",
+      "sha256": "e74fd19b1e95a8e481a621a52598f03de2a81ef08877e310ddecccc92123c571",
+      "permissions": [],
+      "models": [
+        {
+          "id": "transport-crate",
+          "name": "Industrial crate",
+          "zh": "工业运输箱",
+          "category": "environment",
+          "shape": "crate",
+          "kit": "industrial",
+          "size": [
+            1.2,
+            0.9,
+            0.85
+          ],
+          "color": "#997953"
+        }
+      ],
+      "bytes": 601,
+      "license": "MIT",
+      "author": "Traxis",
+      "titles": "工业运输箱|Industrial crate|Transportkiste|Caisse de transport|産業用輸送箱"
     }
   ]
 }

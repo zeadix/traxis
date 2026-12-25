@@ -10,7 +10,9 @@ import type { ExtContributes, ExtDependency, ExtManifest } from "./manifest";
 import { parseExtManifest, satisfiesRange } from "./manifest";
 import { broadcastToSandboxes, currentThemeTokens, extHostBindings, Sandbox } from "./host";
 import type { ExtPublished } from "./host";
-import { unzipAll } from "./zipStore";
+import { MAX_EXTENSION_BYTES, readBounded, unzipAll } from "./zipStore";
+import { checkModelArchive, MODEL_PACK_LIMIT, parseModelSpecs } from "./modelManifest";
+import type { ModelSpec } from "../models/types";
 import { t,setDictionaries,setLocale } from "../i18n";
 import {syncPluginIcons} from "../ui/Icon";
 import {DEFAULT_SKIN,getSkin,setSkin} from "../theme";
@@ -90,13 +92,18 @@ export function syncResources(ready=false){
 }
 
 
-export interface InstalledExt {
+export interface ModelRevision {
   manifest: ExtManifest;
+  packageBytes?: number;
+  sha256?: string;
+}
+export interface InstalledExt extends ModelRevision {
+  /** Retain immutable geometry parameters for layouts pinned to older revisions. */
+  modelHistory?: ModelRevision[];
   /** 入口模块源码 */
   source: string;
   /** 来源说明（注册表地址 / 文件名 / ?ext= 的地址） */
   from: string;
-  sha256?: string;
   installedAt: number;
   /** 关掉的扩展不启动、不出现在菜单里（留着以便再打开） */
   disabled: boolean;
@@ -126,6 +133,10 @@ export interface RegistryEntry {
   sha256?: string;
   permissions?: string[];
   homepage?: string;
+  models?: ModelSpec[];
+  author?: string;
+  license?: string;
+  bytes?: number;
 }
 
 /** 静态注册表（registry.json）的形状。任何人都能自建一个，托管在任何静态空间上。 */
@@ -266,6 +277,8 @@ export interface InstallOptions {
   review?:boolean;
   expectedName?:string;
   expectedVersion?:string;
+  requireModels?:boolean;
+  restoreModelVersion?:boolean;
 }
 
 /**
@@ -274,6 +287,7 @@ export interface InstallOptions {
  */
 export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promise<InstalledExt> {
   if(blockedSources().includes(opts.from))throw Error(t("ext.blocked"));
+  if (bytes.length > (opts.requireModels ? MODEL_PACK_LIMIT : MAX_EXTENSION_BYTES)) throw Error(t("ext.large"));
   if (opts.sha256) {
     const actual = await sha256Hex(bytes);
     if (actual !== opts.sha256.toLowerCase()) throw new Error(`sha256 对不上：期望 ${opts.sha256}，实际 ${actual}`);
@@ -288,6 +302,8 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
     throw new Error(`manifest.json 不是合法的 JSON：${e instanceof Error ? e.message : String(e)}`);
   }
   const parsed=parseExtManifest(manifestRaw);
+  if (opts.requireModels && !parsed.contributes.models) throw Error("Expected a model pack");
+  if (parsed.contributes.models) checkModelArchive(files, bytes.length);
   for(const lang of parsed.contributes.languages??[]){
     if(!lang.path)continue;
     const file=files.get(lang.path);
@@ -297,12 +313,15 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
   const manifest=parseExtManifest(parsed);
   if(opts.expectedName&&opts.expectedName!==manifest.name)throw Error("Extension name mismatch");
   if(opts.expectedVersion&&opts.expectedVersion!==manifest.version)throw Error("Extension version mismatch");
-  const entry = files.get(manifest.entry)??(Object.keys(manifest.contributes).every(k=>k==="themes"||k==="languages")?new Uint8Array():undefined);
+  const entry = manifest.contributes.models ? new Uint8Array() : files.get(manifest.entry)??(Object.keys(manifest.contributes).every(k=>k==="themes"||k==="languages")?new Uint8Array():undefined);
   if (!entry) throw new Error(`包里没有入口文件 ${manifest.entry}`);
   const source = new TextDecoder().decode(entry);
   if (source.length > 4 * 1024 * 1024) throw new Error(`入口文件太大（${(source.length / 1024 / 1024).toFixed(1)} MB，上限 4 MB）`);
   const old=getExt(manifest.name);
-  if(old&&opts.expectedVersion&&cmpSemver(old.manifest.version,manifest.version)>0)throw Error("Refusing a catalog downgrade");
+  const previous = old && cmpSemver(old.manifest.version,manifest.version)>0;
+  const restoring=previous && opts.restoreModelVersion && manifest.contributes.models && old.manifest.contributes.models
+    && isOfficial(old.from) && isOfficial(opts.from) && !old.dev;
+  if(previous && opts.expectedVersion && !restoring)throw Error("Refusing a catalog downgrade");
   const rights=(m:ExtManifest)=>[...m.permissions,...(m.hosts??[]),...Object.keys(m.contributes)];
   const changed=old&&rights(manifest).some(k=>!rights(old.manifest).includes(k));
   const newOrigin=old&&((old.from!==opts.from&&!(isOfficial(old.from)&&isOfficial(opts.from)))||old.manifest.author!==manifest.author);
@@ -312,13 +331,31 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
   }
   const installed: InstalledExt = {
     manifest,
+    packageBytes:bytes.length,
     source,
     from: opts.from,
-    sha256: opts.sha256,
+    sha256: opts.sha256 ?? (manifest.contributes.models ? await sha256Hex(bytes) : undefined),
     installedAt: Date.now(),
     disabled: old?.disabled ?? false,
     dev: opts.dev,
   };
+  if (old?.manifest.contributes.models && manifest.contributes.models && !old.dev && !opts.dev) {
+    const history=old.modelHistory??[];
+    const known=[old,...history].find(r=>r.manifest.version===manifest.version);
+    if (known) {
+      if (known.sha256!==installed.sha256) throw Error("Model version conflict");
+      return old;
+    }
+    if (history.reduce((total,r)=>total+(r.packageBytes??0),bytes.length+(old.packageBytes??0))>MAX_EXTENSION_BYTES)
+      throw Error(t("ext.large"));
+    if (previous) {
+      if (newOrigin) throw Error("Refusing a model downgrade from a different source");
+      // Explicitly restoring an older layout never changes the active version.
+      const revision={manifest,packageBytes:bytes.length,sha256:installed.sha256};
+      return putExt({...old,modelHistory:[...history,revision]},bytes);
+    }
+    installed.modelHistory=[{manifest:old.manifest,packageBytes:old.packageBytes,sha256:old.sha256},...history];
+  }
   if(newOrigin){
     cachedPrefs.delete(manifest.name);
     localStorage.removeItem("xv.preferences."+manifest.name);
@@ -329,7 +366,7 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
 async function putExt(installed: InstalledExt, bytes: Uint8Array): Promise<InstalledExt> {
 
   if (!installed.dev) {
-    await idbPut({ manifest: installed.manifest, source: installed.source, from: installed.from, sha256: installed.sha256, installedAt: installed.installedAt, disabled: installed.disabled, bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+    await idbPut({ ...installed, bytes: installed.manifest.contributes.models ? undefined : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
   }
   stopExt(installed.manifest.name);
   exts.set(installed.manifest.name, installed);
@@ -352,7 +389,18 @@ export async function loadInstalledExts(onInvalid: (message: string) => void): P
     if (!r.manifest || typeof r.source!=="string") continue;
     try {
       const manifest = parseExtManifest(r.manifest);
-      const installed: InstalledExt = { manifest, source: r.source, from: r.from ?? "", sha256: r.sha256, installedAt: r.installedAt ?? 0, disabled: !!r.disabled||blockedSources().includes(r.from??"") };
+      if (manifest.contributes.models && (r.source !== "" || (r.packageBytes ?? Infinity) > MODEL_PACK_LIMIT)) throw Error("Invalid stored model pack");
+      const installed: InstalledExt = { manifest, source: r.source, packageBytes:r.packageBytes, from: r.from ?? "", sha256: r.sha256, installedAt: r.installedAt ?? 0, disabled: !!r.disabled||blockedSources().includes(r.from??"") };
+      if (manifest.contributes.models && r.modelHistory) {
+        const seen = new Set([manifest.version]);
+        installed.modelHistory=r.modelHistory.map(({manifest:prior,packageBytes,sha256})=>{
+          const saved=parseExtManifest(prior);
+          if (!saved.contributes.models || saved.name!==manifest.name || seen.has(saved.version) ||
+              !packageBytes || packageBytes>MODEL_PACK_LIMIT) throw Error("Invalid stored model revision");
+          seen.add(saved.version);
+          return {manifest:saved,packageBytes,sha256};
+        });
+      }
       exts.set(manifest.name, installed);
       if (!installed.disabled) await startBackground(installed);
     } catch (e) {
@@ -763,11 +811,22 @@ export function applyExtThemes(): void {
 
 // ---- 注册表（X1.7） ----
 
+// A desktop build may be newer than the production catalog. Bind local models
+// to the bundled URL by object identity, never by an untrusted JSON property.
+const bundledModels = new WeakSet<RegistryEntry>();
 export async function fetchRegistry(url: string): Promise<ExtRegistry> {
   if(url===DEFAULT_REGISTRY_URL){
     try{
       const data=await readRegistry(url);
       if(!data.extensions.length||data.extensions.some(e=>!validOfficialEntry(e)))throw Error("Invalid catalog");
+      if (!data.extensions.some(e=>e.models)) {
+        const local = await readRegistry(BUNDLED_REGISTRY_URL).catch(()=>null);
+        for (const entry of local?.extensions ?? []) {
+          if (!entry.models || !validOfficialEntry(entry) || data.extensions.some(e=>e.name===entry.name)) continue;
+          bundledModels.add(entry);
+          data.extensions.push(entry);
+        }
+      }
       const changed=JSON.stringify(available)!==JSON.stringify(data.extensions);
       available=data.extensions;
       if(changed)notify();
@@ -787,25 +846,35 @@ async function readRegistry(url:string):Promise<ExtRegistry>{
   const resp = await fetch(url, { signal: AbortSignal.timeout(url===DEFAULT_REGISTRY_URL?4000:15000),
     credentials:"omit",cache:"no-store",redirect:"error" });
   if (!resp.ok) throw new Error(`取注册表失败：HTTP ${resp.status}（${url}）`);
-  const data = (await resp.json()) as Partial<ExtRegistry>;
+  if (!resp.body) throw Error(t("ext.registryShape"));
+  const data = JSON.parse(new TextDecoder().decode(await readBounded(resp.body, 2 * 1024 * 1024))) as Partial<ExtRegistry>;
   if (data.schema !== 1 || !Array.isArray(data.extensions)) throw new Error("这不是一份扩展注册表（要 { schema: 1, extensions: [...] }）");
   const bad = data.extensions.find((e) => typeof e?.name !== "string" || typeof e?.url !== "string");
   if (bad) throw new Error(`注册表条目缺 name / url：${JSON.stringify(bad).slice(0, 120)}`);
   if(new Set(data.extensions.map(e=>e.name)).size!==data.extensions.length)throw Error("Duplicate registry entry");
+  for (const e of data.extensions) {
+    if (e.models === undefined) continue;
+    e.models = parseModelSpecs(e.models);
+    if (!e.version || !e.sha256 || e.permissions?.length || !Number.isInteger(e.bytes) || e.bytes! <= 0 || e.bytes! > MODEL_PACK_LIMIT ||
+        typeof e.license !== "string" || typeof e.author !== "string") throw Error("Invalid model catalog entry");
+  }
   return {schema:1,extensions:data.extensions};
 }
 
-export async function fetchBytes(url: string): Promise<Uint8Array> {
+export async function fetchBytes(url: string, limit=MAX_EXTENSION_BYTES): Promise<Uint8Array> {
   const resp = await fetch(url, { signal: AbortSignal.timeout(60_000),credentials:"omit",redirect:"error" });
   if (!resp.ok) throw new Error(`下载失败：HTTP ${resp.status}（${url}）`);
-  return new Uint8Array(await resp.arrayBuffer());
+  if (!resp.body || Number(resp.headers.get("Content-Length")) > limit) throw Error(t("ext.large"));
+  return readBounded(resp.body, limit);
 }
 
 /** 从注册表装一个：条目带的 sha256 在这里核对；条目里的相对地址相对于注册表自己 */
-export async function installFromRegistry(registryUrl: string, entry: RegistryEntry): Promise<InstalledExt> {
+export async function installFromRegistry(registryUrl: string, entry: RegistryEntry, restoreModelVersion=false): Promise<InstalledExt> {
+  if (bundledModels.has(entry)) registryUrl=BUNDLED_REGISTRY_URL;
   if(isOfficial(registryUrl)&&!validOfficialEntry(entry))throw Error("Invalid package metadata");
-  const bytes = await fetchBytes(new URL(entry.url, registryUrl).href);
-  return installExt(bytes, { from: registryUrl, sha256: entry.sha256,expectedName:entry.name,expectedVersion:entry.version,review:!isOfficial(registryUrl)||!entry.sha256 });
+  const bytes = await fetchBytes(new URL(entry.url, registryUrl).href, entry.models ? MODEL_PACK_LIMIT : MAX_EXTENSION_BYTES);
+  if (entry.models && entry.bytes !== bytes.length) throw Error("Model package size mismatch");
+  return installExt(bytes, { from: registryUrl, sha256: entry.sha256, expectedName:entry.name,expectedVersion:entry.version,requireModels:!!entry.models,restoreModelVersion,review:!isOfficial(registryUrl)||!entry.sha256 });
 }
 
 // ---- 布局依赖（X1.8） ----

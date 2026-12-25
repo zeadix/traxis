@@ -803,9 +803,14 @@ export function parseSceneUpdate(
         return transformPoint(m, { x: lx, y: ly, z: lz }, off);
       };
       const idx = mesh.indices.length ? mesh.indices : undefined;
-      const face = faces(c,mesh.vertexCount,idx);
+      let face = faces(c,mesh.vertexCount,idx);
+      let group = 1;
       const n = idx?.length ?? mesh.vertexCount;
       for (let i=0;i+2<n;i+=3) {
+        if (!model.color && mesh.groups?.[group]?.start===i) {
+          const [r,g,b,a]=mesh.groups[group++].color;
+          face=faces(styleOf(renderStyle,entity,model,"mesh",{r,g,b,a}),mesh.vertexCount,idx);
+        }
         const ia=idx?.[i] ?? i, ib=idx?.[i+1] ?? i+1, ic=idx?.[i+2] ?? i+2;
         if (Math.max(ia,ib,ic)>=mesh.vertexCount) continue;
         face(vertex(ia),vertex(ib),vertex(ic),ia,ib,ic);

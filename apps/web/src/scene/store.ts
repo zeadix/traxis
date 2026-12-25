@@ -10,7 +10,7 @@ import type { ScenePaint } from "./appearance";
  * 拉模型：面板每帧用 raw_message 取"播放头前最新消息"，把 logTime > 上次已应用
  * logTime 的消息 apply 进 store；倒退检测触发 reset。
  */
-import { parseSceneUpdate, type ParsedScene, type FrameResolver, type ParseVisibility, type ModelResolver } from "./parse";
+import { parseSceneUpdate, type ParsedScene, type SceneEntity, type FrameResolver, type ParseVisibility, type ModelResolver } from "./parse";
 
 export interface StoredEntity {
   /** 合成稳定 id：显式 id 或 `${logTimeNs}#${index}` */
@@ -132,9 +132,9 @@ export class EntityStore {
    * 汇总当前全部实体为一条 ParsedScene（复用 parse.ts 的几何展开）。
    * resolveFrame：frame_id → 帧变换（TF 树求值），缺省按原样绘制。
    */
-  buildScene(resolveFrame?: FrameResolver, visibility?: ParseVisibility, resolveModel?: ModelResolver, renderStyle?: ScenePaint): ParsedScene | null {
+  buildScene(resolveFrame?: FrameResolver, visibility?: ParseVisibility, resolveModel?: ModelResolver, renderStyle?: ScenePaint, mapEntity?: (entity:SceneEntity)=>SceneEntity): ParsedScene | null {
     if (this.entities.size === 0) return null;
-    const entities = [...this.entities.values()].map((e) => e.entity);
+    const entities = [...this.entities.values()].map((e) => mapEntity ? mapEntity(e.entity as SceneEntity) : e.entity);
     return parseSceneUpdate({ entities } as never, resolveFrame, visibility, resolveModel, renderStyle);
   }
 }

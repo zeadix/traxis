@@ -18,6 +18,8 @@
 .xv-panel-content:has(>.xv-plugin-surface),.xv-timeline-content:has(>.xv-plugin-surface){position:relative}
 #xv-app-settings select {max-width:65%;min-width:0}
 .xv-ext-manager {container-type:inline-size}
+.xv-ext-sections {display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.xv-ext-sections button[aria-pressed=true] {text-decoration:underline;text-underline-offset:3px}
 .xv-ext-card__head,.xv-ext-card__row {flex-wrap:wrap}
 .xv-ext-manager .xv-ext-card__title {overflow-wrap:anywhere;white-space:normal}
 .xv-ext-manager .xv-ext-card__desc {overflow-wrap:anywhere}

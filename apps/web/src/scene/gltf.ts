@@ -1,10 +1,11 @@
 /**
- * 极简 glTF/GLB 解析（B9）：提取 POSITION / indices / baseColorFactor。
+ * GLB 静态场景解析：节点层级、多网格和基础材质色。
  * 不支持 Draco/meshopt 压缩、PBR 贴图、动画、蒙皮——覆盖 ModelPrimitive 常见用法。
  */
 
 export interface GltfMesh {
   zUp?: boolean;
+  groups?: {start:number;count:number;color:[number,number,number,number]}[];
   positions: Float32Array;
   indices: Uint32Array;
   color: [number, number, number, number];
@@ -25,7 +26,7 @@ const TYPE_COUNT: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 
 
 type Gltf = Record<string, unknown>;
 
-function readAccessor(gltf: Gltf, bin: Uint8Array, index: number): { data: Float32Array; count: number } | null {
+function readAccessor(gltf: Gltf, bin: Uint8Array, index: number, arity: number): { data: Float32Array; count: number } | null {
   const accessors = gltf.accessors as Gltf[] | undefined;
   const views = gltf.bufferViews as Gltf[] | undefined;
   const acc = accessors?.[index];
@@ -35,13 +36,19 @@ function readAccessor(gltf: Gltf, bin: Uint8Array, index: number): { data: Float
   const bv = views?.[bvIndex];
   if (!bv) return null;
   const comp = COMPONENT[acc.componentType as number];
-  const ncomp = TYPE_COUNT[acc.type as string] ?? 1;
+  const ncomp = TYPE_COUNT[acc.type as string];
   if (!comp) return null;
   const count = acc.count as number;
-  const base = (bv.byteOffset as number | undefined) ?? 0;
+  const ct = acc.componentType as number;
+  if(ncomp!==arity || acc.sparse || (bv.buffer??0)!==0 || !Number.isSafeInteger(count) || count<1 || count>3_000_000 ||
+     (arity===3 ? ct!==5126 : ![5121,5123,5125].includes(ct)))return null;
+  const offset=Number(acc.byteOffset??0);
+  if(!Number.isSafeInteger(offset)||offset<0)return null;
+  const base = Number(bv.byteOffset??0)+offset;
   const stride = (bv.byteStride as number | undefined) ?? comp.size * ncomp;
   const need = stride * Math.max(0, count - 1) + comp.size * ncomp;
-  if (base + need > bin.byteLength) return null;
+  if (![base,need,stride].every(Number.isSafeInteger) || base<0 || stride<comp.size*ncomp ||
+      base + need > bin.byteLength || base+need>Number(bv.byteOffset??0)+Number(bv.byteLength??bin.byteLength)) return null;
   const dv = new DataView(bin.buffer, bin.byteOffset + base, need);
   const out = new Float32Array(count * ncomp);
   for (let i = 0; i < count; i++) {
@@ -50,11 +57,91 @@ function readAccessor(gltf: Gltf, bin: Uint8Array, index: number): { data: Float
   return { data: out, count };
 }
 
+type Node = {mesh?:number; children?:number[]; matrix?:number[]; translation?:number[]; rotation?:number[]; scale?:number[]};
+const unit = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+function nodeMatrix(node:Node) {
+  if (node.matrix) return node.matrix;
+  const [x,y,z,w] = node.rotation ?? [0,0,0,1];
+  const [a,b,c] = node.scale ?? [1,1,1];
+  return [
+    a*(1-2*(y*y+z*z)),a*2*(x*y+z*w),a*2*(x*z-y*w),0,
+    b*2*(x*y-z*w),b*(1-2*(x*x+z*z)),b*2*(y*z+x*w),0,
+    c*2*(x*z+y*w),c*2*(y*z-x*w),c*(1-2*(x*x+y*y)),0,
+    ...(node.translation ?? [0,0,0]),1,
+  ];
+}
+function multiply(a:number[],b:number[]) {
+  return unit.map((_,i)=>{
+    const r=i%4,c=i-r;
+    return a[r]*b[c]+a[r+4]*b[c+1]+a[r+8]*b[c+2]+a[r+12]*b[c+3];
+  });
+}
+
+/** Flatten the active scene only. Repeated mesh instances keep their own node transforms. */
+function flatten(json:Gltf,bin:Uint8Array):GltfMesh|null {
+  const nodes = json.nodes as Node[] | undefined;
+  const meshes=json.meshes as {primitives:{mode?:number;indices?:number;material?:number;attributes:{POSITION?:number}}[]}[];
+  const materials=json.materials as {pbrMetallicRoughness?:{baseColorFactor?:number[]}}[]|undefined;
+  const chunks:{positions:Float32Array;indices:Uint32Array}[]=[];
+  const groups:NonNullable<GltfMesh["groups"]>=[];
+  let vertices=0,count=0;
+  const add=(mesh:number,m:number[])=>{
+    for(const p of meshes[mesh].primitives) {
+      if(p.mode!=null && p.mode!==4)throw Error("triangle mode");
+      if(p.attributes.POSITION==null)throw Error("POSITION");
+      const v=readAccessor(json,bin,p.attributes.POSITION,3);
+      const idx=p.indices==null?undefined:readAccessor(json,bin,p.indices,1);
+      if(!v || idx===null)throw Error("accessor");
+      const n=idx?.count??v.count;
+      if(!n || n%3 || vertices+v.count>1_000_000 || count+n>3_000_000 || groups.length>=4096)throw Error("mesh budget");
+      const positions=new Float32Array(v.data.length);
+      for(let i=0;i<positions.length;i+=3){
+        for(let a=0;a<3;a++)positions[i+a]=m[a]*v.data[i]+m[a+4]*v.data[i+1]+m[a+8]*v.data[i+2]+m[a+12];
+      }
+      if(!positions.every(Number.isFinite))throw Error("POSITION");
+      const indices=new Uint32Array(n);
+      for(let i=0;i<n;i++){
+        const j=idx?.data[i]??i;
+        if(j>=v.count)throw Error("index");
+        indices[i]=vertices+j;
+      }
+      const rgba=p.material==null?undefined:materials?.[p.material]?.pbrMetallicRoughness?.baseColorFactor;
+      const color:GltfMesh["color"]=rgba?.length===4 && rgba.every(Number.isFinite)?[rgba[0],rgba[1],rgba[2],rgba[3]]:[.7,.7,.75,1];
+      groups.push({start:count,count:n,color});
+      chunks.push({positions,indices});
+      vertices+=v.count;count+=n;
+    }
+  };
+  if(nodes?.length){
+    const seen=new Set<number>();
+    function visit(id:number,parent:number[],depth:number){
+      if(seen.has(id)||depth>64||seen.size>=8192)throw Error("invalid tree");
+      seen.add(id);
+      const node=nodes![id], m=multiply(parent,nodeMatrix(node));
+      if(node.mesh!=null)add(node.mesh,m);
+      for(const child of node.children??[])visit(child,m,depth+1);
+    }
+    const scenes=json.scenes as {nodes?:number[]}[]|undefined;
+    const children=new Set(nodes.flatMap(n=>n.children??[]));
+    const roots=scenes?.length?scenes[Number(json.scene??0)].nodes??[]:nodes.map((_,i)=>i).filter(i=>!children.has(i));
+    for(const id of roots)visit(id,unit,0);
+  }else meshes.forEach((_,i)=>add(i,unit));
+  if(!count)return null;
+  const positions=new Float32Array(vertices*3),indices=new Uint32Array(count);
+  let offset=0;
+  chunks.forEach((chunk,i)=>{
+    positions.set(chunk.positions,offset);offset+=chunk.positions.length;
+    indices.set(chunk.indices,groups[i].start);
+  });
+  return {positions,indices,color:groups[0].color,groups,vertexCount:vertices,triangleCount:count/3};
+}
+
 /** 解析 glb（自包含二进制）；不支持外部 .bin。 */
 export function parseGlb(bytes: Uint8Array): GltfMesh | null {
   try {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    if (bytes.byteLength < 12 || dv.getUint32(0, true) !== 0x46546c67) return null;
+    if (bytes.byteLength < 12 || dv.getUint32(0, true) !== 0x46546c67 ||
+        dv.getUint32(4,true)!==2 || dv.getUint32(8,true)!==bytes.byteLength) return null;
     let json: Gltf | null = null;
     let bin: Uint8Array | null = null;
     let off = 12;
@@ -67,38 +154,15 @@ export function parseGlb(bytes: Uint8Array): GltfMesh | null {
       else if (type === 0x004e4942) bin = data;
       off += 8 + len + ((4 - (len % 4)) % 4);
     }
-    if (!json || !bin) return null;
+    if (!json || !bin || off!==bytes.byteLength) return null;
 
-    const meshes = json.meshes as Gltf[] | undefined;
-    const prim = (meshes?.[0]?.primitives as Gltf[] | undefined)?.[0];
-    if (!prim) return null;
-    const attrs = prim.attributes as Record<string, number> | undefined;
-    if (!attrs || attrs.POSITION === undefined) return null;
-
-    const pos = readAccessor(json, bin, attrs.POSITION);
-    if (!pos) return null;
-    const idxRead = prim.indices !== undefined ? readAccessor(json, bin, prim.indices as number) : null;
-    const indices = idxRead ? Uint32Array.from(idxRead.data) : new Uint32Array(0);
-
-    let color: [number, number, number, number] = [0.7, 0.7, 0.75, 1];
-    const materials = json.materials as Gltf[] | undefined;
-    const matIndex = prim.material as number | undefined;
-    const pbr = matIndex !== undefined ? ((materials?.[matIndex]?.pbrMetallicRoughness as Gltf | undefined)) : undefined;
-    const bc = pbr?.baseColorFactor as number[] | undefined;
-    if (bc && bc.length >= 4) color = [bc[0], bc[1], bc[2], bc[3]];
-
-    return {
-      positions: pos.data,
-      indices,
-      color,
-      vertexCount: pos.count,
-      triangleCount: Math.floor((indices.length > 0 ? indices.length : pos.count) / 3),
-    };
+    return flatten(json, bin);
   } catch {
     return null;
   }
 }
 
+const pending = new Map<string,Promise<GltfMesh|null>>();
 const cache = new Map<string, GltfMesh | null>();
 
 export function getCachedModel(key: string): GltfMesh | null | undefined {
@@ -124,15 +188,24 @@ function dataToBytes(data: ModelData): Uint8Array | null {
   return null;
 }
 
+const fingerprints=new WeakMap<object,string>();
 export function modelKey(model: { url?: string; data?: ModelData }): string | null {
   const { data } = model;
   if (data) {
-    // 用长度 + 首尾若干字节做指纹（数组可能十万级，不能整体拼串）
-    if (typeof data === "string") return `data:${data.length}:${data.slice(0, 32)}:${data.slice(-8)}`;
-    const n = data.length;
-    const head = Array.from(data.slice(0, 12)).join(",");
-    const tail = Array.from(data.slice(Math.max(0, n - 4))).join(",");
-    return `data:${n}:${head}:${tail}`;
+    // All GLBs of the same size commonly have identical headers and footers.
+    // Include the interior and memoize the result for immutable scene messages.
+    const ref=typeof data==="string"?model:data;
+    const previous=fingerprints.get(ref);
+    if(previous)return previous;
+    let a=2166136261,b=5381;
+    for(let i=0;i<data.length;i++){
+      const c=typeof data==="string"?data.charCodeAt(i):data[i];
+      a=Math.imul(a^c,16777619);
+      b=Math.imul(b,33)^c;
+    }
+    const key=`data:${data.length}:${a}:${b}`;
+    fingerprints.set(ref,key);
+    return key;
   }
   if (model.url) return `url:${model.url}`;
   return null;
@@ -144,18 +217,53 @@ export async function loadModel(model: { url?: string; data?: ModelData }): Prom
   if (!key) return null;
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
+  const loading=pending.get(key);
+  if (loading) return loading;
+  const job=readModel(model,key).finally(()=>pending.delete(key));
+  pending.set(key,job);
+  return job;
+}
+
+const maxBytes=64*1024*1024;
+async function fetchModel(url:string){
+  const response=await fetch(url,{signal:AbortSignal.timeout(30000),credentials:"omit"});
+  if(!response.ok || !response.body || Number(response.headers.get("Content-Length"))>maxBytes){
+    await response.body?.cancel();
+    return null;
+  }
+  const reader=response.body.getReader();
+  const chunks:Uint8Array[]=[];
+  let size=0;
+  for(;;){
+    const {value,done}=await reader.read();
+    if(done)break;
+    size+=value.length;
+    if(size>maxBytes){await reader.cancel();return null;}
+    chunks.push(value);
+  }
+  const bytes=new Uint8Array(size);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
+  return bytes;
+}
+
+async function readModel(model:{url?:string;data?:ModelData},key:string){
   let bytes: Uint8Array | null = null;
   try {
     if (model.data) {
-      bytes = dataToBytes(model.data);
+      if(model.data.length<=maxBytes*(typeof model.data==="string"?4/3:1))bytes = dataToBytes(model.data);
     } else if (model.url) {
-      const resp = await fetch(model.url);
-      if (resp.ok) bytes = new Uint8Array(await resp.arrayBuffer());
+      bytes=await fetchModel(model.url);
     }
   } catch {
     bytes = null;
   }
   const mesh = bytes ? parseGlb(bytes) : null;
   cache.set(key, mesh);
+  let size=0;
+  for(const [index,[id,item]] of [...cache.entries()].reverse().entries()){
+    size+=(item?.positions.byteLength??0)+(item?.indices.byteLength??0);
+    if(size>96*1024*1024 || index>=64)cache.delete(id);
+  }
   return mesh;
 }

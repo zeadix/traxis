@@ -6,7 +6,7 @@ import {t} from "../i18n";
 import {isDescription, isJoint, type Robot} from "./useRobot";
 import type {RobotMode} from "./kinematics";
 
-export function RobotControls({robot,channels,close}: {robot:Robot;channels:ChannelLike[];close:()=>void}) {
+export function RobotControls({robot,channels}: {robot:Robot;channels:ChannelLike[]}) {
   const file = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const {settings,session,model} = robot;
@@ -14,11 +14,7 @@ export function RobotControls({robot,channels,close}: {robot:Robot;channels:Chan
     if (input.files?.length) void session.open([...input.files].filter(f=>input!==folder.current || /\.(stl|dae|glb)$/i.test(f.name)));
     input.value="";
   };
-  return <aside className="xv-cloud-tools xv-robot-tools" aria-label={t("scene3d.robotModel")}>
-    <header>
-      <strong>{t("scene3d.robotModel")}</strong>
-      <Button size="sm" variant="ghost" icon="close" aria-label={t("scene3d.robotClose")} onClick={close}/>
-    </header>
+  return <>
     <section>
       <span role="status">{model ? t("scene3d.robotStatus",{name:model.name || "URDF", count:model.links.length})
         : settings.source==="off" ? t("panel.imageOff") : t("scene3d.robotEmpty")}</span>
@@ -91,5 +87,5 @@ export function RobotControls({robot,channels,close}: {robot:Robot;channels:Chan
       <small>{t("scene3d.robotGoalHint")}</small>
       <span>{t("scene3d.robotSelected",{name:robot.selectedJoint || t("scene3d.robotNone")})}</span>
     </section>
-  </aside>;
+  </>;
 }

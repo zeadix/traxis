@@ -1,3 +1,4 @@
+import { modelTitle } from "./models/modelText";
 import {PluginFields} from "./extensions/ShellExtensions";
 import { mediaPreference } from "./gpu/useMediaSurface";
 import {lazy,Suspense} from "react";
@@ -312,6 +313,14 @@ export function SettingsDrawer({
             {channels.filter(c=>key==="calibChannel"?calibrationChannel(c):c.encoding==="json").map(c=><option key={c.id} value={c.id}>{c.topic}</option>)}
           </TopicSelect>
         </label>)}
+      </div>}
+      {instance.type === "scene3d" && <div className="xv-settings-section">
+        <Button size="sm" data-open-models icon="cube" onClick={()=>{
+          const root=document.querySelector<HTMLElement>(`[data-panel-id="${CSS.escape(instance.id)}"]`);
+          const button=root?.querySelector<HTMLButtonElement>("[data-model-toggle]");
+          if(button?.getAttribute("aria-expanded")!=="true")button?.click();
+          root?.querySelector<HTMLElement>("[data-model-close]")?.focus();
+        }}>{modelTitle()}</Button>
       </div>}
       {instance.type === "scene3d" && <Suspense fallback={null}>
         <SceneAppearanceSettings key={instance.id} value={instance.settings?.sceneStyle}

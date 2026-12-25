@@ -16,6 +16,7 @@ export type DeviceShape={
   origin?:Vec; rpy?:Vec;
   frame:string;
   rpm?:number;
+  rotorPhase?:number[];
   mode:"robot"|"attitude"|"heading"|"road";
   world?:SpatialWorld;
 };
@@ -297,7 +298,7 @@ function attitude(now:DeviceSample,selected:string,motion:RotorMotion):DeviceSha
   const z=marine?.187:plane?.264:.221;
   const entity:Entity={frame_id:"device",sceneRole:marine?"vessel":"drone",deviceType:text(s.deviceType),
     cubes,spheres,cylinders,lines,texts};
-  return {entity,picks,rpy,origin:[0,0,z],frame:"ENU",mode:planar?"heading":"attitude",
+  return {entity,picks,rpy,rotorPhase:parts.map(p=>angles.get(p.id)!),origin:[0,0,z],frame:"ENU",mode:planar?"heading":"attitude",
     rpm:parts.find(p=>p.id===selected)?.rpm};
 }
 

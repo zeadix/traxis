@@ -29,6 +29,7 @@ const DevicePanel = lazy(() => import("./pro/Panel"));
 const DeviceEvents = lazy(() => import("./pro/EventStrip"));
 const Recommend = lazy(() => import("./pro/RecommendationPanel"));
 const RobotPanel = lazy(() => import("./robot/RobotPanels").then(m => ({ default: m.RobotPanel })));
+const ExtManagerView = lazy(()=>import("./extensions/ExtManagerView").then(m=>({default:m.ExtManagerView})));
 const MapPanel = lazy(()=>import("./map/MapPanel"));
 const ReviewPanel = lazy(()=>import("./ReviewPanel"));
 import { AudioPanel } from "./AudioPanel";
@@ -81,7 +82,7 @@ import { TFWindow } from "./TFWindow";
 import { BatchConvertPanel } from "./BatchConvertPanel";
 import { DataSourcePanel } from "./DataSourcePanel";
 import { ComparePanel } from "./ComparePanel";
-import { ExtManagerView } from "./extensions/ExtManagerView";
+
 import {PluginSurface} from "./extensions/PluginSurface";
 import {usePluginShell,pluginIcon} from "./extensions/ShellExtensions";
 import {windowId} from "./extensions/contributions";
@@ -1116,7 +1117,7 @@ export function Workspace({
       // Only coalesce consecutive edits from the same mounted input (e.g. dragging one color swatch).
       panel: instanceId, group: document.activeElement?.getAttribute("data-scene-edit") ?? undefined,
     } : (availableType(type??"") || isRobotPanel(type ?? "") ||
-        (type === "scene3d" && ["robot", "spatialView", "spatialLayers", "visibility"].includes(key)) ||
+        (type === "scene3d" && ["robot", "models", "spatialView", "spatialLayers", "visibility"].includes(key)) ||
         (type === "version" && key === "visibility")) ? {panel:instanceId} : undefined);
   }, [setLayout]);
 
@@ -1761,7 +1762,9 @@ export function Workspace({
     if (id === SINGLETON_EXTENSIONS) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          <ExtManagerView />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
+            <ExtManagerView />
+          </Suspense>
         </DockWindow>
       );
     }

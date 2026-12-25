@@ -51,6 +51,12 @@ Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf 
 - **Fernaufzeichnung.** Den Linux-Rekorder im Viewer steuern, Aufzeichnungen aufteilen und herunterladen. MCAP-Dateien stapelweise konvertieren. [Werkzeuge](https://traxis.zeadix.com/docs/de/guide/toolchain.html)
 - **Eigene Werkzeuge einbinden.** Mit API v3 Panels, Fenster und Menübefehle ergänzen oder den Viewer in eine Webseite einbetten. [Erweiterungen](https://traxis.zeadix.com/docs/de/guide/extend.html)
 
+### 3D-Modelle austauschen
+
+Öffne in der 3D-Ansicht über das Würfelsymbol die Modellauswahl. Wähle das aufgezeichnete Modell, eines von 15 integrierten Modellen, ein installiertes Paket oder eine lokale GLB-Datei. Über die Vorschau kannst du das Modell vor dem Anwenden drehen. Die Aufzeichnung bleibt unverändert.
+
+Weitere Geräte lassen sich an einen TF-Frame oder ein Pose-Topic binden. Ein einzelnes Modell wird über Topic, Entitäts-ID und Index (ab 0) ausgewählt. Die 11 optionalen Pakete enthalten 12 weitere Varianten und sind nach der Installation offline verfügbar. Das Layout speichert die Paketversion. Lokale GLB-Dateien musst du nach dem Neustart erneut auswählen. Für bewegliche Gelenke verwende URDF mit Gelenkdaten.
+
 ### Städtische LiDAR-Punktwolke im Detail
 
 [![LiDAR-Punktwolke einer Stadt — Straßenscan nach Reflexionsintensität eingefärbt](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/de/examples/#example-lidar)

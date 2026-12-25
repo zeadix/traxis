@@ -7,6 +7,8 @@
 
 import { t } from "../i18n.ts";
 import {parseContributions,type Contributions} from "./contributions.ts";
+import {parseModelSpecs} from "./modelManifest.ts";
+import type { ModelSpec } from "../models/types";
 /**
  * 可连的地址的语法（与 CLI 的 `crates/xv-cli/src/ext.rs` 里 is_csp_source 是同一条规则，改一边要改另一边）：
  * `scheme:`、`scheme://host[:port][/path]`；主机名以点分段，最左一段可以是 `*`（`https://*.example.com`）。
@@ -61,6 +63,7 @@ export interface ExtThemeContribution {
 }
 
 export interface ExtContributes extends Contributions {
+  models?: ModelSpec[];
   panels?: ExtPanelContribution[];
   layers?: ExtLayerContribution[];
   transforms?: ExtTransformContribution[];
@@ -247,8 +250,16 @@ export function parseExtManifest(raw: unknown): ExtManifest {
       }
     }
   }
-  const entry = str(raw.entry) ?? "main.js";
-  if (entry.startsWith("/") || entry.includes("..") || !/\.m?js$/.test(entry)) errors.push(t("ext.badEntry", { entry }));
+  const models = isRecord(c) && c.models !== undefined;
+  if (models) {
+    if (Object.keys(c).length !== 1 || permissions.length || hosts.length ||
+        (raw.entry !== undefined && raw.entry !== "")) throw Error("Models must be isolated, script-free resource packs");
+    contributes.models = parseModelSpecs(c.models);
+  } else if (name?.startsWith("traxis-model-")) {
+    throw Error("Missing model resources");
+  }
+  const entry = models ? "" : str(raw.entry) ?? "main.js";
+  if (!models && (entry.startsWith("/") || entry.includes("..") || !/\.m?js$/.test(entry))) errors.push(t("ext.badEntry", { entry }));
 
   if (errors.length) throw new Error(`扩展清单不合法：\n  - ${errors.join("\n  - ")}`);
   return {

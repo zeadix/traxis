@@ -1,0 +1,10 @@
+{
+  "title": ["模型与设备", "Models and devices"],
+  "missingPack": ["请安装布局指定的模型包版本", "Install the model pack version specified in this layout."],
+  "missingLocal": ["请重新选择原始 GLB 文件", "Select the original GLB file again."],
+  "missingPose": ["缺少位姿或坐标变换", "Pose or frame transform missing."],
+  "missingJoints": ["关节名称、结构或角度不匹配，请检查映射", "Joint names, structure or angles do not match. Check the mapping."],
+  "loading": ["正在加载模型", "Loading model"],
+  "missingEntity": ["未找到对应的场景模型", "Scene model not found."],
+  "staticPose": ["仅显示静态示意模型", "Showing a static model for reference only."]
+}

@@ -68,7 +68,7 @@ export class RobotLayer {
   }
 
   build(robot:Robot, meshes:Map<string,GltfMesh>, tf:Map<string,FrameXform>, fixed:string,
-        vis:ParseVisibility, time:number, goals:Pose[], renderStyle?:ScenePaint) {
+        vis:ParseVisibility, time:number, goals:Pose[], renderStyle?:ScenePaint, hideBody=false) {
     this.hits=[];
     this.missing=[];
     const {model,settings}=robot;
@@ -89,7 +89,7 @@ export class RobotLayer {
       }
       visible.add(link.name);
       const joint=joints.get(link.name)?.name;
-      if (!joint) continue;
+      if (!joint || hideBody) continue;
       for (const v of link.visuals) {
         if ((v.type==="box" && vis.cubes===false) || (v.type==="sphere" && vis.spheres===false) ||
             (v.type==="cylinder" && vis.cylinders===false) || (v.type==="mesh" && vis.triangles===false)) continue;
@@ -105,7 +105,7 @@ export class RobotLayer {
       }
     }
     const highlight=model.joints.find(j=>j.name===robot.selectedJoint)?.child;
-    for (const e of robot.entities) {
+    for (const e of hideBody ? [] : robot.entities) {
       const name=String(e.frame_id);
       if (!visible.has(name)) continue;
       const joint=joints.get(name);

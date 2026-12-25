@@ -51,6 +51,14 @@ Click a screenshot to open the same example, layout and theme in English. The sh
 - **Record remotely.** Control a Linux recorder from the viewer, split recordings and download the results. Convert MCAP files in batches. [Tools](https://traxis.zeadix.com/docs/guide/toolchain.html)
 - **Integrate your tools.** Add panels, windows and menu commands with API v3 or embed the viewer in your own page. [Extension guide](https://traxis.zeadix.com/docs/guide/extend.html)
 
+### Change a model without editing the recording
+
+Open **3D → Models and devices**. Try the city braking example, choose **Built-in models → SUV**, rotate the preview and apply. The street and time cursor stay in place. Select **Automatic** to restore the original view.
+
+- Choose the recorded model, one of 15 built-ins, an installed pack or a local GLB. **Add device** attaches another model to a TF frame or pose topic. **Scene entity** replaces a single model by topic, entity ID and zero-based index.
+- Install the 11 optional resource packs from the model picker or **Tools → Extensions**. They provide 12 additional designs, run no scripts and work offline. Layouts retain the pack version. Missing assets and incompatible joints are flagged.
+- A local self-contained GLB stays in memory for this session. Reopen the same file after restarting. The importer accepts static triangle meshes and base colors up to 32 MiB and 120,000 triangles. For articulated robots use URDF with its meshes and joint feedback.
+
 ### Urban LiDAR up close
 
 [![Urban LiDAR point cloud — Street scan colored by return intensity](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/en/examples/#example-lidar)

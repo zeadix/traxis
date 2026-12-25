@@ -4,8 +4,38 @@
  * 扩展包是几百 KB 的小文件，`xvdata ext pack` 写的是不压缩的 store；这里把解压也认上，
  * 是为了让别人用系统自带的 zip 工具打的包一样能装。CRC 逐条核对，坏了就抛。
  */
-import { t } from "../i18n";
+import { t } from "../i18n.ts";
 
+// Limit transport as well as unpacked data. A forged zip directory or Content-Length
+// must not cause the UI to buffer an unbounded payload before it can reject it.
+export const MAX_EXTENSION_BYTES = 64 * 1024 * 1024;
+const MAX_FILES = 512;
+export async function readBounded(stream: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array> {
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > limit) {
+        void reader.cancel().catch(() => {});
+        throw Error("Extension size limit exceeded");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
 
 export interface ZipEntry {
   name: string;
@@ -32,6 +62,7 @@ interface Scanned extends ZipEntry {
 }
 
 function scan(bytes: Uint8Array): Scanned[] {
+  if (bytes.length > MAX_EXTENSION_BYTES) throw Error("Extension size limit exceeded");
   // EOCD 在最后，后面最多跟 64KB 注释；从后往前找签名
   const min = Math.max(0, bytes.length - 22 - MAX_COMMENT);
   let eocd = -1;
@@ -49,6 +80,9 @@ function scan(bytes: Uint8Array): Scanned[] {
   const end = offset + size;
   if (end > eocd || end > bytes.length) throw new Error("zip 的中央目录越界");
   const out: Scanned[] = [];
+  const names = new Set<string>();
+  if (count > MAX_FILES) throw Error("Too many extension files");
+  let total = 0;
   let at = offset;
   for (let i = 0; i < count; i++) {
     if (at + 46 > end || u32(bytes, at) !== SIG_CENTRAL) throw new Error(`zip 的中央目录第 ${i + 1} 条读不出来`);
@@ -57,6 +91,11 @@ function scan(bytes: Uint8Array): Scanned[] {
     const extraLen = u16(bytes, at + 30);
     const commentLen = u16(bytes, at + 32);
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nameLen));
+    total += u32(bytes, at + 24);
+    if (total > MAX_EXTENSION_BYTES) throw Error("Extension size limit exceeded");
+    if (at + 46 + nameLen + extraLen + commentLen > end || !isSafeEntryName(name) || names.has(name))
+      throw Error("Invalid extension file name");
+    names.add(name);
     if (method !== 0 && method !== 8) throw new Error(`zip 里用了不支持的压缩方式（${method}）：${name}`);
     out.push({
       name,
@@ -87,9 +126,9 @@ function crc32(bytes: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
+async function inflateRaw(bytes: Uint8Array, limit:number): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  return readBounded(stream, limit);
 }
 
 function readOne(bytes: Uint8Array, e: Scanned): Promise<Uint8Array> | Uint8Array {
@@ -102,7 +141,7 @@ function readOne(bytes: Uint8Array, e: Scanned): Promise<Uint8Array> | Uint8Arra
     if (crc32(data) !== e.crc) throw new Error(`zip 条目的 CRC 不对：${e.name}`);
     return data;
   };
-  return e.method === 0 ? check(stored.slice()) : inflateRaw(stored).then(check);
+  return e.method === 0 ? check(stored.slice()) : inflateRaw(stored,e.size).then(check);
 }
 
 /** 从 zip 字节里读出条目表；尾部没有 EOCD 就不是 zip。 */
