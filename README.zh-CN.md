@@ -171,7 +171,7 @@
 | 在本机运行 | [Web 查看器](#web-查看器) · [官网](#官网与-cloudflare-pages) · [桌面端](#桌面端) · [命令行与实时代理](#rust-命令行与实时代理) |
 | 接入录制 | [打开自己的录制](#打开自己的录制) · [设备录制](#车端录制和远程复盘) · [多路在线播放](#多路在线播放) · [本地专业日志](#本地专业日志) |
 | 调整界面与分析数据 | [启动页与项目布局](#启动页与项目布局) · [城市点云](#城市激光雷达点云) · [机器人回放](#机器人回放) · [工作台扩展](#工作台扩展) |
-| 构建和贡献 | [构建与打包](#构建与打包) · [测试与检查](#测试与检查) · [代码与数据流](#代码与数据流) · [开发计划](docs/dev-plan.md) · [开发规则](agent.md) |
+| 构建和贡献 | [构建与打包](#构建与打包) · [测试与检查](#测试与检查) · [代码与数据流](#代码与数据流) · [开发计划](docs/dev-plan.md) · [贡献指南](CONTRIBUTING.md) |
 
 > **当前版本**　0.2.0 正在准备预发布，可从源码运行或在本机打包。默认本地构建关闭在线升级。九路原画与高密度点云同时播放时，更新率仍受机器负载影响。参见[测试条件和已知限制](docs/dev-plan.md)。
 
@@ -438,7 +438,7 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 
 运行 `node apps/web/scripts/capture-portal.mjs --readme --check` 可检查项目截图和示例链接。更新图集前，先准备[机器人](tests/synth/README.md)和 [ROS](tests/ros/README.md) 的公开合成样例。运行 `pnpm --dir apps/web build`，再执行 `node apps/web/scripts/capture-portal.mjs --readme`。脚本在本机按图片链接指定的工程、布局、时刻和皮肤截图，只写入 `docs/images/projects/`。追加 `--missing` 可只生成缺失的图片。
 
-正式发布前运行 `node packaging/check-version.mjs 0.2.0`，将版本号替换为拟发布版本。该检查要求 [CHANGELOG](CHANGELOG.md) 已包含相应版本章节。更多检查见[开发规则](agent.md)，九路回放与长稳复现步骤见[开发计划](docs/dev-plan.md)。
+正式发布前运行 `node packaging/check-version.mjs 0.2.0`，将版本号替换为拟发布版本。该检查要求 [CHANGELOG](CHANGELOG.md) 已包含相应版本章节。更多检查见[贡献指南](CONTRIBUTING.md)，九路回放与长稳复现步骤见[开发计划](docs/dev-plan.md)。
 
 ## 启动页与项目布局
 

@@ -6,7 +6,7 @@ By participating in this project you agree to abide by the [Code of Conduct](COD
 
 ## Getting started
 
-You need a stable Rust toolchain (with the `wasm32-unknown-unknown` target), Node 22 and pnpm 10.
+You need a stable Rust toolchain (with the `wasm32-unknown-unknown` target), Node 22.18+ and pnpm 10.
 The npm dependencies are installed from the repository root, where the pnpm workspace and its lock
 file live.
 `ffmpeg` is optional: without it, conversion still works, it just keeps compressed images as they
@@ -14,7 +14,7 @@ are instead of transcoding them into video tracks.
 
 ```sh
 git clone --branch develop <your-fork-url> traxis && cd traxis
-pnpm install                          # web viewer deps (the pnpm workspace lives at the repo root)
+pnpm install --frozen-lockfile
 rustup target add wasm32-unknown-unknown
 cargo build --release                 # the CLI: target/release/xvdata
 
@@ -45,9 +45,56 @@ xvdata serve out                      # http://127.0.0.1:8080 — open it in the
   `node scripts/licenses.mjs`. Include the updated dependency lists in `licenses/` and any
   changed copies of `LICENSE` in the Python SDK, viewer and extension scaffold packages.
 
+## Working with recordings
+
+Keep the original recording read-only. Convert into a new location and keep private files
+outside the checkout or in `apps/web/.dev-samples/`. Use synthetic or approved public data
+for tests, screenshots and demos. Keep MCAP and XVP data out of both source repositories,
+including chunks, archives, encoded copies and LFS pointers. Commit generators, tests and
+checksums. Run `python3 scripts/restore-fixtures.py` from the repository root to download
+and verify the pinned test fixtures. It refuses to overwrite files with different contents.
+
+Before committing, run `node scripts/check-index.mjs` to check the staged files. In a fresh
+clone, `git config --local core.hooksPath .githooks` enables the same check for every commit.
+If you already have a pre-commit hook, call the script from your hook instead. Keep private
+workspace settings and session exports local. Add machine-specific paths to `.git/info/exclude`.
+The check also covers forced additions matching those paths. Add regression cases to
+`scripts/test-index.mjs` when changing the rules.
+
+## Playback and rendering
+
+- Keep record time, publish time, message timestamps, video PTS and the playhead distinct.
+  State clock sources and units and preserve nanosecond precision. Report missing transforms,
+  calibration and samples explicitly. Never fill gaps with guessed poses or zero values.
+- Use one playback clock across panels. Coalesce requests for the same resource, bound caches
+  and prefetch, and discard late responses after a seek, source switch or panel close.
+  Test rapid seeks and verify that the last requested time wins.
+- Keep expensive decoding and point processing off the UI thread where possible. Release
+  video frames, bitmaps, workers and GPU buffers on failure, cancellation and unmount.
+  Exercise the fallback path with hardware acceleration unavailable.
+- For performance changes, report time to first frame and all views ready, per-stream update
+  rates, timing drift, bytes fetched and memory. Record the device, GPU, browser, power mode,
+  workload, network, cache state, layout and dataset version. Keep resolution, samples and
+  assertions comparable. Identify any hardware or sustained playback cases left untested.
+
+## Interface and panels
+
+Use the shared controls, icons and theme tokens. Start with 24 px controls and keep keyboard
+focus visible. Give icon buttons accessible names and pair color with another status cue.
+Maintain at least 4.5∶1 text contrast and 3∶1 for necessary control boundaries. Check light
+and dark modes across all four skins, narrow panels and long translations. Keep localized
+labels and placeholders in sync across all supported languages.
+
+For a panel change, check topic selection, defaults, layout save and restore, undo and redo,
+dual-source alignment and cleanup. Check callback dependencies when changing the workspace.
+Put operating instructions in [the user guides](docs-site/), setup and current limitations
+in the [README](README.md), and remaining work and acceptance criteria in the
+[development plan](docs/dev-plan.md).
+
 ## Before you open a pull request
 
 ```sh
+node scripts/check-index.mjs && node scripts/test-index.mjs
 cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo deny check     # licences and security advisories of the dependency tree
@@ -57,6 +104,8 @@ cd apps/web
 pnpm exec tsc -b && pnpm test:unit
 pnpm check:i18n && pnpm check:tokens && pnpm check:contrast && pnpm check:inline
 pnpm check:wasm
+node scripts/check-time.mjs && node scripts/check-calibration.mjs
+pnpm check:devserver # after starting the dev server
 pnpm e2e:all          # browser suites: dev server on :5183 + Playwright's Chromium
 pnpm build && pnpm check:csp   # production build under the desktop app's Content Security Policy
 
@@ -65,19 +114,19 @@ cargo build -p xv-cli && node docs-site/scripts/gen.mjs --check   # generated pa
 pnpm --filter @xvdata/docs-site build                            # English and Chinese; dead links fail
 ```
 
-The documentation site commits its generated pages: the command-line reference comes from the
+The documentation site includes generated pages. The command-line reference comes from the
 CLI's command table (`xvdata __commands`), the extension API from the interface comments in
 `apps/web/src/extensions/protocol.ts`, and both need their English text in `docs-site/scripts/data/*.json`.
 After changing those sources, run `pnpm --filter @xvdata/docs-site gen` and commit the result. Pages
-exist in English and Chinese; `--check` also fails when a page is missing in one language or the
+exist in English and Chinese. The check also fails when a page is missing in one language or the
 two have different headings.
 
-The e2e suites run on the synthetic samples that are in the repository (`public/samples/drive` and
-`public/ros-samples`); none of them needs a real recording. Two things are not checked out: the
-one-hour sample `drive-long-1h` (`tests/synth/make-long.sh` builds it — it needs Python with
-`rosbags`, `mcap` and `numpy`, `ffmpeg` and `xv-cli`) and the single-file variant of `drive`, which
-`bundle-sparse.mjs` builds from the directory package when it starts. `pnpm e2e:all` skips a suite
-when a sample it needs is missing and says which one; `pnpm e2e:list` shows which suite needs what.
+The public e2e suites use the restored synthetic samples under `apps/web/public/samples/` and
+`apps/web/public/ros-samples/`. Two more fixtures are generated locally. Use
+`tests/synth/make-long.sh` for the one-hour sample `drive-long-1h`. It requires Python with
+`rosbags`, `mcap` and `numpy`, plus `ffmpeg` and `xv-cli`. The `bundle-sparse.mjs` suite builds
+the single-file variant of `drive` from the directory package when it starts. Run `pnpm e2e:list`
+to see which fixtures each suite needs. `pnpm e2e:all` reports any suites skipped for missing samples.
 The public CI runs everything except the long-sample suite and fails when any other sample is
 missing (`XV_E2E_REQUIRE_ALL=1`); the nightly workflow adds the long sample, the one-hour stability
 run and the performance gate. To see the public CI's view on a machine that does have the long
@@ -91,17 +140,20 @@ XV_E2E_ASSUME_MISSING=drive-long-1h pnpm e2e:all
 against the viewer; they skip, with a message, when there is no Rust toolchain.
 
 Run the suites that touch what you changed even if you skip the full set. Performance-sensitive
-changes to playback or fetching should also run `pnpm perf:gate`. After a `pnpm build`, changes to
-`deploy/` or to how packages are fetched should run `node deploy/smoke.mjs`: it builds the Docker
-image and runs the public e2e suites against nginx, which answers `404` for files a package does
-not have (the dev server answers with the app's `index.html` instead).
+changes to playback or fetching should also run `pnpm perf:gate`. Check package access over
+HTTP and from local files, with both directory and single-file packages. Test missing resources
+against a server that returns HTTP 404. For extension templates, run `node registry/build.mjs --check`.
 
 Start from `develop` and target `develop` in your pull request. Describe the user-visible change,
 link the issue it closes, and say how it was verified (which suites, on which data). Keep commits
-focused. A squashed history is fine.
+focused. Include reproduction steps and mention skipped tests, failures and coverage gaps.
 
 Maintainers merge `develop` into `main` only for a release, after all checks pass on the
 candidate commit. Wait for all checks on `main` to pass before tagging that exact commit.
+Review the [desktop checklist](docs/desktop-release-checklist.md) for Windows, macOS and Linux.
+Verify the source history with `python3 scripts/inspect-source.py` before publishing. Release
+the desktop installers, portable packages, updates and signatures separately from the public
+sample catalog and the website.
 
 ## Developer Certificate of Origin
 

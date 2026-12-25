@@ -9,9 +9,20 @@ crates/xv-wasm/pkg/
 apps/web/public/demo.xvp/
 apps/web/e2e/*.png
 apps/desktop/src-tauri/target/
-.zcode/
 apps/web/public/shili-40s-v
 apps/web/.dev-samples/
+
+# Local workspace instructions and session exports
+[Aa][Gg][Ee][Nn][Tt].md
+[Aa][Gg][Ee][Nn][Tt][Ss].md
+AGENTS.override.md
+**/.*/sessions/
+**/.*/archived_sessions/
+**/.*/history.jsonl
+**/.*/auth.json
+rollout-*.jsonl
+chat-history.jsonl
+*-clipboard-????????-????-????-????-????????????.png
 
 # packaging/update-manifests.mjs 填出来的清单（从发布的 SHA256SUMS 生成，不入库）
 packaging/generated/
