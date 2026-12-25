@@ -46,7 +46,7 @@ jobs:
       desktop: ${{ steps.plan.outputs.desktop }}
       reuse: ${{ steps.plan.outputs.reuse }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         timeout-minutes: 5
         with:
           ref: ${{ inputs.resume_tag && format('refs/tags/{0}', inputs.resume_tag) || github.sha }}
@@ -61,7 +61,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
           relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RELEASE_TAG...$GITHUB_SHA" --jq .status)
           [[ "$relation" == ahead || "$relation" == identical ]]
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # tag 上的版本号必须与工作区、网页、桌面配置、CHANGELOG 一致（CHANGELOG 里要先有这一版的段落）
@@ -79,7 +79,7 @@ jobs:
           echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: node packaging/check-version.mjs "${{ steps.ver.outputs.version }}" && node --test packaging/release.test.mjs
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .ci-tools
@@ -112,11 +112,11 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -124,7 +124,7 @@ jobs:
       - name: 编译 Tauri 内嵌界面
         working-directory: apps/web
         run: pnpm build
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .ci-tools
@@ -137,7 +137,7 @@ jobs:
           pnpm --dir apps/web exec playwright install --with-deps chromium
           node apps/web/scripts/check-distribution.mjs apps/web/dist "$VERSION"
       - run: tar -czf "$RUNNER_TEMP/desktop-ui.tar.gz" -C apps/web/dist .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: traxis-desktop-ui
           path: ${{ runner.temp }}/desktop-ui.tar.gz
@@ -153,13 +153,13 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.prepare.outputs.desktop) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: traxis-desktop-ui
       - shell: bash
@@ -219,7 +219,7 @@ jobs:
         run: |
           xvfb-run -a bash apps/desktop/scripts/smoke.sh "$PWD/target/${{ matrix.target }}/release/xvdata-desktop"
           xvfb-run -a bash apps/desktop/scripts/smoke.sh "$PWD"/out/*.AppImage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: xvdata-desktop-${{ matrix.platform }}
           path: out/*
@@ -239,13 +239,13 @@ jobs:
       (needs.desktop.result == 'success' || needs.prepare.outputs.desktop == '[]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           path: .ci-tools
@@ -255,7 +255,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REUSE: ${{ needs.prepare.outputs.reuse }}
         run: python3 .ci-tools/packaging/recover.py restore
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: needs.desktop.result == 'success'
         with:
           pattern: xvdata-desktop-*
