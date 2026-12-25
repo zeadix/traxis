@@ -687,7 +687,7 @@ fn main() {
         .expect("tauri 启动失败")
         .run(|app, event| {
             #[cfg(target_os = "macos")]
-            on_run_event(app, event);
+            on_run_event(app, &event);
             #[cfg(not(target_os = "macos"))]
             let _ = (app, event);
         });
