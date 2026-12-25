@@ -114,6 +114,7 @@ for (const skin of skinIds) {
   const radio = settings.locator(`[data-skin-option="${skin}"]`);
   await radio.click();
   await settings.locator(`[data-skin-option="${skin}"][aria-checked="true"]`).waitFor();
+  await page.waitForFunction(bg => getComputedStyle(document.body).backgroundColor === bg, darkBackground[skin]);
   const s = await snapshot();
   console.log(skin, JSON.stringify(s));
   darkSkins.push(s.skin === skin && s.theme === "dark" && s.bodyBg === darkBackground[skin] && !s.lowContrast.length);

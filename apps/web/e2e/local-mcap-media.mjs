@@ -1,3 +1,4 @@
+import { displayedPixels } from "./helpers/canvas.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { packets } from "./lib/annexb.mjs";
@@ -24,9 +25,9 @@ try {
     console.log(errors, await page.evaluate(()=>[document.body.innerText.slice(-600),window.__xvPkg?.channels_json()?.slice(0,850)]));
     throw e;
   }
-  const pixels = () => cameras.evaluateAll(items=>items.map(c=>{
-    const rgba=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
-    return [c.width,c.height,c.dataset.ptsUs,new Set(new Uint32Array(rgba.buffer)).size];
+  const pixels = async () => Promise.all((await cameras.all()).map(async canvas => {
+    const {width,height,pts,colors} = await displayedPixels(canvas);
+    return [width,height,pts,colors];
   }));
   const start=await pixels();
   assert.ok(start.every(([w,h,t,n])=>w===64 && h===48 && t==="1000000" && n>4));
@@ -52,6 +53,7 @@ try {
   assert.equal(await timeline.getAttribute("aria-valuemax"), "2.01");
   await page.locator(".xv-panel-kind--scene3d .xv-panel-settings-btn").first().click();
   await page.locator(".xv-layer-tree").waitFor();
+  await page.locator(".xv-scene-style [data-scene-backdrop]").waitFor({state:"attached"});
   const choices = () => page.evaluate(() => [...document.querySelectorAll(
     ".xv-layer-tree label, .xv-settings-drawer select option, [data-scene-channel] option"
   )].map(el=>[el.title,el.textContent]));

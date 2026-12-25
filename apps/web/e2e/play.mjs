@@ -1,4 +1,5 @@
 import { waitForVideos } from "./lib/video.mjs";
+import { displayedPixels } from "./helpers/canvas.mjs";
 import { chromium } from "playwright";
 
 const URL = process.env.APP_URL || "http://localhost:5183/?pkg=/samples/drive&theme=dark";
@@ -52,19 +53,10 @@ if (timeline) {
   }
 }
 
-const nonBlack = await page.evaluate(() => {
-  const canvas = Array.from(document.querySelectorAll(".mosaic-tile canvas")).find((c) => c.width !== 300 || c.height !== 150);
-  if (!canvas) return null;
-  const ctx = canvas.getContext("2d");
-  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  let nonZero = 0;
-  for (let i = 0; i < data.length; i += 400) {
-    if (data[i] | data[i + 1] | data[i + 2]) nonZero++;
-  }
-  return { samples: Math.floor(data.length / 400), nonZero };
-});
+const nonBlack = await displayedPixels(page.locator("[data-xv-video] canvas[data-pts-us]").first());
 console.log("画面非黑像素采样:", JSON.stringify(nonBlack));
 
+if (!nonBlack?.nonZero) errors.push("No visible video pixels");
 if (errors.length) {
   console.log("\n页面错误（前 5 条）:");
   for (const e of errors.slice(0, 5)) console.log(" -", e);

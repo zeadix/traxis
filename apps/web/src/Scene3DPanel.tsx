@@ -376,6 +376,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       case "left": cam.yaw = Math.PI / 2; cam.pitch = 0.12; break;
       case "right": cam.yaw = -Math.PI / 2; cam.pitch = 0.12; break;
       case "top": break;
+      case "iso": cam.yaw = 0.8; cam.pitch = 0.6; break;
       default:
         applyHomeViewRef.current?.();
         break;

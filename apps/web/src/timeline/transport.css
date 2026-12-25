@@ -110,7 +110,9 @@
 .xv-transport .xv-frame-sync {
   position: static;
   max-width: 100%;
-  max-height: min(18vh, 112px);
+  white-space: pre;
+  overflow-x: auto;
+  scrollbar-width: thin;
   margin: 0;
   padding: 5px;
   background: var(--xv-surface-sunken);

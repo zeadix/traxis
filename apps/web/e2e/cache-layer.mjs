@@ -34,6 +34,7 @@ try {
   });
   await warm.close();
   const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(10000));
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
   await page.goto(`http://localhost:5183/?pkg=${pkgUrl}&theme=dark`, { waitUntil: "domcontentloaded" });

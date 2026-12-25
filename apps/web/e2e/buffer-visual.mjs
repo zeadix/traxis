@@ -58,7 +58,11 @@ try {
   const fresh = freshRows[watched] ?? -1;
 
   await page.evaluate(() => document.querySelector('button[aria-label="播放"]')?.click());
-  await page.waitForTimeout(6000);
+  // Measure six seconds of decoded playback, including on software renderers.
+  await page.waitForFunction(() => {
+    const frames = [...document.querySelectorAll("[data-xv-video] canvas[data-pts-us]")];
+    return frames.length === 4 && frames.every(c => Number(c.dataset.ptsUs) >= 1700000006000000);
+  }, null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('button[aria-label="暂停"]')?.click());
   await page.waitForTimeout(1300); // 覆盖条 1Hz 采样
   const afterRows = (await coverageRows()) ?? [];

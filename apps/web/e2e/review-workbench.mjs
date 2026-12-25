@@ -28,6 +28,7 @@ page.on("pageerror", (e) => {
 const url = new URL(process.env.APP_URL ?? "http://localhost:5183");
 url.searchParams.set("pkg", "/samples/drive");
 url.searchParams.set("theme", "dark");
+url.searchParams.set("lang", "zh");
 url.searchParams.set("t", "6");
 const panel = (type) => page.locator('[data-panel-type="' + type + '"]');
 async function load() {
@@ -162,14 +163,10 @@ try {
     .getByText(/vehicle\/state · speed_kph/)
     .first()
     .waitFor();
-  await page
-    .getByText(/^功能面板$|^Panels$/)
-    .first()
-    .click();
-  await page
-    .getByText(/按数据生成复盘布局|Build review layout/)
-    .first()
-    .click();
+  await page.keyboard.press("Control+k");
+  const command = page.locator(".xv-palette__backdrop input");
+  await command.fill("按数据生成复盘布局");
+  await page.getByText("按数据生成复盘布局", {exact:true}).first().click();
   await panel("wall").locator("canvas[data-pts-us]").nth(3).waitFor();
   await panel("signals").locator("canvas").waitFor();
   await panel("wall").locator("img[data-pts-us]").nth(1).waitFor();

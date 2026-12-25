@@ -21,3 +21,21 @@ export function addCanvasHelper(page) {
     };
   });
 }
+
+/** GPU swap chains may discard the back buffer after presentation. Inspect the composited frame. */
+export async function displayedPixels(canvas) {
+  const png = await canvas.screenshot({
+    animations: "disabled",
+    style: "[data-camera] header, [data-xv-video] > :not(canvas) { visibility: hidden !important; }",
+  });
+  return canvas.evaluate(async (el, data) => {
+    const bitmap = await createImageBitmap(new Blob([data], {type:"image/png"}));
+    const ctx = new OffscreenCanvas(el.width, el.height).getContext("2d");
+    ctx.drawImage(bitmap, 0, 0, el.width, el.height);
+    bitmap.close();
+    const pixels = new Uint32Array(ctx.getImageData(0, 0, el.width, el.height).data.buffer);
+    let nonZero = 0;
+    for (const pixel of pixels) if (pixel & 0xffffff) nonZero++;
+    return {width:el.width, height:el.height, pts:el.dataset.ptsUs, nonZero, colors:new Set(pixels).size};
+  }, new Uint8Array(png));
+}

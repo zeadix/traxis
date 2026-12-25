@@ -10,6 +10,7 @@
  * 用法：node e2e/run-all.mjs            跑
  *       node e2e/run-all.mjs --list     只列「哪个脚本要哪些样例、在不在」
  */
+import { shard } from "../scripts/lib/shard.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { requirements, samplePresent } from "./lib/samples.mjs";
@@ -20,9 +21,9 @@ const REQUIRE_ALL = process.env.XV_E2E_REQUIRE_ALL === "1";
 const ALLOW_MISSING = (process.env.XV_E2E_ALLOW_MISSING ?? "").split(",").filter(Boolean);
 
 const skip = /^(perf-gate|mock-.+|run-all)\.mjs$/;
-const files = readdirSync("e2e")
+const files = shard(readdirSync("e2e")
   .filter((f) => f.endsWith(".mjs") && !f.startsWith(".") && !skip.test(f))
-  .sort();
+  .sort());
 
 if (LIST) {
   const counts = new Map();
@@ -59,7 +60,7 @@ for (const f of files) {
   console.log(`${bad ? "FAIL" : "ok  "} ${f}`);
   if (bad) {
     // 打印失败用例的末尾输出，免得回头单跑一遍才能定位
-    const tail = out.trim().split("\n").slice(-6).join("\n  ");
+    const tail = out.trim().split("\n").slice(-20).join("\n  ");
     console.log(`  └─ ${tail}`);
     fails.push(f);
   }

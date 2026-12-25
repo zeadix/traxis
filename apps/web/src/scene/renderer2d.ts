@@ -185,6 +185,8 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
     // after fills to keep a wire or outlined shape visible in the fallback.
     const drawLines = (data: Float32Array, first: number, end: number, widths?: Float32Array, defaultWidth = 1, depth?: SoftwareDepth, fadeGrid = false) => {
       if (first >= end) return;
+      // Segments are clipped individually. Extend data endpoints to keep adjoining strokes continuous.
+      ctx2d.lineCap = fadeGrid ? "butt" : "square";
       const groups = new Map<string, {path: Path2D; color: string; alpha: number; width: number}>();
       for (let i = first; i + 1 < end; i += 2) {
         const o = i * 7;

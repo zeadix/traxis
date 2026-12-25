@@ -35,7 +35,7 @@ const probeAt = (wx, wy, wz, r = 2) =>
       );
       const canvas = window.axisProbe ?? tile?.querySelector("canvas");
       const buffers = window.__xvScene;
-      const camera = window.__xvCamera;
+      const camera = window.probeCamera ?? window.__xvCamera;
       if (!canvas || !buffers || !camera) return null;
       const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
       const m = camMod.buildCamera(buffers, camera, aspect);
@@ -83,7 +83,19 @@ async function checkBackdrop(theme) {
     const ctx = new OffscreenCanvas(width,height).getContext("2d");
     drawBackdrop(ctx,width,height,sceneBackdrop(env,window.__xvCamera));
     const bg = window.sceneBackground = ctx.getImageData(0,0,width,height).data;
-    const pixels = window.__readCanvas(canvas);
+    // Compare the backdrop pass in isolation. The adaptive grid spans the far plane.
+    const {createSceneRendererWebGL2} = await import("/src/scene/rendererWebGL2.ts");
+    const layer = document.createElement("canvas");
+    Object.assign(layer.style,{position:"fixed",left:"-4000px",width:width+"px",height:height+"px"});
+    document.body.appendChild(layer);
+    const renderer = createSceneRendererWebGL2(layer);
+    const empty = {count:0,vertexCount:0,vertexData:new Float32Array()};
+    const mesh = {opaque:empty,transparent:empty};
+    renderer.render({...window.__xvSceneRef, showGrid:false, lines:empty, triangles:empty, texts:empty, points:undefined,
+      meshes:{cube:mesh,sphere:mesh,cylinder:mesh,cone:mesh}},window.__xvCamera);
+    const pixels = window.__readCanvas(layer);
+    renderer.destroy();
+    layer.remove();
     const bandCoverage = [.02,.25,.75,.98].map(y => {
       let hits = 0;
       for (let x=0;x<width;x++) {
@@ -126,6 +138,23 @@ try {
   // ---- 1. 背景跟随主题环境（浅色）----
   await checkBackdrop("light");
 
+  await page.evaluate(async()=>{
+    const {createSceneRendererWebGL2} = await import("/src/scene/rendererWebGL2.ts");
+    const src = document.querySelector("[data-scene-stats] canvas");
+    const c = window.axisProbe = document.createElement("canvas");
+    Object.assign(c.style,{position:"fixed",left:"-4000px",width:src.clientWidth+"px",height:src.clientHeight+"px"});
+    document.body.appendChild(c);
+    const r = window.axisRenderer = createSceneRendererWebGL2(c);
+    const empty = {count:0,vertexCount:0,vertexData:new Float32Array()};
+    const mesh = {opaque:empty,transparent:empty};
+    const blank = {...window.__xvScene, showGrid:false, lines:empty, triangles:empty, texts:empty, points:undefined,
+      meshes:{cube:mesh,sphere:mesh,cylinder:mesh,cone:mesh}};
+    // A low fixed eye puts the test points above the horizon, even with an extended grid.
+    window.probeCamera = {...window.__xvCamera,yaw:0.8,pitch:0.12,dist:35,target:[0,0,0]};
+    r.render(blank,window.probeCamera);
+    window.axisBackground = window.__readCanvas(c);
+    r.render({...blank,showGrid:true},window.probeCamera);
+  });
   // ---- 2. 地面网格在 z=0 水平面：主网格线上的点都在线上 ----
   const groundPts = [
     [-5, -5, 0], [-10, -5, 0], [-5, -10, 0], [-10, -10, 0], [0, -10, 0], [-10, 0, 0],
@@ -142,7 +171,7 @@ try {
   check("地面网格：主网格线上的点都在线上（z=0 水平面）", groundSeen >= 6 && groundOn / groundSeen >= 0.8, `${groundOn}/${groundSeen}`);
 
   // ---- 3. 地面上方是空的（曾把网格画成竖直的墙：x∈{0,±5,10} 的整条竖线都在线上）----
-  // z≥10：这些点的视线延伸到地面已超出 ±30m 网格范围，正确渲染下必是纯背景
+  // z≥10 高于观察点，视线向上，不会与地面相交。
   let skyOn = 0;
   let skySeen = 0;
   for (const x of [0, -5, 5, 10]) {
@@ -159,21 +188,6 @@ try {
   // ---- 4. 坐标轴 x 红 / y 绿 / z 蓝（z 竖直）----
   // The moving vehicle occludes (2,0,0) at this timestamp. Exercise the same
   // renderer with an unobstructed grid, then check actual scene meshes below.
-  await page.evaluate(async()=>{
-    const {createSceneRendererWebGL2} = await import("/src/scene/rendererWebGL2.ts");
-    const src = document.querySelector("[data-scene-stats] canvas");
-    const c = window.axisProbe = document.createElement("canvas");
-    Object.assign(c.style,{position:"fixed",left:"-4000px",width:src.clientWidth+"px",height:src.clientHeight+"px"});
-    document.body.appendChild(c);
-    const r = window.axisRenderer = createSceneRendererWebGL2(c);
-    const empty = {count:0,vertexCount:0,vertexData:new Float32Array()};
-    const mesh = {opaque:empty,transparent:empty};
-    const blank = {...window.__xvScene, showGrid:false, lines:empty, triangles:empty, texts:empty, points:undefined,
-      meshes:{cube:mesh,sphere:mesh,cylinder:mesh,cone:mesh}};
-    r.render(blank,window.__xvCamera);
-    window.axisBackground = window.__readCanvas(c);
-    r.render({...blank,showGrid:true},window.__xvCamera);
-  });
   const ax = await probeAt(2, 0, 0);
   const ay = await probeAt(0, 2, 0);
   const az = await probeAt(0, 0, 2);
@@ -184,6 +198,7 @@ try {
   await page.evaluate(()=>{
     window.axisRenderer.destroy();
     window.axisProbe.remove();
+    delete window.probeCamera;
     delete window.axisRenderer;
     delete window.axisProbe;
     delete window.axisBackground;

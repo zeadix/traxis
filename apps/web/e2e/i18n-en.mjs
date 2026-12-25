@@ -44,7 +44,7 @@ try {
   await page.waitForTimeout(400);
   const drawer = await page.evaluate(() => document.querySelector(".xv-settings-drawer")?.textContent?.slice(0, 200));
   // Plot 抽屉：绘制 + 曲线分组（Plot 无数据绑定节）
-  check("设置窗口英文", drawer?.includes("Panel settings") && drawer.includes("Drawing") && drawer.includes("Curves"), drawer?.slice(0, 60));
+  check("设置窗口英文", await page.getByRole("button", { name: "Panel settings", exact: true }).first().isVisible() && drawer?.includes("Drawing") && drawer.includes("Curves"), drawer?.slice(0, 60));
 
   // ---- 3. 选择器切回中文（即时生效 + 持久化写 zh） ----
   const look=page.locator(".xv-look-toggle");

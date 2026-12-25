@@ -19,13 +19,13 @@ const shown = await waitForVideos(page);
 await page.waitForTimeout(1500);
 
 const state = await page.evaluate(async () => {
-  // 找图像面板的 <img>（面板统一用 alt=CompressedImage；此时绑的是自动预选的 image_color，ROS Image → bmp）
-  const img = document.querySelector('img[alt="CompressedImage"]');
+  // 只统计图像面板已绘制的帧，支持原生图片和 GPU 合成画布
+  const img = document.querySelector('[data-panel-type="image"] [data-media-kind="image"][data-pts-us]');
   const auto = {
     found: !!img,
-    loaded: img ? img.complete && img.naturalWidth > 0 : false,
-    w: img?.naturalWidth ?? 0,
-    h: img?.naturalHeight ?? 0,
+    loaded: img ? (img instanceof HTMLCanvasElement ? img.width > 0 : img.complete && img.naturalWidth > 0) : false,
+    w: img?.naturalWidth ?? img?.width ?? 0,
+    h: img?.naturalHeight ?? img?.height ?? 0,
   };
   // 切到 CompressedImage 通道（drive：/sensors/cameras/rear/image_color/compressed，png）
   const sel = document.querySelector("[data-image-channel]");
@@ -40,12 +40,12 @@ const state = await page.evaluate(async () => {
 // 等 png 帧解码出来
 const compressed = await page.evaluate(async () => {
   for (let i = 0; i < 40; i++) {
-    const img = document.querySelector('img[alt="CompressedImage"]');
+    const img = document.querySelector('[data-panel-type="image"] [data-media-kind="image"][data-pts-us]');
     const label = Array.from(document.querySelectorAll("span"))
       .map((s) => s.textContent)
       .find((t) => t && / · png · /.test(t));
-    if (img && img.complete && img.naturalWidth > 0 && label) {
-      return { loaded: true, w: img.naturalWidth, h: img.naturalHeight, label };
+    if (img && (img instanceof HTMLCanvasElement ? img.width > 0 : img.complete && img.naturalWidth > 0) && label) {
+      return { loaded: true, w: img.naturalWidth ?? img.width, h: img.naturalHeight ?? img.height, label };
     }
     await new Promise((r) => setTimeout(r, 250));
   }

@@ -18,8 +18,8 @@ await page.waitForTimeout(1800);
 // 等图像真正加载（拖拽依赖其包围盒）
 await page
   .waitForFunction(() => {
-    const img = document.querySelector('img[alt="CompressedImage"]');
-    return !!img && img.complete && img.naturalWidth > 0;
+    const img = document.querySelector('[data-panel-type="image"] [data-media-kind="image"][data-pts-us]');
+    return !!img && (img instanceof HTMLCanvasElement ? img.width > 0 : img.complete && img.naturalWidth > 0);
   }, { timeout: 30000 })
   .catch(() => {});
 // 等按需加载完成（packEpoch 变化会触发面板重挂载 → 布局重排，坐标需稳定）
@@ -48,7 +48,7 @@ let wrapBox = null;
 let pt = null;
 for (let attempt = 0; attempt < 8 && !pt; attempt++) {
   const found = await page.evaluate((drag) => {
-    const img = document.querySelector('img[alt="CompressedImage"]');
+    const img = document.querySelector('[data-panel-type="image"] [data-media-kind="image"][data-pts-us]');
     const wrap = img?.parentElement;
     const body = wrap?.closest(".mosaic-window-body");
     if (!img || !wrap || !body) return null;
@@ -61,7 +61,7 @@ for (let attempt = 0; attempt < 8 && !pt; attempt++) {
     const box = { x: a.left, y: a.top, w: a.width, h: a.height };
     if (bottom - top < 100) return { box, pt: null };
     const x = left + (right - left) * 0.5;
-    const clear = (px, py) => document.elementFromPoint(px, py)?.tagName === "IMG";
+    const clear = (px, py) => document.elementFromPoint(px, py) === img;
     for (let y = top + 36; y + drag.dy + 8 < bottom; y += 6) {
       const x0 = x - 12, x1 = x + drag.dx + 12, y0 = y - 6, y1 = y + drag.dy + 6;
       const probes = [

@@ -5,7 +5,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
-await page.goto(process.env.APP_URL ?? "http://127.0.0.1:5183/", { waitUntil: "domcontentloaded" });
+await page.goto(process.env.APP_URL ?? "http://localhost:5183/", { waitUntil: "domcontentloaded" });
 
 const result = await page.evaluate(async () => {
   const { default: React } = await import("/node_modules/.vite/deps/react.js");

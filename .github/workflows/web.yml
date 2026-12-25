@@ -101,7 +101,13 @@ jobs:
           pnpm --dir website test
 
   e2e:
-    name: e2e（公开样例）
+    name: e2e（公开样例）${{ matrix.group }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      XV_E2E_SHARD: ${{ strategy.job-index }}/${{ strategy.job-total }}
     needs: static
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -137,6 +143,7 @@ jobs:
           cargo build --locked -p xvp-agent -p xv-cli
           TRAXIS_WRITER="$PWD/target/debug/xvp-agent" TRAXIS_CLI="$PWD/target/debug/xvdata" node packaging/device.test.mjs
       - name: e2e
+        id: browser_tests
         working-directory: apps/web
         env:
           XV_E2E_REQUIRE_ALL: "1"
@@ -145,6 +152,7 @@ jobs:
       # 桌面壳的内容安全策略（apps/desktop/src-tauri/tauri.conf.json）对着生产构建跑一遍：
       # 紧了会把功能悄悄弄坏（Worker 起不来、取数被挡），有违规或用例失败就红（R5）。
       - name: CSP 检查（生产构建）
+        if: ${{ !cancelled() && (steps.browser_tests.outcome == 'success' || steps.browser_tests.outcome == 'failure') }}
         working-directory: apps/web
         run: pnpm build && pnpm check:csp
       - name: 开发服务器日志

@@ -680,7 +680,9 @@ export function Workspace({
         const base = restoreBindings({...l,inner,outerTree, desk: undefined}, channels);
         const params = new URLSearchParams(window.location.search);
         const desk = sampleStart || params.has("layout") ? null : params.get("desk");
-        const initial = desk === "engineering" || desk === "focus" ? resolveDesk(base, desk) : base;
+        const chosen = desk === "engineering" || desk === "focus" ? resolveDesk(base, desk) : base;
+        const initial = /^wss?:\/\//i.test(pkgKey) && layoutRef.current && collectIds(layoutRef.current.outerTree).has(SINGLETON_LIVE)
+          ? {...chosen, outerTree: ensureSingleton(chosen.outerTree, SINGLETON_LIVE)} : chosen;
         // Loading a different source is not an undoable edit.
         layoutRef.current = initial;
         setLayoutState(initial);
@@ -726,14 +728,14 @@ export function Workspace({
         seed(initialDemoLayout(project, channels));
         return;
       }
-      const fromPkg = pkgKey==="mem:live" ? null : await layoutFromPackage(pkgKey);
+      const fromPkg = pkgKey==="mem:live" || /^wss?:\/\//i.test(pkgKey) ? null : await layoutFromPackage(pkgKey);
       if (cancelled) return;
       if (fromPkg) {
         // Adapt only the built-in demo on first use. User layouts and shared links retain their proportions.
         if ((sample?.id==="drive" || pkgKey.endsWith("/samples/drive")) && window.innerWidth <= 1366 &&
             typeof fromPkg.inner.tree === "object" && fromPkg.inner.tree?.type === "split" &&
             fromPkg.inner.tree.direction === "column" && fromPkg.inner.tree.children.length === 2) {
-          fromPkg.inner.tree.splitPercentages = [36,64];
+          fromPkg.inner.tree.splitPercentages = [41,59];
           fromPkg.outerTree = {type:"split", direction:"column", children:[SINGLETON_WORKSPACE,SINGLETON_TIMELINE], splitPercentages:[82,18]};
         }
         seed(fromPkg);
@@ -2027,14 +2029,8 @@ export function Workspace({
 
   plugins.merge(menus);
   return (
-    <DeviceProvider key={pkgKey} versions={versions} sample={project}><TelemetryProvider project={project} key={project}>
-    {closing && <CloseWorkspace name={tabTitle(closing)} cancel={()=>setClosing(undefined)}
-      accept={()=>{setLayout(cur=>cur?closeWorkspace(cur,closing):cur);setClosing(undefined);setSettingsFor(null);}}/>}
-    {dirty && pendingLayout && <SavePrompt name={dirty} cancel={()=>setPendingLayout(undefined)}
-      discard={()=>applyLayout(pendingLayout.layout,pendingLayout.id,true)}
-      save={()=>{if(saveCurrent())applyLayout(pendingLayout.layout,pendingLayout.id,true);}}/>}
-    <EventContext.Provider value={eventStore}><div className="xv-desk" data-demo-project={project} data-desk={layout.desk ?? "original"} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
-      {/* U2：菜单 portal 进应用栏槽位；进度与提示 portal 进底部状态栏 */}
+    <>
+      {/* A live XVP index replaces the package. Its socket must outlive the package providers. */}
       {layout && collectIds(layout.outerTree).has(SINGLETON_LIVE) && createPortal(
           <LivePanel graph={graph}
             connectReq={liveConnectReq as never}
@@ -2043,6 +2039,14 @@ export function Workspace({
             onXvpPackage={onXvpPackage}
           />
         ,liveHost)}
+    <DeviceProvider key={pkgKey} versions={versions} sample={project}><TelemetryProvider project={project} key={project}>
+    {closing && <CloseWorkspace name={tabTitle(closing)} cancel={()=>setClosing(undefined)}
+      accept={()=>{setLayout(cur=>cur?closeWorkspace(cur,closing):cur);setClosing(undefined);setSettingsFor(null);}}/>}
+    {dirty && pendingLayout && <SavePrompt name={dirty} cancel={()=>setPendingLayout(undefined)}
+      discard={()=>applyLayout(pendingLayout.layout,pendingLayout.id,true)}
+      save={()=>{if(saveCurrent())applyLayout(pendingLayout.layout,pendingLayout.id,true);}}/>}
+    <EventContext.Provider value={eventStore}><div className="xv-desk" data-demo-project={project} data-desk={layout.desk ?? "original"} style={{ flex: 1, display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
+      {/* U2：菜单 portal 进应用栏槽位；进度与提示 portal 进底部状态栏 */}
       {menusSlot && createPortal(<><ShellMenus menus={menus}/>{plugins.toolbar}</>,menusSlot)}
       {searchSlot && createPortal(<ShellSearch onOpen={()=>setPaletteOpen(true)}/>,searchSlot)}
       {plugins.ui}
@@ -2124,6 +2128,7 @@ export function Workspace({
       </div>
     </div></EventContext.Provider>
     </TelemetryProvider></DeviceProvider>
+    </>
   );
 }
 

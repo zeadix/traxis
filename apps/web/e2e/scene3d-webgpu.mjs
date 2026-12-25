@@ -69,7 +69,7 @@ async function shotStats(clip) {
       const env = window.__xvSceneRef.appearance;
       const camera = window.__xvCamera;
       const token = getComputedStyle(document.documentElement).getPropertyValue("--xv-canvas-bg").trim().toLowerCase();
-      if (env.mode !== "dark" || env.backdrop !== "flat" || env.background.toLowerCase() !== token || token !== "#344355")
+      if (env.mode !== "dark" || env.backdrop !== "flat" || env.background.toLowerCase() !== token || token !== "#313b4a")
         throw new Error("Panel background did not resolve to the titanium canvas token");
       const [br,bg,bb] = token.slice(1).match(/../g).map(s => parseInt(s,16));
       const img = new Image();

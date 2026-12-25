@@ -1,3 +1,4 @@
+import { dismissLaunch } from "./lib/launch.mjs";
 /**
  * H2 打开/seek 基准：真实 xvdata serve（弱网模拟 --delay-ms / --bandwidth）。
  *
@@ -86,19 +87,15 @@ const firstFrameMs = async (page, pkgBase, query = "") => {
   await page.goto(`${process.env.XV_BASE ?? "http://localhost:5183"}/${query}`, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "domcontentloaded" });
-  // waitForFunction 的第 2 个参数是传给页面的 arg，选项在第 3 个——写成第 2 个时超时不生效
-  await page.waitForFunction(() => document.body.innerText.includes("内置样例") || document.body.innerText.includes("Built-in samples"), null, { timeout: 60_000 });
+  await dismissLaunch(page);
+  await page.locator("#xv-open-menu").click();
+  await page.locator("[data-open-url]").click();
+  const input = page.locator("#xv-address-form .xv-header__source");
+  await input.fill(pkgBase);
   const t0 = Date.now();
-  // 语言无关：设值 + Enter（App 的输入框 Enter → setPkgUrl）
-  await page.evaluate((u) => {
-    const input = document.querySelector(".xv-header__source");
-    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
-    setter.call(input, u);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-  }, pkgBase);
+  await input.press("Enter");
   // 相机面板画出第一帧为止（画过帧的画布尺寸才不是浏览器默认的 300×150）
-  await waitForVideos(page, 1);
+  if (!await waitForVideos(page, 1)) throw new Error("No video frame");
   return Date.now() - t0;
 };
 

@@ -18,6 +18,7 @@
  *       跑之前先 pnpm build；需要 Playwright 的 Chromium。给了脚本名就只跑这几套（调试用）。
  *       本机上 116 套里能跑 78 套，公开检出上 13 套。
  */
+import { shard } from "./lib/shard.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -209,9 +210,9 @@ console.log(`dist 之外按开发服务器的规矩补着供：${LIVE_ROOTS.filt
 // 嵌入是给网页部署用的，那套部署不带这条策略——所以嵌入那一套在这儿跑不了，单独跳过。
 // x5-postmessage 同理（宿主页 iframe 嵌查看器）。
 const NOT_UNDER_CSP = new Set(["embed.mjs", "x5-postmessage.mjs"]);
-const suites = (only.length ? only : listSuites(webRoot))
+const suites = shard((only.length ? only : listSuites(webRoot))
   .filter((f) => fs.existsSync(path.join(webRoot, "e2e", f)) && !NOT_UNDER_CSP.has(f))
-  .sort();
+  .sort());
 console.log(`跑 ${suites.length} 套：${suites.join(" ")}\n`);
 
 // ---------------------------------------------------------------- 跑
@@ -223,7 +224,7 @@ for (const f of suites) {
   const bad = !r.ok;
   console.log(`${bad ? "FAIL" : "ok  "} ${f}${r.signal ? `（${r.signal}）` : ""}`);
   if (bad) {
-    console.log(`  └─ ${r.out.trim().split("\n").slice(-8).join("\n  ")}`);
+    console.log(`  └─ ${r.out.trim().split("\n").slice(-20).join("\n  ")}`);
     fails.push(f);
   }
   if (violations.length) {

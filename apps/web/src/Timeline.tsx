@@ -112,7 +112,7 @@ function FrameSync({ start, playing }: { start: number; playing?:boolean }) {
         return source+" #" + id + "   " + (Number.isFinite(pts)
           ? ((pts - start) / 1e9).toFixed(3) + " s    Δ " + offsetMs(pts/1000,head).toFixed(1) + " ms" : "—");
       });
-      if (ref.current) ref.current.textContent = [t(playing?"ux.playing":"ux.paused")+" · "+t("ux.displayed")+" "+ready+"/"+rows.length,...rows].join("\n");
+      if (ref.current) ref.current.textContent = [t(playing?"ux.playing":"ux.paused")+" · "+t("ux.displayed")+" "+ready+"/"+rows.length,...rows].join("   ·   ");
     };
     refresh();
     const timer = setInterval(refresh, 150);
@@ -477,7 +477,7 @@ export function Timeline(props: TimelineProps) {
           const y = RULER_H + 3 + ti * (barH + 1);
           if (y + barH > RULER_H + TRACK_H) break;
           ctx.fillStyle = themeColor("--xv-ok");
-          ctx.globalAlpha = 0.45;
+          ctx.globalAlpha = 0.75;
           for (const sp of buffered[ti]) {
             const x1 = ((sp.startNs - startNs) / spanNs) * w;
             const x2 = ((sp.endNs - startNs) / spanNs) * w;

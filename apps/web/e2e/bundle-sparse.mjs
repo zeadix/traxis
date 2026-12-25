@@ -222,7 +222,7 @@ try {
     page.on("request", request => {
       const url = new URL(request.url());
       if (request.resourceType() === "script" && url.origin === new URL(BASE).origin &&
-          /\/(src\/pro\/Recommend\.tsx|assets\/Recommend-[\w-]+\.js)$/.test(url.pathname)) {
+          /\/(src\/pro\/RecommendationPanel\.tsx|assets\/RecommendationPanel-[\w-]+\.js)$/.test(url.pathname)) {
         recommendModule = url.href;
       }
     });
