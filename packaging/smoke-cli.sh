@@ -39,7 +39,13 @@ if [ -d "$ROOT/format/conformance" ]; then
   "$BIN" validate --conformance "$ROOT/format/conformance" > "$TMP/conf.log" 2>&1 && ok "一致性向量（$(grep -c '' "$TMP/conf.log") 行输出）" || { bad "一致性向量"; tail -n 8 "$TMP/conf.log" | sed 's/^/    /'; }
 fi
 for shell in bash zsh fish powershell; do
-  "$BIN" completion "$shell" 2> /dev/null | grep -q "__complete" && ok "completion $shell" || bad "completion $shell"
+  # Drain stdout before searching it. A short-lived grep -q can break the producer's pipe.
+  if "$BIN" completion "$shell" > "$TMP/$shell.txt" && grep -q "__complete" "$TMP/$shell.txt" &&
+     cmp "$TMP/$shell.txt" "$(dirname "$BIN")/completions/xvdata.$shell"; then
+    ok "completion $shell"
+  else
+    bad "completion $shell"
+  fi
 done
 "$BIN" no-such-command > /dev/null 2>&1; [ $? -eq 2 ] && ok "不认识的命令退出 2" || bad "不认识的命令的退出码不是 2"
 "$BIN" inspect "$TMP/does-not-exist" > /dev/null 2>&1; [ $? -eq 1 ] && ok "数据错误退出 1" || bad "数据错误的退出码不是 1"

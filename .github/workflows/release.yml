@@ -10,9 +10,13 @@ on:
         description: "Resume an existing draft from its original stable tag (blank = build only)"
         required: false
         type: string
+      reuse_runs:
+        description: "Optional comma-separated run IDs for successful artifacts from this draft"
+        required: false
+        type: string
 
 concurrency:
-  group: release-${{ inputs.resume_tag || github.ref_name }}
+  group: release-${{ inputs.resume_tag || github.ref_name }}-${{ inputs.reuse_runs || 'fresh' }}
   cancel-in-progress: false
 
 permissions:
@@ -21,6 +25,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RELEASE_TAG: ${{ inputs.resume_tag || github.ref_name }}
+  MACOS_FIX_020: f1a8021841ffa89349bfe8463ed76de5f6f34c0e
   TRAXIS_DISTRIBUTION: "1"
   VITE_SAMPLE_CATALOG_URL: https://traxis.zeadix.com/samples/catalog.json
   VITE_TRAXIS_REPOSITORY: zeadix/traxis
@@ -31,12 +36,18 @@ jobs:
   prepare:
     permissions:
       contents: write
+      actions: read
     name: 版本核对、发布说明、草稿
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
       publish: ${{ steps.ver.outputs.publish }}
       source: ${{ steps.ver.outputs.source }}
+      cli: ${{ steps.plan.outputs.cli }}
+      desktop: ${{ steps.plan.outputs.desktop }}
+      web: ${{ steps.plan.outputs.web }}
+      sdk: ${{ steps.plan.outputs.sdk }}
+      reuse: ${{ steps.plan.outputs.reuse }}
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 5
@@ -71,6 +82,18 @@ jobs:
           echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: node packaging/check-version.mjs "${{ steps.ver.outputs.version }}" && node --test packaging/release.test.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          sparse-checkout: packaging
+      - name: Select missing builds after verifying previous run provenance
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE_RUNS: ${{ inputs.reuse_runs }}
+          RECOVERY_TAG: ${{ inputs.resume_tag }}
+        run: python3 .ci-tools/packaging/recover.py plan
       - name: 发布说明（CHANGELOG 里这一版）
         if: steps.ver.outputs.publish == 'true'
         run: node packaging/release-notes.mjs "${{ steps.ver.outputs.version }}" > notes.md
@@ -89,17 +112,12 @@ jobs:
   cli:
     name: CLI ${{ matrix.target }}
     needs: prepare
+    if: needs.prepare.outputs.cli != '[]'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, musl: true }
-          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
-          - { os: macos-15-intel, target: x86_64-apple-darwin }
-          - { os: macos-15, target: aarch64-apple-darwin }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+        include: ${{ fromJSON(needs.prepare.outputs.cli) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -164,6 +182,7 @@ jobs:
           if-no-files-found: error
 
   frontend:
+    if: needs.prepare.outputs.desktop != '[]'
     name: Shared production frontend
     needs: prepare
     runs-on: ubuntu-latest
@@ -190,18 +209,12 @@ jobs:
   desktop:
     name: Desktop ${{ matrix.platform }}
     needs: [prepare, frontend]
+    if: needs.prepare.outputs.desktop != '[]'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, platform: linux-x86_64, formats: "deb,rpm,appimage"}
-          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, platform: linux-aarch64, formats: "deb,rpm,appimage"}
-          - {os: macos-15-intel, target: x86_64-apple-darwin, platform: darwin-x86_64, formats: "app,dmg"}
-          - {os: macos-15, target: aarch64-apple-darwin, platform: darwin-aarch64, formats: "app,dmg"}
-          - {os: macos-15, target: universal-apple-darwin, platform: darwin-universal, formats: "app,dmg"}
-          - {os: windows-latest, target: x86_64-pc-windows-msvc, platform: windows-x86_64, formats: "msi,nsis"}
-          - {os: windows-11-arm, target: aarch64-pc-windows-msvc, platform: windows-aarch64, formats: nsis}
+        include: ${{ fromJSON(needs.prepare.outputs.desktop) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -221,7 +234,7 @@ jobs:
       - name: Tauri 在 Linux 上的系统依赖（含打 AppImage 要的 librsvg，与冒烟要的 xvfb）
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb jq rpm file
-      - name: 安装 tauri 命令行
+      - name: Install pinned Tauri CLI
         run: cargo install tauri-cli --version "=2.11.4" --locked
       - if: matrix.platform == 'darwin-universal'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -238,6 +251,13 @@ jobs:
             $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:PASSWORD -AsPlainText -Force)
             "WINDOWS_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
           } finally { Remove-Item -ErrorAction SilentlyContinue $path }
+      - name: Apply the public macOS event-borrow fix to the original 0.2.0 source
+        if: runner.os == 'macOS' && env.RELEASE_TAG == 'v0.2.0'
+        run: |
+          git fetch --no-tags --depth=1 origin "$MACOS_FIX_020"
+          test "$(git rev-parse FETCH_HEAD)" = "$MACOS_FIX_020"
+          git restore --source FETCH_HEAD --worktree -- apps/desktop/src-tauri/src/main.rs
+          git diff -- apps/desktop/src-tauri/src/main.rs
       - name: Build installers and updater signatures
         env:
           PUBLISH: ${{ needs.prepare.outputs.publish }}
@@ -269,6 +289,7 @@ jobs:
           if-no-files-found: error
 
   web:
+    if: needs.prepare.outputs.web == ''
     name: 网页 dist + Docker 镜像
     needs: prepare
     runs-on: ubuntu-latest
@@ -297,11 +318,6 @@ jobs:
         with:
           name: traxis-online
           path: ${{ runner.temp }}/viewer.tar.gz
-      - run: python3 scripts/restore-fixtures.py
-      # 镜像冒烟里的 e2e 要 Playwright 的 Chromium
-      - name: Playwright 的 Chromium
-        working-directory: apps/web
-        run: pnpm exec playwright install --with-deps chromium
       - uses: actions/upload-artifact@v4
         with:
           name: xvdata-web
@@ -314,16 +330,66 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           docker build -f deploy/Dockerfile -t "$image:$VERSION" -t "$image:latest" .
-          node deploy/smoke.mjs --image "$image:$VERSION"
           docker save "$image:$VERSION" > "$RUNNER_TEMP/web-image.tar"
       - uses: actions/upload-artifact@v4
-        if: needs.prepare.outputs.publish == 'true' && vars.XV_RELEASE_MANUAL_APPROVAL != 'true'
         with:
           name: tested-image
           path: ${{ runner.temp }}/web-image.tar
           retention-days: 1
 
+  browser:
+    name: Web image checks ${{ matrix.part }}
+    needs: [prepare, web]
+    if: always() && !cancelled() && !failure() && (needs.web.result == 'success' || needs.prepare.outputs.web != '')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+      - name: Use the test runner for this workflow revision
+        if: inputs.resume_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/deploy/smoke.mjs?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw+json" > deploy/smoke.mjs
+          test -s deploy/smoke.mjs
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: python3 scripts/restore-fixtures.py
+      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.web || github.run_id }}
+          name: tested-image
+          path: ${{ runner.temp }}
+      - name: Test the exact image to be published
+        env:
+          TRAXIS_SHARD: ${{ matrix.part }}
+          TRAXIS_SHARDS: 8
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
+          docker load -i "$RUNNER_TEMP/web-image.tar"
+          id=$(docker create "$image")
+          docker cp "$id:/usr/share/nginx/html" apps/web/dist
+          docker rm "$id"
+          node deploy/smoke.mjs --image "$image"
+
   sdk:
+    if: needs.prepare.outputs.sdk == ''
     needs: prepare
     runs-on: ubuntu-22.04
     steps:
@@ -343,12 +409,21 @@ jobs:
           path: out/*.whl
 
   publish:
+    concurrency:
+      group: promote-${{ inputs.resume_tag || github.ref_name }}
+      cancel-in-progress: false
     permissions:
       contents: write
+      actions: read
       packages: write
     name: 上传产物、SHA256 清单、发布
-    needs: [prepare, cli, desktop, web, sdk]
-    if: needs.prepare.outputs.publish == 'true'
+    needs: [prepare, cli, desktop, web, browser, sdk]
+    if: >-
+      always() && !cancelled() && !failure() && needs.prepare.outputs.publish == 'true' && needs.browser.result == 'success' &&
+      (needs.cli.result == 'success' || needs.prepare.outputs.cli == '[]') &&
+      (needs.desktop.result == 'success' || needs.prepare.outputs.desktop == '[]') &&
+      (needs.web.result == 'success' || needs.prepare.outputs.web != '') &&
+      (needs.sdk.result == 'success' || needs.prepare.outputs.sdk != '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -357,14 +432,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          sparse-checkout: packaging
+      - name: Verify digests and restore only previously successful artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ needs.prepare.outputs.reuse }}
+        run: python3 .ci-tools/packaging/recover.py restore
       - uses: actions/download-artifact@v4
+        if: needs.cli.result == 'success' || needs.desktop.result == 'success' || needs.sdk.result == 'success' || needs.web.result == 'success'
         with:
           pattern: xvdata-*
           merge-multiple: true
           path: dist
+      - name: Check the complete product matrix
+        run: python3 .ci-tools/packaging/recover.py verify
       - name: Write signed platform index
         run: |
           node packaging/release-notes.mjs "${RELEASE_TAG#v}" > notes.md
+          if [[ "$RELEASE_TAG" == v0.2.0 ]]; then
+            echo >> notes.md
+            echo "macOS builds include [the Tauri file-event fix](https://github.com/zeadix/traxis/commit/$MACOS_FIX_020) on top of the original tag. The same fix is in main." >> notes.md
+          fi
           node packaging/manifest.mjs dist "${RELEASE_TAG#v}" notes.md
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -377,10 +469,15 @@ jobs:
       - name: 上传到草稿
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" dist/* --clobber
+        run: |
+          test "$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft)" = true
+          gh release edit "$RELEASE_TAG" --notes-file notes.md
+          gh release upload "$RELEASE_TAG" dist/* --clobber
       - uses: actions/download-artifact@v4
         if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true'
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.web || github.run_id }}
           name: tested-image
           path: ${{ runner.temp }}
       - name: Publish tested web container
@@ -414,6 +511,8 @@ jobs:
       - uses: actions/download-artifact@v4
         if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true' && !contains(env.RELEASE_TAG, '-')
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.web || github.run_id }}
           name: traxis-online
       - name: Promote verified stable assets and viewer to Cloudflare R2
         if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true' && !contains(env.RELEASE_TAG, '-')

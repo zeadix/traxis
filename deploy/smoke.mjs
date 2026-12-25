@@ -152,7 +152,14 @@ try {
   // ---------------------------------------------------------------- e2e：公开样例的那些
   // bundle-sidecar 会现做一个单文件包放进开发服务器那棵树（.dev-samples/）再打开——镜像里没有这棵树
   const SKIP = new Set(["bundle-sidecar.mjs"]);
-  const suites = listSuites(webRoot, { publicOnly: true }).filter((f) => !SKIP.has(f));
+  const part = Number(process.env.TRAXIS_SHARD || 0);
+  const count = Number(process.env.TRAXIS_SHARDS || 1);
+  if (!Number.isSafeInteger(part) || !Number.isSafeInteger(count) || part < 0 || part >= count) {
+    throw Error("Invalid browser test shard");
+  }
+  const suites = listSuites(webRoot, { publicOnly: true }).filter((f) => !SKIP.has(f))
+    .filter((_, index) => index % count === part);
+  if (!suites.length) throw Error("Empty browser test shard");
   console.log(`\n对着镜像跑 ${suites.length} 套 e2e：${suites.join(" ")}\n`);
   for (const f of suites) {
     const result = await runSuiteAgainst(webRoot, path.join(webRoot, "e2e", f), PORT);

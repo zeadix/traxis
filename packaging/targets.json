@@ -1,0 +1,73 @@
+{
+  "cli": [
+    {
+      "os": "ubuntu-22.04",
+      "target": "x86_64-unknown-linux-gnu"
+    },
+    {
+      "os": "ubuntu-latest",
+      "target": "x86_64-unknown-linux-musl",
+      "musl": true
+    },
+    {
+      "os": "ubuntu-22.04-arm",
+      "target": "aarch64-unknown-linux-gnu"
+    },
+    {
+      "os": "macos-15-intel",
+      "target": "x86_64-apple-darwin"
+    },
+    {
+      "os": "macos-latest",
+      "target": "aarch64-apple-darwin"
+    },
+    {
+      "os": "windows-latest",
+      "target": "x86_64-pc-windows-msvc"
+    }
+  ],
+  "desktop": [
+    {
+      "os": "ubuntu-24.04",
+      "target": "x86_64-unknown-linux-gnu",
+      "platform": "linux-x86_64",
+      "formats": "deb,rpm,appimage"
+    },
+    {
+      "os": "ubuntu-24.04-arm",
+      "target": "aarch64-unknown-linux-gnu",
+      "platform": "linux-aarch64",
+      "formats": "deb,rpm,appimage"
+    },
+    {
+      "os": "macos-15-intel",
+      "target": "x86_64-apple-darwin",
+      "platform": "darwin-x86_64",
+      "formats": "app,dmg"
+    },
+    {
+      "os": "macos-latest",
+      "target": "aarch64-apple-darwin",
+      "platform": "darwin-aarch64",
+      "formats": "app,dmg"
+    },
+    {
+      "os": "macos-latest",
+      "target": "universal-apple-darwin",
+      "platform": "darwin-universal",
+      "formats": "app,dmg"
+    },
+    {
+      "os": "windows-latest",
+      "target": "x86_64-pc-windows-msvc",
+      "platform": "windows-x86_64",
+      "formats": "msi,nsis"
+    },
+    {
+      "os": "windows-11-arm",
+      "target": "aarch64-pc-windows-msvc",
+      "platform": "windows-aarch64",
+      "formats": "nsis"
+    }
+  ]
+}
