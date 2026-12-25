@@ -22,10 +22,10 @@ jobs:
     name: typecheck + gates + build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/restore-fixtures.py
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -67,10 +67,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/restore-fixtures.py
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -79,7 +79,7 @@ jobs:
       # The standalone software repository only needs the registry check.
       - uses: dtolnay/rust-toolchain@stable
         if: hashFiles('website/package.json') != ''
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         if: hashFiles('website/package.json') != ''
         with:
           python-version: '3.11'
@@ -110,13 +110,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/restore-fixtures.py
       # 两套用例要现场构建 xvdata（precompress、serve）
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -170,10 +170,10 @@ jobs:
       XV_CLI: ${{ github.workspace }}/target/debug/xvdata
       XV_DOCS_BASE: /docs/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: python3 scripts/restore-fixtures.py
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -190,7 +190,7 @@ jobs:
         run: node docs-site/scripts/gen.mjs --check
       # 英文与中文两种语言；站内死链、缺页都会让构建失败
       - run: pnpm --filter @xvdata/docs-site build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: xvdata-docs
           path: docs-site/.vitepress/dist
