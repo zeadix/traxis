@@ -26,7 +26,16 @@ function issue(path, size) {
   }
 }
 
+const modules = new Map();
 for (const [i, entry] of entries.entries()) {
+  if (/\.tsx?$/.test(entry.path) && !entry.path.endsWith('.d.ts')) {
+    const key = entry.path.replace(/\.tsx?$/, '').toLowerCase();
+    if (modules.has(key)) {
+      console.error('跨平台模块重名 / ambiguous module', JSON.stringify(entry.path), JSON.stringify(modules.get(key)));
+      process.exitCode = 1;
+    }
+    modules.set(key, entry.path);
+  }
   const reason = issue(entry.path, Number(sizes[i]));
   if (!reason) continue;
   console.error(reason, JSON.stringify(entry.path));

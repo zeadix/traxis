@@ -25,8 +25,9 @@ try {
   check(0);
   add('apps/web/src/wasm-pkg/xv_wasm_bg.wasm');
   add('src/file with spaces.ts');
+  add('src/recommend.ts');
   check(0);
-  const bad = ['apps/web/public/convert-fixture.mcap', 'apps/web/public/samples/arm/index.bin', 'format/golden/a.xvp', 'tsconfig.tsbuildinfo', 'a/.vite/cache', 'target/debug/a', 'data.MCAP', 'b.bag',
+  const bad = ['src/Recommend.tsx', 'apps/web/public/convert-fixture.mcap', 'apps/web/public/samples/arm/index.bin', 'format/golden/a.xvp', 'tsconfig.tsbuildinfo', 'a/.vite/cache', 'target/debug/a', 'data.MCAP', 'b.bag',
     'ros/data.db3', 'local.xvp', 'unknown/index.bin', 'apps/web/.dev-samples/data.json'];
   for (const file of bad) add(file);
   add('large.dat');

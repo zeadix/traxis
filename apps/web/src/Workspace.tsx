@@ -27,7 +27,7 @@ const RenderMonitor = lazy(() => import("./monitor/RenderMonitor"));
 const TelemetryPanel = lazy(() => import("./telemetry/TelemetryPanel"));
 const DevicePanel = lazy(() => import("./pro/Panel"));
 const DeviceEvents = lazy(() => import("./pro/EventStrip"));
-const Recommend = lazy(() => import("./pro/Recommend"));
+const Recommend = lazy(() => import("./pro/RecommendationPanel"));
 const RobotPanel = lazy(() => import("./robot/RobotPanels").then(m => ({ default: m.RobotPanel })));
 const MapPanel = lazy(()=>import("./map/MapPanel"));
 const ReviewPanel = lazy(()=>import("./ReviewPanel"));

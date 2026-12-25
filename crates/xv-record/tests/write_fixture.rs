@@ -1,4 +1,4 @@
-// 一次性夹具生成：写 public/convert-fixture.mcap（run via cargo test -p xv-record --test write_fixture -- --nocapture）
+// Set XV_NEW_CONVERT_FIXTURE to a new path to export this synthetic recording.
 use xv_record::{McapRecorder, RecordOptions, RecordingChannel, RecordingMessage};
 
 #[test]
@@ -29,11 +29,12 @@ fn write_convert_fixture() {
         .unwrap();
     }
     let bytes = rec.finish_into_vec().unwrap();
-    let out = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../apps/web/public/convert-fixture.mcap"
-    );
-    let len = bytes.len();
-    std::fs::write(out, &bytes).unwrap();
-    println!("written {} bytes to {}", len, out);
+    assert!(bytes.len() > 8);
+    assert_eq!(&bytes[..8], b"\x89MCAP0\r\n");
+    assert_eq!(&bytes[bytes.len() - 8..], b"\x89MCAP0\r\n");
+    if let Some(path) = std::env::var_os("XV_NEW_CONVERT_FIXTURE") {
+        use std::io::Write;
+        let mut file = std::fs::File::create_new(path).unwrap();
+        file.write_all(&bytes).unwrap();
+    }
 }
