@@ -11,15 +11,21 @@
 
 **Eine gemeinsame Zeitachse für alle Sensoren.** traxis ist eine quelloffene Visualisierungssoftware für Fahrzeuge, Roboter, Flugzeuge und Schiffe. Spielen Sie Kamerabilder, 3D-Punktwolken und Steuersignale synchron ab und untersuchen Sie Ereignisse Bild für Bild.
 
-[MIT-Lizenz, auch kommerziell kostenlos nutzbar](LICENSE)　·　Web / Windows / Linux / macOS
+[MIT-Lizenz, auch kommerziell kostenlos nutzbar](LICENSE)　·　Windows / Linux / macOS
 
-## [▶ traxis online ausprobieren](https://traxis.zeadix.com/viewer/?sample=fusion&lang=de&t=14)
+## [Traxis herunterladen](https://traxis.zeadix.com/de/download/)
 
-Die Fahrtaufnahme öffnet sich bei Sekunde 14 direkt im Browser. Wählen Sie den Fußgänger in der Frontkamera aus und suchen Sie ihn in der Punktwolke. Ziehen Sie die Zeitachse zurück, bis die Verzögerung beginnt.
+**Installationspakete und portable Versionen**
 
-[Startseite](https://traxis.zeadix.com/de/)　·　[Viewer öffnen](https://traxis.zeadix.com/viewer/?lang=de)　·　[Alle Beispiele](https://traxis.zeadix.com/de/examples/)　·　[Download](https://traxis.zeadix.com/de/download/)　·　[Anleitungen](https://traxis.zeadix.com/docs/de/guide/learn.html)
+| Windows | macOS | Linux |
+| --- | --- | --- |
+| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
 
-[![Fahrt mit mehreren Kameras — Vier Kameras, Straßenpunktwolke und Geschwindigkeit bei 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&t=14&lang=de&skin=cloud&theme=light)
+Öffnen Sie in der Desktop-App das Beispiel mit mehreren Kameras und wählen Sie bei Sekunde 14 den Fußgänger in der Frontkamera aus.
+
+[Startseite](https://traxis.zeadix.com/de/)　·　[Alle Beispiele](https://traxis.zeadix.com/de/examples/)　·　[Download](https://traxis.zeadix.com/de/download/)　·　[Anleitungen](https://traxis.zeadix.com/docs/de/guide/learn.html)
+
+[![Fahrt mit mehreren Kameras — Vier Kameras, Straßenpunktwolke und Geschwindigkeit bei 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/de/examples/#example-fusion)
 
 [Helle Designs](#helle-designs) · [Funktionen](#funktionen) · [Projektgalerie](#projektgalerie) · [Lokale Entwicklung](#lokale-entwicklung) · [Build und Pakete](#build-und-pakete) · [Tests](#tests) · [Arbeiten mit traxis](#arbeiten-mit-traxis) · [Erweiterungen](#erweiterungen)
 
@@ -29,12 +35,12 @@ Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf 
 
 | Lenkung und Spurwechsel | Inspektion mit Vierbeiner |
 | --- | --- |
-| [![Lenkung und Spurwechsel — Cockpit · Lenkeingabe mit dem Einschlag der Vorderräder vergleichen.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/viewer/?sample=steering&t=11.95&lang=de&skin=cockpit&theme=light) | [![Inspektion mit Vierbeiner — Paper · Fußpositionen mit dem Stützpolygon abgleichen.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=de&skin=paper&theme=light&layout=demo:quadruped:1) |
+| [![Lenkung und Spurwechsel — Cockpit · Lenkeingabe mit dem Einschlag der Vorderräder vergleichen.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/de/examples/#example-steering) | [![Inspektion mit Vierbeiner — Paper · Fußpositionen mit dem Stützpolygon abgleichen.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/de/examples/#example-quadruped) |
 | Cockpit · Lenkeingabe mit dem Einschlag der Vorderräder vergleichen. [Vollbild](docs/images/projects/steering-light.webp) | Paper · Fußpositionen mit dem Stützpolygon abgleichen. [Vollbild](docs/images/projects/quadruped-light.webp) |
 
 | Vermessung mit Quadrokopter | Kraftregelung des Roboterarms |
 | --- | --- |
-| [![Vermessung mit Quadrokopter — Cloud · Sichtfeld und Höhe beim Rückflug verfolgen.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=24&lang=de&skin=cloud&theme=light) | [![Kraftregelung des Roboterarms — Studio · Gelenkbewegung und Kraft an der Werkzeugspitze prüfen.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=12.48&lang=de&skin=studio&theme=light&layout=demo:force:1) |
+| [![Vermessung mit Quadrokopter — Cloud · Sichtfeld und Höhe beim Rückflug verfolgen.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/de/examples/#example-quad-flight) | [![Kraftregelung des Roboterarms — Studio · Gelenkbewegung und Kraft an der Werkzeugspitze prüfen.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/de/examples/#example-force) |
 | Cloud · Sichtfeld und Höhe beim Rückflug verfolgen. [Vollbild](docs/images/projects/quad-flight-light.webp) | Studio · Gelenkbewegung und Kraft an der Werkzeugspitze prüfen. [Vollbild](docs/images/projects/force-light.webp) |
 
 ## Funktionen
@@ -47,7 +53,7 @@ Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf 
 
 ### Städtische LiDAR-Punktwolke im Detail
 
-[![LiDAR-Punktwolke einer Stadt — Straßenscan nach Reflexionsintensität eingefärbt](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&t=3&lang=de&skin=cockpit&theme=dark)
+[![LiDAR-Punktwolke einer Stadt — Straßenscan nach Reflexionsintensität eingefärbt](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/de/examples/#example-lidar)
 
 ## Projektgalerie
 
@@ -57,89 +63,89 @@ Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf 
 
 | Fahrt mit mehreren Kameras | LiDAR-Punktwolke einer Stadt |
 | --- | --- |
-| [![Fahrt mit mehreren Kameras — Den entgegenkommenden Bus im Bild und im Scan finden.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&lang=de&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![LiDAR-Punktwolke einer Stadt — Nach Höhe einfärben und zum Stillstand springen.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&lang=de&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
+| [![Fahrt mit mehreren Kameras — Den entgegenkommenden Bus im Bild und im Scan finden.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/de/examples/#example-fusion) | [![LiDAR-Punktwolke einer Stadt — Nach Höhe einfärben und zum Stillstand springen.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/de/examples/#example-lidar) |
 | Den entgegenkommenden Bus im Bild und im Scan finden. [Bild](https://traxis.zeadix.com/docs/de/guide/panels/image.html) · [Vollbild](docs/images/projects/fusion-alt.webp) | Nach Höhe einfärben und zum Stillstand springen. [3D-Szene](https://traxis.zeadix.com/docs/de/guide/panels/scene3d.html) · [Vollbild](docs/images/projects/lidar-alt.webp) |
 
 | ROS2 gemischt | Mobile Navigation |
 | --- | --- |
-| [![ROS2 gemischt — Einen Laserscan bis zur Rohmeldung zurückverfolgen.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/viewer/?sample=misc-ros2&lang=de&skin=studio&theme=light&panel=topicGraph) | [![Mobile Navigation — Geplante Route mit der Odometrie vergleichen.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/viewer/?sample=amr&lang=de&skin=studio&theme=light&t=8) |
+| [![ROS2 gemischt — Einen Laserscan bis zur Rohmeldung zurückverfolgen.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/de/examples/#example-misc-ros2) | [![Mobile Navigation — Geplante Route mit der Odometrie vergleichen.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/de/examples/#example-amr) |
 | Einen Laserscan bis zur Rohmeldung zurückverfolgen. [Themengraph](https://traxis.zeadix.com/docs/de/guide/panels/topicGraph.html) · [Rohdaten](https://traxis.zeadix.com/docs/de/guide/panels/raw.html) · [Vollbild](docs/images/projects/misc-ros2.webp) | Geplante Route mit der Odometrie vergleichen. [Roboternavigation](https://traxis.zeadix.com/docs/de/guide/panels/navigation.html) · [Vollbild](docs/images/projects/amr.webp) |
 
 ### Fahrzeuge und Energie
 
 | Notbremsung in der Stadt | Kurvenfahrt mit dem Motorrad |
 | --- | --- |
-| [![Notbremsung in der Stadt — Wann setzt beim Auffahren die Bremsung ein?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/viewer/?sample=aeb&t=19.6&lang=de&skin=cockpit&theme=dark) | [![Kurvenfahrt mit dem Motorrad — Schräglage und Raddrehzahlen vergleichen.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/viewer/?sample=motorcycle&t=11.95&lang=de&skin=cloud&theme=light) |
+| [![Notbremsung in der Stadt — Wann setzt beim Auffahren die Bremsung ein?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/de/examples/#example-aeb) | [![Kurvenfahrt mit dem Motorrad — Schräglage und Raddrehzahlen vergleichen.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/de/examples/#example-motorcycle) |
 | Wann setzt beim Auffahren die Bremsung ein? [Fahrassistenz](https://traxis.zeadix.com/docs/de/guide/panels/demoAssist.html) · [Vollbild](docs/images/projects/aeb.webp) | Schräglage und Raddrehzahlen vergleichen. [Cockpit](https://traxis.zeadix.com/docs/de/guide/panels/demoCockpit.html) · [Fahrzeugstatus](https://traxis.zeadix.com/docs/de/guide/panels/demoWheels.html) · [Vollbild](docs/images/projects/motorcycle.webp) |
 
 | Rekuperation | CAN-Bus-Dekodierung |
 | --- | --- |
-| [![Rekuperation — Energiefluss und alle 96 Zellen prüfen.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/viewer/?sample=regen&t=19.8&lang=de&skin=paper&theme=light) | [![CAN-Bus-Dekodierung — Rohbytes einem dekodierten Signal zuordnen.](docs/images/projects/can.webp)](https://traxis.zeadix.com/viewer/?sample=can&t=19.6&lang=de&skin=studio&theme=dark) |
+| [![Rekuperation — Energiefluss und alle 96 Zellen prüfen.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/de/examples/#example-regen) | [![CAN-Bus-Dekodierung — Rohbytes einem dekodierten Signal zuordnen.](docs/images/projects/can.webp)](https://traxis.zeadix.com/de/examples/#example-can) |
 | Energiefluss und alle 96 Zellen prüfen. [Batterieleistung](https://traxis.zeadix.com/docs/de/guide/panels/demoPower.html) · [Batteriezellen](https://traxis.zeadix.com/docs/de/guide/panels/demoCells.html) · [Vollbild](docs/images/projects/regen.webp) | Rohbytes einem dekodierten Signal zuordnen. [CAN-Frames](https://traxis.zeadix.com/docs/de/guide/panels/demoBus.html) · [DBC-Dekoder](https://traxis.zeadix.com/docs/de/guide/panels/demoDbc.html) · [Vollbild](docs/images/projects/can.webp) |
 
 ### Roboterarme und Tastsensorik
 
 | Sichtgeführter Griff | Sechsachsiger Roboterarm |
 | --- | --- |
-| [![Sichtgeführter Griff — Beim Greiferschluss die Handgelenkkamera prüfen.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/viewer/?sample=grasp&lang=de&skin=cloud&theme=light&t=6) | [![Sechsachsiger Roboterarm — Gelenkgrenzen und Werkzeugpose prüfen.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/viewer/?sample=arm&lang=de&skin=cockpit&theme=light&t=7) |
+| [![Sichtgeführter Griff — Beim Greiferschluss die Handgelenkkamera prüfen.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/de/examples/#example-grasp) | [![Sechsachsiger Roboterarm — Gelenkgrenzen und Werkzeugpose prüfen.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/de/examples/#example-arm) |
 | Beim Greiferschluss die Handgelenkkamera prüfen. [Kamerawand](https://traxis.zeadix.com/docs/de/guide/panels/wall.html) · [Greifer](https://traxis.zeadix.com/docs/de/guide/panels/gripper.html) · [Episode](https://traxis.zeadix.com/docs/de/guide/panels/episode.html) · [Vollbild](docs/images/projects/grasp.webp) | Gelenkgrenzen und Werkzeugpose prüfen. [Gelenkverfolgung](https://traxis.zeadix.com/docs/de/guide/panels/jointplot.html) · [Werkzeugpose](https://traxis.zeadix.com/docs/de/guide/panels/endpose.html) · [Vollbild](docs/images/projects/arm.webp) |
 
 | Kraftregelung des Roboterarms | Mobile Manipulation |
 | --- | --- |
-| [![Kraftregelung des Roboterarms — Kontaktkräfte und Momente auf sechs Achsen verfolgen.](docs/images/projects/force.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=18.32&lang=de&skin=paper&theme=light) | [![Mobile Manipulation — Werkzeugbahn bei fahrender Basis verfolgen.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/viewer/?sample=mobile-pick&t=12&lang=de&skin=cloud&theme=light) |
+| [![Kraftregelung des Roboterarms — Kontaktkräfte und Momente auf sechs Achsen verfolgen.](docs/images/projects/force.webp)](https://traxis.zeadix.com/de/examples/#example-force) | [![Mobile Manipulation — Werkzeugbahn bei fahrender Basis verfolgen.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/de/examples/#example-mobile-pick) |
 | Kontaktkräfte und Momente auf sechs Achsen verfolgen. [Gelenkbewegung](https://traxis.zeadix.com/docs/de/guide/panels/demoJointCurve.html) · [Vollbild](docs/images/projects/force.webp) | Werkzeugbahn bei fahrender Basis verfolgen. [Mobile Manipulation](https://traxis.zeadix.com/docs/de/guide/panels/proR8.html) · [Vollbild](docs/images/projects/mobile-pick.webp) |
 
 | Übergabe zwischen Roboterarmen | Übergabe zwischen Roboterarmen |
 | --- | --- |
-| [![Übergabe zwischen Roboterarmen — Druck an den einzelnen Fingerspitzen prüfen.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&lang=de&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![Übergabe zwischen Roboterarmen — Beide Hände bei der Übergabe vergleichen.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&t=12&lang=de&skin=cockpit&theme=dark) |
+| [![Übergabe zwischen Roboterarmen — Druck an den einzelnen Fingerspitzen prüfen.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/de/examples/#example-bimanual) | [![Übergabe zwischen Roboterarmen — Beide Hände bei der Übergabe vergleichen.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/de/examples/#example-bimanual) |
 | Druck an den einzelnen Fingerspitzen prüfen. [Hand und Tastsinn](https://traxis.zeadix.com/docs/de/guide/panels/proR7.html) · [Vollbild](docs/images/projects/bimanual-alt.webp) | Beide Hände bei der Übergabe vergleichen. [Zweiarmkoordination](https://traxis.zeadix.com/docs/de/guide/panels/proR6.html) · [Vollbild](docs/images/projects/bimanual.webp) |
 
 ### Laufroboter und Humanoide
 
 | Inspektion mit Vierbeiner | Gewichtsverlagerung beim Zweibeiner |
 | --- | --- |
-| [![Inspektion mit Vierbeiner — Welche Füße tragen die Last?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=de&skin=cloud&theme=dark) | [![Gewichtsverlagerung beim Zweibeiner — Kräfte im Einbeinstand vergleichen.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/viewer/?sample=biped&t=12.5&lang=de&skin=studio&theme=light) |
+| [![Inspektion mit Vierbeiner — Welche Füße tragen die Last?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/de/examples/#example-quadruped) | [![Gewichtsverlagerung beim Zweibeiner — Kräfte im Einbeinstand vergleichen.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/de/examples/#example-biped) |
 | Welche Füße tragen die Last? [Fußkontakte](https://traxis.zeadix.com/docs/de/guide/panels/proR1.html) · [Vollbild](docs/images/projects/quadruped.webp) | Kräfte im Einbeinstand vergleichen. [Stützung und Balance](https://traxis.zeadix.com/docs/de/guide/panels/proR4.html) · [Vollbild](docs/images/projects/biped.webp) |
 
 | Sechsbeiniger Gang | Humanoide und Dual Arme |
 | --- | --- |
-| [![Sechsbeiniger Gang — Die Rückkehr des Sensorsignals am mittleren Bein prüfen.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/viewer/?sample=hexapod&lang=de&skin=paper&theme=light&t=14) | [![Humanoide und Dual Arme — Handbahnen und Gelenkzustände des ganzen Körpers vergleichen.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/viewer/?sample=humanoid&lang=de&skin=paper&theme=light&t=7) |
+| [![Sechsbeiniger Gang — Die Rückkehr des Sensorsignals am mittleren Bein prüfen.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/de/examples/#example-hexapod) | [![Humanoide und Dual Arme — Handbahnen und Gelenkzustände des ganzen Körpers vergleichen.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/de/examples/#example-humanoid) |
 | Die Rückkehr des Sensorsignals am mittleren Bein prüfen. [Aktoren](https://traxis.zeadix.com/docs/de/guide/panels/proC2.html) · [Vollbild](docs/images/projects/hexapod.webp) | Handbahnen und Gelenkzustände des ganzen Körpers vergleichen. [Werkzeugbahnen](https://traxis.zeadix.com/docs/de/guide/panels/toolpath.html) · [Lage und Gleichgewicht](https://traxis.zeadix.com/docs/de/guide/panels/robotstate.html) · [Vollbild](docs/images/projects/humanoid.webp) |
 
 ### Fahrwerke und Lasten
 
 | Hindernisfahrt mit Radbeinen | Steigung mit Kettenantrieb |
 | --- | --- |
-| [![Hindernisfahrt mit Radbeinen — Jedes Rad beim Überwinden des Hindernisses verfolgen.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/viewer/?sample=wheel-leg&lang=de&skin=studio&theme=light&t=12.08) | [![Steigung mit Kettenantrieb — Antriebslasten links und rechts am Hang vergleichen.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/viewer/?sample=tracked&lang=de&skin=cockpit&theme=light&t=12.08) |
+| [![Hindernisfahrt mit Radbeinen — Jedes Rad beim Überwinden des Hindernisses verfolgen.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/de/examples/#example-wheel-leg) | [![Steigung mit Kettenantrieb — Antriebslasten links und rechts am Hang vergleichen.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/de/examples/#example-tracked) |
 | Jedes Rad beim Überwinden des Hindernisses verfolgen. [Rad- und Beinbewegung](https://traxis.zeadix.com/docs/de/guide/panels/proR5.html) · [Vollbild](docs/images/projects/wheel-leg.webp) | Antriebslasten links und rechts am Hang vergleichen. [Aktoren](https://traxis.zeadix.com/docs/de/guide/panels/proC2.html) · [Vollbild](docs/images/projects/tracked.webp) |
 
 | Omnidirektionales Fahrwerk | Lastverlagerung beim Vierbeiner |
 | --- | --- |
-| [![Omnidirektionales Fahrwerk — Ausrichtung und Tempo bei Querfahrt prüfen.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/viewer/?sample=omni&t=11&lang=de&skin=paper&theme=dark) | [![Lastverlagerung beim Vierbeiner — Die zusätzliche Last am linken Vorderfuß prüfen.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/viewer/?sample=quad-load&lang=de&skin=cloud&theme=light&t=13) |
+| [![Omnidirektionales Fahrwerk — Ausrichtung und Tempo bei Querfahrt prüfen.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/de/examples/#example-omni) | [![Lastverlagerung beim Vierbeiner — Die zusätzliche Last am linken Vorderfuß prüfen.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/de/examples/#example-quad-load) |
 | Ausrichtung und Tempo bei Querfahrt prüfen. [Basispfad](https://traxis.zeadix.com/docs/de/guide/panels/demoPath.html) · [Lage](https://traxis.zeadix.com/docs/de/guide/panels/demoImu.html) · [Vollbild](docs/images/projects/omni.webp) | Die zusätzliche Last am linken Vorderfuß prüfen. [Fußkontakte](https://traxis.zeadix.com/docs/de/guide/panels/proR1.html) · [Diagramm](https://traxis.zeadix.com/docs/de/guide/panels/plot.html) · [Vollbild](docs/images/projects/quad-load.webp) |
 
 ### Luftfahrzeuge und Flugsteuerung
 
 | Vermessung mit Quadrokopter | Vermessung mit Quadrokopter |
 | --- | --- |
-| [![Vermessung mit Quadrokopter — Gimbal beim Kurswechsel am Wegpunkt verfolgen.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=14&lang=de&skin=studio&theme=dark) | [![Vermessung mit Quadrokopter — Knüppelausschlag und Motordrehzahlen vergleichen.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&lang=de&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
+| [![Vermessung mit Quadrokopter — Gimbal beim Kurswechsel am Wegpunkt verfolgen.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/de/examples/#example-quad-flight) | [![Vermessung mit Quadrokopter — Knüppelausschlag und Motordrehzahlen vergleichen.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/de/examples/#example-quad-flight) |
 | Gimbal beim Kurswechsel am Wegpunkt verfolgen. [Fluginstrumente](https://traxis.zeadix.com/docs/de/guide/panels/proA1.html) · [Gimbal und Sichtfeld](https://traxis.zeadix.com/docs/de/guide/panels/proA4.html) · [Vollbild](docs/images/projects/quad-flight.webp) | Knüppelausschlag und Motordrehzahlen vergleichen. [RC-Eingänge](https://traxis.zeadix.com/docs/de/guide/panels/proC3.html) · [Flugereignisse](https://traxis.zeadix.com/docs/de/guide/panels/proA3.html) · [Vollbild](docs/images/projects/quad-flight-alt.webp) |
 
 | Drohne bei Seitenwind | Starrflügler-Mission |
 | --- | --- |
-| [![Drohne bei Seitenwind — Seitenwind mit Abdrift und Rollwinkel abgleichen.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/viewer/?sample=gust-flight&t=15&lang=de&skin=cockpit&theme=light) | [![Starrflügler-Mission — Höhe und Flugspur im Kurvenflug vergleichen.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/viewer/?sample=fixed-wing&t=14&lang=de&skin=cloud&theme=light) |
+| [![Drohne bei Seitenwind — Seitenwind mit Abdrift und Rollwinkel abgleichen.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/de/examples/#example-gust-flight) | [![Starrflügler-Mission — Höhe und Flugspur im Kurvenflug vergleichen.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/de/examples/#example-fixed-wing) |
 | Seitenwind mit Abdrift und Rollwinkel abgleichen. [Wind](https://traxis.zeadix.com/docs/de/guide/panels/proC4.html) · [Karte](https://traxis.zeadix.com/docs/de/guide/panels/map.html) · [Vollbild](docs/images/projects/gust-flight.webp) | Höhe und Flugspur im Kurvenflug vergleichen. [Route und Höhe](https://traxis.zeadix.com/docs/de/guide/panels/proA2.html) · [Vollbild](docs/images/projects/fixed-wing.webp) |
 
 ### Schifffahrt und Sonar
 
 | Vermessung mit Katamaran | Vermessung mit Katamaran |
 | --- | --- |
-| [![Vermessung mit Katamaran — Kurs und Wassertiefe während der Wende verfolgen.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/viewer/?sample=usv&t=13&lang=de&skin=studio&theme=dark) | [![Vermessung mit Katamaran — Schubvorgaben an Backbord und Steuerbord vergleichen.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/viewer/?sample=usv&lang=de&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
+| [![Vermessung mit Katamaran — Kurs und Wassertiefe während der Wende verfolgen.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/de/examples/#example-usv) | [![Vermessung mit Katamaran — Schubvorgaben an Backbord und Steuerbord vergleichen.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/de/examples/#example-usv) |
 | Kurs und Wassertiefe während der Wende verfolgen. [Kommandobrücke](https://traxis.zeadix.com/docs/de/guide/panels/proM1.html) · [Vollbild](docs/images/projects/usv.webp) | Schubvorgaben an Backbord und Steuerbord vergleichen. [Ruder und Antrieb](https://traxis.zeadix.com/docs/de/guide/panels/proM2.html) · [RC-Eingänge](https://traxis.zeadix.com/docs/de/guide/panels/proC3.html) · [Vollbild](docs/images/projects/usv-alt.webp) |
 
 | Begegnungen im Hafen | Vermessungsboot im Flachwasser |
 | --- | --- |
-| [![Begegnungen im Hafen — Abstände zu Schiffen in der Nähe prüfen.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/viewer/?sample=harbor-ais&t=15&lang=de&skin=cloud&theme=light) | [![Vermessungsboot im Flachwasser — Sonarechos mit dem Tiefenprofil abgleichen.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/viewer/?sample=shoal&t=15&lang=de&skin=cloud&theme=dark) |
+| [![Begegnungen im Hafen — Abstände zu Schiffen in der Nähe prüfen.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/de/examples/#example-harbor-ais) | [![Vermessungsboot im Flachwasser — Sonarechos mit dem Tiefenprofil abgleichen.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/de/examples/#example-shoal) |
 | Abstände zu Schiffen in der Nähe prüfen. [AIS-Begegnungen](https://traxis.zeadix.com/docs/de/guide/panels/proM3.html) · [Vollbild](docs/images/projects/harbor-ais.webp) | Sonarechos mit dem Tiefenprofil abgleichen. [Sonar](https://traxis.zeadix.com/docs/de/guide/panels/proM5.html) · [Tiefenprofil](https://traxis.zeadix.com/docs/de/guide/panels/proM4.html) · [Vollbild](docs/images/projects/shoal.webp) |
 
 ## Lokale Entwicklung
@@ -216,14 +222,13 @@ pnpm --dir apps/web check:wasm
 
 ## Build und Pakete
 
-Wählen Sie nach der Installation der Abhängigkeiten ein Ziel aus. `pnpm package` baut alle auf dem Host unterstützten Ziele. Der [Release-Workflow](.github/workflows/release.yml) läuft auf den jeweiligen Plattformen. Python-Wheels benötigen maturin, Windows-Archive benötigen Git Bash und Python 3.
+Mit `pnpm package` erstellen Sie die Desktop-App. Der [Release-Workflow](.github/workflows/release.yml) veröffentlicht Installationspakete, portable Versionen und signierte Updates für Windows, macOS und Linux. Die zusätzlichen Werkzeuge lassen sich lokal erstellen.
 
 ```sh
 pnpm package:desktop
 pnpm package:desktop --bundles deb
 pnpm package:cli
 pnpm package:agent
-pnpm package:web
 pnpm package:sdk
 pnpm package:verify
 pnpm package
@@ -237,18 +242,11 @@ Desktop-Installationspakete liegen in `target/release/bundle/`, die übrigen Pak
 pnpm --dir apps/web check:wasm
 pnpm --dir apps/web build
 mkdir -p target/packages
-tar -czf target/packages/xvdata-web.tar.gz -C apps/web/dist .
 pnpm --dir apps/web preview --host 127.0.0.1 --port 5297 --strictPort
 ```
 
 [Vorschau](http://127.0.0.1:5297/?pkg=/samples/drive&lang=de) · [Statisches Hosting und HTTP Range](deploy/README.md)
 
-### Docker
-
-```sh
-docker build -f deploy/Dockerfile -t xvdata-web:local .
-docker run --rm -p 127.0.0.1:8082:80 -v "$PWD/deploy/packages:/packages:ro" xvdata-web:local
-```
 
 ### CLI-Archiv und Funktionstest
 

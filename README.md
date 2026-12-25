@@ -11,15 +11,21 @@
 
 **One timeline for every sensor.** traxis is an open-source visualization tool for vehicles, robots, aircraft and vessels. Replay cameras, 3D point clouds and control signals together to investigate an event frame by frame.
 
-[Free for commercial use under MIT](LICENSE)　·　Web / Windows / Linux / macOS
+[Free for commercial use under MIT](LICENSE)　·　Windows / Linux / macOS
 
-## [▶ Try traxis online](https://traxis.zeadix.com/viewer/?sample=fusion&lang=en&t=14)
+## [Download Traxis](https://traxis.zeadix.com/en/download/)
 
-Start at 14 seconds in the multi-camera drive. Select the pedestrian in the front camera, find the same person in the point cloud, then scrub back to see when the car started slowing down. No installation required.
+**Installers and portable builds**
 
-[Website](https://traxis.zeadix.com/en/)　·　[Open viewer](https://traxis.zeadix.com/viewer/?lang=en)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
+| Windows | macOS | Linux |
+| --- | --- | --- |
+| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
 
-[![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&t=14&lang=en&skin=cloud&theme=light)
+In the desktop app, open the multi-camera drive, seek to 14 seconds and select the pedestrian in the front camera to locate the same person in the point cloud.
+
+[Website](https://traxis.zeadix.com/en/)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
+
+[![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/en/examples/#example-fusion)
 
 [Light themes](#light-themes) · [Highlights](#highlights) · [Project gallery](#project-gallery) · [Local development](#local-development) · [Build and packaging](#build-and-packaging) · [Tests](#tests) · [Using traxis](#using-traxis) · [Extensions](#extensions)
 
@@ -29,12 +35,12 @@ Click a screenshot to open the same example, layout and theme in English. The sh
 
 | Steering and lane changes | Quadruped inspection |
 | --- | --- |
-| [![Steering and lane changes — Cockpit · Compare steering input with front wheel angle.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/viewer/?sample=steering&t=11.95&lang=en&skin=cockpit&theme=light) | [![Quadruped inspection — Paper · Check foot placement against the support polygon.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=en&skin=paper&theme=light&layout=demo:quadruped:1) |
+| [![Steering and lane changes — Cockpit · Compare steering input with front wheel angle.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/en/examples/#example-steering) | [![Quadruped inspection — Paper · Check foot placement against the support polygon.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/en/examples/#example-quadruped) |
 | Cockpit · Compare steering input with front wheel angle. [Full size](docs/images/projects/steering-light.webp) | Paper · Check foot placement against the support polygon. [Full size](docs/images/projects/quadruped-light.webp) |
 
 | Quadrotor survey | Robot arm force control |
 | --- | --- |
-| [![Quadrotor survey — Cloud · Follow the field of view and altitude on the return flight.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=24&lang=en&skin=cloud&theme=light) | [![Robot arm force control — Studio · Inspect joint motion and force at the tool tip.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=12.48&lang=en&skin=studio&theme=light&layout=demo:force:1) |
+| [![Quadrotor survey — Cloud · Follow the field of view and altitude on the return flight.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/en/examples/#example-quad-flight) | [![Robot arm force control — Studio · Inspect joint motion and force at the tool tip.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/en/examples/#example-force) |
 | Cloud · Follow the field of view and altitude on the return flight. [Full size](docs/images/projects/quad-flight-light.webp) | Studio · Inspect joint motion and force at the tool tip. [Full size](docs/images/projects/force-light.webp) |
 
 ## Highlights
@@ -47,7 +53,7 @@ Click a screenshot to open the same example, layout and theme in English. The sh
 
 ### Urban LiDAR up close
 
-[![Urban LiDAR point cloud — Street scan colored by return intensity](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&t=3&lang=en&skin=cockpit&theme=dark)
+[![Urban LiDAR point cloud — Street scan colored by return intensity](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/en/examples/#example-lidar)
 
 ## Project gallery
 
@@ -57,89 +63,89 @@ Click a screenshot to open the same example, layout and theme in English. The sh
 
 | Multi-camera drive | Urban LiDAR point cloud |
 | --- | --- |
-| [![Multi-camera drive — Find the oncoming bus in both the image and the scan.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&lang=en&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![Urban LiDAR point cloud — Color by height and seek to the stop.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&lang=en&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
+| [![Multi-camera drive — Find the oncoming bus in both the image and the scan.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/en/examples/#example-fusion) | [![Urban LiDAR point cloud — Color by height and seek to the stop.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/en/examples/#example-lidar) |
 | Find the oncoming bus in both the image and the scan. [Image](https://traxis.zeadix.com/docs/guide/panels/image.html) · [Full size](docs/images/projects/fusion-alt.webp) | Color by height and seek to the stop. [3D scene](https://traxis.zeadix.com/docs/guide/panels/scene3d.html) · [Full size](docs/images/projects/lidar-alt.webp) |
 
 | ROS2 mixed | Mobile navigation |
 | --- | --- |
-| [![ROS2 mixed — Trace a laser scan to its source message.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/viewer/?sample=misc-ros2&lang=en&skin=studio&theme=light&panel=topicGraph) | [![Mobile navigation — Compare the planned route with odometry.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/viewer/?sample=amr&lang=en&skin=studio&theme=light&t=8) |
+| [![ROS2 mixed — Trace a laser scan to its source message.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/en/examples/#example-misc-ros2) | [![Mobile navigation — Compare the planned route with odometry.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/en/examples/#example-amr) |
 | Trace a laser scan to its source message. [Topic graph](https://traxis.zeadix.com/docs/guide/panels/topicGraph.html) · [Raw](https://traxis.zeadix.com/docs/guide/panels/raw.html) · [Full size](docs/images/projects/misc-ros2.webp) | Compare the planned route with odometry. [Robot navigation](https://traxis.zeadix.com/docs/guide/panels/navigation.html) · [Full size](docs/images/projects/amr.webp) |
 
 ### Vehicles and energy
 
 | Urban emergency braking | Motorcycle cornering |
 | --- | --- |
-| [![Urban emergency braking — When does braking begin as the gap closes?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/viewer/?sample=aeb&t=19.6&lang=en&skin=cockpit&theme=dark) | [![Motorcycle cornering — Compare lean angle and wheel speeds.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/viewer/?sample=motorcycle&t=11.95&lang=en&skin=cloud&theme=light) |
+| [![Urban emergency braking — When does braking begin as the gap closes?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/en/examples/#example-aeb) | [![Motorcycle cornering — Compare lean angle and wheel speeds.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/en/examples/#example-motorcycle) |
 | When does braking begin as the gap closes? [Driver assistance](https://traxis.zeadix.com/docs/guide/panels/demoAssist.html) · [Full size](docs/images/projects/aeb.webp) | Compare lean angle and wheel speeds. [Cockpit](https://traxis.zeadix.com/docs/guide/panels/demoCockpit.html) · [Vehicle status](https://traxis.zeadix.com/docs/guide/panels/demoWheels.html) · [Full size](docs/images/projects/motorcycle.webp) |
 
 | Regenerative braking | CAN bus decoding |
 | --- | --- |
-| [![Regenerative braking — Check power flow and all 96 cells.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/viewer/?sample=regen&t=19.8&lang=en&skin=paper&theme=light) | [![CAN bus decoding — Match raw bytes to a decoded signal.](docs/images/projects/can.webp)](https://traxis.zeadix.com/viewer/?sample=can&t=19.6&lang=en&skin=studio&theme=dark) |
+| [![Regenerative braking — Check power flow and all 96 cells.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/en/examples/#example-regen) | [![CAN bus decoding — Match raw bytes to a decoded signal.](docs/images/projects/can.webp)](https://traxis.zeadix.com/en/examples/#example-can) |
 | Check power flow and all 96 cells. [Battery power](https://traxis.zeadix.com/docs/guide/panels/demoPower.html) · [Cells](https://traxis.zeadix.com/docs/guide/panels/demoCells.html) · [Full size](docs/images/projects/regen.webp) | Match raw bytes to a decoded signal. [CAN frames](https://traxis.zeadix.com/docs/guide/panels/demoBus.html) · [DBC decoder](https://traxis.zeadix.com/docs/guide/panels/demoDbc.html) · [Full size](docs/images/projects/can.webp) |
 
 ### Arms and tactile sensing
 
 | Vision-guided grasp | Six-axis robot arm |
 | --- | --- |
-| [![Vision-guided grasp — Check the wrist camera when the gripper closes.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/viewer/?sample=grasp&lang=en&skin=cloud&theme=light&t=6) | [![Six-axis robot arm — Inspect joint limits and tool pose.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/viewer/?sample=arm&lang=en&skin=cockpit&theme=light&t=7) |
+| [![Vision-guided grasp — Check the wrist camera when the gripper closes.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/en/examples/#example-grasp) | [![Six-axis robot arm — Inspect joint limits and tool pose.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/en/examples/#example-arm) |
 | Check the wrist camera when the gripper closes. [Camera wall](https://traxis.zeadix.com/docs/guide/panels/wall.html) · [Gripper](https://traxis.zeadix.com/docs/guide/panels/gripper.html) · [Episode](https://traxis.zeadix.com/docs/guide/panels/episode.html) · [Full size](docs/images/projects/grasp.webp) | Inspect joint limits and tool pose. [Joint tracking](https://traxis.zeadix.com/docs/guide/panels/jointplot.html) · [Tool pose](https://traxis.zeadix.com/docs/guide/panels/endpose.html) · [Full size](docs/images/projects/arm.webp) |
 
 | Robot arm force control | Mobile manipulation |
 | --- | --- |
-| [![Robot arm force control — Follow the contact force across six axes.](docs/images/projects/force.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=18.32&lang=en&skin=paper&theme=light) | [![Mobile manipulation — Track the tool as the base moves.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/viewer/?sample=mobile-pick&t=12&lang=en&skin=cloud&theme=light) |
+| [![Robot arm force control — Follow the contact force across six axes.](docs/images/projects/force.webp)](https://traxis.zeadix.com/en/examples/#example-force) | [![Mobile manipulation — Track the tool as the base moves.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/en/examples/#example-mobile-pick) |
 | Follow the contact force across six axes. [Joint motion](https://traxis.zeadix.com/docs/guide/panels/demoJointCurve.html) · [Full size](docs/images/projects/force.webp) | Track the tool as the base moves. [Mobile manipulation](https://traxis.zeadix.com/docs/guide/panels/proR8.html) · [Full size](docs/images/projects/mobile-pick.webp) |
 
 | Dual-arm handoff | Dual-arm handoff |
 | --- | --- |
-| [![Dual-arm handoff — Inspect pressure at each fingertip.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&lang=en&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![Dual-arm handoff — Compare both hands during the transfer.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&t=12&lang=en&skin=cockpit&theme=dark) |
+| [![Dual-arm handoff — Inspect pressure at each fingertip.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/en/examples/#example-bimanual) | [![Dual-arm handoff — Compare both hands during the transfer.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/en/examples/#example-bimanual) |
 | Inspect pressure at each fingertip. [Hand & touch](https://traxis.zeadix.com/docs/guide/panels/proR7.html) · [Full size](docs/images/projects/bimanual-alt.webp) | Compare both hands during the transfer. [Dual-arm coordination](https://traxis.zeadix.com/docs/guide/panels/proR6.html) · [Full size](docs/images/projects/bimanual.webp) |
 
 ### Legged robots and humanoids
 
 | Quadruped inspection | Biped weight transfer |
 | --- | --- |
-| [![Quadruped inspection — Which feet carry the load?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=en&skin=cloud&theme=dark) | [![Biped weight transfer — Compare forces during single support.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/viewer/?sample=biped&t=12.5&lang=en&skin=studio&theme=light) |
+| [![Quadruped inspection — Which feet carry the load?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/en/examples/#example-quadruped) | [![Biped weight transfer — Compare forces during single support.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/en/examples/#example-biped) |
 | Which feet carry the load? [Foot contacts](https://traxis.zeadix.com/docs/guide/panels/proR1.html) · [Full size](docs/images/projects/quadruped.webp) | Compare forces during single support. [Support & balance](https://traxis.zeadix.com/docs/guide/panels/proR4.html) · [Full size](docs/images/projects/biped.webp) |
 
 | Hexapod walk | Humanoid and dual arms |
 | --- | --- |
-| [![Hexapod walk — Watch the middle leg sensor resume reporting.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/viewer/?sample=hexapod&lang=en&skin=paper&theme=light&t=14) | [![Humanoid and dual arms — Compare hand paths and full-body joint states.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/viewer/?sample=humanoid&lang=en&skin=paper&theme=light&t=7) |
+| [![Hexapod walk — Watch the middle leg sensor resume reporting.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/en/examples/#example-hexapod) | [![Humanoid and dual arms — Compare hand paths and full-body joint states.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/en/examples/#example-humanoid) |
 | Watch the middle leg sensor resume reporting. [Actuators](https://traxis.zeadix.com/docs/guide/panels/proC2.html) · [Full size](docs/images/projects/hexapod.webp) | Compare hand paths and full-body joint states. [Tool paths](https://traxis.zeadix.com/docs/guide/panels/toolpath.html) · [Attitude and balance](https://traxis.zeadix.com/docs/guide/panels/robotstate.html) · [Full size](docs/images/projects/humanoid.webp) |
 
 ### Mobile bases and loads
 
 | Wheel-legged crossing | Tracked ascent |
 | --- | --- |
-| [![Wheel-legged crossing — Follow each wheel as it clears the obstacle.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/viewer/?sample=wheel-leg&lang=en&skin=studio&theme=light&t=12.08) | [![Tracked ascent — Compare left and right drive loads on the slope.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/viewer/?sample=tracked&lang=en&skin=cockpit&theme=light&t=12.08) |
+| [![Wheel-legged crossing — Follow each wheel as it clears the obstacle.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/en/examples/#example-wheel-leg) | [![Tracked ascent — Compare left and right drive loads on the slope.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/en/examples/#example-tracked) |
 | Follow each wheel as it clears the obstacle. [Wheel & leg motion](https://traxis.zeadix.com/docs/guide/panels/proR5.html) · [Full size](docs/images/projects/wheel-leg.webp) | Compare left and right drive loads on the slope. [Actuators](https://traxis.zeadix.com/docs/guide/panels/proC2.html) · [Full size](docs/images/projects/tracked.webp) |
 
 | Omnidirectional base | Quadruped load shift |
 | --- | --- |
-| [![Omnidirectional base — Check heading and speed during lateral motion.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/viewer/?sample=omni&t=11&lang=en&skin=paper&theme=dark) | [![Quadruped load shift — Inspect the extra load on the front left foot.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/viewer/?sample=quad-load&lang=en&skin=cloud&theme=light&t=13) |
+| [![Omnidirectional base — Check heading and speed during lateral motion.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/en/examples/#example-omni) | [![Quadruped load shift — Inspect the extra load on the front left foot.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/en/examples/#example-quad-load) |
 | Check heading and speed during lateral motion. [Base path](https://traxis.zeadix.com/docs/guide/panels/demoPath.html) · [Attitude](https://traxis.zeadix.com/docs/guide/panels/demoImu.html) · [Full size](docs/images/projects/omni.webp) | Inspect the extra load on the front left foot. [Foot contacts](https://traxis.zeadix.com/docs/guide/panels/proR1.html) · [Plot](https://traxis.zeadix.com/docs/guide/panels/plot.html) · [Full size](docs/images/projects/quad-load.webp) |
 
 ### Aircraft and flight control
 
 | Quadrotor survey | Quadrotor survey |
 | --- | --- |
-| [![Quadrotor survey — Follow the gimbal through a waypoint turn.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=14&lang=en&skin=studio&theme=dark) | [![Quadrotor survey — Compare stick input and motor speeds.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&lang=en&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
+| [![Quadrotor survey — Follow the gimbal through a waypoint turn.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/en/examples/#example-quad-flight) | [![Quadrotor survey — Compare stick input and motor speeds.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/en/examples/#example-quad-flight) |
 | Follow the gimbal through a waypoint turn. [Flight display](https://traxis.zeadix.com/docs/guide/panels/proA1.html) · [Gimbal & FOV](https://traxis.zeadix.com/docs/guide/panels/proA4.html) · [Full size](docs/images/projects/quad-flight.webp) | Compare stick input and motor speeds. [RC inputs](https://traxis.zeadix.com/docs/guide/panels/proC3.html) · [Flight events](https://traxis.zeadix.com/docs/guide/panels/proA3.html) · [Full size](docs/images/projects/quad-flight-alt.webp) |
 
 | Drone crosswind recovery | Fixed-wing mission |
 | --- | --- |
-| [![Drone crosswind recovery — Relate crosswind to drift and roll.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/viewer/?sample=gust-flight&t=15&lang=en&skin=cockpit&theme=light) | [![Fixed-wing mission — Compare altitude and ground track in a turn.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/viewer/?sample=fixed-wing&t=14&lang=en&skin=cloud&theme=light) |
+| [![Drone crosswind recovery — Relate crosswind to drift and roll.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/en/examples/#example-gust-flight) | [![Fixed-wing mission — Compare altitude and ground track in a turn.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/en/examples/#example-fixed-wing) |
 | Relate crosswind to drift and roll. [Wind](https://traxis.zeadix.com/docs/guide/panels/proC4.html) · [Map](https://traxis.zeadix.com/docs/guide/panels/map.html) · [Full size](docs/images/projects/gust-flight.webp) | Compare altitude and ground track in a turn. [Route & altitude](https://traxis.zeadix.com/docs/guide/panels/proA2.html) · [Full size](docs/images/projects/fixed-wing.webp) |
 
 ### Marine navigation and sonar
 
 | Catamaran survey | Catamaran survey |
 | --- | --- |
-| [![Catamaran survey — Follow heading and depth as the boat turns.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/viewer/?sample=usv&t=13&lang=en&skin=studio&theme=dark) | [![Catamaran survey — Compare port and starboard thrust commands.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/viewer/?sample=usv&lang=en&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
+| [![Catamaran survey — Follow heading and depth as the boat turns.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/en/examples/#example-usv) | [![Catamaran survey — Compare port and starboard thrust commands.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/en/examples/#example-usv) |
 | Follow heading and depth as the boat turns. [Navigation bridge](https://traxis.zeadix.com/docs/guide/panels/proM1.html) · [Full size](docs/images/projects/usv.webp) | Compare port and starboard thrust commands. [Helm & propulsion](https://traxis.zeadix.com/docs/guide/panels/proM2.html) · [RC inputs](https://traxis.zeadix.com/docs/guide/panels/proC3.html) · [Full size](docs/images/projects/usv-alt.webp) |
 
 | Harbor encounters | Survey boat over a shoal |
 | --- | --- |
-| [![Harbor encounters — Check the distance to nearby vessels.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/viewer/?sample=harbor-ais&t=15&lang=en&skin=cloud&theme=light) | [![Survey boat over a shoal — Match sonar echoes to the depth profile.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/viewer/?sample=shoal&t=15&lang=en&skin=cloud&theme=dark) |
+| [![Harbor encounters — Check the distance to nearby vessels.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/en/examples/#example-harbor-ais) | [![Survey boat over a shoal — Match sonar echoes to the depth profile.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/en/examples/#example-shoal) |
 | Check the distance to nearby vessels. [AIS encounters](https://traxis.zeadix.com/docs/guide/panels/proM3.html) · [Full size](docs/images/projects/harbor-ais.webp) | Match sonar echoes to the depth profile. [Sonar](https://traxis.zeadix.com/docs/guide/panels/proM5.html) · [Depth profile](https://traxis.zeadix.com/docs/guide/panels/proM4.html) · [Full size](docs/images/projects/shoal.webp) |
 
 ## Local development
@@ -216,14 +222,13 @@ pnpm --dir apps/web check:wasm
 
 ## Build and packaging
 
-After installing dependencies, choose a target below. Bare `pnpm package` builds the targets supported by your host. The [release workflow](.github/workflows/release.yml) builds on each OS. Python wheels need maturin. Windows archives require Git Bash and Python 3.
+Run `pnpm package` for a local desktop build. The [release workflow](.github/workflows/release.yml) publishes signed updates, installers and portable builds for Windows, macOS and Linux. The additional tools below are built locally from source.
 
 ```sh
 pnpm package:desktop
 pnpm package:desktop --bundles deb
 pnpm package:cli
 pnpm package:agent
-pnpm package:web
 pnpm package:sdk
 pnpm package:verify
 pnpm package
@@ -231,24 +236,17 @@ pnpm package
 
 Desktop installers go to `target/release/bundle/` and other packaged artifacts to `target/packages/`. Set `CARGO_TARGET_DIR` to change the output root. Build the website separately with `pnpm --dir website build`.
 
-### Web build and preview
+### Preview the embedded interface locally
 
 ```sh
 pnpm --dir apps/web check:wasm
 pnpm --dir apps/web build
 mkdir -p target/packages
-tar -czf target/packages/xvdata-web.tar.gz -C apps/web/dist .
 pnpm --dir apps/web preview --host 127.0.0.1 --port 5297 --strictPort
 ```
 
 [Preview](http://127.0.0.1:5297/?pkg=/samples/drive&lang=en) · [Static hosting and HTTP Range](deploy/README.md)
 
-### Docker
-
-```sh
-docker build -f deploy/Dockerfile -t xvdata-web:local .
-docker run --rm -p 127.0.0.1:8082:80 -v "$PWD/deploy/packages:/packages:ro" xvdata-web:local
-```
 
 ### CLI archive and smoke test
 
@@ -275,7 +273,7 @@ pnpm --dir apps/web build
 (cd apps/desktop && cargo tauri build)
 ```
 
-Click the version in the top right to check for updates. Web checks `version.json` and asks before reloading. With a feed and public key configured, desktop checks daily, supports stable and beta releases and verifies signatures before installation. See [packaging](packaging/README.md).
+Click the version in the top right to check for updates. With a feed and public key configured, desktop checks daily, supports stable and beta releases and verifies signatures before installation. See [packaging](packaging/README.md).
 
 ### Remote recording on Linux
 

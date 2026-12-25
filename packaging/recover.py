@@ -60,30 +60,19 @@ def plan():
     tag = os.environ.get("RECOVERY_TAG", "")
     runs = os.environ.get("REUSE_RUNS", "")
     selected = {}
-    web = ""
-    sdk = ""
     if runs:
         if not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or tag != os.environ["RELEASE_TAG"]:
             raise ValueError("Only stable draft recovery can reuse assets")
         revision = run("git", "rev-parse", "HEAD").decode().strip()
         for previous in runs.split(","):
             passed, available = checked_artifacts(previous, tag, revision)
-            for group, label, field in (("desktop", "Desktop ", "platform"), ("cli", "CLI ", "target")):
-                for item in targets[group]:
-                    name = "xvdata-" + group + "-" + item[field]
-                    if label + item[field] in passed and name in available:
-                        selected.setdefault(name, available[name])
-            if "sdk" in passed and "xvdata-sdk" in available and not sdk:
-                sdk = previous
-                selected["xvdata-sdk"] = available["xvdata-sdk"]
-            if ("网页 dist + Docker 镜像" in passed and not web
-                    and {"xvdata-web", "traxis-online", "tested-image"} <= available.keys()):
-                web = previous
-                selected["xvdata-web"] = available["xvdata-web"]
+            for item in targets["desktop"]:
+                name = "xvdata-desktop-" + item["platform"]
+                if "Desktop " + item["platform"] in passed and name in available:
+                    selected.setdefault(name, available[name])
     values = {
-        "cli": [v for v in targets["cli"] if "xvdata-cli-" + v["target"] not in selected],
         "desktop": [v for v in targets["desktop"] if "xvdata-desktop-" + v["platform"] not in selected],
-        "web": web, "sdk": sdk, "reuse": selected,
+        "reuse": selected,
     }
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         for key, value in values.items():
@@ -96,7 +85,7 @@ def restore():
     dest = Path("dist")
     dest.mkdir(exist_ok=True)
     for name, (artifact, digest) in json.loads(os.environ["REUSE"]).items():
-        if not re.fullmatch(r"xvdata-[\w-]+", name) or type(artifact) is not int:
+        if not re.fullmatch(r"xvdata-desktop-[\w-]+", name) or type(artifact) is not int:
             raise ValueError(name)
         endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{artifact}/zip"
         archive = run("gh", "api", "--allow-escape-sequences", endpoint)
@@ -114,22 +103,23 @@ def restore():
 def verify():
     version = os.environ["RELEASE_TAG"][1:]
     root = Path("dist")
-    expected = {"xvdata-web-" + version + ".tar.gz"}
-    for item in targets["cli"]:
-        target = item["target"]
-        ext = ".zip" if "windows" in target else ".tar.gz"
-        expected.add(f"xvdata-{version}-{target}{ext}")
-    for arch in ("x86_64", "aarch64"):
-        for ext in ("tar.gz", "deb"):
-            expected.add(f"traxis-agent-{version}-linux-{arch}.{ext}")
+    expected = set()
     for item in targets["desktop"]:
+        prefix = "traxis-desktop-" + item["platform"] + "-" + version + "."
+        for fmt in item["formats"].split(","):
+            ext = {"app": "app.tar.gz", "nsis": "exe", "appimage": "AppImage"}.get(fmt, fmt)
+            expected.add(prefix + ext)
+            if fmt != "dmg":
+                expected.add(prefix + ext + ".sig")
         if not item["platform"].startswith("linux"):
-            expected.add("traxis-desktop-" + item["platform"] + "-" + version + ".portable.zip")
-    for name in expected:
-        if not (root / name).is_file() or not (root / name).stat().st_size:
-            raise ValueError("Missing " + name)
-    if len(list(root.glob("*.whl"))) != 1:
-        raise ValueError("Missing or duplicate SDK wheel")
+            expected.add(prefix + "portable.zip")
+    actual = {f.name for f in root.iterdir()}
+    if actual != expected:
+        raise ValueError("Unexpected or missing release files: " + str(sorted(actual ^ expected)))
+    for f in root.iterdir():
+        if not f.is_file() or f.is_symlink() or not f.stat().st_size:
+            raise ValueError("Invalid " + f.name)
+    print("Validated desktop-only matrix", len(expected), "files")
 
 
 if __name__ == "__main__":

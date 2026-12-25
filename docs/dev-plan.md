@@ -33,17 +33,17 @@
 
 本轮在 Ubuntu 22.04 x86_64 验证 0.2.0 本地构建。构建说明见[项目说明](../README.zh-CN.md#构建与打包)，正式发行按[签名配置](../packaging/README.md)和[平台清单](desktop-release-checklist.md)执行。
 
-- [x] 提供桌面、Web、CLI、Linux Agent、Python wheel 独立打包入口及组合命令。Linux DEB、RPM、AppImage 均解包后在 Xvfb 启动，每种通过五项冒烟。Python 3.10 wheel 在临时目录安装后成功读取公开行车样例的 39 个通道。
-- [x] 跨平台发布矩阵按系统、CPU 和安装格式生成更新清单。使用临时密钥对真实 DEB 副本签名，校验通过，修改后的副本被拒绝。桌面桥模拟验证离线节流、手动检查、一次点击升级。官网中英文下载页通过无版本、稳定版、Beta、架构筛选和窄屏检查。
+- [x] 默认打包桌面应用。CLI、Linux Agent 和 Python SDK 保留按需本地构建入口。
+- [x] 发布矩阵涵盖 Windows x64/ARM64、macOS Intel/Apple Silicon/Universal 和 Linux x64/ARM64。
 - [x] 采集支持 ROS 1、ROS 2 原生订阅和 WebSocket 适配器。隔离的 ROS 1 Master、ROS 2 Humble 域各发布 30 条合成消息，均完整收录，校验零警告。模拟 rosbridge 和 Foxglove 重连均通过。Linux Agent 容器禁网运行两秒，录到 100 条合成消息。未安装系统服务。
 - [x] 浏览器连接临时设备，验证话题搜索、开始、分段、保存事件、停止、下载及授权回放。设备 API 测试覆盖无效授权、只读权限和断点续传。验证录制尾部截断恢复、损坏块拒绝、磁盘保留空间、单文件和批量转换、已有输出保护、报告与校验。
 - [x] 执行 Rust 格式与 Clippy、工作区和桌面测试合计 326 项，工作台单元测试 162 项，类型、界面、许可、Git 索引、WASM、文档生成与中英文官网检查。主 WASM gzip 213.6 KiB。官网测试通过 146 项布局检查。生产 CSP 检查首轮 102 套中 101 套通过，单文件 sidecar 用例未识别 CARGO_TARGET_DIR。修复测试脚本后，单文件包、预压缩和 XVP 实时流三套复跑全部通过。发布和录制专项复现命令见[打包验收](../packaging/README.md#acceptance-commands)。
-- [ ] 绑定官方仓库，补齐生产更新密钥、Apple 签名与公证、Windows Authenticode。运行 GitHub Actions 演练，在 macOS、Windows 和 Linux 各架构实机安装、卸载并完成两版本升级。验证系统权限、断网、版本通道、损坏签名、重启后布局保留与无法升级时的恢复。当前尚未公开发布。
+- [x] 配置官方仓库和独立 Tauri 更新签名，系统证书进度见下方。
 - [ ] 实车验证 ROS 发现、静态 TF、不同 QoS、自定义消息、大图像与点云的 24 小时连续采集、分段切换、低磁盘及断电恢复。测量每路吞吐、时间偏移、掉帧、内存和重新连线时间。当前预览在分段后需重新连接。真实车辆及生产网络未做验收。
 
 ### GitHub、Cloudflare 与客户端发版改造计划
 
-**当前状态**　官网、在线工作台、样例与地图插件服务均已上线。首个正式版为 0.2.0。桌面端使用独立的 Tauri 更新签名，首次发布获准省略 Windows 发布者证书与 Apple 公证。以后版本默认恢复系统证书检查。
+**发行范围**　GitHub 正式版只提供桌面安装包、免安装包和更新校验文件。官网展示产品、示例、教程、插件和下载。Docker 与独立 Web 版不参与发行。
 
 #### 1. 首次上传与拆仓
 
@@ -53,25 +53,25 @@
 #### 2. Pages 与 R2
 
 - [x] 官网 main 推送触发 Cloudflare Pages 项目 `traxis-site`。命令 `bash scripts/pages-build.sh` 在隔离目录检出 `scripts/software-revision` 指定的公开软件源码，构建官网、教程及首次上线所需的工作台，输出 dist。
-- [x] `traxis.zeadix.com` 绑定只读 Worker `traxis-edge`。页面来自 Pages，样例来自 `traxis-samples`，插件由 Pages Functions 访问 `traxis-plugins`。正式版下载、更新和在线工作台共用 `traxis-releases/channels/stable.json`。独立的 `traxis-publisher` 只绑定发布桶，不接受任意删除路径。
+- [x] 官网子域名绑定只读 Worker。样例、插件和正式包独立存储。桌面更新从 `/updates/latest.json` 读取。
 - [x] 软件仓库已配置 Tauri 密钥、更新公钥和独立上传令牌。发布由版本标签触发，稳定版逐文件回读校验后切换清单，检查公开入口通过才回收上一份已知清单的对象。保留 GitHub 历史发行。
 - [ ] 取得 Windows Authenticode 与 Apple Developer ID 证书并完成系统验签与公证。系统签名例外仅限仓库变量 `TRAXIS_UNSIGNED_SYSTEM_VERSION` 指定的 0.2.0。升级密钥与其他项目分开保存。
 
-#### 3. 官网 Web 工作台与样例中心
+#### 3. 官网下载与样例中心
 
-以下为官网的服务地址约定。官网中英文导航与首屏提供「打开网页版」「浏览样例」「下载客户端」，样例卡片可直接播放、复制链接或下载。
+官网首页提供桌面下载和示例浏览入口，旧的在线体验地址重定向至下载页。
 
 | 官网地址 | 行为 |
 | --- | --- |
-| `https://traxis.zeadix.com/viewer/` | 完整 Web 工作台，可打开本地录制、自有 HTTP 数据和云端样例。打开本地文件不上传数据 |
-| `https://traxis.zeadix.com/samples/` | 样例中心，英文版 `/en/samples/`。按场景、格式筛选，展示预览、时长、大小和推荐布局 |
-| `https://traxis.zeadix.com/samples/catalog.json` | 官网、桌面端和 Web 共用的正式样例目录。桌面端和独立部署的 Web 使用完整 HTTPS 地址 |
-| `https://traxis.zeadix.com/viewer/?sample=arm` | 按稳定 ID 打开六轴机械臂样例并应用布局。可加 `&rev=<revision>` 复现同一版本 |
+| `https://traxis.zeadix.com/zh/download/` | 按操作系统和架构筛选安装包、绿色包。 |
+| `https://traxis.zeadix.com/zh/examples/` | 查看项目截图、示例时间点和教程。 |
+| `https://traxis.zeadix.com/samples/catalog.json` | 桌面端只读的合成样例目录。 |
+| `https://traxis.zeadix.com/downloads/latest.json` | 已核验的桌面版清单。 |
 | `/samples/data/<id>/<revision>/<path>` | R2 不可变数据。目录包保留相对层级，单文件保留 `.xvp` 或 `.mcap` 扩展名 |
 | `/samples/tests/catalog.json`、`/samples/tests/<set>/<revision>/<path>` | 独立测试目录与固定版本下载地址。测试按锁文件取数，损坏负例不进入演示列表 |
 
-- [ ] **官网交付完整应用**。软件 CI 以 `/viewer/` 和 `/docs/` 为基路径生成带版本、提交 SHA 与校验值的静态资源包。首版通过独立 Web 构建提供，无须等桌面安装包上线。官网 CI 固定并验证来源、版本和摘要后解包，正式版跟随软件发布记录。校验失败保留上次部署。站点资源不列作安装包。
-- [ ] 改造 `website/scripts/{build,public-assets,check,brand-assets}.mjs` 与 `apps/web/vite.config.ts`，移除对父目录、Git 样例清单和本地录制的依赖。只部署前端、WASM、Worker、扩展、文档和静态页面，验证子路径刷新、语言切换、CSP、跨源隔离、资源类型和缓存更新。无安装包时下载页显示待发布，网页版仍须可用。
+- [x] 官网单独构建产品页与多语言教程，发行流程仅打包桌面内嵌界面。
+- [x] 制品只允许 20 个桌面文件、12 个更新签名和 2 份校验清单，R2 上传完成后逐一回读并核对。
 - [ ] **双端共用目录**。`catalog.json` 包含 `schemaVersion`、目录版本、每项稳定 ID、数据版本、双语标题与说明、场景、格式、字节数、时长、入口 URL、预览、布局、模型、最低兼容版本、来源和许可。每个数据版本提供文件清单、大小和 SHA-256。目录用 ETag 重新验证，打开后锁定版本，播放中不换源。
 - [x] Web 与桌面启动界面共用示例目录和场景入口，支持内置示例、`?sample=`、可选版本校验与 `?pkg=` 优先。布局选择移入工作台，保留原有的命名布局。验证见[启动页](../apps/web/e2e/launch.mjs)、[布局管理](../apps/web/e2e/layouts.mjs)及[跨数据重绑](../apps/web/src/layout/portable.test.mts)。
 - [x] [七个内置信号工程](../README.zh-CN.md#七个内置信号工程)由浏览器按需生成，各有两套布局和三个关键时刻。配套面板共用播放时钟，关节选择、CAN 字节与曲线联动。覆盖[合成源与采样测试](../apps/web/src/telemetry/source.test.mjs)和[播放、布局与个人副本回归](../apps/web/e2e/telemetry.mjs)。

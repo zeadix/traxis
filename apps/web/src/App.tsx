@@ -182,11 +182,12 @@ export function App() {
   const tutorialTarget = useRef<string | null>(null);
   const launch = useLaunch(!pkgUrl && !sampleLink && !isDesktop());
   const {show:showLaunch,close:closeLaunch,desktopReady}=launch;
-  const catalog=useSamples();
+  // Direct files and in-memory demos must work without contacting the gallery.
+  const catalog=useSamples(launch.page || !!(sampleLink && !demoId("/samples/"+sampleLink.id)));
   const [frameSource, setFrameSource] = useState<FrameSource | null>(null);
   /** D2：当前帧源引用（换包时 dispose 旧 worker） */
   const frameSourceRef = useRef<FrameSource | null>(null);
-  const [loaded, setLoaded] = useState<LoadedPackage | null>(null);
+  const [loaded, setLoaded] = useState<(LoadedPackage & {workspaceUrl?:string}) | null>(null);
   /** D1：统一数据源（回放 = xvp；接口为多源对比/实时预留） */
   const [dataSource, setDataSource] = useState<DataSource | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -932,7 +933,8 @@ export function App() {
       };
       setFrameState(hits0);
       if (openSeq !== openSeqRef.current) return; // 已被更新的打开取代
-      setLoaded(loadedPkg);
+      // Keep the committed package and its resolver together during the next open.
+      setLoaded({...loadedPkg, workspaceUrl: remote || file ? loadedPkg.info.url : url});
       setWindowInfo(remote);
       if (position) return; // Paging is not another user open.
       if (file) {
@@ -1947,8 +1949,7 @@ export function App() {
     file: streamUrl ? undefined : currentFile, sample: sampleName, webBase: isDesktop() ? undefined : location.href,
   }) : undefined, [sourceUrl, streamUrl, currentFile, sampleName]);
 
-  const workspaceKey = loaded && (activeSample || windowInfo || currentFile || loaded.info.url === "mem:live" || loaded.info.url === "mem:blank")
-    ? loaded.info.url : pkgUrl;
+  const workspaceKey = loaded?.workspaceUrl ?? loaded?.info.url ?? pkgUrl;
   const start = sampleStart?.url === workspaceKey ? sampleStart : undefined;
   const recentProjects = useMemo(() => recent.map(item => {
     const sample = !item.local && catalog.samples.find(entry => entry.url === item.url);

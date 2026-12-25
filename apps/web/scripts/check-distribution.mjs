@@ -1,4 +1,4 @@
-/** Exercise the unpacked Web release and the hosted build against the live public sample origin. */
+/** Exercise the desktop interface before embedding it in the native shell against the live public sample origin. */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
@@ -110,11 +110,10 @@ export async function check(browser,dir,prefix,version) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const [root,viewer,version] = process.argv.slice(2);
+  const [root,version] = process.argv.slice(2);
   const browser = await chromium.launch({args:["--enable-unsafe-swiftshader"]});
   try {
     await check(browser,root,"/",version);
-    await check(browser,viewer,"/viewer/",version);
   } finally {
     await browser.close();
   }

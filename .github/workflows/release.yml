@@ -43,10 +43,7 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       publish: ${{ steps.ver.outputs.publish }}
       source: ${{ steps.ver.outputs.source }}
-      cli: ${{ steps.plan.outputs.cli }}
       desktop: ${{ steps.plan.outputs.desktop }}
-      web: ${{ steps.plan.outputs.web }}
-      sdk: ${{ steps.plan.outputs.sdk }}
       reuse: ${{ steps.plan.outputs.reuse }}
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +93,7 @@ jobs:
         run: python3 .ci-tools/packaging/recover.py plan
       - name: 发布说明（CHANGELOG 里这一版）
         if: steps.ver.outputs.publish == 'true'
-        run: node packaging/release-notes.mjs "${{ steps.ver.outputs.version }}" > notes.md
+        run: node .ci-tools/packaging/release-notes.mjs "${{ steps.ver.outputs.version }}" > notes.md
       - name: 草稿 Release
         if: steps.ver.outputs.publish == 'true'
         env:
@@ -109,81 +106,9 @@ jobs:
           gh release create "$RELEASE_TAG" --draft --verify-tag \
             --title "traxis ${{ steps.ver.outputs.version }}" --notes-file notes.md
 
-  cli:
-    name: CLI ${{ matrix.target }}
-    needs: prepare
-    if: needs.prepare.outputs.cli != '[]'
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.prepare.outputs.cli) }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.source }}
-      - run: python scripts/restore-fixtures.py
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: cli-${{ matrix.target }}
-
-      - if: matrix.musl == true
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --locked --release -p xv-cli --target ${{ matrix.target }}
-      - name: 打发布包（可执行文件 + 补全 + 许可证）
-        id: pack
-        shell: bash
-        run: |
-          bin="target/${{ matrix.target }}/release/xvdata"
-          [[ "${{ matrix.target }}" == *windows* ]] && bin="$bin.exe"
-          archive=$(bash packaging/make-cli-archive.sh "${{ matrix.target }}" "$bin" "${{ needs.prepare.outputs.version }}" "$PWD/out")
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
-      - name: Use the corrected Bash test harness from the recovery workflow
-        if: inputs.resume_tag != '' && runner.os == 'macOS'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/contents/packaging/smoke-cli.sh?ref=$GITHUB_SHA" \
-            -H "Accept: application/vnd.github.raw+json" > packaging/smoke-cli.sh
-          test -s packaging/smoke-cli.sh
-      # 冒烟跑的就是发布包：先解包再跑
-      - name: 冒烟（解出来的发布包）
-        shell: bash
-        run: |
-          mkdir smoke
-          archive="${{ steps.pack.outputs.archive }}"
-          if [[ "$archive" == *.zip ]]; then python -m zipfile -e "$archive" smoke; else tar -xf "$archive" -C smoke; fi
-          bin="$(find smoke -maxdepth 2 -type f \( -name xvdata -o -name xvdata.exe \) | head -n 1)"
-          bash packaging/smoke-cli.sh "$bin" "${{ needs.prepare.outputs.version }}"
-      - name: Vehicle agent (native Linux)
-        if: endsWith(matrix.target, 'linux-gnu')
-        run: |
-          target="${{ matrix.target }}"
-          cargo build --release --locked -p xvp-agent
-          bash packaging/make-agent.sh target/release/xvp-agent "${{ needs.prepare.outputs.version }}" "${target%%-*}" out
-          tar xzf out/traxis-agent-*.tar.gz -C smoke
-          cmp LICENSE smoke/traxis-agent/LICENSE
-          cmp NOTICE smoke/traxis-agent/NOTICE
-          export TRAXIS_CLI="$PWD/smoke/xvdata-${{ needs.prepare.outputs.version }}-$target/xvdata"
-          export TRAXIS_WRITER="$PWD/smoke/traxis-agent/xvp-agent"
-          python3 packaging/test_products.py -v
-          docker build -t traxis-agent:test -f packaging/agent.Dockerfile smoke
-          docker run --rm --network none traxis-agent:test traxis-agent record --source synthetic --seconds 1 -o /tmp/test
-          smoke/traxis-agent/traxis-agent record --source synthetic --seconds 2 --output smoke/sample
-          "$PWD/smoke/xvdata-${{ needs.prepare.outputs.version }}-$target/xvdata" validate "$(find smoke/sample -name '*.xvp' -type d | head -1)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xvdata-cli-${{ matrix.target }}
-          path: out/*
-          if-no-files-found: error
-
   frontend:
     if: needs.prepare.outputs.desktop != '[]'
-    name: Shared production frontend
+    name: Embedded desktop interface
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -196,9 +121,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: 构建网页
+      - name: 编译 Tauri 内嵌界面
         working-directory: apps/web
         run: pnpm build
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .ci-tools
+          sparse-checkout: apps/web/scripts
+      - name: Verify embedded UI and sample playback
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          cp .ci-tools/apps/web/scripts/check-distribution.mjs apps/web/scripts/
+          pnpm --dir apps/web exec playwright install --with-deps chromium
+          node apps/web/scripts/check-distribution.mjs apps/web/dist "$VERSION"
       - run: tar -czf "$RUNNER_TEMP/desktop-ui.tar.gz" -C apps/web/dist .
       - uses: actions/upload-artifact@v4
         with:
@@ -288,126 +225,6 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  web:
-    if: needs.prepare.outputs.web == ''
-    name: 网页 dist + Docker 镜像
-    needs: prepare
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.source }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: 构建网页
-        working-directory: apps/web
-        run: pnpm build
-      - name: dist 打包
-        run: tar -czf "xvdata-web-${{ needs.prepare.outputs.version }}.tar.gz" LICENSE NOTICE -C apps/web/dist .
-      - name: Build viewer for the official subdirectory
-        run: |
-          pnpm --dir apps/web exec vite build --base /viewer/ --outDir "$RUNNER_TEMP/viewer"
-          tar -czf "$RUNNER_TEMP/viewer.tar.gz" -C "$RUNNER_TEMP/viewer" .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: traxis-online
-          path: ${{ runner.temp }}/viewer.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xvdata-web
-          path: xvdata-web-*.tar.gz
-          if-no-files-found: error
-      # 镜像名只能小写；演练不推
-      - name: Docker 镜像
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker build -f deploy/Dockerfile -t "$image:$VERSION" -t "$image:latest" .
-          docker save "$image:$VERSION" > "$RUNNER_TEMP/web-image.tar"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tested-image
-          path: ${{ runner.temp }}/web-image.tar
-          retention-days: 1
-
-  browser:
-    name: Web image checks ${{ matrix.part }}
-    needs: [prepare, web]
-    if: always() && !cancelled() && !failure() && (needs.web.result == 'success' || needs.prepare.outputs.web != '')
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7]
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.source }}
-      - name: Use the test runner for this workflow revision
-        if: inputs.resume_tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/contents/deploy/smoke.mjs?ref=$GITHUB_SHA" \
-            -H "Accept: application/vnd.github.raw+json" > deploy/smoke.mjs
-          test -s deploy/smoke.mjs
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: python3 scripts/restore-fixtures.py
-      - run: pnpm --dir apps/web exec playwright install --with-deps chromium
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.prepare.outputs.web || github.run_id }}
-          name: tested-image
-          path: ${{ runner.temp }}
-      - name: Test the exact image to be published
-        env:
-          TRAXIS_SHARD: ${{ matrix.part }}
-          TRAXIS_SHARDS: 8
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION"
-          docker load -i "$RUNNER_TEMP/web-image.tar"
-          id=$(docker create "$image")
-          docker cp "$id:/usr/share/nginx/html" apps/web/dist
-          docker rm "$id"
-          node deploy/smoke.mjs --image "$image"
-
-  sdk:
-    if: needs.prepare.outputs.sdk == ''
-    needs: prepare
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.source }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install 'maturin>=1.5,<2'
-      - run: maturin build -m crates/xvdata-py/Cargo.toml --release --locked -o out
-      - run: pip install out/*.whl && python -c "import xvdata"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xvdata-sdk
-          path: out/*.whl
-
   publish:
     concurrency:
       group: promote-${{ inputs.resume_tag || github.ref_name }}
@@ -415,15 +232,11 @@ jobs:
     permissions:
       contents: write
       actions: read
-      packages: write
     name: 上传产物、SHA256 清单、发布
-    needs: [prepare, cli, desktop, web, browser, sdk]
+    needs: [prepare, desktop]
     if: >-
-      always() && !cancelled() && !failure() && needs.prepare.outputs.publish == 'true' && needs.browser.result == 'success' &&
-      (needs.cli.result == 'success' || needs.prepare.outputs.cli == '[]') &&
-      (needs.desktop.result == 'success' || needs.prepare.outputs.desktop == '[]') &&
-      (needs.web.result == 'success' || needs.prepare.outputs.web != '') &&
-      (needs.sdk.result == 'success' || needs.prepare.outputs.sdk != '')
+      always() && !cancelled() && !failure() && needs.prepare.outputs.publish == 'true' &&
+      (needs.desktop.result == 'success' || needs.prepare.outputs.desktop == '[]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -443,21 +256,21 @@ jobs:
           REUSE: ${{ needs.prepare.outputs.reuse }}
         run: python3 .ci-tools/packaging/recover.py restore
       - uses: actions/download-artifact@v4
-        if: needs.cli.result == 'success' || needs.desktop.result == 'success' || needs.sdk.result == 'success' || needs.web.result == 'success'
+        if: needs.desktop.result == 'success'
         with:
-          pattern: xvdata-*
+          pattern: xvdata-desktop-*
           merge-multiple: true
           path: dist
       - name: Check the complete product matrix
         run: python3 .ci-tools/packaging/recover.py verify
       - name: Write signed platform index
         run: |
-          node packaging/release-notes.mjs "${RELEASE_TAG#v}" > notes.md
+          node .ci-tools/packaging/release-notes.mjs "${RELEASE_TAG#v}" > notes.md
           if [[ "$RELEASE_TAG" == v0.2.0 ]]; then
             echo >> notes.md
             echo "macOS builds include [the Tauri file-event fix](https://github.com/zeadix/traxis/commit/$MACOS_FIX_020) on top of the original tag. The same fix is in main." >> notes.md
           fi
-          node packaging/manifest.mjs dist "${RELEASE_TAG#v}" notes.md
+          node .ci-tools/packaging/manifest.mjs dist "${RELEASE_TAG#v}" notes.md
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Verify updater signatures with the embedded public key
@@ -473,27 +286,8 @@ jobs:
           test "$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft)" = true
           gh release edit "$RELEASE_TAG" --notes-file notes.md
           gh release upload "$RELEASE_TAG" dist/* --clobber
-      - uses: actions/download-artifact@v4
-        if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true'
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.prepare.outputs.web || github.run_id }}
-          name: tested-image
-          path: ${{ runner.temp }}
-      - name: Publish tested web container
-        if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
-          docker load -i "$RUNNER_TEMP/web-image.tar"
-          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$image:$VERSION"
-          if [[ "$VERSION" != *-* ]]; then
-            docker tag "$image:$VERSION" "$image:latest"
-            docker push "$image:latest"
-          fi
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | LC_ALL=C sort > uploaded
+          find dist -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | diff -u - uploaded
       # 仓库变量 XV_RELEASE_MANUAL_APPROVAL=true 时留着草稿：等人工走完
       # docs/desktop-release-checklist.md 再 `gh release edit <tag> --draft=false`
       - name: 发布（去掉草稿）
@@ -508,18 +302,10 @@ jobs:
           else
             gh release edit "$RELEASE_TAG" --draft=false --latest
           fi
-      - uses: actions/download-artifact@v4
-        if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true' && !contains(env.RELEASE_TAG, '-')
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.prepare.outputs.web || github.run_id }}
-          name: traxis-online
-      - name: Promote verified stable assets and viewer to Cloudflare R2
+      - name: Promote verified desktop installers and portable builds to Cloudflare R2
         if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true' && !contains(env.RELEASE_TAG, '-')
         env:
           TRAXIS_PUBLISH_URL: ${{ vars.TRAXIS_PUBLISH_URL }}
           TRAXIS_PUBLISH_TOKEN: ${{ secrets.TRAXIS_PUBLISH_TOKEN }}
         run: |
-          mkdir viewer
-          tar xzf viewer.tar.gz -C viewer
-          GITHUB_REF_NAME="$RELEASE_TAG" node packaging/promote.mjs
+          GITHUB_REF_NAME="$RELEASE_TAG" node .ci-tools/packaging/promote.mjs

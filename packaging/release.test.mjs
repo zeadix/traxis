@@ -73,3 +73,19 @@ test('Stable and Beta have complete, format-specific updates for all seven deskt
     await assert.rejects(manifest(dir,'test/traxis','0.2.0',''));
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('Release only accepts desktop files and never publishes a separate web archive', async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'traxis-desktop-'));
+  try {
+    for(const extra of ['xvdata-web-0.2.0.tar.gz','agent.deb','traxis.whl','other.zip']){
+      const file=join(dir,extra);
+      writeFileSync(file,'unexpected');
+      await assert.rejects(manifest(dir,'test/traxis','0.2.0',''),/Only desktop/);
+      rmSync(file);
+    }
+    const workflow=readFileSync(new URL('../.github/workflows/release.yml',import.meta.url),'utf8');
+    assert.doesNotMatch(workflow,/docker|ghcr\.io|packages: write|traxis-online|xvdata-web/i);
+    assert.match(workflow,/verify-update -- dist/);
+    assert.match(workflow,/pattern: xvdata-desktop-\*/);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});

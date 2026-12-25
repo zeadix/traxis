@@ -14,7 +14,7 @@
 
 在 traxis 项目中，用户明确下达“发版”时按[发版计划](docs/dev-plan.md#githubcloudflare-与客户端发版改造计划)执行软件发布并跟踪到验收。软件目标为 `zeadix/traxis`，官网目标为 `zeadix/traxis-website`。“官网发版”只更新官网。规划、讨论和演练不触发生产写入。推送前核对目标仓库、提交范围、版本、在途运行和线上状态。首次公开导入先审查可达历史和数据来源。安装包回收仅限 `traxis-releases`，新版验收后按已知旧清单清理，保留未知对象及 GitHub 历史版本。禁止调用其他项目的生产发布脚本或使用其凭据。
 
-官网工作台约定为 `https://traxis.zeadix.com/viewer/`。桌面端、Web 和官网样例中心共用 `https://traxis.zeadix.com/samples/catalog.json`。发布样例独立于软件和官网发版，仅向 `traxis-samples` 写入审核过的公开数据。演示和测试分目录管理，先核对来源、文件和摘要再切换清单。测试使用锁定版本，禁止把录制打进应用或发布附件。
+仅发行 Windows、macOS、Linux 的安装包和免安装包，以及必要的更新文件和签名。桌面内嵌界面仍须编译和测试。官网不部署独立 Web 工作台，发布不使用 Docker。桌面端和官网样例中心共用 `https://traxis.zeadix.com/samples/catalog.json`。发布样例独立于软件和官网发版，仅向 `traxis-samples` 写入审核过的公开数据。演示和测试分目录管理，先核对来源、文件和摘要再切换清单。测试使用锁定版本，禁止把录制打进应用或发布附件。
 
 ### 提交检查
 

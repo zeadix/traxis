@@ -89,7 +89,8 @@ export function readCatalog(data:unknown,base:URL): Sample[] {
     const project=Object.keys(projects).find(p=>p===item.layoutId) as Project|undefined;
     result.push({id,url,name,group,project:project??builtin?.[5],desc:localized(item.description),
       preview:link(item.previewUrl),revision:typeof item.revision==="string"?item.revision:undefined,
-      duration:typeof item.durationSec==="number" && item.durationSec>0?item.durationSec:undefined,
+      duration:item.durationSec==="snapshot"?"snapshot":
+        typeof item.durationSec==="number" && item.durationSec>0?item.durationSec:undefined,
       keywords:id==="drive"?driveAliases:undefined});
     seen.add(id);
   }
@@ -104,12 +105,12 @@ export function localSamples(): Sample[] {
   })),...all.filter(s=>isProId(s.id))];
 }
 
-export function useSamples(){
+export function useSamples(requested:boolean){
   const [remote,setRemote]=useState<unknown>();
   const [attempt,retry]=useState(0);
   const [status,setStatus]=useState<"local"|"loading"|"online"|"offline">(catalog?"loading":"local");
   useEffect(()=>{
-    if(!catalog)return;
+    if(!catalog || !requested)return;
     const ctl=new AbortController();
     let disposed=false;
     const timer=window.setTimeout(()=>ctl.abort(),6500);
@@ -133,7 +134,7 @@ export function useSamples(){
       }finally{clearTimeout(timer);}
     })();
     return ()=>{disposed=true;clearTimeout(timer);ctl.abort();};
-  },[attempt]);
+  },[attempt,requested]);
   const lang=getLocale();
   const samples=useMemo<Sample[]>(()=>{
     if(remote){

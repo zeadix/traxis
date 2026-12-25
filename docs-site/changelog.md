@@ -12,7 +12,7 @@ All notable changes to traxis are documented here. The format follows
 
 ## [0.2.0] - 2026-12-25
 
-Try the [Web viewer](https://traxis.zeadix.com/viewer/) or see the [download center](https://traxis.zeadix.com/en/download/).
+[Download Traxis for Windows, macOS and Linux](https://traxis.zeadix.com/en/download/).
 
 Windows may show an unknown publisher. macOS builds are not notarized and may be blocked. Desktop updates use a separate signature verified inside Traxis.
 
@@ -40,7 +40,7 @@ Windows may show an unknown publisher. macOS builds are not notarized and may be
   decode to a recorded summary, or refuse for a recorded reason. Run them with
   `xvdata validate --conformance format/conformance`; see [the versioning policy](/reference/versioning)
   for what a version number and a format generation promise.
-- **Web viewer** — panel types: video (WebCodecs + WebGPU), 3D scene (ROS messages, point clouds,
+- **Desktop workspace** — panel types: video (WebCodecs + WebGPU), 3D scene (ROS messages, point clouds,
   TF tree, glTF models, measurement), image, plot, raw bytes, table, log, gauge, diagnostics,
   state machine, trajectory and query. A dockable two-level layout with undo / redo, copy / paste,
   named layouts, templates and shareable `?layout=` links. Annotations with an offline HTML review
@@ -56,14 +56,7 @@ Windows may show an unknown publisher. macOS builds are not notarized and may be
   opens it (Linux registers the file types for the current user on first launch). Batch conversion
   accepts the three recording formats; video transcoding needs ffmpeg, which the installer does not
   bundle — set the path in the panel, pass `--ffmpeg`, or set `XV_FFMPEG`.
-- **Release pipeline** — pushing a `v*` tag builds the CLI for six targets (Linux gnu / musl /
-  arm64, macOS x86_64 / arm64, Windows), the desktop installers (`deb`, `rpm`, `AppImage`, `dmg`, `msi`,
-  NSIS), the agent, a Python wheel, the web viewer and a container image, runs smoke tests, writes `SHA256SUMS`, and
-  publishes a draft release only when everything passed. Manifest templates for a Homebrew tap,
-  the AUR and winget are under `packaging/`.
-- **Self-hosting image** — `deploy/Dockerfile`: nginx serving the viewer with byte ranges,
-  cross-origin isolation headers, cache headers on `206` responses, and precompressed index files
-  that are skipped for range requests.
+- **Desktop releases** — Windows EXE, MSI and portable ZIP, macOS DMG and portable ZIP, Linux DEB, RPM and AppImage. The desktop updater verifies signatures before installation.
 - **Documentation site** — `docs-site/` (VitePress): English by default and Chinese as a second
   language. Guides for the quick start, concepts, the desktop app, self-hosting, live connections,
   embedding, performance, migrating from other tools and troubleshooting. The command-line reference

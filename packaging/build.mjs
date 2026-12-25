@@ -30,17 +30,9 @@ function verify(){
     run('bash',['packaging/smoke-cli.sh',join(smoke,'xvdata-'+version+'-'+host,win?'xvdata.exe':'xvdata'),version]);
   }finally{rmSync(smoke,{recursive:true,force:true});}
 }
-let built=false;
-function viewer(){
-  if(!built)run('pnpm',['--dir','apps/web','build']);
-  built=true;
-}
-function web(){
-  viewer();
-  run('tar',['-czf',join(out,'xvdata-web-'+version+'.tar.gz'),'LICENSE','NOTICE','-C','apps/web/dist','.']);
-}
 function desktop(){
-  viewer();
+  env.TRAXIS_DISTRIBUTION='1';
+  run('pnpm',['--dir','apps/web','build']);
   const args=['tauri','build',...process.argv.slice(3)];
   if(env.TAURI_SIGNING_PRIVATE_KEY){
     if(!env.TRAXIS_UPDATER_PUBLIC_KEY||!(env.TRAXIS_REPOSITORY||env.TRAXIS_UPDATE_URL))throw Error('Missing updater public key or release source');
@@ -56,8 +48,6 @@ function agent(){
 function sdk(){
   run('maturin',['build','--release','--locked','-m','crates/xvdata-py/Cargo.toml','-o',out]);
 }
-const tasks={cli,web,desktop,agent,sdk,verify};
-if(task==='all'){
-  cli();web();desktop();if(process.platform==='linux')agent();sdk();verify();
-}else if(Object.hasOwn(tasks,task))tasks[task]();
+const tasks={cli,desktop,agent,sdk,verify};
+if(Object.hasOwn(tasks,task))tasks[task]();
 else throw Error('Unknown build target');

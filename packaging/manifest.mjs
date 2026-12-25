@@ -16,9 +16,9 @@ export async function manifest(dir,repo,version,notes){
     const hash=createHash('sha256');
     for await(const chunk of createReadStream(file))hash.update(chunk);
     const url=base+encodeURIComponent(name);
-    const kind=name.startsWith('traxis-desktop-')?'desktop':name.startsWith('traxis-agent-')?'agent':name.endsWith('.whl')?'sdk':name.startsWith('xvdata-web-')?'web':'cli';
+    assert(name.startsWith('traxis-desktop-'),'Only desktop assets may be published');
+    const kind='desktop';
     assets.push({kind,name,url,bytes:statSync(file).size,sha256:hash.digest('hex')});
-    if(kind!=='desktop')continue;
     const prefix=name.match(/^traxis-desktop-((?:linux|windows|darwin)-(?:x86_64|aarch64|universal))-/)?.[1];
     assert(prefix&&name.startsWith('traxis-desktop-'+prefix+'-'+version+'.'),'Wrong desktop version');
     const suffix=name.slice(('traxis-desktop-'+prefix+'-'+version+'.').length);

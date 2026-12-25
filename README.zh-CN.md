@@ -11,15 +11,21 @@
 
 **多源数据，一条时间轴。** traxis 是面向车辆、机器人、飞行器和船舶的开源数据可视化工具。同步回放多路相机、3D 点云和控制信号，逐帧追查异常。
 
-[MIT 开源，免费商用](LICENSE)　·　Web / Windows / Linux / macOS
+[MIT 开源，免费商用](LICENSE)　·　Windows / Linux / macOS
 
-## [▶ 在线体验 traxis](https://traxis.zeadix.com/viewer/?sample=fusion&lang=zh&t=14)
+## [下载桌面版](https://traxis.zeadix.com/zh/download/)
 
-免安装，直接在浏览器中打开「多相机行车」第 14 秒。点击前视画面中的行人框，在点云中找到同一目标。往回拖动时间轴，看看车辆何时开始减速。
+**安装包与免安装版**
 
-**[官网首页](https://traxis.zeadix.com/zh/)**　·　[打开工作台](https://traxis.zeadix.com/viewer/?lang=zh)　·　[全部示例](https://traxis.zeadix.com/zh/examples/)　·　[下载客户端](https://traxis.zeadix.com/zh/download/)　·　[使用教程](https://traxis.zeadix.com/docs/zh/guide/learn.html)　·　[English docs](https://traxis.zeadix.com/docs/guide/learn.html)
+| Windows | macOS | Linux |
+| --- | --- | --- |
+| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
 
-[![多相机行车工作台，左侧为布局列表和 3D 街景点云，右侧为四路相机投影和车速曲线，时间轴停在第 14 秒](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&t=14&lang=zh&skin=cloud&theme=light)
+从启动页打开「多相机行车」，拖到第 14 秒，点击前视相机里的行人框，在点云里查看同一目标。
+
+**[官网首页](https://traxis.zeadix.com/zh/)**　·　[全部示例](https://traxis.zeadix.com/zh/examples/)　·　[下载客户端](https://traxis.zeadix.com/zh/download/)　·　[使用教程](https://traxis.zeadix.com/docs/zh/guide/learn.html)　·　[English docs](https://traxis.zeadix.com/docs/guide/learn.html)
+
+[![多相机行车工作台，左侧为布局列表和 3D 街景点云，右侧为四路相机投影和车速曲线，时间轴停在第 14 秒](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/zh/examples/#example-fusion)
 
 [四款浅色主题](#四款浅色主题)　·　[项目图集](#项目图集)　·　[产品亮点](#产品亮点)　·　[本地运行](#本地开发)　·　[打包](#构建与打包)　·　[导航](#快速导航)
 
@@ -29,12 +35,12 @@
 
 | 自动驾驶 · 转向与变道 | 四足机器人 · 步态与落点 |
 | --- | --- |
-| [![浅色 Cockpit 自动驾驶工作台，车辆向左转弯，方向盘、四轮状态和转向跟踪曲线同步显示](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/viewer/?sample=steering&t=11.95&lang=zh&skin=cockpit&theme=light) | [![素纸浅色主题，四足机器人右后足高亮，旁边显示落足位置、支撑区域、步态时序和关节表](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=zh&skin=paper&theme=light&layout=demo:quadruped:1) |
+| [![浅色 Cockpit 自动驾驶工作台，车辆向左转弯，方向盘、四轮状态和转向跟踪曲线同步显示](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/zh/examples/#example-steering) | [![素纸浅色主题，四足机器人右后足高亮，旁边显示落足位置、支撑区域、步态时序和关节表](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/zh/examples/#example-quadruped) |
 | Cockpit · 11.95 秒 · [原图](docs/images/projects/steering-light.webp) | 素纸 · 12.08 秒 · [原图](docs/images/projects/quadruped-light.webp) |
 
 | 无人机巡检 · 返航 | 六轴机械臂 · 关节联动 |
 | --- | --- |
-| [![云屿浅色主题，四旋翼无人机返航时的 3D 视场、飞行仪表、高度剖面和云台角度](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=24&lang=zh&skin=cloud&theme=light) | [![浅色 Studio 六轴运动对照布局，机械臂在 3D 中联动，右侧显示关节角度曲线和末端六维力](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=12.48&lang=zh&skin=studio&theme=light&layout=demo:force:1) |
+| [![云屿浅色主题，四旋翼无人机返航时的 3D 视场、飞行仪表、高度剖面和云台角度](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/zh/examples/#example-quad-flight) | [![浅色 Studio 六轴运动对照布局，机械臂在 3D 中联动，右侧显示关节角度曲线和末端六维力](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/zh/examples/#example-force) |
 | 云屿 · 24 秒 · [原图](docs/images/projects/quad-flight-light.webp) | Studio · 12.48 秒 · [原图](docs/images/projects/force-light.webp) |
 
 ## 产品亮点
@@ -47,9 +53,9 @@
 
 ### 城市点云 · 从整条街到一辆车
 
-[![深色 Cockpit 工作台按反射强度显示城市激光雷达点云，街道中可见车辆、建筑轮廓和路面标线](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&t=3&lang=zh&skin=cockpit&theme=dark)
+[![深色 Cockpit 工作台按反射强度显示城市激光雷达点云，街道中可见车辆、建筑轮廓和路面标线](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/zh/examples/#example-lidar)
 
-[打开第 3 秒的街景](https://traxis.zeadix.com/viewer/?sample=lidar&t=3&lang=zh&skin=cockpit&theme=dark)，在「示例布局」里从「反射强度」切到「高度剖析」，用测距工具检查车距。这段合成街景以 10 Hz 生成，每帧约 23 万至 29 万个输入点。3D 视图优先使用 WebGPU，可回退到 WebGL2 和 Canvas 2D。[3D 操作教程](https://traxis.zeadix.com/docs/zh/guide/panels/scene3d.html) · [数据与渲染说明](#城市激光雷达点云)
+[打开第 3 秒的街景](https://traxis.zeadix.com/zh/examples/#example-lidar)，在「示例布局」里从「反射强度」切到「高度剖析」，用测距工具检查车距。这段合成街景以 10 Hz 生成，每帧约 23 万至 29 万个输入点。3D 视图优先使用 WebGPU，可回退到 WebGL2 和 Canvas 2D。[3D 操作教程](https://traxis.zeadix.com/docs/zh/guide/panels/scene3d.html) · [数据与渲染说明](#城市激光雷达点云)
 
 ## 项目图集
 
@@ -63,89 +69,89 @@
 
 | 自动驾驶会车 · 24 s · [原图](docs/images/projects/fusion-alt.webp) | 点云高度剖析 · 14 s · [原图](docs/images/projects/lidar-alt.webp) |
 | --- | --- |
-| [![前视相机用绿色投影框标出对向公交车，左侧点云呈现同一辆车，右下显示车速](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&lang=zh&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![路面、行人和街边建筑按高度分层着色，下方车速曲线指向停车时刻](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&lang=zh&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
+| [![前视相机用绿色投影框标出对向公交车，左侧点云呈现同一辆车，右下显示车速](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/zh/examples/#example-fusion) | [![路面、行人和街边建筑按高度分层着色，下方车速曲线指向停车时刻](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/zh/examples/#example-lidar) |
 | 在[图像](https://traxis.zeadix.com/docs/zh/guide/panels/image.html)上找到对向公交车，再回看点云里的位置。 | 在[3D 场景](https://traxis.zeadix.com/docs/zh/guide/panels/scene3d.html)按高度着色，分辨路面、车辆和楼体。 |
 
 | ROS 2 激光扫描 · 快照 · [原图](docs/images/projects/misc-ros2.webp) | 移动机器人导航 · 8 s · [原图](docs/images/projects/amr.webp) |
 | --- | --- |
-| [![激光扫描、话题关系与原始消息并排显示，可核对 LaserScan、Path 和 TF 的消息类型](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/viewer/?sample=misc-ros2&lang=zh&skin=studio&theme=light&panel=topicGraph) | [![室内移动机器人的三维路线、占据栅格、规划路径、里程计曲线和车载相机](docs/images/projects/amr.webp)](https://traxis.zeadix.com/viewer/?sample=amr&lang=zh&skin=studio&theme=light&t=8) |
+| [![激光扫描、话题关系与原始消息并排显示，可核对 LaserScan、Path 和 TF 的消息类型](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/zh/examples/#example-misc-ros2) | [![室内移动机器人的三维路线、占据栅格、规划路径、里程计曲线和车载相机](docs/images/projects/amr.webp)](https://traxis.zeadix.com/zh/examples/#example-amr) |
 | 从[话题关系](https://traxis.zeadix.com/docs/zh/guide/panels/topicGraph.html)查到激光扫描的消息类型，核对[原始消息](https://traxis.zeadix.com/docs/zh/guide/panels/raw.html)。 | 用[机器人导航](https://traxis.zeadix.com/docs/zh/guide/panels/navigation.html)对照代价地图和规划路径，查看绕障过程。 |
 
 ### 汽车、摩托车与能源
 
 | 城市紧急制动 · 19.6 s · [原图](docs/images/projects/aeb.webp) | 摩托车弯道骑行 · 11.95 s · [原图](docs/images/projects/motorcycle.webp) |
 | --- | --- |
-| [![前车距离、驾驶舱踏板、制动响应曲线和 AEB 状态](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/viewer/?sample=aeb&t=19.6&lang=zh&skin=cockpit&theme=dark) | [![弯道上的摩托车、车把仪表与前后轮状态](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/viewer/?sample=motorcycle&t=11.95&lang=zh&skin=cloud&theme=light) |
+| [![前车距离、驾驶舱踏板、制动响应曲线和 AEB 状态](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/zh/examples/#example-aeb) | [![弯道上的摩托车、车把仪表与前后轮状态](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/zh/examples/#example-motorcycle) |
 | 对照车距与踏板，检查[驾驶辅助](https://traxis.zeadix.com/docs/zh/guide/panels/demoAssist.html)中 AEB 的介入时刻。 | 在[驾驶舱](https://traxis.zeadix.com/docs/zh/guide/panels/demoCockpit.html)看车把转角，结合[车辆状态](https://traxis.zeadix.com/docs/zh/guide/panels/demoWheels.html)比较前后轮速。 |
 
 | 制动能量回收 · 19.8 s · [原图](docs/images/projects/regen.webp) | CAN 总线解码 · 19.6 s · [原图](docs/images/projects/can.webp) |
 | --- | --- |
-| [![电池荷电状态、96 节电芯矩阵、电机和功率曲线](docs/images/projects/regen.webp)](https://traxis.zeadix.com/viewer/?sample=regen&t=19.8&lang=zh&skin=paper&theme=light) | [![CAN 原始报文、DBC 字段、解码曲线和仪表](docs/images/projects/can.webp)](https://traxis.zeadix.com/viewer/?sample=can&t=19.6&lang=zh&skin=studio&theme=dark) |
+| [![电池荷电状态、96 节电芯矩阵、电机和功率曲线](docs/images/projects/regen.webp)](https://traxis.zeadix.com/zh/examples/#example-regen) | [![CAN 原始报文、DBC 字段、解码曲线和仪表](docs/images/projects/can.webp)](https://traxis.zeadix.com/zh/examples/#example-can) |
 | 从[电池功率曲线](https://traxis.zeadix.com/docs/zh/guide/panels/demoPower.html)找到回收时刻，在[电芯监控](https://traxis.zeadix.com/docs/zh/guide/panels/demoCells.html)中比较 96 节电芯。 | 选中一条[CAN 报文](https://traxis.zeadix.com/docs/zh/guide/panels/demoBus.html)，通过[DBC 解码](https://traxis.zeadix.com/docs/zh/guide/panels/demoDbc.html)核对制动反馈字段。 |
 
 ### 机械臂、抓取与触觉
 
 | 视觉抓取与训练 · 6 s · [原图](docs/images/projects/grasp.webp) | 机械臂跟踪误差 · 7 s · [原图](docs/images/projects/arm.webp) |
 | --- | --- |
-| [![机械臂抓取场景与多视角相机墙，底部是末端轨迹、夹爪开度和训练回合](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/viewer/?sample=grasp&lang=zh&skin=cloud&theme=light&t=6) | [![六轴机械臂与多关节曲线、关节表、末端位姿和限位状态](docs/images/projects/arm.webp)](https://traxis.zeadix.com/viewer/?sample=arm&lang=zh&skin=cockpit&theme=light&t=7) |
+| [![机械臂抓取场景与多视角相机墙，底部是末端轨迹、夹爪开度和训练回合](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/zh/examples/#example-grasp) | [![六轴机械臂与多关节曲线、关节表、末端位姿和限位状态](docs/images/projects/arm.webp)](https://traxis.zeadix.com/zh/examples/#example-arm) |
 | 对照[相机墙](https://traxis.zeadix.com/docs/zh/guide/panels/wall.html)、[夹爪状态](https://traxis.zeadix.com/docs/zh/guide/panels/gripper.html)和[训练回合](https://traxis.zeadix.com/docs/zh/guide/panels/episode.html)，回看夹取动作。 | 在[关节曲线与跟踪误差](https://traxis.zeadix.com/docs/zh/guide/panels/jointplot.html)中比较指令与反馈，检查[末端位姿](https://traxis.zeadix.com/docs/zh/guide/panels/endpose.html)。 |
 
 | 六轴机械臂力控 · 18.32 s · [原图](docs/images/projects/force.webp) | 移动抓取 · 12 s · [原图](docs/images/projects/mobile-pick.webp) |
 | --- | --- |
-| [![六轴机械臂姿态、关节角度、末端六维力与曲线](docs/images/projects/force.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=18.32&lang=zh&skin=paper&theme=light) | [![移动底盘上的机械臂、工具末端路径和手指状态](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/viewer/?sample=mobile-pick&t=12&lang=zh&skin=cloud&theme=light) |
+| [![六轴机械臂姿态、关节角度、末端六维力与曲线](docs/images/projects/force.webp)](https://traxis.zeadix.com/zh/examples/#example-force) | [![移动底盘上的机械臂、工具末端路径和手指状态](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/zh/examples/#example-mobile-pick) |
 | 点选一个关节，沿[关节运动曲线](https://traxis.zeadix.com/docs/zh/guide/panels/demoJointCurve.html)回看末端受力时的姿态。 | 从停车回放到伸臂，在[移动操作](https://traxis.zeadix.com/docs/zh/guide/panels/proR8.html)中检查工具末端偏差。 |
 
 | 双臂指尖触觉 · 4 s · [原图](docs/images/projects/bimanual-alt.webp) | 固定双臂工位 · 12 s · [原图](docs/images/projects/bimanual.webp) |
 | --- | --- |
-| [![双臂夹取工件时的手指示意、各指压力、触觉热图和执行器状态](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&lang=zh&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![双臂交接工件时的末端位置、手指触觉和执行器状态](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&t=12&lang=zh&skin=cockpit&theme=dark) |
+| [![双臂夹取工件时的手指示意、各指压力、触觉热图和执行器状态](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/zh/examples/#example-bimanual) | [![双臂交接工件时的末端位置、手指触觉和执行器状态](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/zh/examples/#example-bimanual) |
 | 用[灵巧手与触觉](https://traxis.zeadix.com/docs/zh/guide/panels/proR7.html)查看夹取时的指尖压力分布。 | 在[双臂协作](https://traxis.zeadix.com/docs/zh/guide/panels/proR6.html)中回看工件交接，核对两侧夹爪的开合顺序。 |
 
 ### 足式与人形机器人
 
 | 四足巡检 · 12.08 s · [原图](docs/images/projects/quadruped.webp) | 双足机器人换重迈步 · 12.5 s · [原图](docs/images/projects/biped.webp) |
 | --- | --- |
-| [![四足机器人的足端接触、支撑区域与载荷](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=zh&skin=cloud&theme=dark) | [![人形机器人单足支撑姿态、步态时序和左右足力曲线](docs/images/projects/biped.webp)](https://traxis.zeadix.com/viewer/?sample=biped&t=12.5&lang=zh&skin=studio&theme=light) |
+| [![四足机器人的足端接触、支撑区域与载荷](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/zh/examples/#example-quadruped) | [![人形机器人单足支撑姿态、步态时序和左右足力曲线](docs/images/projects/biped.webp)](https://traxis.zeadix.com/zh/examples/#example-biped) |
 | 对照[足端接触](https://traxis.zeadix.com/docs/zh/guide/panels/proR1.html)和计划时刻，查看右后足晚落地的 80 毫秒。 | 左脚抬起时，观察[支撑与平衡](https://traxis.zeadix.com/docs/zh/guide/panels/proR4.html)中的支撑区域如何缩小。 |
 
 | 六足交替支撑 · 14 s · [原图](docs/images/projects/hexapod.webp) | 人形机器人平衡 · 7 s · [原图](docs/images/projects/humanoid.webp) |
 | --- | --- |
-| [![六足机器人中足采样恢复，右侧显示六条腿的接触力、支撑区域和执行器](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/viewer/?sample=hexapod&lang=zh&skin=paper&theme=light&t=14) | [![人形机器人全身关节、左右手末端轨迹及双脚支撑状态](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/viewer/?sample=humanoid&lang=zh&skin=paper&theme=light&t=7) |
+| [![六足机器人中足采样恢复，右侧显示六条腿的接触力、支撑区域和执行器](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/zh/examples/#example-hexapod) | [![人形机器人全身关节、左右手末端轨迹及双脚支撑状态](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/zh/examples/#example-humanoid) |
 | 查看左中足恢复采样后，六条腿如何交替支撑。用[动力与执行器](https://traxis.zeadix.com/docs/zh/guide/panels/proC2.html)核对负载。 | 对照左右手的[末端轨迹](https://traxis.zeadix.com/docs/zh/guide/panels/toolpath.html)和[姿态与平衡](https://traxis.zeadix.com/docs/zh/guide/panels/robotstate.html)，检查双脚承重。 |
 
 ### 移动底盘与载荷
 
 | 轮足越障 · 12.08 s · [原图](docs/images/projects/wheel-leg.webp) | 履带坡道转弯 · 12.08 s · [原图](docs/images/projects/tracked.webp) |
 | --- | --- |
-| [![轮足机器人抬腿跨越障碍时，轮腿协同面板显示每只轮腿的状态和动力读数](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/viewer/?sample=wheel-leg&lang=zh&skin=studio&theme=light&t=12.08) | [![履带式底盘和左右驱动示意图，右侧对照两侧执行器的负载](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/viewer/?sample=tracked&lang=zh&skin=cockpit&theme=light&t=12.08) |
+| [![轮足机器人抬腿跨越障碍时，轮腿协同面板显示每只轮腿的状态和动力读数](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/zh/examples/#example-wheel-leg) | [![履带式底盘和左右驱动示意图，右侧对照两侧执行器的负载](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/zh/examples/#example-tracked) |
 | 在[轮腿协同](https://traxis.zeadix.com/docs/zh/guide/panels/proR5.html)中查看哪一条腿已经抬起，哪些轮子仍在滚动。 | 查看[动力与执行器](https://traxis.zeadix.com/docs/zh/guide/panels/proC2.html)中的左右驱动转速，判断差速转弯方向。 |
 
 | 全向底盘运动 · 11 s · [原图](docs/images/projects/omni.webp) | 四足偏载调平 · 13 s · [原图](docs/images/projects/quad-load.webp) |
 | --- | --- |
-| [![全向底盘、四轮驱动状态、轨迹、姿态与速度曲线](docs/images/projects/omni.webp)](https://traxis.zeadix.com/viewer/?sample=omni&t=11&lang=zh&skin=paper&theme=dark) | [![四足机器人背负偏载，左前足增载，支撑区域和左右足力曲线同步变化](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/viewer/?sample=quad-load&lang=zh&skin=cloud&theme=light&t=13) |
+| [![全向底盘、四轮驱动状态、轨迹、姿态与速度曲线](docs/images/projects/omni.webp)](https://traxis.zeadix.com/zh/examples/#example-omni) | [![四足机器人背负偏载，左前足增载，支撑区域和左右足力曲线同步变化](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/zh/examples/#example-quad-load) |
 | 底盘横移时，对照[底盘运动轨迹](https://traxis.zeadix.com/docs/zh/guide/panels/demoPath.html)和[惯性姿态](https://traxis.zeadix.com/docs/zh/guide/panels/demoImu.html)，检查车头朝向。 | 从[足端接触](https://traxis.zeadix.com/docs/zh/guide/panels/proR1.html)读出左前足载荷，沿[曲线图](https://traxis.zeadix.com/docs/zh/guide/panels/plot.html)追踪重心回正过程。 |
 
 ### 飞行器与飞控
 
 | 四旋翼巡检 · 14 s · [原图](docs/images/projects/quad-flight.webp) | 四旋翼动力与飞控 · 14 s · [原图](docs/images/projects/quad-flight-alt.webp) |
 | --- | --- |
-| [![四旋翼航点转向时的主飞行仪表、云台与航线](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=14&lang=zh&skin=studio&theme=dark) | [![转向中的四旋翼，右侧是四台电机的转速、遥控摇杆、飞控事件与风向风速](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&lang=zh&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
+| [![四旋翼航点转向时的主飞行仪表、云台与航线](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/zh/examples/#example-quad-flight) | [![转向中的四旋翼，右侧是四台电机的转速、遥控摇杆、飞控事件与风向风速](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/zh/examples/#example-quad-flight) |
 | 在航点转向时，对照[主飞行仪表](https://traxis.zeadix.com/docs/zh/guide/panels/proA1.html)和[云台与视场](https://traxis.zeadix.com/docs/zh/guide/panels/proA4.html)。 | 对照[遥控输入](https://traxis.zeadix.com/docs/zh/guide/panels/proC3.html)与四台电机的转速，再查[飞控健康与事件](https://traxis.zeadix.com/docs/zh/guide/panels/proA3.html)。 |
 
 | 无人机侧风纠偏 · 15 s · [原图](docs/images/projects/gust-flight.webp) | 固定翼航线 · 14 s · [原图](docs/images/projects/fixed-wing.webp) |
 | --- | --- |
-| [![侧风下的无人机、航线偏差、风向仪及横滚曲线](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/viewer/?sample=gust-flight&t=15&lang=zh&skin=cockpit&theme=light) | [![固定翼飞机盘旋时的仪表、地图航迹和高度剖面](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/viewer/?sample=fixed-wing&t=14&lang=zh&skin=cloud&theme=light) |
+| [![侧风下的无人机、航线偏差、风向仪及横滚曲线](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/zh/examples/#example-gust-flight) | [![固定翼飞机盘旋时的仪表、地图航迹和高度剖面](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/zh/examples/#example-fixed-wing) |
 | 飞机偏离航线 8 米。对照[风向风速](https://traxis.zeadix.com/docs/zh/guide/panels/proC4.html)和[地图](https://traxis.zeadix.com/docs/zh/guide/panels/map.html)，跳到第 23 秒看它回正。 | 在[航线与高度剖面](https://traxis.zeadix.com/docs/zh/guide/panels/proA2.html)查看盘旋段，比较空速、地速和高度。 |
 
 ### 航海与声呐
 
 | 双体无人船 · 13 s · [原图](docs/images/projects/usv.webp) | 无人船差速转向 · 13 s · [原图](docs/images/projects/usv-alt.webp) |
 | --- | --- |
-| [![双体无人船转向时的航海驾驶台、双侧推进和水深剖面](docs/images/projects/usv.webp)](https://traxis.zeadix.com/viewer/?sample=usv&t=13&lang=zh&skin=studio&theme=dark) | [![双体无人船的左右推进转速、航向、操纵输入和声呐回波](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/viewer/?sample=usv&lang=zh&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
+| [![双体无人船转向时的航海驾驶台、双侧推进和水深剖面](docs/images/projects/usv.webp)](https://traxis.zeadix.com/zh/examples/#example-usv) | [![双体无人船的左右推进转速、航向、操纵输入和声呐回波](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/zh/examples/#example-usv) |
 | 通过[航海驾驶台](https://traxis.zeadix.com/docs/zh/guide/panels/proM1.html)对照船舶航向、航速与水深。 | 在[操舵与推进](https://traxis.zeadix.com/docs/zh/guide/panels/proM2.html)中比较两侧转速，核对转向时的[遥控输入](https://traxis.zeadix.com/docs/zh/guide/panels/proC3.html)。 |
 
 | 港口会遇 · 15 s · [原图](docs/images/projects/harbor-ais.webp) | 测量船穿越浅滩 · 15 s · [原图](docs/images/projects/shoal.webp) |
 | --- | --- |
-| [![港口船舶、AIS 目标与会遇距离、地图轨迹和航向](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/viewer/?sample=harbor-ais&t=15&lang=zh&skin=cloud&theme=light) | [![测量船航迹、多波束声呐回波、水深剖面与航速曲线](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/viewer/?sample=shoal&t=15&lang=zh&skin=cloud&theme=dark) |
+| [![港口船舶、AIS 目标与会遇距离、地图轨迹和航向](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/zh/examples/#example-harbor-ais) | [![测量船航迹、多波束声呐回波、水深剖面与航速曲线](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/zh/examples/#example-shoal) |
 | 从[AIS 目标与会遇](https://traxis.zeadix.com/docs/zh/guide/panels/proM3.html)选中邻船，在地图上看两船距离最近的位置。 | 在[声呐回波](https://traxis.zeadix.com/docs/zh/guide/panels/proM5.html)里找到 1.8 米的浅滩，沿[水深剖面](https://traxis.zeadix.com/docs/zh/guide/panels/proM4.html)回看减速过程。 |
 
 [全部 34 个示例工程](https://traxis.zeadix.com/zh/examples/)　·　[76 个面板与工具入口](https://traxis.zeadix.com/zh/panels/)　·　[第一次回放](https://traxis.zeadix.com/docs/zh/guide/basics.html)　·　[跟着示例做复盘](https://traxis.zeadix.com/docs/zh/guide/projects.html)
@@ -258,45 +264,31 @@ pnpm package:desktop                 # 当前平台的桌面安装包
 pnpm package:desktop --bundles deb   # 只构建一种格式
 pnpm package:cli                     # CLI、补全、转换和续传脚本
 pnpm package:agent                   # Linux 车端采集服务，DEB 和 tar.gz
-pnpm package:web                     # 工作台静态压缩包
 pnpm package:sdk                     # 当前 Python 的 wheel
 pnpm package:verify                  # 版本、更新清单测试、CLI 解包冒烟
-pnpm package                         # 以上目标，按当前系统选择
+pnpm package                         # 默认只构建当前系统桌面版
 ```
 
 桌面安装包保存在 `target/release/bundle/`，其余统一打包产物保存在 `target/packages/`。指定 CARGO_TARGET_DIR 后改用该目录。官网独立执行 `pnpm --dir website build`。
 
 | 目标 | 产物位置 |
 | --- | --- |
-| Web 静态站点 | `apps/web/dist/`，下方命令另生成 `target/packages/xvdata-web.tar.gz` |
-| Cloudflare Pages 官网 | `website/dist/`，默认包含官网、Web 工作台、合成样例与五语教程 |
 | Rust CLI | `target/release/xvdata`，Windows 为 `xvdata.exe` |
 | 桌面应用 | `target/release/xvdata-desktop`，安装包位于 `target/release/bundle/` |
 | 中英文文档站 | `docs-site/.vitepress/dist/` |
 | Python SDK | `target/wheels/*.whl` |
 
-### Web 生产构建与本地预览
+### 桌面内嵌界面的本地预览
 
 ```sh
 pnpm --dir apps/web check:wasm
 pnpm --dir apps/web build
 mkdir -p target/packages
-tar -czf target/packages/xvdata-web.tar.gz -C apps/web/dist .
 pnpm --dir apps/web preview --host 127.0.0.1 --port 5297 --strictPort
 ```
 
 打开[生产预览](http://127.0.0.1:5297/?pkg=/samples/drive)。构建会执行 TypeScript 检查、Vite 打包和发布目录检查。部署时将压缩包解到站点根目录，按[静态部署说明](deploy/README.md)配置 Range、跨域隔离和缓存。
 
-### Docker 本地部署
-
-先完成 Web 生产构建。以下命令只绑定本机 8082 端口，并把 `deploy/packages/` 只读挂载给 nginx。
-
-```sh
-docker build -f deploy/Dockerfile -t xvdata-web:local .
-docker run --rm -p 127.0.0.1:8082:80 -v "$PWD/deploy/packages:/packages:ro" xvdata-web:local
-```
-
-打开[容器中的查看器](http://127.0.0.1:8082/)。若目录包位于 `deploy/packages/my-drive/`，可[直接加载该包](http://127.0.0.1:8082/?pkg=/packages/my-drive)。
 
 ### CLI 可执行文件与分发包
 

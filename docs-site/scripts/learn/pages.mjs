@@ -44,6 +44,11 @@ function renderer(lang) {
     return `![${t.preview} · ${title}](/learn/${filename}.webp)`;
   };
   function open(id, lesson = lessons.get(id)) {
+    if (process.env.TRAXIS_DESKTOP_DOCS === "1") {
+      const title = ["下载桌面端","Download desktop app","Desktop-App herunterladen","Télécharger l’application","デスクトップ版をダウンロード"][i];
+      const sample = lesson?.sample ? " · " + samples[lesson.sample].title[lang] + " · " + lesson.time + " s" : "";
+      return `<a class="learn-download" href="https://traxis.zeadix.com/${lang}/download/">${escape(title)} ↗</a>${escape(sample)}`;
+    }
     const query = new URLSearchParams({lang});
     if (lesson?.sample) {
       query.set("sample", lesson.sample);

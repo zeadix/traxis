@@ -739,9 +739,9 @@ export function Workspace({
         seed(fromPkg);
         return;
       }
-      // Only the local gallery labels these ROS fixtures as single-instant examples.
+      // Both the local gallery and the public catalogue mark single-instant ROS examples.
       // URL overrides, personal layouts and package layouts have already taken precedence.
-      if (sample?.duration === "snapshot" && sample.url === pkgKey && pkgKey.startsWith("/ros-samples/")) {
+      if (sample?.group==="ros" && sample.duration === "snapshot" && sample.url === pkgKey) {
         const snapshot = rosSnapshotLayout(channels);
         if (snapshot) {
           seed(snapshot);
