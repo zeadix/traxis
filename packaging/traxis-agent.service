@@ -1,0 +1,16 @@
+[Unit]
+Description=traxis recorder
+After=network-online.target
+[Service]
+DynamicUser=true
+StateDirectory=traxis
+Environment=HOME=/var/lib/traxis
+EnvironmentFile=/etc/traxis-agent.env
+ExecStart=/bin/bash -ec 'source "/opt/ros/${ROS_DISTRO}/setup.bash"; exec /opt/traxis-agent/traxis-agent manage --source ros2 -o /var/lib/traxis --serve 127.0.0.1:9120 --origin "${TRAXIS_ORIGIN}"'
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=90
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target

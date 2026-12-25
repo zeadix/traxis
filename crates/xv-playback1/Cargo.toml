@@ -1,0 +1,11 @@
+[package]
+repository.workspace = true
+name = "xv-playback1"
+description = "Reader for XVP v1 playback packages (the legacy v1 format)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+ruzstd = "0.9"

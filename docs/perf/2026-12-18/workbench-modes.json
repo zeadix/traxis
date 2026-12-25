@@ -1,0 +1,127 @@
+{
+  "environment": {
+    "browser": "151.0.7922.34",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "headless": true,
+    "source": "http://localhost:5183/?pkg=/samples/drive&lang=zh&theme=dark&skin=studio",
+    "manifestSha256": "b19feaa1ee763ddb898f76fb35578e69bd224226db9b0ed01ce3df775602c886",
+    "network": "loopback, no throttling, Vite",
+    "cache": "new browser context per run, OS cache uncontrolled",
+    "load1m": 4.86,
+    "governor": "powersave",
+    "concurrentWork": "uncontrolled"
+  },
+  "runs": [
+    {
+      "desk": "engineering",
+      "firstMs": 611,
+      "allMs": 1041,
+      "renderer": "webgl2",
+      "wallMs": 12013,
+      "playheadS": 11.98,
+      "ticks": 708,
+      "missing": 0,
+      "sceneMissing": 0,
+      "videoWorstAbsoluteOffsetP95Ms": 70,
+      "videoSpreadP95Ms": 0,
+      "feeds": [
+        {
+          "id": "v0",
+          "hz": 14.9,
+          "backward": 0,
+          "maxGapMs": 113
+        },
+        {
+          "id": "v1",
+          "hz": 14.9,
+          "backward": 0,
+          "maxGapMs": 113
+        },
+        {
+          "id": "v2",
+          "hz": 14.9,
+          "backward": 0,
+          "maxGapMs": 113
+        },
+        {
+          "id": "v3",
+          "hz": 14.9,
+          "backward": 0,
+          "maxGapMs": 113
+        },
+        {
+          "id": "i38",
+          "hz": 4.91,
+          "backward": 0,
+          "maxGapMs": 302
+        },
+        {
+          "id": "i39",
+          "hz": 2,
+          "backward": 0,
+          "maxGapMs": 800
+        }
+      ],
+      "encodedBytes": 9125231,
+      "jsHeapEndBytes": 50950760,
+      "errors": []
+    },
+    {
+      "desk": "focus",
+      "firstMs": 531,
+      "allMs": 898,
+      "renderer": "webgl2",
+      "wallMs": 12000,
+      "playheadS": 11.97,
+      "ticks": 718,
+      "missing": 0,
+      "sceneMissing": 0,
+      "videoWorstAbsoluteOffsetP95Ms": 70,
+      "videoSpreadP95Ms": 0,
+      "feeds": [
+        {
+          "id": "v0",
+          "hz": 14.92,
+          "backward": 0,
+          "maxGapMs": 97
+        },
+        {
+          "id": "v1",
+          "hz": 14.92,
+          "backward": 0,
+          "maxGapMs": 97
+        },
+        {
+          "id": "v2",
+          "hz": 14.92,
+          "backward": 0,
+          "maxGapMs": 97
+        },
+        {
+          "id": "v3",
+          "hz": 14.92,
+          "backward": 0,
+          "maxGapMs": 97
+        },
+        {
+          "id": "i38",
+          "hz": 4.92,
+          "backward": 0,
+          "maxGapMs": 273
+        },
+        {
+          "id": "i39",
+          "hz": 2,
+          "backward": 0,
+          "maxGapMs": 749
+        }
+      ],
+      "encodedBytes": 9125231,
+      "jsHeapEndBytes": 29722060,
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,2100 @@
+{
+  "grid": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 82,
+        "firstMs": 560,
+        "allMs": 812,
+        "bytesAtObservation": 1943583,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "frameSizes": [
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ]
+        ],
+        "play": {
+          "syncSamples": 2603,
+          "spreadP95ms": 0,
+          "spreadAbove100ms": 0,
+          "spanS": 59.981,
+          "rafHz": 43.38,
+          "rafGapP95ms": 67,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.52,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.52,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.5,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.5,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "4",
+              "updatesHz": 14.54,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "5",
+              "updatesHz": 14.5,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "6",
+              "updatesHz": 14.52,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "7",
+              "updatesHz": 14.52,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            },
+            {
+              "id": "8",
+              "updatesHz": 14.54,
+              "mediaS": 59.92,
+              "gapP95ms": 133
+            }
+          ],
+          "loops": 4,
+          "advanceS": 60,
+          "playheadLabel": "4.08s",
+          "scenePoints": 1440
+        },
+        "surfaces": [
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 127
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 107
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 40
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 130
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 107
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 40
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 127
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 130
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 107
+          }
+        ],
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 12.37,
+            "max": 40.2
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48628
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            37616
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "GET",
+            "bytes=0-119014",
+            206,
+            119015
+          ],
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48623
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            36339
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-133194",
+            206,
+            133195
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-133194",
+            206,
+            133195
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-23176",
+            206,
+            23177
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-23176",
+            206,
+            23177
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-14391",
+            206,
+            14392
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-14391",
+            206,
+            14392
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ]
+        ]
+      }
+    ]
+  },
+  "full": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 89,
+        "firstMs": 543,
+        "allMs": 1020,
+        "bytesAtObservation": 4919658,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "frameSizes": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ]
+        ],
+        "play": {
+          "syncSamples": 2570,
+          "spreadP95ms": 0,
+          "spreadAbove100ms": 50,
+          "spanS": 59.964,
+          "rafHz": 42.84,
+          "rafGapP95ms": 83,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 8.87,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            },
+            {
+              "id": "1",
+              "updatesHz": 8.76,
+              "mediaS": 59.72,
+              "gapP95ms": 183
+            },
+            {
+              "id": "2",
+              "updatesHz": 8.87,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            },
+            {
+              "id": "3",
+              "updatesHz": 8.89,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            },
+            {
+              "id": "4",
+              "updatesHz": 8.76,
+              "mediaS": 59.72,
+              "gapP95ms": 183
+            },
+            {
+              "id": "5",
+              "updatesHz": 8.91,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            },
+            {
+              "id": "6",
+              "updatesHz": 8.87,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            },
+            {
+              "id": "7",
+              "updatesHz": 8.91,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            },
+            {
+              "id": "8",
+              "updatesHz": 8.81,
+              "mediaS": 59.72,
+              "gapP95ms": 167
+            }
+          ],
+          "loops": 4,
+          "advanceS": 59.99,
+          "playheadLabel": "4.07s",
+          "scenePoints": 1440
+        },
+        "surfaces": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 95
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 63
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 26
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 99
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 63
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 26
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 95
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 99
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 63
+          }
+        ],
+        "profile": {
+          "视频解码": {
+            "n": 75,
+            "mean": 18.6,
+            "max": 85
+          },
+          "图像解码": {
+            "n": 2,
+            "mean": 9.3,
+            "max": 10.3
+          },
+          "3D ROS 场景": {
+            "n": 3,
+            "mean": 4.57,
+            "max": 4.7
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48555
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            37616
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "GET",
+            "bytes=0-119014",
+            206,
+            119015
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-25295",
+            206,
+            25296
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-70482",
+            206,
+            70483
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-70482",
+            206,
+            70483
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-25295",
+            206,
+            25296
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            327496
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "denseGrid": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 86,
+        "firstMs": 719,
+        "allMs": 946,
+        "bytesAtObservation": 3528163,
+        "stateBytes": 262144,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "frameSizes": [
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ]
+        ],
+        "play": {
+          "syncSamples": 2437,
+          "spreadP95ms": 0,
+          "spreadAbove100ms": 1,
+          "spanS": 59.981,
+          "rafHz": 40.61,
+          "rafGapP95ms": 83,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 13.85,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "1",
+              "updatesHz": 13.89,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "2",
+              "updatesHz": 13.85,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "3",
+              "updatesHz": 13.85,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "4",
+              "updatesHz": 13.9,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "5",
+              "updatesHz": 13.85,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "6",
+              "updatesHz": 13.85,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "7",
+              "updatesHz": 13.87,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            },
+            {
+              "id": "8",
+              "updatesHz": 13.9,
+              "mediaS": 59.933,
+              "gapP95ms": 150
+            }
+          ],
+          "loops": 10,
+          "advanceS": 60.00000000000001,
+          "playheadLabel": "0.20s",
+          "scenePoints": 100000
+        },
+        "surfaces": [
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 126
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 104
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 41
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 159
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 104
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 41
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 126
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 159
+          },
+          {
+            "width": 640,
+            "height": 360,
+            "worker": false,
+            "colors": 104
+          }
+        ],
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 12.56,
+            "max": 41.9
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48039
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            25675
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-011-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-011-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "GET",
+            "bytes=0-2359295",
+            206,
+            2359296
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "GET",
+            "bytes=0-51011",
+            206,
+            51012
+          ],
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48035
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            25126
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-57564",
+            206,
+            57565
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-186137",
+            206,
+            186138
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-6487",
+            206,
+            6488
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-57564",
+            206,
+            57565
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-10600",
+            206,
+            10601
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-10600",
+            206,
+            10601
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-186137",
+            206,
+            186138
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-186137",
+            206,
+            186138
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-6487",
+            206,
+            6488
+          ]
+        ]
+      }
+    ]
+  },
+  "denseFull": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 92,
+        "firstMs": 660,
+        "allMs": 1112,
+        "bytesAtObservation": 6477616,
+        "stateBytes": 262144,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "frameSizes": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ]
+        ],
+        "play": {
+          "syncSamples": 2338,
+          "spreadP95ms": 67,
+          "spreadAbove100ms": 68,
+          "spanS": 59.964,
+          "rafHz": 38.97,
+          "rafGapP95ms": 83,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 8.54,
+              "mediaS": 59.8,
+              "gapP95ms": 183
+            },
+            {
+              "id": "1",
+              "updatesHz": 8.34,
+              "mediaS": 59.8,
+              "gapP95ms": 200
+            },
+            {
+              "id": "2",
+              "updatesHz": 8.57,
+              "mediaS": 59.8,
+              "gapP95ms": 183
+            },
+            {
+              "id": "3",
+              "updatesHz": 8.51,
+              "mediaS": 59.8,
+              "gapP95ms": 183
+            },
+            {
+              "id": "4",
+              "updatesHz": 8.34,
+              "mediaS": 59.8,
+              "gapP95ms": 200
+            },
+            {
+              "id": "5",
+              "updatesHz": 8.54,
+              "mediaS": 59.8,
+              "gapP95ms": 183
+            },
+            {
+              "id": "6",
+              "updatesHz": 8.47,
+              "mediaS": 59.8,
+              "gapP95ms": 183
+            },
+            {
+              "id": "7",
+              "updatesHz": 8.54,
+              "mediaS": 59.8,
+              "gapP95ms": 183
+            },
+            {
+              "id": "8",
+              "updatesHz": 8.34,
+              "mediaS": 59.8,
+              "gapP95ms": 200
+            }
+          ],
+          "loops": 10,
+          "advanceS": 59.970000000000006,
+          "playheadLabel": "0.17s",
+          "scenePoints": 100000
+        },
+        "surfaces": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 86
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 55
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 26
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 98
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 55
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 26
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 86
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 98
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": true,
+            "colors": 55
+          }
+        ],
+        "profile": {
+          "视频解码": {
+            "n": 77,
+            "mean": 20.95,
+            "max": 83.2
+          },
+          "图像解码": {
+            "n": 2,
+            "mean": 8.35,
+            "max": 11
+          },
+          "3D ROS 场景": {
+            "n": 1,
+            "mean": 5.8,
+            "max": 5.8
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48039
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            25675
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-011-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-011-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "GET",
+            "bytes=0-2359295",
+            206,
+            2359296
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "GET",
+            "bytes=0-51011",
+            206,
+            51012
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-130633",
+            206,
+            130634
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-11227",
+            206,
+            11228
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-11227",
+            206,
+            11228
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-130633",
+            206,
+            130634
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-29526",
+            206,
+            29527
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-29526",
+            206,
+            29527
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            241830
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "switch": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 82,
+        "firstMs": 594,
+        "allMs": 842,
+        "bytesAtObservation": 1943583,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "frameSizes": [
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ],
+          [
+            640,
+            360
+          ]
+        ],
+        "originalCounts": [
+          0,
+          1,
+          0,
+          9,
+          0
+        ]
+      }
+    ]
+  },
+  "hevc": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 93,
+        "firstMs": 698,
+        "allMs": 914,
+        "bytesAtObservation": 878099,
+        "stateBytes": 269238,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "hevcFallback": true
+      }
+    ]
+  },
+  "recovery": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine-mixed",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 85,
+        "firstMs": 539,
+        "allMs": 1039,
+        "bytesAtObservation": 5399705,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "frameSizes": [
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ],
+          [
+            1920,
+            1080
+          ]
+        ],
+        "play": {
+          "syncSamples": 113,
+          "spreadP95ms": 200,
+          "spreadAbove100ms": 10,
+          "spanS": 9.883,
+          "rafHz": 11.33,
+          "rafGapP95ms": 167,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 7.69,
+              "mediaS": 6.267,
+              "gapP95ms": 267
+            },
+            {
+              "id": "1",
+              "updatesHz": 7.99,
+              "mediaS": 6.267,
+              "gapP95ms": 250
+            },
+            {
+              "id": "2",
+              "updatesHz": 7.59,
+              "mediaS": 6.267,
+              "gapP95ms": 283
+            },
+            {
+              "id": "3",
+              "updatesHz": 7.69,
+              "mediaS": 6.267,
+              "gapP95ms": 283
+            },
+            {
+              "id": "4",
+              "updatesHz": 7.49,
+              "mediaS": 6.267,
+              "gapP95ms": 317
+            },
+            {
+              "id": "5",
+              "updatesHz": 7.69,
+              "mediaS": 6.267,
+              "gapP95ms": 283
+            },
+            {
+              "id": "6",
+              "updatesHz": 7.79,
+              "mediaS": 6.267,
+              "gapP95ms": 283
+            },
+            {
+              "id": "7",
+              "updatesHz": 7.59,
+              "mediaS": 6.267,
+              "gapP95ms": 283
+            },
+            {
+              "id": "8",
+              "updatesHz": 7.59,
+              "mediaS": 6.2,
+              "gapP95ms": 333
+            }
+          ],
+          "loops": 0,
+          "advanceS": 6.44,
+          "playheadLabel": "6.44s",
+          "scenePoints": 0
+        },
+        "surfaces": [
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 97
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 61
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 28
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 98
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 61
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 28
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 97
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 98
+          },
+          {
+            "width": 1920,
+            "height": 1080,
+            "worker": false,
+            "colors": 62
+          }
+        ],
+        "failedTransfers": 9,
+        "profile": {
+          "视频解码": {
+            "n": 54,
+            "mean": 70.71,
+            "max": 100.4
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48555
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            37616
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-010-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-009-pack-00000.bin",
+            "GET",
+            "bytes=0-119014",
+            206,
+            119015
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-25295",
+            206,
+            25296
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-70482",
+            206,
+            70483
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-70482",
+            206,
+            70483
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-1048575",
+            206,
+            1048576
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-25295",
+            206,
+            25296
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            807543
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=1048576-2097151",
+            206,
+            0
+          ]
+        ]
+      }
+    ]
+  }
+}

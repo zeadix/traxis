@@ -1,0 +1,98 @@
+.xv-demo-dock {
+  display:flex; flex-direction:column; min-height:0; min-width:0; flex:1;
+  box-sizing:border-box; height:100%; padding:10px; gap:9px;
+  background:var(--xv-bg-elevated); container:demo-dock / inline-size;
+}
+.xv-demo-dock .xv-input { width:100%; min-height:28px; box-sizing:border-box; }
+.xv-demo-dock nav {
+  display:flex; gap:2px; padding:2px; background:var(--xv-bg);
+  border:1px solid var(--xv-border); border-radius:var(--xv-radius-md);
+}
+.xv-demo-dock nav .xv-btn {flex:1; padding-inline:3px; font-size:var(--xv-font-size-xs)}
+.xv-demo-dock nav .xv-btn[aria-pressed=true] {
+  background:var(--xv-bg-elevated); font-weight:600; color:var(--xv-accent-strong);
+  box-shadow:0 1px 3px var(--xv-border);
+}
+.xv-demo-scroll { flex:1;min-height:0;overflow:auto;scrollbar-width:thin }
+.xv-demo-scroll :is(strong,p,small),.xv-demo-moments strong {
+  display:flex;align-items:center;gap:5px;color:var(--xv-text-mid);font-size:var(--xv-font-size-xs);overflow-wrap:anywhere;
+}
+.xv-demo-scroll p,.xv-demo-scroll strong {margin:7px 2px 11px}
+.xv-demo-scroll :is(p,strong,small) svg {flex:none;width:14px;height:14px}
+.xv-demo-scroll strong svg {color:var(--xv-accent-strong)}
+.xv-demo-scroll .xv-demo-row {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:8px 6px;
+  width:100%;text-align:left;border:1px solid transparent;margin-bottom:6px;min-height:68px;
+}
+.xv-demo-scroll .xv-demo-row[aria-pressed=true] {
+  color:var(--xv-accent-strong);border-color:var(--xv-accent);background:var(--xv-accent-soft)
+}
+.xv-demo-row > .xv-layout-preview {
+  display:block; flex:none; width:32%; max-width:100px; aspect-ratio:300/155;
+  border:1px solid var(--xv-border); border-radius:var(--xv-radius-sm);
+}
+.xv-demo-row span {min-width:0;display:grid;gap:5px;overflow-wrap:anywhere}
+.xv-demo-row b {font-size:var(--xv-font-size-sm);font-weight:600;line-height:1.4}
+.xv-demo-row small {flex-wrap:wrap;line-height:1.4}
+.xv-demo-dock footer,.xv-demo-prompt footer {
+  display:flex;gap:4px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  border-top:1px solid var(--xv-border);padding-top:9px;
+}
+.xv-demo-prompt {
+  margin:auto;max-width:min(90vw,420px);padding:20px;color:var(--xv-text);
+  background:var(--xv-bg-elevated);border:1px solid var(--xv-border-strong);
+  border-radius:var(--xv-radius-lg);box-shadow:var(--xv-shadow-float);
+}
+.xv-demo-prompt::backdrop {background:color-mix(in srgb,var(--xv-surface-sunken) 65%,transparent)}
+.xv-demo-prompt h3 {margin:0 0 16px;font-size:var(--xv-font-size-lg);overflow-wrap:anywhere}
+.xv-demo-prompt footer {justify-content:flex-end;gap:9px}
+.xv-demo-moments {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--xv-border-subtle);
+  padding-top:4px;margin-top:4px;color:var(--xv-text-mid);
+}
+.xv-demo-moments .xv-btn {font-size:var(--xv-font-size-xs);padding-inline:6px;gap:6px}
+.xv-demo-moments .xv-btn::before {content:"";width:6px;height:6px;transform:rotate(45deg);background:var(--xv-series-2)}
+.xv-demo-moments .xv-btn[aria-pressed=true] {color:var(--xv-accent-strong);background:var(--xv-accent-soft);font-weight:600}
+.xv-demo-moments .xv-btn[aria-pressed=true]::before {background:currentColor}
+.xv-demo-moments time {font:var(--xv-font-size-2xs) var(--xv-font-mono)}
+@container transport (max-width:640px) {
+  .xv-demo-moments strong {display:none}
+  .xv-demo-moments {gap:2px}
+}
+@container transport (max-width:490px) {
+  .xv-demo-moments time {display:none}
+}
+/* Short windows need the height for the scene. Share the timeline title
+   only in standalone tiles where the regular transport still sits below it. */
+@media (max-height:520px) {
+  @container timeline-frame (min-width:425px) and (max-width:939px) {
+    .xv-desk[data-demo-project] .xv-tile-frame[data-panel-key=timeline] .mosaic-window-toolbar[data-dock-title-drag=yes] + .mosaic-window-body {
+      overflow:visible;
+      z-index:4;
+    }
+    .xv-desk[data-demo-project] .mosaic-window-toolbar[data-dock-title-drag=yes] + .mosaic-window-body .xv-timeline-content {
+      overflow:visible;
+      position:relative;
+    }
+    .xv-desk[data-demo-project] .mosaic-window-toolbar[data-dock-title-drag=yes] + .mosaic-window-body .xv-demo-moments {
+      position:absolute;
+      top:calc(-1 * var(--tl-title));
+      height:var(--tl-title);
+      inset-inline:98px 72px;
+      padding:0;
+      margin:0;
+      border:0;
+      flex-wrap:nowrap;
+      overflow-x:auto;
+      scrollbar-width:thin;
+      justify-content:safe center;
+    }
+    .xv-desk[data-demo-project] .xv-demo-moments strong {display:none}
+    .xv-desk[data-demo-project] .xv-demo-moments button {flex-shrink:0}
+  }
+}
+@container demo-dock (max-width:195px) {
+  .xv-demo-scroll .xv-demo-row {gap:5px;padding:6px 3px}
+  .xv-demo-row b {font-size:var(--xv-font-size-xs)}
+  .xv-demo-row small {font-size:var(--xv-font-size-2xs)}
+}

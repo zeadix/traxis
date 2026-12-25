@@ -1,0 +1,18 @@
+{
+  "zh": {
+    "manual": "人工", "assisted": "辅助", "following": "跟车", "standby": "待机", "keeping": "保持", "braking": "制动",
+    "motion": "底盘运动", "battery": "电池状态", "powertrain": "动力总成", "pressures": "胎压监测",
+    "speed": "车速", "steering": "方向盘", "throttle": "油门", "brake": "制动",
+    "charge": "电量", "voltage": "总电压", "current": "电流", "temperature": "温度",
+    "rpm": "转速", "torque": "扭矩", "power": "功率",
+    "fl": "左前", "fr": "右前", "rl": "左后", "rr": "右后"
+  },
+  "en": {
+    "manual": "Manual", "assisted": "Assist", "following": "Follow", "standby": "Standby", "keeping": "Hold", "braking": "Braking",
+    "motion": "Chassis", "battery": "Battery", "powertrain": "Powertrain", "pressures": "Tire pressure",
+    "speed": "Speed", "steering": "Steering", "throttle": "Throttle", "brake": "Brake",
+    "charge": "Charge", "voltage": "Voltage", "current": "Current", "temperature": "Temp.",
+    "rpm": "RPM", "torque": "Torque", "power": "Power",
+    "fl": "FL", "fr": "FR", "rl": "RL", "rr": "RR"
+  }
+}

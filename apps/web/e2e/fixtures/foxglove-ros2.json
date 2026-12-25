@@ -1,0 +1,34 @@
+{
+ "firstMap": {
+  "firstMap": "Map!m1",
+  "secondMap": "Gauge!g1",
+  "direction": "row",
+  "splitPercentage": 70
+ },
+ "secondMap": "Indicator!i1",
+ "direction": "column",
+ "splitPercentage": 50,
+ "panels": {
+  "Map!m1": {
+   "type": "Map",
+   "title": "Map",
+   "state": {
+    "topic": "/plan/path"
+   }
+  },
+  "Gauge!g1": {
+   "type": "Gauge",
+   "title": "Gauge",
+   "state": {
+    "topic": "/vehicle/state.speed_kph"
+   }
+  },
+  "Indicator!i1": {
+   "type": "Indicator",
+   "title": "Indicators",
+   "state": {
+    "topic": "/system/health"
+   }
+  }
+ }
+}

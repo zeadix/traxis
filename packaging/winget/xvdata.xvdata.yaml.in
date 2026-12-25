@@ -1,0 +1,22 @@
+# winget manifest: package entry. Template — `node packaging/update-manifests.mjs <version>` fills it in.
+# @@WINGET_PUBLISHER@@ must match the publisher you verified with the winget-pkgs maintainers.
+PackageIdentifier: @@WINGET_PUBLISHER@@.xvdata
+PackageVersion: @@VERSION@@
+PackageLocale: en-US
+Publisher: xvdata contributors
+PublisherUrl: @@HOMEPAGE@@
+PackageName: traxis
+PackageUrl: @@HOMEPAGE@@
+License: MIT
+LicenseUrl: @@DOWNLOAD_PAGE@@/blob/v@@VERSION@@/LICENSE
+ShortDescription: Robotics recording viewer and toolbox
+Description: traxis opens robotics recordings (XVP packages, MCAP, ROS 1 bags, ROS 2 db3) with multi-track video playback, plots and 3D scenes, and ships a command line to convert, inspect and serve them.
+Moniker: xvdata
+Tags:
+  - robotics
+  - ros
+  - mcap
+  - visualization
+ReleaseNotesUrl: @@RELEASE_URL@@
+ManifestType: defaultManifest
+ManifestVersion: 1.9.0

@@ -1,0 +1,15 @@
+{
+  "name": "traxis-workspace",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "package": "node packaging/build.mjs all",
+    "package:cli": "node packaging/build.mjs cli",
+    "package:desktop": "node packaging/build.mjs desktop",
+    "package:web": "node packaging/build.mjs web",
+    "package:agent": "node packaging/build.mjs agent",
+    "package:verify": "node packaging/build.mjs verify",
+    "package:sdk": "node packaging/build.mjs sdk"
+  }
+}

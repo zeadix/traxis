@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"主窗口：只听壳发来的事件（文件拖入、又要打开一个文件）。应用自己的命令不经能力表；对话框由应用命令代为调用，不直接给前端。","local":true,"windows":["main"],"permissions":["core:event:allow-listen","core:event:allow-unlisten"]}}

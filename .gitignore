@@ -1,0 +1,44 @@
+/target
+Cargo.lock.bak
+node_modules/
+dist/
+*.partial
+.DS_Store
+__pycache__/
+crates/xv-wasm/pkg/
+apps/web/public/demo.xvp/
+apps/web/e2e/*.png
+apps/desktop/src-tauri/target/
+.zcode/
+apps/web/public/shili-40s-v
+apps/web/.dev-samples/
+
+# packaging/update-manifests.mjs 填出来的清单（从发布的 SHA256SUMS 生成，不入库）
+packaging/generated/
+
+# 自己放进来的包（目录包 / 单文件包）不入库
+deploy/packages/*
+!deploy/packages/README.md
+
+# 本地编译、测试和编辑器缓存
+*.tsbuildinfo
+.vite/
+.cache/
+*.log
+*.tmp
+*.swp
+*.pyc
+coverage/
+playwright-report/
+test-results/
+
+# pnpm --dir apps/web shots 生成的本地验收截图
+/docs/design/shots/u9/
+
+# Test-only files restored from the pinned R2 archive
+/apps/web/public/convert-fixture.mcap
+/apps/web/public/samples/
+/apps/web/public/ros-samples/
+/format/golden/
+/format/conformance/gen2/
+/tests/synth/fixtures/

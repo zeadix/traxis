@@ -1,0 +1,76 @@
+// 抽稀的边界：画布宽度不是正数时必须原样返回（曾经 bucket 为负、循环出不去，整个主线程卡死）
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { downsample, isPointValue, WindowSeries } from "./seriesValues.ts";
+
+test("continuous windows preserve sparse samples, gaps and equal timestamps without inventing points", () => {
+  const empty = () => ({times:[], values:[]});
+  const first = new WindowSeries();
+  const a = first.read(7,"speed","",()=>({times:[1,3,4],values:[2,null,6]}));
+  assert.equal(first.read(7,"speed","",()=>assert.fail("duplicate read")),a);
+  const gap = new WindowSeries(first);
+  assert.equal(gap.read(7,"speed","",empty),a);
+  assert.deepEqual(gap.read(7,"speed","filtered",empty).times,[]);
+  assert.deepEqual(gap.read(7,"alt","",empty).times,[]);
+  assert.deepEqual(gap.read(8,"speed","",empty).times,[]);
+  const next = new WindowSeries(gap);
+  assert.throws(()=>next.read(7,"speed","",()=>{throw new Error("bad block");}),/bad block/);
+  assert.deepEqual(next.read(7,"speed","",()=>({times:[2,4],values:[1,3]})),{
+    times:[1,2,3,4,4], values:[2,1,null,6,3], count:5, min:1, max:6, mean:3
+  });
+  assert.deepEqual(new WindowSeries().read(7,"speed","",empty).times,[]);
+});
+
+test("cap carried history, leaving every sample of the resident page intact", () => {
+  const times = Array.from({length:33000},(_,i)=>i);
+  const first = new WindowSeries();
+  assert.equal(first.read(0,"x","",()=>({times,values:times})).count,33000);
+  const next = new WindowSeries(first);
+  const data = next.read(0,"x","",()=>({times:[33000],values:[33000]}));
+  assert.equal(data.count,32768);
+  assert.equal(data.times[0],233);
+  assert.equal(data.values.at(-1),33000);
+});
+
+const times = Array.from({ length: 50 }, (_, i) => i);
+const values = times.map((i) => (i % 7 === 3 ? null : (i * 13) % 17));
+
+test("宽度是 0、负数、-0、NaN、无穷：原样返回，不会卡住", () => {
+  for (const width of [0, -0, -6, -0.4, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const out = downsample(times, values, width);
+    assert.equal(out.t, times);
+    assert.equal(out.v, values);
+  }
+});
+
+test("点数不超过两倍宽度：不抽", () => {
+  const out = downsample(times, values, 40);
+  assert.equal(out.t.length, 50);
+  assert.deepEqual(out.v, values);
+});
+
+test("点数多：每桶留最低与最高两点，按时间顺序", () => {
+  const out = downsample(times, values, 10); // bucket = 5
+  assert.ok(out.t.length <= 20 && out.t.length > 0);
+  for (let i = 1; i < out.t.length; i++) assert.ok(out.t[i] > out.t[i - 1], "抽完仍按时间升序");
+  // 第一桶 [0..4]：值 0、13、9、null、3 → 最低是 0（下标 0），最高是 13（下标 1）
+  assert.deepEqual(out.t.slice(0, 2), [0, 1]);
+  // 留下的都与原表一致
+  for (let i = 0; i < out.t.length; i++) assert.equal(out.v[i], values[out.t[i]]);
+});
+
+test("整桶都没有有限值：什么都不留", () => {
+  const t = [0, 1, 2, 3, 4, 5, 6, 7];
+  const v = [1, null, null, null, null, null, 2, 3];
+  const out = downsample(t, v, 2); // bucket = 4：第一桶只有下标 0 有值，第二桶 6、7
+  assert.deepEqual(out.t, [0, 6, 7]);
+  assert.equal(isPointValue(null), false);
+});
+
+import { alignedDifferences } from "./seriesValues.ts";
+test("aligned differences skip gaps and respect threshold", () => {
+  const a = {times:[0,1,2,3,4], values:[4,5,null,8,9]};
+  const b = {times:[0,2,3,4], values:[3,6,6,5]};
+  assert.deepEqual(alignedDifferences(a,b,1), {count:3,first:3,peak:{time:4,delta:4}});
+  assert.equal(alignedDifferences(a,a,0).first, undefined);
+});

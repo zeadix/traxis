@@ -1,0 +1,31 @@
+# 依赖更新：每周一查一次；分组开 PR，免得一次小版本升级刷出一串。
+# 升级后要重建并提交 wasm 产物（apps/web 的 check:wasm 会拦），所以 Rust 的更新不要自动合并。
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      rust-minor-and-patch:
+        update-types: ["minor", "patch"]
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /
+    # pnpm workspace：lock 在仓库根
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      web-dev-dependencies:
+        dependency-type: development
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ["*"]

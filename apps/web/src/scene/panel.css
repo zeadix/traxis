@@ -1,0 +1,587 @@
+/* Measure the docked panel, independent of the window and neighboring panels. */
+.xv-scene {
+  container: scene / size;
+  --scene-bar: 34px;
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--xv-bg);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-xs);
+}
+
+.xv-spatial, .xv-spatial summary, .xv-spatial details label, .xv-scene-overlays > .xv-device-status {
+  display:flex;
+  gap:var(--xv-space-6);
+  align-items:center;
+}
+.xv-spatial, .xv-device-status {
+  background:var(--xv-bg-elevated);
+  border:1px solid var(--xv-border);
+  border-radius:var(--xv-radius-md);
+  box-shadow:var(--xv-shadow-panel);
+  font-family:var(--xv-font-ui);
+}
+.xv-spatial { position:relative; min-height:26px; align-self:flex-start; }
+.xv-spatial .xv-scene-picker { border:0; min-width:0; }
+.xv-spatial summary {
+  border-left:1px solid var(--xv-border);
+  padding-inline:var(--xv-space-6);
+  min-height:24px;
+  list-style:none;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.xv-spatial summary::-webkit-details-marker { display:none; }
+.xv-spatial summary:is(:hover,:focus-visible), .xv-spatial details[open] summary { color:var(--xv-accent-strong); }
+.xv-spatial details > div {
+  margin:var(--xv-space-4);
+  padding:var(--xv-space-4);
+  border-top:1px solid var(--xv-border);
+}
+.xv-spatial details[open] summary { border-left:0; }
+.xv-spatial:has(details[open]) { flex-wrap:wrap; max-width:196px; }
+.xv-spatial details label { min-height:24px; cursor:pointer; }
+.xv-spatial details label:has(:disabled) { color:var(--xv-text-dim); }
+.xv-device-status { flex-wrap:wrap; min-height:28px; font-variant-numeric:tabular-nums; }
+.xv-device-status .xv-select { max-width:130px; height:24px; }
+.xv-device-status strong { color:var(--xv-accent-strong); }
+@container scene (max-width:420px) {
+  .xv-spatial summary span { display:none; }
+}
+.xv-scene-canvas,
+.xv-scene-hud,
+.xv-scene-empty {
+  position: absolute;
+  inset: var(--scene-bar) 0 0;
+  box-sizing: border-box;
+}
+.xv-scene-canvas {
+  display: block;
+  width: 100%;
+  height: calc(100% - var(--scene-bar));
+  cursor: grab;
+  touch-action: none;
+}
+.xv-scene-canvas:active { cursor: grabbing; }
+.xv-scene-canvas[data-measuring="true"] { cursor: crosshair; }
+.xv-scene-empty {
+  display: grid;
+  place-items: center;
+  padding-inline: 44px;
+  pointer-events: none;
+}
+
+/* Source and transform pickers use compact, native menus. Projection is a
+   persistent choice, so both options stay visible beside the preset menu. */
+.xv-scene-bar,
+.xv-scene-sources,
+.xv-scene-transform,
+.xv-scene-view,
+.xv-scene-picker,
+.xv-scene-modes,
+.xv-scene-tf-notice {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.xv-scene-bar {
+  height: var(--scene-bar);
+  background: var(--xv-bg-elevated);
+  border-bottom: 1px solid var(--xv-border);
+  gap: var(--xv-space-12);
+  padding-inline: var(--xv-space-6);
+}
+.xv-scene-sources {
+  flex: 1;
+  gap: var(--xv-space-6);
+}
+.xv-scene-transform {
+  flex: 0 1 auto;
+  gap: var(--xv-space-2);
+  padding-left: var(--xv-space-6);
+  border-left: 1px solid var(--xv-border);
+}
+.xv-scene-picker {
+  position: relative;
+  gap: var(--xv-space-6);
+  height: 26px;
+  padding-inline: var(--xv-space-6);
+  border-radius: var(--xv-radius-sm);
+  color: var(--xv-text-mid);
+  white-space: nowrap;
+}
+.xv-scene-picker:hover { background: var(--xv-bg-hover); color: var(--xv-text); }
+.xv-scene-picker:focus-within, .xv-scene .xv-btn:focus-visible, .xv-scene-stats:focus-visible {
+  outline: 2px solid var(--xv-focus);
+  outline-offset: -2px;
+}
+.xv-scene-picker > svg, .xv-scene-tf-notice > svg { flex: none; }
+.xv-scene-picker > span, .xv-scene-tf-notice > span, .xv-scene .xv-inspector__head b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-scene-picker > .xv-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.xv-scene-caret { color: var(--xv-text-dim); }
+.xv-scene-topic {
+  flex: 0 1 auto;
+  max-width: 44%;
+  min-width: 58px;
+  font-weight: var(--xv-weight-medium);
+  color: var(--xv-text);
+}
+.xv-scene-topic > svg:first-child { color: var(--xv-text-dim); }
+.xv-scene-stream { max-width: 120px; min-width: 52px; }
+.xv-scene-frame {
+  flex: 0 1 138px;
+  min-width: 60px;
+  max-width: 220px;
+  font-family: var(--xv-font-mono);
+  background: var(--xv-bg);
+}
+.xv-scene-picker:has(select:disabled) { opacity: .6; }
+.xv-scene-tf-notice[data-muted] { visibility: hidden; }
+.xv-scene-tf-notice > span { display: none; }
+.xv-scene-tf-notice {
+  flex: 0 0 14px;
+  color: var(--xv-warn);
+  gap: var(--xv-space-4);
+  max-width: 14em;
+  min-width: 14px;
+}
+.xv-scene-view {
+  flex: none;
+  gap: var(--xv-space-6);
+}
+.xv-scene-preset { max-width: 9em; }
+.xv-scene-modes {
+  padding: var(--xv-space-2);
+  background: var(--xv-bg);
+  border-radius: var(--xv-radius-md);
+}
+.xv-scene-modes .xv-btn {
+  height: 24px;
+  min-width: 34px;
+  border-radius: var(--xv-radius-sm);
+  padding: 0 var(--xv-space-6);
+  font-size: var(--xv-font-size-xs);
+  font-weight: var(--xv-weight-medium);
+}
+.xv-scene-modes .xv-btn[aria-pressed=true] {
+  background: var(--xv-bg-elevated);
+  color: var(--xv-accent-strong);
+  border-color: var(--xv-accent);
+  box-shadow: var(--xv-shadow-panel);
+}
+
+/* The rails, readouts and compass occupy separate regions. Only the
+   controls catch pointer events, leaving the rest for orbit and picking. */
+.xv-scene-hud {
+  --compass: 64px;
+  --inset: var(--xv-space-8);
+  --rail: 32px;
+  z-index: var(--xv-z-float);
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--inset);
+  padding: var(--inset);
+  pointer-events: none;
+}
+.xv-scene-rail {
+  grid-area: 1 / 1 / -1 / 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--xv-space-8);
+  z-index: var(--xv-z-float);
+}
+.xv-scene-rail > div,
+.xv-scene-distance, .xv-cloud-tools, .xv-3d-info {
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-md);
+  box-shadow: var(--xv-shadow-panel);
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.xv-scene-rail > div {
+  display: flex;
+  flex-direction: column;
+  padding: var(--xv-space-2);
+  gap: var(--xv-space-2);
+}
+.xv-scene-rail .xv-scene-tool {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--xv-radius-sm);
+  color: var(--xv-text-mid);
+}
+.xv-scene-tool > svg { width: 16px; height: 16px; }
+.xv-scene-tool.xv-btn--active {
+  color: var(--xv-accent-strong);
+  border-color: var(--xv-accent);
+  background: var(--xv-bg-active);
+}
+.xv-scene-tip {
+  display: none;
+  position: absolute;
+  z-index: var(--xv-z-dropdown);
+  left: calc(100% + var(--xv-space-8));
+  top: 50%;
+  transform: translateY(-50%);
+  padding: var(--xv-space-6) var(--xv-space-8);
+  color: var(--xv-text);
+  background: var(--xv-bg-elevated);
+  box-shadow: var(--xv-shadow-float);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-sm);
+  font-size: var(--xv-font-size-xs);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.xv-scene-tool:is(:hover, :focus-visible) .xv-scene-tip { display: block; }
+.xv-scene-overlays {
+  grid-area: 1 / 2 / 2 / -1;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--xv-space-6);
+  max-height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.xv-scene-overlays:empty { display: none; }
+.xv-scene .xv-cloud-legend {
+  display: flex;
+  gap: var(--xv-space-6);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.xv-cloud-legend b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 15ch;
+}
+.xv-cloud-legend i {
+  display: block;
+  width: clamp(44px, 12cqw, 112px);
+  height: 7px;
+  border-radius: 2px;
+}
+.xv-scene-overlays > * { pointer-events: auto; max-width: 100%; }
+.xv-scene-distance {
+  display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  gap: var(--xv-space-4);
+  align-items: center;
+  padding-left: var(--xv-space-6);
+  color: var(--xv-accent-strong);
+}
+.xv-scene-distance .xv-canvas-note {
+  padding: 0;
+  border: 0;
+  color: var(--xv-text);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+}
+.xv-scene-overlays > .xv-canvas-note {
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.xv-scene .xv-inspector__head button { flex: none; }
+.xv-scene .xv-inspector__row code { min-width: 0; }
+.xv-scene .xv-inspector__close { width: 24px; height: 24px; }
+/* The footer shares a grid row. The last column always fits the whole
+   axis canvas, even with long values or a narrow dock. No offset arithmetic. */
+.xv-gizmo {
+  grid-area: 2 / 3;
+  align-self: end;
+  width: var(--compass);
+  height: var(--compass);
+}
+.xv-3d-info {
+  grid-area: 2 / 2;
+  place-self: end start;
+  display: flex;
+  flex-direction: column;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(228px, 55cqh);
+  margin: 0;
+  overflow: hidden;
+  color: var(--xv-text-dim);
+  font: var(--xv-font-size-2xs)/1.5 var(--xv-font-ui);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.xv-3d-info .xv-scene-fps {
+  flex: none;
+  height: 28px;
+  padding: 0 var(--xv-space-8);
+  gap: var(--xv-space-4);
+  color: var(--xv-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.xv-scene-fps b {
+  font: var(--xv-weight-semibold) var(--xv-font-size-sm) var(--xv-font-mono);
+  min-width: 3ch;
+  text-align: left;
+}
+.xv-scene-fps > span { margin-left: auto; color: var(--xv-text-dim); }
+.xv-scene-fps[aria-expanded=false] > svg:last-child { transform: rotate(180deg); }
+.xv-scene-stats:not([hidden]) {
+  display: grid;
+  width: 234px;
+  box-sizing: border-box;
+  max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--xv-space-2) var(--xv-space-12);
+  border-top: 1px solid var(--xv-border);
+  padding: var(--xv-space-6) var(--xv-space-8);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.xv-scene-metric {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--xv-space-4);
+}
+.xv-scene-metric b {
+  margin-inline-start: auto;
+  color: var(--xv-text);
+  font-family: var(--xv-font-mono);
+  font-weight: var(--xv-weight-medium);
+  text-align: right;
+}
+.xv-scene-metric:first-child, .xv-scene-software { grid-column: 1 / -1; }
+.xv-scene-metric:first-child {
+  padding-bottom: var(--xv-space-4);
+  margin-bottom: var(--xv-space-2);
+  border-bottom: 1px solid var(--xv-border-subtle);
+}
+.xv-scene-software {
+  padding-top: var(--xv-space-4);
+  border-top: 1px solid var(--xv-border-subtle);
+}
+
+.xv-cloud-tools {
+  width: 254px;
+  flex: none;
+  color: var(--xv-text-mid);
+}
+.xv-cloud-tools > header,
+.xv-cloud-tools > section {
+  display: grid;
+  gap: var(--xv-space-6);
+  padding: var(--xv-space-8) var(--xv-space-12);
+  grid-template-columns: minmax(0,1fr);
+}
+.xv-cloud-tools > header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: var(--xv-space-4);
+  color: var(--xv-text);
+  background: var(--xv-bg-elevated);
+  border-radius: inherit;
+}
+.xv-cloud-tools > section { border-top: 1px solid var(--xv-border-subtle); }
+.xv-cloud-tools strong { color: var(--xv-text); font-weight: var(--xv-weight-medium); }
+.xv-cloud-tools label, .xv-scene-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  justify-content: space-between;
+  min-width: 0;
+}
+.xv-cloud-tools :is(select,input) {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  accent-color: var(--xv-accent);
+}
+.xv-cloud-tools small {
+  font-size: var(--xv-font-size-2xs);
+  line-height: var(--xv-leading-normal);
+  color: var(--xv-text-dim);
+}
+.xv-scene-actions { flex-wrap: wrap; justify-content: flex-start; overflow-wrap: anywhere; }
+.xv-cloud-tools .xv-btn { min-height: 24px; }
+.xv-scene-crop {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: var(--xv-space-6);
+}
+.xv-scene-crop label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--xv-space-2);
+}
+.xv-scene-crop input { width: 100%; }
+
+/* Once the rail and expanded stats fit vertically, align their left edges. */
+@container scene (min-height: 490px) {
+  .xv-scene-rail { grid-row: 1; }
+  .xv-3d-info { grid-column: 1 / 3; }
+}
+@container scene (max-width: 465px) {
+  .xv-scene-overlays [data-device-scene="robot"] {
+    font-family:var(--xv-font-ui);
+    font-size:var(--xv-font-size-2xs);
+  }
+  .xv-scene-bar, .xv-scene-sources, .xv-scene-view { gap: var(--xv-space-4); }
+  .xv-scene-picker { padding-inline: var(--xv-space-4); gap: var(--xv-space-4); }
+  .xv-scene-preset > span { display: none; }
+  .xv-scene-transform { padding-left: var(--xv-space-4); }
+  .xv-scene-topic { max-width: 41%; }
+  .xv-scene-stream { min-width: 38px; }
+  .xv-scene-stream:has(+ .xv-scene-frame) > span { display: none; }
+  .xv-scene-modes .xv-btn { min-width: 28px; padding: 0 var(--xv-space-4); }
+  .xv-scene-hud { --inset: var(--xv-space-6); --compass: 54px; }
+}
+@container scene (max-width: 355px) {
+  .xv-scene-stream > span, .xv-scene-topic > svg:first-child, .xv-scene-tf-notice > span { display: none; }
+  .xv-scene-stream, .xv-scene-preset { min-width: 30px; padding-inline: var(--xv-space-2); gap: var(--xv-space-2); }
+  .xv-scene-frame { min-width: 46px; }
+  .xv-scene-picker { font-size: var(--xv-font-size-2xs); }
+  .xv-scene-topic { min-width: 42px; }
+  .xv-scene-hud { --inset: var(--xv-space-4); --compass: 48px; }
+  .xv-scene-fps > svg:first-child { display: none; }
+}
+@container scene (max-width: 266px) and (min-height: 282px) {
+  .xv-scene-bar { flex-wrap: wrap; height: 62px; gap: 0; }
+  .xv-scene-view { width: 100%; justify-content: space-between; }
+  .xv-scene-sources { flex: 1 1 100%; }
+  .xv-scene-preset > span { display: inline; }
+  .xv-scene-hud, .xv-scene-empty, .xv-scene-canvas { --scene-bar: 62px; }
+}
+@container scene (max-height: 263px) {
+  .xv-scene-hud {
+    --inset: var(--xv-space-4);
+    --compass: 46px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--rail) minmax(0, 1fr) auto;
+  }
+  .xv-scene-rail, .xv-scene-rail > div { flex-direction: row; }
+  .xv-scene-rail { grid-area: 1 / 1 / 2 / -1; gap: var(--xv-space-4); }
+  .xv-scene-tip {
+    top: calc(100% + var(--xv-space-6));
+    left: 0;
+    transform: none;
+  }
+  .xv-scene-rail > div:last-child .xv-scene-tip { left: auto; right: 0; }
+  .xv-scene-overlays { grid-area: 2 / 1; }
+  .xv-gizmo { grid-area: 2 / 2 / -1 / 3; }
+  .xv-3d-info { grid-area: 3 / 1; max-height: calc(100cqh - 86px); }
+  .xv-scene-overlays:not(:empty) ~ .xv-3d-info { max-height: max(30px, 100cqh - 148px); }
+}
+
+@container scene (max-width: 252px) {
+  .xv-scene-rail .xv-scene-tool { width: 24px; height: 24px; }
+  .xv-scene-rail > div { padding: 1px; gap: 0; }
+  .xv-scene-rail { gap: var(--xv-space-2); }
+}
+@container scene (max-width: 224px) {
+  .xv-scene-fps > span { display: none; }
+}
+@container scene (max-width: 215px) and (max-height: 263px) {
+  .xv-scene-rail > div { padding: 0; }
+}
+
+@container scene (max-width: 266px) and (max-height: 281px) {
+  .xv-scene-bar { padding-inline: var(--xv-space-2); gap: var(--xv-space-2); }
+  .xv-scene-topic > span, .xv-scene-topic .xv-scene-caret, .xv-scene-stream .xv-scene-caret { display: none; }
+  .xv-scene-topic > svg:first-child { display: block; }
+  .xv-scene-topic, .xv-scene-stream { justify-content: center; min-width: 24px; padding: 0; }
+  .xv-scene-frame { min-width: 32px; padding-inline: var(--xv-space-2); }
+  .xv-scene-transform { padding-left: 0; border: 0; flex: 1; }
+  .xv-scene-modes .xv-btn { min-width: 24px; padding-inline: var(--xv-space-2); }
+  .xv-scene-sources, .xv-scene-view { gap: var(--xv-space-2); }
+}
+@container scene (max-width: 330px) {
+  .xv-scene-stats:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .xv-cloud-tools .xv-btn { white-space: normal; height: auto; }
+  .xv-cloud-tools :is(section, header) { padding-inline: var(--xv-space-6); }
+}
+
+.xv-cloud-tools.xv-robot-tools { width: 318px; overflow-wrap: anywhere; }
+.xv-robot-tools label { flex-wrap: wrap; }
+.xv-robot-tools label .xv-select,
+.xv-robot-tools label .xv-input { flex: 1 1 128px; }
+.xv-robot-tools label input[type=checkbox] { min-width: 24px; min-height: 24px; }
+.xv-robot-tools small { color: var(--xv-text-mid); }
+@container scene (max-height: 310px) and (min-height: 264px) {
+  .xv-scene-rail { gap: var(--xv-space-4); }
+  .xv-scene-rail > div { padding: 1px; gap: 0; }
+  .xv-scene-rail .xv-scene-tool { width: 24px; height: 24px; }
+}
+
+/* In low demo panels the usual two rows of tools cover the tracked object.
+   Keep the centre free for orbit and picking, with scrollable tools at the edges. */
+@container scene (max-height: 192px) {
+  .xv-desk[data-demo-project] .xv-scene-hud {
+    grid-template-columns: var(--rail) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .xv-desk[data-demo-project] .xv-scene-rail {
+    grid-area: 1 / 1 / -1 / 2;
+    flex-direction: column;
+    overflow: auto;
+    pointer-events: auto;
+    scrollbar-width: none;
+  }
+  .xv-desk[data-demo-project] .xv-scene-rail > div { flex-direction: column; flex: none; }
+  .xv-desk[data-demo-project] .xv-gizmo { grid-area: 1 / 3 / -1 / -1; }
+  .xv-desk[data-demo-project] .xv-scene-overlays {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: end;
+    flex-wrap: nowrap;
+    pointer-events: auto;
+    scrollbar-width: none;
+  }
+  .xv-desk[data-demo-project] .xv-scene-overlays > * { flex: none; }
+  .xv-desk[data-demo-project] .xv-device-status { flex-wrap: nowrap; white-space: nowrap; }
+  .xv-desk[data-demo-project] .xv-3d-info { grid-area: 1 / 2; align-self: start; }
+}
+@container scene (max-height: 115px) {
+  .xv-desk[data-demo-project] .xv-scene-hud { --compass: 32px; }
+  .xv-desk[data-demo-project] .xv-scene-overlays:not(:has(details[open], .xv-cloud-tools)) {
+    max-width: min(28cqw, 96px);
+    justify-self: end;
+    align-self: start;
+    flex-wrap: wrap;
+  }
+  .xv-desk[data-demo-project] .xv-spatial:not(:has(details[open])) .xv-scene-picker span { display: none; }
+  .xv-desk[data-demo-project] .xv-device-status select { max-width: min(24cqw, 86px); }
+}

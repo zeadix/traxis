@@ -1,0 +1,86 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "traxis",
+  "version": "0.2.0",
+  "identifier": "dev.xvdata.desktop",
+  "build": {
+    "devUrl": "http://localhost:5183",
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "traxis",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 800
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http: https: ws: wss:; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    }
+  },
+  "plugins": { "updater": { "pubkey": "" } },
+  "bundle": {
+    "active": true,
+    "licenseFile": "../../../LICENSE",
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage",
+      "dmg",
+      "app",
+      "msi",
+      "nsis"
+    ],
+    "category": "DeveloperTool",
+    "shortDescription": "Robotics recording viewer",
+    "longDescription": "traxis opens robotics recordings (XVP packages, MCAP, ROS 1 bag, ROS 2 db3) with multi-track video playback, plots and 3D scenes.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "xvp"
+        ],
+        "name": "XVP Package",
+        "description": "XVP package (folder or single-file bundle)",
+        "role": "Viewer",
+        "mimeType": "application/x-xvdata-package"
+      },
+      {
+        "ext": [
+          "mcap"
+        ],
+        "name": "MCAP Recording",
+        "description": "MCAP log file",
+        "role": "Viewer",
+        "mimeType": "application/x-mcap"
+      },
+      {
+        "ext": [
+          "bag"
+        ],
+        "name": "ROS 1 Bag",
+        "description": "ROS 1 bag recording",
+        "role": "Viewer",
+        "mimeType": "application/x-ros1-bag"
+      },
+      {
+        "ext": [
+          "db3"
+        ],
+        "name": "ROS 2 Recording",
+        "description": "ROS 2 SQLite recording",
+        "role": "Viewer",
+        "mimeType": "application/x-ros2-db3"
+      }
+    ]
+  }
+}

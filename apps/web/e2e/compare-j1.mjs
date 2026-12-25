@@ -1,0 +1,195 @@
+/**
+ * J1 对比回放 e2e：
+ *  - 时间偏移对齐：偏移输入把 B 的取数窗口平移（offset > 包时长 → B 无点；复位 0 → Δmean 回 0.0000）；
+ *  - 并排图像对比：A | B 两侧各选图像通道，随播放头出图（同包载入两次，两幅都应渲染）。
+ */
+import { chromium } from "playwright";
+const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
+const results = [];
+const check = (name, ok, detail = "") => {
+  results.push(ok);
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}${detail ? `  ${detail}` : ""}`);
+};
+
+const errors = [];
+const watch = (page) => {
+  page.on("pageerror", (e) => errors.push(String(e).slice(0, 140)));
+  page.on("console", (m) => {
+    if (m.type() !== "error") return;
+    const t = m.text();
+    if (t.includes("element.ref") || t.includes('unique "key" prop')) return;
+    if (t.includes("VideoFrame was garbage collected")) return;
+    errors.push("C: " + t.slice(0, 140));
+  });
+};
+
+/** 顶栏载入对比包（输入折叠，先展开） */
+const loadCompare = async (page, url) => {
+  await page.locator("#xv-open-menu").click();
+  await page.locator("[data-open-compare]").click();
+  await page.waitForTimeout(300);
+  await page.evaluate((u) => {
+    const input = Array.from(document.querySelectorAll("input")).find((i) => i.placeholder?.includes("对比包"));
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, u);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, url);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes("载入"))?.click());
+  await page.waitForFunction(
+    () => Array.from(document.querySelectorAll("button")).find((b) => b.title?.includes("对比包"))?.getAttribute("aria-pressed") === "true",
+    { timeout: 120_000 },
+  );
+  await page.waitForTimeout(1500);
+};
+
+/** 打开 多包对比 单例窗 */
+const openCompareWindow = async (page) => {
+  await page.keyboard.press("Escape");
+  if (!await page.locator("[data-panel-dock]").isVisible()) await page.locator('[data-window-switch="panels"]').click();
+  await page.locator('[data-panel-tool="compare"]').click();
+  await page.waitForTimeout(800);
+};
+
+const compareTile = (page) =>
+  page.evaluateHandle(() =>
+    Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    ),
+  );
+
+try {
+  // ---- Part 1：数值对比 + 偏移对齐（/samples/drive 同包两次） ----
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  watch(page);
+  await page.goto((process.env.XV_BASE ?? "http://localhost:5183") + "/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120_000 });
+  await page.waitForTimeout(2000);
+  await loadCompare(page, "/samples/drive");
+  await openCompareWindow(page);
+
+  // 选通道 + 路径（沿用 C14 口径：/vehicle/state + 第一个路径）
+  await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    const chSel = tile.querySelectorAll("select")[0];
+    const opt = Array.from(chSel.options).find((o) => o.textContent === "state");
+    chSel.value = opt.value;
+    chSel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    const pathSel = tile.querySelectorAll("select")[1];
+    const opt = Array.from(pathSel.options).filter((o) => o.value)[0];
+    pathSel.value = opt.value;
+    pathSel.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.waitForTimeout(1200);
+
+  const baseline = await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    return {
+      offsetInput: !!tile.querySelector("input[data-compare-offset]"),
+      deltaZero: /均值差 0\.0000/.test(tile.textContent),
+      bPts: /drive: \d+ 点/.test(tile.textContent),
+      imgs: tile.querySelectorAll("[data-compare-image]").length,
+    };
+  });
+  check("偏移输入存在（J1）", baseline.offsetInput);
+  check("图像对比区就位（A|B 两侧）", baseline.imgs === 2, `sides=${baseline.imgs}`);
+  check("偏移 0 基线：Δmean 0.0000 且 B 有点", baseline.deltaZero && baseline.bPts);
+
+  const units=page.locator("input.xv-unit");
+  await units.first().fill("m/s");
+  await units.last().fill("km/h");
+  check("异单位不计算差值",await page.locator("[data-overlap]").getByRole("alert").isVisible() && !(await page.locator("[data-delta-mean]").count()));
+  await units.last().fill("m/s");
+  await page.locator("[data-compare-offset]").fill("-1000");
+  await page.locator("[data-clock-pair]").filter({hasText:"B 1.000 s"}).waitFor({timeout:5000});
+  check("负偏移下 B 提前取下一秒",true);
+
+  // 偏移 35s（> 包时长 29.98s）→ B 窗口完全移出包外 → B 无点
+  await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    const input = tile.querySelector("input[data-compare-offset]");
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, "35000");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForTimeout(1000);
+  const shifted = await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    return { bEmpty: /drive: (—|0 点)/.test(tile.textContent), deltaGone: !tile.querySelector("[data-delta-mean]") };
+  });
+  check("偏移 35s：B 窗口移出包外 → B 无点、Δ 消失", shifted.bEmpty && shifted.deltaGone, JSON.stringify(shifted));
+
+  // 复位 0 → Δmean 0.0000 恢复
+  await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    const input = tile.querySelector("input[data-compare-offset]");
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(input, "0");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.waitForTimeout(1000);
+  const restored = await page.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    return /均值差 0\.0000/.test(tile.textContent);
+  });
+  check("偏移复位 0：Δmean 0.0000 恢复", restored);
+  await page.close();
+
+  // ---- Part 2：并排图像对比（images-ros2 同包两次） ----
+  const page2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  watch(page2);
+  await page2.goto((process.env.XV_BASE ?? "http://localhost:5183") + "/?pkg=/ros-samples/images-ros2&theme=dark", { waitUntil: "domcontentloaded" });
+  await page2.waitForFunction(() => document.body.innerText.includes("轨道"), { timeout: 120_000 });
+  await page2.waitForTimeout(1500);
+  await loadCompare(page2, "/ros-samples/images-ros2");
+  await openCompareWindow(page2);
+  await page2.waitForFunction(() => {
+    const images = document.querySelectorAll("[data-compare-image] img");
+    return images.length === 2 && [...images].every(img => img.complete && img.naturalWidth > 0);
+  }, null, { timeout: 15000 });
+
+  const imgs = await page2.evaluate(() => {
+    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
+      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
+    );
+    // B 侧 label 是包名（compare.label），不能用字面 "B" 定位——按位置取：第 1 个框 = A，第 2 个 = B
+    const boxes = tile.querySelectorAll("[data-compare-image]");
+    const side = (box) => {
+      const img = box?.querySelector("img");
+      return { hasImg: !!img, w: img?.naturalWidth ?? 0, h: img?.naturalHeight ?? 0 };
+    };
+    return { a: side(boxes[0]), b: side(boxes[1]) };
+  });
+  check(
+    "并排图像：A、B 两侧都渲染出图",
+    imgs.a.hasImg && imgs.a.w > 0 && imgs.b.hasImg && imgs.b.w > 0,
+    JSON.stringify(imgs),
+  );
+  await page2.close();
+
+  check("无 JS 错误", errors.length === 0, errors.slice(0, 2).join(" | "));
+} finally {
+  await browser.close();
+}
+
+const failed = results.filter((r) => !r).length;
+console.log(failed ? `FAIL J1 对比回放：${failed} 项未通过` : `OK J1 对比回放全部通过（${results.length} 项）`);
+process.exit(failed ? 1 : 0);

@@ -1,0 +1,16 @@
+[package]
+name = "xv-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Model Context Protocol server for xvdata packages: read channels, series, query and export clips over stdio"
+
+[lib]
+name = "xv_mcp"
+path = "src/lib.rs"
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+xv-query = { path = "../xv-query" }
+serde_json = "1"

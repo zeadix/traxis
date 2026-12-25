@@ -1,0 +1,16 @@
+{
+  "name": "hello-panel",
+  "version": "1.0.0",
+  "displayName": "Hello panel",
+  "description": "Shows the playhead time and the latest value of a numeric channel, with play / pause and a seek button.",
+  "author": "xvdata",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": ["data:read", "playback:control", "storage"],
+  "contributes": {
+    "panels": [
+      { "type": "clock", "title": "Hello · playhead clock", "description": "Playhead time, the latest value of a channel, play / pause" }
+    ]
+  }
+}

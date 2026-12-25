@@ -1,0 +1,29 @@
+[package]
+repository.workspace = true
+name = "xv-convert"
+description = "xvconvert: two-pass MCAP -> XVP v2 converter (cells, zstd dictionaries, atomic publish, dual shells)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["zstd-c", "ros-native"]
+# zstd 写块压缩（C 依赖，wasm32 用 --no-default-features → 块压缩 None）
+zstd-c = ["dep:zstd", "xv-record/zstd-c"]
+# bag/db3 原生导入（bz2 解码纯 Rust 可用 wasm；sqlite 是 C 依赖仅原生）
+ros-native = ["xv-rosmsg/bz2", "xv-rosmsg/sqlite"]
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+xv-bundle = { path = "../xv-bundle" }
+xv-plan = { path = "../xv-plan" }
+xv-mcap = { path = "../xv-mcap" }
+zstd = { version = "0.13", optional = true }
+xv-codec-video = { path = "../xv-codec-video" }
+xv-record = { path = "../xv-record", default-features = false }
+xv-rosmsg = { path = "../xv-rosmsg", default-features = false }
+serde_json = "1"
+
+[dev-dependencies]
+xv-playback1 = { path = "../xv-playback1" }
+rusqlite = { version = "0.43", features = ["bundled"] }

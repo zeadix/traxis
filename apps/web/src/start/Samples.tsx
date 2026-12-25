@@ -1,0 +1,116 @@
+import {contributions,subscribeExt,extVersion} from "../extensions/manager";
+import {useSyncExternalStore,useLayoutEffect,useRef,useState} from "react";
+import {isProId} from "../pro/catalog";
+import DeviceCover from "./DeviceCover";
+import {t} from "../i18n";
+import {PreviewSheet} from "../ui/PreviewSheet";
+import {SignalIllustration} from "./SignalIllustrations";
+import {RecordingIllustration} from "./RecordingIllustrations";
+import {Button} from "../ui/Button";
+import {Icon} from "../ui/Icon";
+import {topicResults} from "../ui/topicSearch";
+import type {LaunchProps} from "./types";
+import {word,type Sample,type SampleGroup} from "./catalog";
+
+export interface GalleryFilter {
+  group:"all"|SampleGroup;
+  page:number;
+  query:string;
+}
+type GalleryProps = LaunchProps & {filter:GalleryFilter; setFilter:(next:GalleryFilter)=>void};
+
+const pageSize=60;
+function SampleCover({sample}: {sample:Sample}) {
+  const [failed,setFailed]=useState<string>();
+  const {id,preview,telemetry,group}=sample;
+  if(telemetry && isProId(telemetry))return <DeviceCover id={telemetry}/>;
+  if(telemetry)return <PreviewSheet sample><SignalIllustration id={telemetry}/></PreviewSheet>;
+  if(preview && preview!==failed)return <>
+    <PreviewSheet sample/>
+    <img loading="lazy" alt="" src={preview} referrerPolicy="no-referrer" onError={()=>setFailed(preview)}/>
+  </>;
+  if(group==="air" || group==="marine")return <DeviceCover id={group==="air"?"quad-flight":"usv"}/>;
+  if(group==="energy")return <PreviewSheet sample><SignalIllustration id="regen"/></PreviewSheet>;
+  const scene=group==="vehicle"&&id!=="drive"?"vehicle":group==="robot"?sample.project??"arm":id;
+  return <PreviewSheet sample><RecordingIllustration id={scene}/></PreviewSheet>;
+}
+
+function sampleBadge({duration,url,group}:Sample) {
+  const bundle=url.endsWith(".xvp");
+  if(duration==="snapshot")return (bundle?"XVP · ":"")+word("snapshot");
+  if(!duration)return bundle?"XVP":group==="ros"?"ROS":t("samples.data");
+  const seconds=Math.max(1,Math.round(duration));
+  return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
+}
+function search(samples:Sample[],{group,query}:GalleryFilter){
+  const choices=samples.filter(s=>group==="all"||s.group===group);
+  const key=query.replace(/\s+/g,"").toLowerCase();
+  if(!key)return choices;
+  const terms=(s:Sample)=>[s.id,s.name,s.desc,s.keywords].join(" ");
+  // Prefer a whole signal name when present, e.g. CAN before the suffix of LaserScan.
+  const exact=choices.filter(s=>terms(s).toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(key));
+  if(exact.length)return exact;
+  return topicResults(choices.map(sample=>({
+    sample,value:sample.id,label:sample.name,
+    alias:terms(sample).replace(/\s+/g,""),
+  })),key,true).map(item=>item.sample);
+}
+
+export default function Samples({samples,status,retry,onOpen,filter,setFilter}:GalleryProps) {
+  const results=useRef<HTMLDivElement>(null);
+  const groups={all:t("start.all"),vehicle:t("start.vehicle"),robot:t("start.robot"),air:word("air"),marine:word("marine"),energy:word("energy"),ros:word("bus")};
+  useSyncExternalStore(subscribeExt,extVersion);
+  const extraSamples=contributions("samples").map(c=>({id:"ext:"+c.uid,group:"ros" as const,name:c.title,desc:c.ext,url:c.url!}));
+  const visible=search([...samples,...extraSamples],filter);
+  // Keep the additional ROS examples at the end, within the same page limit.
+  const extra=(s:Sample)=>!s.telemetry&&s.group==="ros"&&!s.preview&&s.id!=="misc-ros2";
+  const cards=visible.filter(s=>!extra(s)).concat(visible.filter(extra));
+  const pages=Math.max(1,Math.ceil(cards.length/pageSize));
+  const page=Math.min(filter.page,pages-1);
+  const shown=cards.slice(page*pageSize,(page+1)*pageSize);
+  useLayoutEffect(()=>{
+    results.current?.scrollTo({top:0});
+  },[filter.group,filter.query,page]);
+  function changePage(next:number){
+    setFilter({...filter,page:next});
+    results.current?.focus({preventScroll:true});
+  }
+  return <main>
+    <div className="xv-launch-heading">
+      <h1>{word("title")}</h1>
+      <div className="xv-launch-filters">{(Object.keys(groups) as (keyof typeof groups)[]).map(key=>
+        <Button key={key} data-launch-filter={key} variant="ghost" aria-pressed={filter.group===key}
+          onClick={()=>setFilter({...filter,group:key,page:0})}>{groups[key]}</Button>)}</div>
+    </div>
+    {status==="offline"&&<div className="xv-launch-notice" role="status">{t("samples.offline")}
+      <Button variant="ghost" icon="sync" onClick={retry}>{t("samples.retry")}</Button></div>}
+    {status==="loading"&&<div className="xv-launch-notice" role="status">{t("samples.loading")}</div>}
+    <div className="xv-launch-results" ref={results} tabIndex={0} role="region" aria-label={word("title")}>
+      {!visible.length && <div className="xv-launch-empty">
+        <Icon name="search" size={22}/><p role="status">{word("empty")}</p>
+        <Button data-launch-clear="" onClick={()=>setFilter({group:"all",query:"",page:0})}>{word("clear")}</Button>
+      </div>}
+      <div className="xv-launch-cards">
+        {shown.map(s=><Button variant="ghost" key={s.id} data-launch-sample={s.url} data-sample-id={s.id}
+          className="xv-launch-card" onClick={()=>onOpen({kind:"sample",url:s.url})}>
+          <span className="xv-sample-art">
+            {s.id.startsWith("ext:")?<Icon name="box" size={40}/>:<SampleCover sample={s}/>}
+            <span>{sampleBadge(s)}</span>
+          </span>
+          <span className="xv-launch-caption"><span><b>{s.name}</b><small>{s.desc}</small></span><Icon name="play" size={28}/></span>
+        </Button>)}
+      </div>
+    </div>
+    {!!cards.length&&<div className="xv-launch-pager">
+      <small role="status">{cards.length===1?word("single"):word("count").replace("{count}",String(cards.length))}
+        {shown.every(s=>s.telemetry)&&" · "+word("synthetic")}</small>
+      {pages>1&&<>
+        <Button icon="chevron-right" data-launch-previous="" disabled={!page} onClick={()=>changePage(page-1)}
+          aria-label={word("previous")} title={word("previous")}/>
+        <span aria-live="polite">{page+1} / {pages}</span>
+        <Button icon="chevron-right" data-launch-next="" disabled={page===pages-1} onClick={()=>changePage(page+1)}
+          aria-label={word("next")} title={word("next")}/>
+      </>}
+    </div>}
+  </main>;
+}

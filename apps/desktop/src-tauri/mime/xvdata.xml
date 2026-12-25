@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- traxis 的文件类型声明（freedesktop shared-mime-info 格式）。
+     .desktop 里列了 MimeType，但系统不认识 .xvp / .bag / .db3 这几个类型的话，文件管理器不会把
+     应用列进「打开方式」。安装包带不进 /usr/share/mime（打包器只许写 /usr/lib/<应用>/），
+     所以应用启动时把这份声明登记到当前用户的 MIME 数据库（见 main.rs 的 register_mime_types）。
+     .mcap 新一点的 shared-mime-info 里有，老一点的没有，一并写上。 -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-xvdata-package">
+    <comment>XVP package</comment>
+    <glob pattern="*.xvp"/>
+  </mime-type>
+  <mime-type type="application/x-mcap">
+    <comment>MCAP log</comment>
+    <glob pattern="*.mcap"/>
+  </mime-type>
+  <mime-type type="application/x-ros1-bag">
+    <comment>ROS 1 bag</comment>
+    <glob pattern="*.bag"/>
+  </mime-type>
+  <mime-type type="application/x-ros2-db3">
+    <comment>ROS 2 recording</comment>
+    <glob pattern="*.db3"/>
+  </mime-type>
+</mime-info>

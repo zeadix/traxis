@@ -1,0 +1,21 @@
+[package]
+repository.workspace = true
+name = "xv-record"
+description = "Recording subsystem: streaming MCAP writer (write-time index, chunk compression, rolling), replay source recorder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["zstd-c"]
+# zstd 写块压缩（C 依赖，wasm32 用 --no-default-features → 记录块 Compression::None）
+zstd-c = ["dep:zstd"]
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+xv-mcap = { path = "../xv-mcap" }
+zstd = { version = "0.13", optional = true }
+
+[dev-dependencies]
+xv-convert = { path = "../xv-convert" }
+xv-io = { path = "../xv-io" }

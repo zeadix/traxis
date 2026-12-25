@@ -1,0 +1,18 @@
+[package]
+name = "xvdata-py"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "xvdata Python SDK: open recording packages, read series, convert and record (PyO3 extension module)"
+
+[lib]
+name = "_xvdata"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["extension-module"] }
+xv-format = { path = "../xv-format" }
+xv-query = { path = "../xv-query" }
+xv-convert = { path = "../xv-convert" }
+xv-record = { path = "../xv-record" }
+serde_json = "1"

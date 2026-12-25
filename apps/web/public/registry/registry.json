@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "extensions": [
+    {
+      "name": "channel-inspector",
+      "title": "通道消息 · Channel inspector",
+      "description": "跟随播放头查看消息和格式化 JSON · Inspect messages and pretty-print JSON.",
+      "version": "1.0.0",
+      "url": "extensions/channel-inspector-1.0.0.xvext",
+      "sha256": "967d65969416c5c7bed91dd7e3b9bbb5b6c3b7830d0fb1bd549c32c17aadb448",
+      "permissions": [
+        "data:read",
+        "playback:control"
+      ]
+    },
+    {
+      "name": "csv-source",
+      "title": "CSV data source",
+      "description": "Opens comma-separated files with a numeric time column as a data source: csv:<url> in the address bar.",
+      "version": "1.0.0",
+      "url": "extensions/csv-source-1.0.0.xvext",
+      "sha256": "1c0445c01ff037b11a401a8cfc59aadffb1742483f93e904bb77c45aecd5e1bd",
+      "permissions": [
+        "network"
+      ]
+    },
+    {
+      "name": "xv-layer-box",
+      "title": "3D layer and transform demo",
+      "description": "Adds a box that follows a TF frame to the 3D panel, and a message transform that upper-cases JSON text.",
+      "version": "1.0.0",
+      "url": "extensions/xv-layer-box-1.0.0.xvext",
+      "sha256": "3d1276e2fbcf7f97bcd76dd558d96fcd337b650b3eaa66aec14bebb7aba25f5d",
+      "permissions": [
+        "data:read"
+      ]
+    },
+    {
+      "name": "traxis-map-amap",
+      "title": "AMap",
+      "description": "Static Map · GPS snapshot · GCJ-02",
+      "version": "1.0.0",
+      "url": "extensions/traxis-map-amap-1.0.0.xvext",
+      "sha256": "a1bdd1557b3367fa2acde373af1a2a0830f82623a4e4f24c4fccb6d3259e74c9",
+      "permissions": []
+    },
+    {
+      "name": "traxis-map-baidu",
+      "title": "Baidu Maps",
+      "description": "Static Map v2 · GPS snapshot · BD-09",
+      "version": "1.0.0",
+      "url": "extensions/traxis-map-baidu-1.0.0.xvext",
+      "sha256": "de8d099c20c4495bc85602fc96873a5bcaeecdac4708f84c55d294615461b38c",
+      "permissions": []
+    },
+    {
+      "name": "traxis-map-google",
+      "title": "Google Maps",
+      "description": "Maps Static API · GPS snapshot · WGS 84",
+      "version": "1.0.0",
+      "url": "extensions/traxis-map-google-1.0.0.xvext",
+      "sha256": "7d960e9956d351c6dd76eebab83b775a514e7003620a3f76d220a9ca1f6aa152",
+      "permissions": []
+    },
+    {
+      "name": "traxis-map-tianditu",
+      "title": "Tianditu",
+      "description": "WMTS · vector, imagery and labels",
+      "version": "1.0.0",
+      "url": "extensions/traxis-map-tianditu-1.0.0.xvext",
+      "sha256": "1694436214e018d25f8b08c994307fc75a5e58d6316d493ce0ea15f063328be9",
+      "permissions": []
+    },
+    {
+      "name": "origin-marker",
+      "title": "原点标记 · Origin marker",
+      "description": "在 3D 场景原点添加球形标记 · Adds a sphere at the scene origin.",
+      "version": "1.0.0",
+      "url": "extensions/origin-marker-1.0.0.xvext",
+      "sha256": "c17e0dbe40ed013eccdf84ce91b7e836e2700b33708bf82d517d7e2bd38ed5e0",
+      "permissions": []
+    },
+    {
+      "name": "hello-panel",
+      "title": "Hello panel",
+      "description": "Shows the playhead time and the latest value of a numeric channel, with play / pause and a seek button.",
+      "version": "1.0.0",
+      "url": "extensions/hello-panel-1.0.0.xvext",
+      "sha256": "8f419d750e1826451967e6b23297a770833d337d4d09c83ee4e5f4568f56ca8b",
+      "permissions": [
+        "data:read",
+        "playback:control",
+        "storage"
+      ]
+    },
+    {
+      "name": "xv-theme-night",
+      "title": "Night theme",
+      "description": "A high-contrast dark skin: teal accent, warmer panels, bigger radius.",
+      "version": "1.0.0",
+      "url": "extensions/xv-theme-night-1.0.0.xvext",
+      "sha256": "d811210790d95365ff14ca102354d803a8838826e966abe927d90296f33722dd",
+      "permissions": []
+    },
+    {
+      "name": "ulog-source",
+      "title": "ULog data source",
+      "description": "Opens PX4 ULog flight-logger files: ulog:<url> in the address bar.",
+      "version": "1.0.0",
+      "url": "extensions/ulog-source-1.0.0.xvext",
+      "sha256": "e35349ce06fd8c603bf1ca6a501cabf1c7b573378cf831aa4784d3ce61f74d5e",
+      "permissions": [
+        "network"
+      ]
+    },
+    {
+      "name": "signal-lab",
+      "title": "Signal Lab",
+      "description": "信号实验室 · Signal Lab · panels, inspector, actions and a synthetic source",
+      "version": "1.0.0",
+      "url": "extensions/signal-lab-1.0.0.xvext",
+      "sha256": "c941157c9941fe702a05aa99583d284d660b90153b8ab36a8a9fdb5a6057d1ef",
+      "permissions": [
+        "data:read",
+        "playback:control"
+      ]
+    }
+  ]
+}

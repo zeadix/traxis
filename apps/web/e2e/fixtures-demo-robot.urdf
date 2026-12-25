@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<!-- J4 e2e 用 URDF：链接名对齐 demo.xvp 的 TF 帧（DR 根 + Body 子帧）。
+     放在 demo.xvp 同级（public/robot.urdf）即被 3D 面板作为 sidecar 自动加载。 -->
+<robot name="demo-bot">
+  <material name="body_mat">
+    <color rgba="0.25 0.75 0.35 1"/>
+  </material>
+  <link name="DR">
+    <visual>
+      <geometry><box size="1.2 0.8 0.4"/></geometry>
+      <origin xyz="0 0 0.2" rpy="0 0 0"/>
+      <material name="body_mat"/>
+    </visual>
+  </link>
+  <link name="Body">
+    <visual>
+      <geometry><cylinder radius="0.25" length="0.6"/></geometry>
+      <origin xyz="0 0 0" rpy="1.5707963 0 0"/>
+      <material name="body_mat"/>
+    </visual>
+    <visual>
+      <geometry><sphere radius="0.15"/></geometry>
+      <origin xyz="0.4 0 0.3" rpy="0 0 0"/>
+      <material name="body_mat"/>
+    </visual>
+  </link>
+  <joint name="body_joint" type="revolute">
+    <parent link="DR"/>
+    <child link="Body"/>
+    <origin xyz="0.1 0 0.5" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1" upper="1" effort="0" velocity="0"/>
+  </joint>
+</robot>

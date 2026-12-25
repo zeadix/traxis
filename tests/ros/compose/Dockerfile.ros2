@@ -1,0 +1,26 @@
+# ROS2 humble 测试镜像：rosbridge + foxglove_bridge + 常用消息包
+FROM ros:humble-ros-base
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ros-humble-rosbridge-suite \
+      ros-humble-foxglove-bridge \
+      ros-humble-rmw-cyclonedds-cpp \
+      ros-humble-sensor-msgs \
+      ros-humble-nav-msgs \
+      ros-humble-visualization-msgs \
+      ros-humble-geometry-msgs \
+      ros-humble-tf2-msgs \
+      ros-humble-rosbag2 \
+      ros-humble-rosbag2-storage-sqlite3 \
+      ros-humble-diagnostic-msgs \
+      ros-humble-rosbag2-storage-mcap \
+      python3-pip \
+    && rm -rf /var/lib/apt/lists/*
+
+# ROS1 bag 写入需要 rosbags（纯 Python）
+RUN pip3 install --no-cache-dir rosbags
+
+WORKDIR /work
+COPY . /work

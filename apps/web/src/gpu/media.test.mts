@@ -1,0 +1,240 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createMediaRenderer, getSharedDevice, isSoftwareDevice, onSharedDeviceLost, prepareMediaCapture} from "./video-pipeline.ts";
+import {dimensions, softwareAdapter} from "./media.ts";
+import {gpuTimer, glTimer} from "./media-timer.ts";
+
+const noop = () => {};
+const glOptions = {kind:"image",start:"webgl2"} as const;
+const pixels = {width:64,height:32,close:() => assert.fail("borrowed image closed")};
+
+function fakeGL(overrides = {}) {
+  const calls: string[] = [];
+  const gl = {
+    getExtension:()=>null, getParameter:()=>2048, getError:()=>0, NO_ERROR:0,
+    createProgram:()=>({}), createTexture:()=>({}), createShader:()=>({}),
+    shaderSource:noop, compileShader:noop, attachShader:noop, deleteShader:noop,
+    linkProgram:noop, getProgramParameter:()=>true, useProgram:noop,
+    bindTexture:noop, texParameteri:noop, pixelStorei:noop, isContextLost:()=>false,
+    viewport:()=>calls.push("resize"), texImage2D:()=>calls.push("upload"),
+    drawArrays:()=>calls.push("draw"), deleteTexture:()=>calls.push("freeTexture"),
+    deleteProgram:()=>calls.push("freeProgram"),
+    ...overrides,
+  };
+  const canvas = Object.assign(new EventTarget(), {
+    width:1, height:1, isConnected:true,
+    getContext(kind: string) { calls.push(kind); return kind === "webgl2" ? gl : null; },
+  });
+  return {canvas,calls};
+}
+
+test("source readiness and conservative software adapter recognition", () => {
+  assert.deepEqual(dimensions({complete:false,naturalWidth:42,naturalHeight:5}),[0,0]);
+  assert.deepEqual(dimensions({complete:true,naturalWidth:42,naturalHeight:5}),[42,5]);
+  assert.deepEqual(dimensions({displayWidth:20,displayHeight:8,codedWidth:24}),[20,8]);
+  assert.equal(softwareAdapter("ANGLE (Google, Vulkan SwiftShader Device)"),true);
+  assert.equal(softwareAdapter("LLVMpipe"),true);
+  assert.equal(softwareAdapter("Intel",true),true);
+  assert.equal(softwareAdapter("NVIDIA GeForce"),false);
+  assert.equal(softwareAdapter("generic renderer"),undefined);
+});
+
+test("WebGL reuses dimensions, refreshes paused capture without uploading and aborts only once", async () => {
+  const abort = new AbortController();
+  const {canvas,calls} = fakeGL();
+  const renderer = await createMediaRenderer(canvas,{...glOptions,signal:abort.signal,onFailure:assert.fail});
+  assert.equal(renderer?.backend,"webgl2");
+  assert.equal(renderer.render({width:0,height:10}),false);
+  assert.equal(renderer.render(pixels),true);
+  assert.equal(renderer.render({...pixels,displayWidth:64,displayHeight:32}),true);
+  assert.equal(canvas.width,64);
+  assert.equal(canvas.height,32);
+  prepareMediaCapture(canvas);
+  abort.abort();
+  renderer.destroy();
+  prepareMediaCapture(canvas);
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  assert.equal(renderer.render(pixels),false);
+  assert.deepEqual(calls,["webgl2","resize","upload","draw","upload","draw","draw","freeTexture","freeProgram"]);
+});
+
+test("unclaimed canvas can fall back to 2D and an aborted attempt never requests a context", async () => {
+  const {canvas,calls} = fakeGL();
+  assert.equal(await createMediaRenderer(canvas,{...glOptions,signal:AbortSignal.abort()}),null);
+  assert.deepEqual(calls,[]);
+  const missing = {getContext:() => null};
+  assert.equal(await createMediaRenderer(missing,{...glOptions,onFailure:assert.fail}),null);
+  const disabled = {getContext:() => { throw Error("GL unavailable"); }};
+  assert.equal(await createMediaRenderer(disabled,{...glOptions,onFailure:assert.fail}),null);
+});
+
+test("link, upload and context loss fail once after a claimed WebGL canvas and release resources", async () => {
+  for (const problem of ["link","upload","loss"]) {
+    const failures = [];
+    const {canvas,calls} = fakeGL({
+      getProgramParameter:()=>problem !== "link",
+      getError:()=>problem === "upload" ? 0x505 : 0,
+    });
+    const renderer = await createMediaRenderer(canvas,{...glOptions,onFailure:f=>failures.push(f)});
+    assert.equal(!!renderer,problem !== "link");
+    if (problem === "upload") assert.equal(renderer.render(pixels),false);
+    canvas.dispatchEvent(new Event("webglcontextlost"));
+    canvas.dispatchEvent(new Event("webglcontextlost"));
+    renderer?.destroy();
+    assert.deepEqual(failures,["webgl2"]);
+    assert.deepEqual(calls.filter(c=>c.startsWith("free")),["freeTexture","freeProgram"]);
+  }
+});
+
+test("multi-camera budget reserves GL contexts and releases slots on teardown", async () => {
+  const renderers = await Promise.all(Array.from({length:10},()=>createMediaRenderer(fakeGL().canvas,glOptions)));
+  const {canvas,calls} = fakeGL();
+  let budget = 0;
+  const options = {...glOptions,onBudget:()=>budget++,onFailure:assert.fail};
+  try {
+    assert.ok(renderers.every(Boolean));
+    assert.equal(await createMediaRenderer(canvas,options),null);
+    assert.equal(budget,1);
+    assert.equal(calls.length,0);
+    renderers.pop().destroy();
+    renderers.push(await createMediaRenderer(canvas,options));
+    assert.ok(renderers.at(-1));
+    assert.equal(budget,1);
+  } finally { for (const renderer of renderers) renderer?.destroy(); }
+});
+
+test("WebGPU requests coalesce, optional timing can fail, and bound failures do not reuse the canvas", async () => {
+  let adapterRequests = 0;
+  const lost = Promise.withResolvers();
+  const device = {
+    lost:lost.promise,
+    createShaderModule:()=>({}),
+    createRenderPipelineAsync:async()=>({}),
+  };
+  navigator.gpu = {
+    requestAdapter: async () => {
+      adapterRequests++;
+      return {
+        info:{description:"Vulkan SwiftShader"},
+        features:new Set(["timestamp-query"]),
+        requestDevice: async options => {
+          if (options) throw Error("optional feature unavailable");
+          return device;
+        },
+      };
+    },
+    getPreferredCanvasFormat:()=>"bgra8unorm",
+  };
+  try {
+    const abort = new AbortController();
+    const unused = fakeGL();
+    const canceled = createMediaRenderer(unused.canvas,{kind:"image",signal:abort.signal});
+    abort.abort();
+    const [a,b] = await Promise.all([getSharedDevice(),getSharedDevice()]);
+    assert.equal(a,device);
+    assert.equal(a,b);
+    assert.equal(isSoftwareDevice(device),true);
+    assert.equal(isSoftwareDevice({}),undefined);
+    assert.equal(adapterRequests,2);
+    assert.equal(await canceled,null);
+    assert.deepEqual(unused.calls,[]);
+    const {canvas,calls} = fakeGL();
+    const gl = await createMediaRenderer(canvas,{kind:"image",onFailure:assert.fail});
+    assert.equal(gl?.backend,"webgl2");
+    assert.deepEqual(calls,["webgpu","webgl2"]);
+    gl.destroy();
+
+    const bound = [];
+    const broken = {
+      getContext(name) {
+        bound.push(name);
+        return {configure() { throw Error("device lost"); },unconfigure() { bound.push("dispose"); }};
+      },
+    };
+    assert.equal(await createMediaRenderer(broken,{kind:"image",onFailure:f=>bound.push("failed "+f)}),null);
+    assert.deepEqual(bound,["webgpu","dispose","failed webgpu"]);
+
+    const losses = [];
+    const unsubscribe = onSharedDeviceLost(unexpected=>losses.push(unexpected));
+    async function lose(reason) {
+      const d = Promise.withResolvers();
+      navigator.gpu.requestAdapter = async () => ({requestDevice: async () => ({lost:d.promise})});
+      assert.ok(await getSharedDevice());
+      d.resolve({reason});
+      await d.promise;
+    }
+    lost.resolve({reason:"destroyed"});
+    await lost.promise;
+    await lose("unknown");
+    await lose("unknown");
+    assert.equal(await getSharedDevice(),null);
+    assert.deepEqual(losses,[false,true,true]);
+    unsubscribe();
+  } finally {
+    delete navigator.gpu;
+    lost.resolve({});
+    await lost.promise;
+  }
+});
+
+test("timestamp sampling stays dormant with a closed monitor and ignores late completions", async () => {
+  let freed = 0, created = 0;
+  const dataset = {};
+  globalThis.document = {documentElement:{dataset}};
+  try {
+    const results = [];
+    const device = {
+      features:new Set(["timestamp-query"]),
+      createQuerySet:()=>{ created++; return {destroy(){freed++;}}; },
+      createBuffer:()=>({
+        mapAsync:async()=>{}, unmap:noop, destroy(){freed++;},
+        getMappedRange:()=>new BigUint64Array([124n,2500124n]).buffer,
+      }),
+    };
+    assert.equal(gpuTimer(device),undefined);
+    for (const late of [false,true]) {
+      const timer = gpuTimer(device,ms=>results.push(ms));
+      dataset.renderMonitor = "closed";
+      assert.equal(timer.begin(),undefined);
+      assert.equal(freed,created * 3);
+      dataset.renderMonitor = "open";
+      assert.ok(timer.begin());
+      timer.encode({resolveQuerySet:noop,copyBufferToBuffer:noop});
+      const read = timer.readback();
+      assert.equal(timer.begin(),undefined);
+      if (late) timer.dispose();
+      await read;
+      timer.dispose();
+    }
+    assert.deepEqual(results,[2.5]);
+    assert.equal(freed,6);
+  } finally { delete globalThis.document; }
+});
+
+test("GL elapsed queries filter disjoint clocks, support paused images and release on close", async () => {
+  const results = [];
+  let deleted = 0;
+  globalThis.document = {documentElement:{dataset:{renderMonitor:"open"}}};
+  try {
+    for (const mode of ["valid","disjoint","dispose"]) {
+      const gl = {
+        getExtension:()=>({TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2}),
+        getParameter:()=>mode === "disjoint",
+        QUERY_RESULT_AVAILABLE:3, QUERY_RESULT:4,
+        createQuery:()=>({}), beginQuery:noop, endQuery:noop,
+        deleteQuery:()=>deleted++, isContextLost:()=>false,
+        getQueryParameter:(_,property)=>property === 3 ? true : 4_125_000,
+      };
+      const timer = glTimer(gl,ms=>results.push(ms));
+      assert.ok(timer.start());
+      timer.stop();
+      assert.equal(timer.start(),false);
+      if (mode === "dispose") timer.dispose();
+      await new Promise(resolve => setTimeout(resolve,48));
+      timer.dispose();
+      assert.equal(timer.start(),false);
+    }
+    assert.equal(deleted,3);
+    assert.deepEqual(results,[4.125]);
+  } finally { delete globalThis.document; }
+});

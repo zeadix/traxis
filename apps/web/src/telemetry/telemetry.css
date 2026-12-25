@@ -1,0 +1,166 @@
+.xv-telemetry {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: var(--xv-canvas-bg);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+.xv-telemetry .tm-panel {
+  container: telemetry / inline-size;
+  min-width: 210px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.xv-telemetry .tm-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--xv-space-4);
+  flex: none;
+  justify-content: space-between;
+  padding: var(--xv-space-4) var(--xv-space-8) 0;
+  color: var(--xv-text-dim);
+}
+.xv-telemetry .tm-bar .tm-switch {
+  display: flex;
+  gap: var(--xv-space-2);
+  padding: var(--xv-space-2);
+  border-radius: var(--xv-radius-md);
+  background: var(--xv-bg);
+  box-shadow: inset 0 0 0 1px var(--xv-border);
+}
+.xv-telemetry .tm-switch .xv-btn {
+  padding-inline: var(--xv-space-6);
+  min-width: 40px;
+}
+.xv-telemetry .tm-switch .xv-btn[aria-pressed="true"] {
+  background: var(--xv-bg-elevated);
+  color: var(--xv-accent-strong);
+  font-weight: var(--xv-weight-semibold);
+}
+.xv-telemetry .tm-figure {
+  position: relative;
+  flex: 1;
+  min-height: 130px;
+}
+.xv-telemetry:is(
+    [data-telemetry-kind="0"],
+    [data-telemetry-kind="5"],
+    [data-telemetry-kind="8"],
+    [data-telemetry-kind="9"]
+  )
+  .tm-figure {
+  min-height: 172px;
+}
+.xv-telemetry:is([data-telemetry-kind="12"], [data-telemetry-kind="13"]) .tm-figure {
+  min-height: 192px;
+}
+.xv-telemetry .tm-figure canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.xv-telemetry .tm-hit {
+  position: absolute;
+  display: grid;
+}
+.xv-telemetry .tm-hit[data-telemetry-control="joint"] {
+  inset: 27px 10px 8px 48%;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+}
+.xv-telemetry .tm-hit[data-telemetry-control="frame"] {
+  inset: 28px 6px 30px;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+.xv-telemetry .tm-hit[data-telemetry-control="signal"] {
+  inset: 33px 6px 57px;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+.xv-telemetry .tm-hit[data-telemetry-control="cell"] {
+  inset: 4px 10px 36px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+}
+.xv-telemetry .tm-hit button.xv-btn {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  width: auto;
+  height: auto;
+  background: transparent;
+  border: 0;
+}
+.xv-telemetry .tm-hit button.xv-btn:hover:not(:disabled) {
+  background: var(--xv-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--xv-accent);
+}
+.xv-telemetry .tm-hit button.xv-btn:focus-visible {
+  outline-offset: -2px;
+}
+.xv-telemetry .tm-figure input[type="range"] {
+  --plot-left: 40px;
+  position: absolute;
+  left: var(--plot-left);
+  width: calc(100% - var(--plot-left) - 7px);
+  top: 0;
+  margin: 0;
+  appearance: none;
+  opacity: 0;
+  height: 100%;
+  cursor: crosshair;
+}
+.xv-telemetry .tm-figure input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 100%;
+}
+.xv-telemetry[data-telemetry-kind="2"] .tm-figure input[type="range"] {
+  --plot-left: 25px;
+}
+.xv-telemetry[data-telemetry-kind="3"] .tm-figure input[type="range"] {
+  --plot-left: 98px;
+}
+.xv-telemetry[data-telemetry-kind="3"]:lang(en) .tm-figure input[type="range"] {
+  --plot-left: 106px;
+}
+.xv-telemetry .tm-figure:has(input:focus-visible) {
+  outline: var(--xv-focus-width) solid var(--xv-focus);
+  outline-offset: -2px;
+}
+@container telemetry (max-width:347px) {
+  .xv-telemetry .tm-hit[data-telemetry-control="cell"] {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(12, minmax(0, 1fr));
+  }
+}
+@container telemetry (min-width:411px) {
+  .xv-telemetry .tm-hit[data-telemetry-control="joint"] {
+    left: 46%;
+  }
+}
+@container telemetry (max-width:299px) {
+  .xv-telemetry .tm-figure input[type="range"] {
+    --plot-left: 33px;
+  }
+}
+@container telemetry (max-width:279px) {
+  .xv-telemetry[data-telemetry-kind="3"]:lang(zh) .tm-figure input[type="range"] {
+    --plot-left: 79px;
+  }
+}
+@container telemetry (max-width:240px) {
+  .xv-telemetry .tm-bar {
+    padding-inline: var(--xv-space-4);
+  }
+  .xv-telemetry .tm-switch .xv-btn {
+    padding-inline: var(--xv-space-4);
+  }
+}

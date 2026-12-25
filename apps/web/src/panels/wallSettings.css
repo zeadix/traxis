@@ -1,0 +1,32 @@
+.xv-wall-empty { flex:1; gap:8px; align-content:center; padding:12px; min-width:0; }
+.xv-wall-empty .xv-camera-picker { max-width:360px; }
+.xv-wall-settings { font-size:var(--xv-font-size-xs); }
+.xv-wall-settings > .xv-input,.xv-camera-picker,.xv-camera-picker .xv-select {
+  width:100%; min-width:0; display:block; box-sizing:border-box;
+}
+.xv-camera-picker .xv-select { text-overflow:ellipsis; font-family:var(--xv-font-mono); font-size:var(--xv-font-size-xs); }
+.xv-wall-settings .xv-settings-row .xv-select { max-width:58%; }
+.xv-wall-hint { margin:6px 0; line-height:1.5; color:var(--xv-text-dim); overflow-wrap:anywhere; }
+.xv-wall-add,.xv-camera-row > div { display:flex; align-items:center; gap:4px; }
+.xv-wall-add { margin-top:6px; color:var(--xv-accent-strong); }
+.xv-wall-add > svg { flex:none; }
+.xv-camera-row { display:grid; gap:4px; padding:7px 0; border-top:1px solid var(--xv-border-subtle); }
+.xv-camera-row > div { gap:2px; flex-wrap:wrap; }
+.xv-camera-row input[type=text] { flex:1 1 60px; width:60px; }
+.xv-camera-row .xv-btn { padding:2px; width:24px; }
+.xv-wall-up svg { transform:rotate(180deg); }
+.xv-camera-row[data-hidden=true] .xv-select { color:var(--xv-text-dim); }
+.xv-camera-switch { position:relative; display:grid; place-items:center; flex:0 0 24px; height:24px; border-radius:var(--xv-radius-sm); }
+.xv-camera-switch:hover,.xv-camera-switch:focus-within { background:var(--xv-bg-hover); color:var(--xv-accent-strong); }
+.xv-camera-switch:focus-within { outline:2px solid var(--xv-focus); outline-offset:-2px; }
+.xv-camera-switch .xv-select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.xv-camera-switch > span { display:none; }
+@container camera (min-width:320px) {
+  .xv-camera-switch { display:flex; flex-basis:auto; padding:0 4px; gap:2px; }
+  .xv-camera-switch > span { display:inline; font-size:var(--xv-font-size-2xs); }
+}
+
+.xv-wall-layers .xv-settings-row { display:grid; grid-template-columns:minmax(6em,auto) minmax(0,1fr); gap:var(--xv-space-6); }
+.xv-wall-layers .xv-settings-toggle { justify-self:end; }
+.xv-wall-layers .xv-settings-row :is(.xv-select,.xv-input) { width:100%; max-width:100%; min-width:0; }
+.xv-wall-layers .xv-wall-hint { padding-bottom:var(--xv-space-8); border-bottom:1px solid var(--xv-border-subtle); }

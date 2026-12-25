@@ -1,0 +1,1475 @@
+{
+  "format": "xv-conformance/1",
+  "generation": 2,
+  "vectors": [
+    {
+      "about": "Minimal package index: one video track (1 block, 2 GOPs, 4 frames), one state track (2 blocks, 6 messages), one dictionary.",
+      "check": "index.decode",
+      "id": "index",
+      "identity": [
+        {
+          "crc32": "32011fb4",
+          "path": "",
+          "size": 783
+        }
+      ],
+      "path": "gen2/index.bin",
+      "summary": {
+        "blocks": [
+          {
+            "compression": "none",
+            "end_time_ns": "1700000001100000000",
+            "file": "tracks/track-000-pack-00000.bin",
+            "flags": "1",
+            "length": "155",
+            "message_count": "4",
+            "offset": "8",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "59",
+            "track_id": 0,
+            "uncompressed_size": "59"
+          },
+          {
+            "compression": "none",
+            "end_time_ns": "1700000000080000000",
+            "file": "tracks/track-001-pack-00000.bin",
+            "flags": "4",
+            "length": "293",
+            "message_count": "3",
+            "offset": "8",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "197",
+            "track_id": 1,
+            "uncompressed_size": "150"
+          },
+          {
+            "compression": "none",
+            "end_time_ns": "1700000002080000000",
+            "file": "tracks/track-001-pack-00000.bin",
+            "flags": "4",
+            "length": "269",
+            "message_count": "3",
+            "offset": "301",
+            "start_time_ns": "1700000002000000000",
+            "stored_size": "173",
+            "track_id": 1,
+            "uncompressed_size": "126"
+          }
+        ],
+        "channels": [
+          {
+            "id": 11,
+            "message_encoding": "cdr",
+            "schema_id": 1,
+            "topic": "/camera/front/raw",
+            "track_id": 0
+          },
+          {
+            "id": 12,
+            "message_encoding": "cdr",
+            "schema_id": 2,
+            "topic": "/diagnostics",
+            "track_id": 1
+          },
+          {
+            "id": 13,
+            "message_encoding": "cdr",
+            "schema_id": 2,
+            "topic": "/unused",
+            "track_id": null
+          }
+        ],
+        "dicts": [
+          {
+            "file": "dicts/dict-001.zdict",
+            "id": 5,
+            "length": "8"
+          }
+        ],
+        "end_ns": "1700000002080000000",
+        "file_paths": [
+          "tracks/track-000-pack-00000.bin",
+          "tracks/track-001-pack-00000.bin",
+          "dicts/dict-001.zdict"
+        ],
+        "frames": [
+          {
+            "byte_length": "22",
+            "byte_offset": "0",
+            "dts_ns": "1700000000000000000",
+            "keyframe": true,
+            "pts_ns": "1700000000000000000",
+            "track_id": 0
+          },
+          {
+            "byte_length": "8",
+            "byte_offset": "22",
+            "dts_ns": "1700000000100000000",
+            "keyframe": false,
+            "pts_ns": "1700000000100000000",
+            "track_id": 0
+          },
+          {
+            "byte_length": "13",
+            "byte_offset": "0",
+            "dts_ns": "1700000001000000000",
+            "keyframe": true,
+            "pts_ns": "1700000001000000000",
+            "track_id": 0
+          },
+          {
+            "byte_length": "16",
+            "byte_offset": "13",
+            "dts_ns": "1700000001100000000",
+            "keyframe": false,
+            "pts_ns": "1700000001100000000",
+            "track_id": 0
+          }
+        ],
+        "gops": [
+          {
+            "byte_length": "30",
+            "file": "tracks/track-000-pack-00000.bin",
+            "frame_count": "2",
+            "offset": "104",
+            "start_pts_ns": "1700000000000000000",
+            "track_id": 0
+          },
+          {
+            "byte_length": "29",
+            "file": "tracks/track-000-pack-00000.bin",
+            "frame_count": "2",
+            "offset": "134",
+            "start_pts_ns": "1700000001000000000",
+            "track_id": 0
+          }
+        ],
+        "schemas": [
+          {
+            "data_crc32": "a426cd76",
+            "data_len": 27,
+            "encoding": "ros2msg",
+            "id": 1,
+            "name": "sensor_msgs/msg/Image"
+          },
+          {
+            "data_crc32": "b02623c2",
+            "data_len": 14,
+            "encoding": "ros2msg",
+            "id": 2,
+            "name": "diagnostic_msgs/msg/DiagnosticArray"
+          }
+        ],
+        "source_file_size": "0",
+        "start_ns": "1700000000000000000",
+        "tracks": [
+          {
+            "block_count": 1,
+            "block_first": 0,
+            "block_target_ms": 500,
+            "channels": [
+              11
+            ],
+            "codec": "hevc",
+            "codec_config": "{\"crf\":24,\"preset\":\"medium\",\"gop_ns\":1000000000}",
+            "declared_bitrate": "4000000",
+            "dict_id": 0,
+            "extradata_crc32": "fbb71cef",
+            "extradata_len": 6,
+            "frame_count": "4",
+            "frame_first": "0",
+            "gop_count": 2,
+            "gop_first": 0,
+            "gop_ns": "1000000000",
+            "id": 0,
+            "kind": "video"
+          },
+          {
+            "block_count": 2,
+            "block_first": 1,
+            "block_target_ms": 2000,
+            "channels": [
+              12
+            ],
+            "codec": "zstd-dict",
+            "codec_config": "",
+            "declared_bitrate": "0",
+            "dict_id": 5,
+            "extradata_crc32": "00000000",
+            "extradata_len": 0,
+            "frame_count": "0",
+            "frame_first": "0",
+            "gop_count": 0,
+            "gop_first": 0,
+            "gop_ns": "0",
+            "id": 1,
+            "kind": "state"
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "about": "Video block: two GOPs of two frames, no cell table; the payload CRC covers the stored bytes.",
+      "check": "block.decode",
+      "id": "block-video",
+      "identity": [
+        {
+          "crc32": "420888c3",
+          "path": "",
+          "size": 155
+        }
+      ],
+      "path": "gen2/block-video.bin",
+      "summary": {
+        "cell_table_length": "0",
+        "cell_table_offset": "0",
+        "cells": null,
+        "compression": "none",
+        "end_time_ns": "1700000001100000000",
+        "flags": 1,
+        "message_count": 4,
+        "messages": null,
+        "payload_crc32": "6c673f87",
+        "secondary_index_length": "0",
+        "secondary_index_offset": "96",
+        "start_time_ns": "1700000000000000000",
+        "stored_size": "59",
+        "track_id": 0,
+        "uncompressed_size": "59"
+      },
+      "valid": true
+    },
+    {
+      "about": "State block: three messages on two channels, grouped into two cells, uncompressed.",
+      "check": "block.decode",
+      "id": "block-state",
+      "identity": [
+        {
+          "crc32": "95959f95",
+          "path": "",
+          "size": 293
+        }
+      ],
+      "path": "gen2/block-state.bin",
+      "summary": {
+        "cell_table_length": "23",
+        "cell_table_offset": "96",
+        "cells": [
+          {
+            "channel_id": 11,
+            "duration_ns": "40000000",
+            "message_count": "2",
+            "payload_offset": "0",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "100",
+            "uncompressed_size": "100"
+          },
+          {
+            "channel_id": 12,
+            "duration_ns": "0",
+            "message_count": "1",
+            "payload_offset": "100",
+            "start_time_ns": "1700000000080000000",
+            "stored_size": "50",
+            "uncompressed_size": "50"
+          }
+        ],
+        "compression": "none",
+        "end_time_ns": "1700000000080000000",
+        "flags": 4,
+        "message_count": 3,
+        "messages": [
+          {
+            "channel_id": 11,
+            "data_crc32": "36b0bd25",
+            "data_len": 24,
+            "log_time_ns": "1700000000000000000",
+            "publish_time_ns": "1700000000000000000",
+            "sequence": 0
+          },
+          {
+            "channel_id": 11,
+            "data_crc32": "36b0bd25",
+            "data_len": 24,
+            "log_time_ns": "1700000000040000000",
+            "publish_time_ns": "1700000000040000000",
+            "sequence": 1
+          },
+          {
+            "channel_id": 12,
+            "data_crc32": "36b0bd25",
+            "data_len": 24,
+            "log_time_ns": "1700000000080000000",
+            "publish_time_ns": "1700000000080000000",
+            "sequence": 2
+          }
+        ],
+        "payload_crc32": "71d8aa02",
+        "secondary_index_length": "24",
+        "secondary_index_offset": "269",
+        "start_time_ns": "1700000000000000000",
+        "stored_size": "150",
+        "track_id": 1,
+        "uncompressed_size": "150"
+      },
+      "valid": true
+    },
+    {
+      "about": "The whole package as a directory: index.bin, manifest.json, one dictionary and two pack files.",
+      "check": "package.validate",
+      "id": "package-dir",
+      "identity": [
+        {
+          "crc32": "7ba2e582",
+          "path": "dicts/dict-001.zdict",
+          "size": 8
+        },
+        {
+          "crc32": "32011fb4",
+          "path": "index.bin",
+          "size": 783
+        },
+        {
+          "crc32": "28465317",
+          "path": "manifest.json",
+          "size": 749
+        },
+        {
+          "crc32": "0c108352",
+          "path": "tracks/track-000-pack-00000.bin",
+          "size": 163
+        },
+        {
+          "crc32": "894bd62b",
+          "path": "tracks/track-001-pack-00000.bin",
+          "size": 570
+        }
+      ],
+      "path": "gen2/package-dir",
+      "summary": {
+        "blocks": [
+          {
+            "cell_table_length": "0",
+            "cell_table_offset": "0",
+            "cells": null,
+            "compression": "none",
+            "end_time_ns": "1700000001100000000",
+            "file": "tracks/track-000-pack-00000.bin",
+            "flags": 1,
+            "message_count": 4,
+            "messages": null,
+            "offset": "8",
+            "payload_crc32": "6c673f87",
+            "secondary_index_length": "0",
+            "secondary_index_offset": "96",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "59",
+            "track_id": 0,
+            "uncompressed_size": "59"
+          },
+          {
+            "cell_table_length": "23",
+            "cell_table_offset": "96",
+            "cells": [
+              {
+                "channel_id": 11,
+                "duration_ns": "40000000",
+                "message_count": "2",
+                "payload_offset": "0",
+                "start_time_ns": "1700000000000000000",
+                "stored_size": "100",
+                "uncompressed_size": "100"
+              },
+              {
+                "channel_id": 12,
+                "duration_ns": "0",
+                "message_count": "1",
+                "payload_offset": "100",
+                "start_time_ns": "1700000000080000000",
+                "stored_size": "50",
+                "uncompressed_size": "50"
+              }
+            ],
+            "compression": "none",
+            "end_time_ns": "1700000000080000000",
+            "file": "tracks/track-001-pack-00000.bin",
+            "flags": 4,
+            "message_count": 3,
+            "messages": [
+              {
+                "channel_id": 11,
+                "data_crc32": "36b0bd25",
+                "data_len": 24,
+                "log_time_ns": "1700000000000000000",
+                "publish_time_ns": "1700000000000000000",
+                "sequence": 0
+              },
+              {
+                "channel_id": 11,
+                "data_crc32": "36b0bd25",
+                "data_len": 24,
+                "log_time_ns": "1700000000040000000",
+                "publish_time_ns": "1700000000040000000",
+                "sequence": 1
+              },
+              {
+                "channel_id": 12,
+                "data_crc32": "36b0bd25",
+                "data_len": 24,
+                "log_time_ns": "1700000000080000000",
+                "publish_time_ns": "1700000000080000000",
+                "sequence": 2
+              }
+            ],
+            "offset": "8",
+            "payload_crc32": "71d8aa02",
+            "secondary_index_length": "24",
+            "secondary_index_offset": "269",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "150",
+            "track_id": 1,
+            "uncompressed_size": "150"
+          },
+          {
+            "cell_table_length": "23",
+            "cell_table_offset": "96",
+            "cells": [
+              {
+                "channel_id": 11,
+                "duration_ns": "0",
+                "message_count": "1",
+                "payload_offset": "0",
+                "start_time_ns": "1700000002000000000",
+                "stored_size": "42",
+                "uncompressed_size": "42"
+              },
+              {
+                "channel_id": 12,
+                "duration_ns": "40000000",
+                "message_count": "2",
+                "payload_offset": "42",
+                "start_time_ns": "1700000002040000000",
+                "stored_size": "84",
+                "uncompressed_size": "84"
+              }
+            ],
+            "compression": "none",
+            "end_time_ns": "1700000002080000000",
+            "file": "tracks/track-001-pack-00000.bin",
+            "flags": 4,
+            "message_count": 3,
+            "messages": [
+              {
+                "channel_id": 11,
+                "data_crc32": "68bde654",
+                "data_len": 16,
+                "log_time_ns": "1700000002000000000",
+                "publish_time_ns": "1700000002000000000",
+                "sequence": 3
+              },
+              {
+                "channel_id": 12,
+                "data_crc32": "68bde654",
+                "data_len": 16,
+                "log_time_ns": "1700000002040000000",
+                "publish_time_ns": "1700000002040000000",
+                "sequence": 4
+              },
+              {
+                "channel_id": 12,
+                "data_crc32": "68bde654",
+                "data_len": 16,
+                "log_time_ns": "1700000002080000000",
+                "publish_time_ns": "1700000002080000000",
+                "sequence": 5
+              }
+            ],
+            "offset": "301",
+            "payload_crc32": "b31e1552",
+            "secondary_index_length": "24",
+            "secondary_index_offset": "245",
+            "start_time_ns": "1700000002000000000",
+            "stored_size": "126",
+            "track_id": 1,
+            "uncompressed_size": "126"
+          }
+        ],
+        "files": [
+          {
+            "crc32": "7ba2e582",
+            "path": "dicts/dict-001.zdict",
+            "size": 8
+          },
+          {
+            "crc32": "32011fb4",
+            "path": "index.bin",
+            "size": 783
+          },
+          {
+            "crc32": "28465317",
+            "path": "manifest.json",
+            "size": 749
+          },
+          {
+            "crc32": "0c108352",
+            "path": "tracks/track-000-pack-00000.bin",
+            "size": 163
+          },
+          {
+            "crc32": "894bd62b",
+            "path": "tracks/track-001-pack-00000.bin",
+            "size": 570
+          }
+        ],
+        "index": {
+          "blocks": [
+            {
+              "compression": "none",
+              "end_time_ns": "1700000001100000000",
+              "file": "tracks/track-000-pack-00000.bin",
+              "flags": "1",
+              "length": "155",
+              "message_count": "4",
+              "offset": "8",
+              "start_time_ns": "1700000000000000000",
+              "stored_size": "59",
+              "track_id": 0,
+              "uncompressed_size": "59"
+            },
+            {
+              "compression": "none",
+              "end_time_ns": "1700000000080000000",
+              "file": "tracks/track-001-pack-00000.bin",
+              "flags": "4",
+              "length": "293",
+              "message_count": "3",
+              "offset": "8",
+              "start_time_ns": "1700000000000000000",
+              "stored_size": "197",
+              "track_id": 1,
+              "uncompressed_size": "150"
+            },
+            {
+              "compression": "none",
+              "end_time_ns": "1700000002080000000",
+              "file": "tracks/track-001-pack-00000.bin",
+              "flags": "4",
+              "length": "269",
+              "message_count": "3",
+              "offset": "301",
+              "start_time_ns": "1700000002000000000",
+              "stored_size": "173",
+              "track_id": 1,
+              "uncompressed_size": "126"
+            }
+          ],
+          "channels": [
+            {
+              "id": 11,
+              "message_encoding": "cdr",
+              "schema_id": 1,
+              "topic": "/camera/front/raw",
+              "track_id": 0
+            },
+            {
+              "id": 12,
+              "message_encoding": "cdr",
+              "schema_id": 2,
+              "topic": "/diagnostics",
+              "track_id": 1
+            },
+            {
+              "id": 13,
+              "message_encoding": "cdr",
+              "schema_id": 2,
+              "topic": "/unused",
+              "track_id": null
+            }
+          ],
+          "dicts": [
+            {
+              "file": "dicts/dict-001.zdict",
+              "id": 5,
+              "length": "8"
+            }
+          ],
+          "end_ns": "1700000002080000000",
+          "file_paths": [
+            "tracks/track-000-pack-00000.bin",
+            "tracks/track-001-pack-00000.bin",
+            "dicts/dict-001.zdict"
+          ],
+          "frames": [
+            {
+              "byte_length": "22",
+              "byte_offset": "0",
+              "dts_ns": "1700000000000000000",
+              "keyframe": true,
+              "pts_ns": "1700000000000000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "8",
+              "byte_offset": "22",
+              "dts_ns": "1700000000100000000",
+              "keyframe": false,
+              "pts_ns": "1700000000100000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "13",
+              "byte_offset": "0",
+              "dts_ns": "1700000001000000000",
+              "keyframe": true,
+              "pts_ns": "1700000001000000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "16",
+              "byte_offset": "13",
+              "dts_ns": "1700000001100000000",
+              "keyframe": false,
+              "pts_ns": "1700000001100000000",
+              "track_id": 0
+            }
+          ],
+          "gops": [
+            {
+              "byte_length": "30",
+              "file": "tracks/track-000-pack-00000.bin",
+              "frame_count": "2",
+              "offset": "104",
+              "start_pts_ns": "1700000000000000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "29",
+              "file": "tracks/track-000-pack-00000.bin",
+              "frame_count": "2",
+              "offset": "134",
+              "start_pts_ns": "1700000001000000000",
+              "track_id": 0
+            }
+          ],
+          "schemas": [
+            {
+              "data_crc32": "a426cd76",
+              "data_len": 27,
+              "encoding": "ros2msg",
+              "id": 1,
+              "name": "sensor_msgs/msg/Image"
+            },
+            {
+              "data_crc32": "b02623c2",
+              "data_len": 14,
+              "encoding": "ros2msg",
+              "id": 2,
+              "name": "diagnostic_msgs/msg/DiagnosticArray"
+            }
+          ],
+          "source_file_size": "0",
+          "start_ns": "1700000000000000000",
+          "tracks": [
+            {
+              "block_count": 1,
+              "block_first": 0,
+              "block_target_ms": 500,
+              "channels": [
+                11
+              ],
+              "codec": "hevc",
+              "codec_config": "{\"crf\":24,\"preset\":\"medium\",\"gop_ns\":1000000000}",
+              "declared_bitrate": "4000000",
+              "dict_id": 0,
+              "extradata_crc32": "fbb71cef",
+              "extradata_len": 6,
+              "frame_count": "4",
+              "frame_first": "0",
+              "gop_count": 2,
+              "gop_first": 0,
+              "gop_ns": "1000000000",
+              "id": 0,
+              "kind": "video"
+            },
+            {
+              "block_count": 2,
+              "block_first": 1,
+              "block_target_ms": 2000,
+              "channels": [
+                12
+              ],
+              "codec": "zstd-dict",
+              "codec_config": "",
+              "declared_bitrate": "0",
+              "dict_id": 5,
+              "extradata_crc32": "00000000",
+              "extradata_len": 0,
+              "frame_count": "0",
+              "frame_first": "0",
+              "gop_count": 0,
+              "gop_first": 0,
+              "gop_ns": "0",
+              "id": 1,
+              "kind": "state"
+            }
+          ]
+        },
+        "manifest": {
+          "format_version": 2,
+          "index_size": "783"
+        }
+      },
+      "valid": true
+    },
+    {
+      "about": "The same package as a single-file .xvp (zip, stored, fixed entry order). It must decode to exactly what package-dir does.",
+      "check": "bundle.verify",
+      "id": "package-bundle",
+      "identity": [
+        {
+          "crc32": "99cbb4d7",
+          "path": "",
+          "size": 2883
+        }
+      ],
+      "path": "gen2/package.xvp",
+      "summary": {
+        "blocks": [
+          {
+            "cell_table_length": "0",
+            "cell_table_offset": "0",
+            "cells": null,
+            "compression": "none",
+            "end_time_ns": "1700000001100000000",
+            "file": "tracks/track-000-pack-00000.bin",
+            "flags": 1,
+            "message_count": 4,
+            "messages": null,
+            "offset": "8",
+            "payload_crc32": "6c673f87",
+            "secondary_index_length": "0",
+            "secondary_index_offset": "96",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "59",
+            "track_id": 0,
+            "uncompressed_size": "59"
+          },
+          {
+            "cell_table_length": "23",
+            "cell_table_offset": "96",
+            "cells": [
+              {
+                "channel_id": 11,
+                "duration_ns": "40000000",
+                "message_count": "2",
+                "payload_offset": "0",
+                "start_time_ns": "1700000000000000000",
+                "stored_size": "100",
+                "uncompressed_size": "100"
+              },
+              {
+                "channel_id": 12,
+                "duration_ns": "0",
+                "message_count": "1",
+                "payload_offset": "100",
+                "start_time_ns": "1700000000080000000",
+                "stored_size": "50",
+                "uncompressed_size": "50"
+              }
+            ],
+            "compression": "none",
+            "end_time_ns": "1700000000080000000",
+            "file": "tracks/track-001-pack-00000.bin",
+            "flags": 4,
+            "message_count": 3,
+            "messages": [
+              {
+                "channel_id": 11,
+                "data_crc32": "36b0bd25",
+                "data_len": 24,
+                "log_time_ns": "1700000000000000000",
+                "publish_time_ns": "1700000000000000000",
+                "sequence": 0
+              },
+              {
+                "channel_id": 11,
+                "data_crc32": "36b0bd25",
+                "data_len": 24,
+                "log_time_ns": "1700000000040000000",
+                "publish_time_ns": "1700000000040000000",
+                "sequence": 1
+              },
+              {
+                "channel_id": 12,
+                "data_crc32": "36b0bd25",
+                "data_len": 24,
+                "log_time_ns": "1700000000080000000",
+                "publish_time_ns": "1700000000080000000",
+                "sequence": 2
+              }
+            ],
+            "offset": "8",
+            "payload_crc32": "71d8aa02",
+            "secondary_index_length": "24",
+            "secondary_index_offset": "269",
+            "start_time_ns": "1700000000000000000",
+            "stored_size": "150",
+            "track_id": 1,
+            "uncompressed_size": "150"
+          },
+          {
+            "cell_table_length": "23",
+            "cell_table_offset": "96",
+            "cells": [
+              {
+                "channel_id": 11,
+                "duration_ns": "0",
+                "message_count": "1",
+                "payload_offset": "0",
+                "start_time_ns": "1700000002000000000",
+                "stored_size": "42",
+                "uncompressed_size": "42"
+              },
+              {
+                "channel_id": 12,
+                "duration_ns": "40000000",
+                "message_count": "2",
+                "payload_offset": "42",
+                "start_time_ns": "1700000002040000000",
+                "stored_size": "84",
+                "uncompressed_size": "84"
+              }
+            ],
+            "compression": "none",
+            "end_time_ns": "1700000002080000000",
+            "file": "tracks/track-001-pack-00000.bin",
+            "flags": 4,
+            "message_count": 3,
+            "messages": [
+              {
+                "channel_id": 11,
+                "data_crc32": "68bde654",
+                "data_len": 16,
+                "log_time_ns": "1700000002000000000",
+                "publish_time_ns": "1700000002000000000",
+                "sequence": 3
+              },
+              {
+                "channel_id": 12,
+                "data_crc32": "68bde654",
+                "data_len": 16,
+                "log_time_ns": "1700000002040000000",
+                "publish_time_ns": "1700000002040000000",
+                "sequence": 4
+              },
+              {
+                "channel_id": 12,
+                "data_crc32": "68bde654",
+                "data_len": 16,
+                "log_time_ns": "1700000002080000000",
+                "publish_time_ns": "1700000002080000000",
+                "sequence": 5
+              }
+            ],
+            "offset": "301",
+            "payload_crc32": "b31e1552",
+            "secondary_index_length": "24",
+            "secondary_index_offset": "245",
+            "start_time_ns": "1700000002000000000",
+            "stored_size": "126",
+            "track_id": 1,
+            "uncompressed_size": "126"
+          }
+        ],
+        "entries": [
+          {
+            "crc32": "32011fb4",
+            "name": "index.bin",
+            "size": "783"
+          },
+          {
+            "crc32": "7ba2e582",
+            "name": "dicts/dict-001.zdict",
+            "size": "8"
+          },
+          {
+            "crc32": "0c108352",
+            "name": "tracks/track-000-pack-00000.bin",
+            "size": "163"
+          },
+          {
+            "crc32": "894bd62b",
+            "name": "tracks/track-001-pack-00000.bin",
+            "size": "570"
+          },
+          {
+            "crc32": "28465317",
+            "name": "manifest.json",
+            "size": "749"
+          }
+        ],
+        "files": [
+          {
+            "crc32": "7ba2e582",
+            "path": "dicts/dict-001.zdict",
+            "size": 8
+          },
+          {
+            "crc32": "32011fb4",
+            "path": "index.bin",
+            "size": 783
+          },
+          {
+            "crc32": "28465317",
+            "path": "manifest.json",
+            "size": 749
+          },
+          {
+            "crc32": "0c108352",
+            "path": "tracks/track-000-pack-00000.bin",
+            "size": 163
+          },
+          {
+            "crc32": "894bd62b",
+            "path": "tracks/track-001-pack-00000.bin",
+            "size": 570
+          }
+        ],
+        "index": {
+          "blocks": [
+            {
+              "compression": "none",
+              "end_time_ns": "1700000001100000000",
+              "file": "tracks/track-000-pack-00000.bin",
+              "flags": "1",
+              "length": "155",
+              "message_count": "4",
+              "offset": "8",
+              "start_time_ns": "1700000000000000000",
+              "stored_size": "59",
+              "track_id": 0,
+              "uncompressed_size": "59"
+            },
+            {
+              "compression": "none",
+              "end_time_ns": "1700000000080000000",
+              "file": "tracks/track-001-pack-00000.bin",
+              "flags": "4",
+              "length": "293",
+              "message_count": "3",
+              "offset": "8",
+              "start_time_ns": "1700000000000000000",
+              "stored_size": "197",
+              "track_id": 1,
+              "uncompressed_size": "150"
+            },
+            {
+              "compression": "none",
+              "end_time_ns": "1700000002080000000",
+              "file": "tracks/track-001-pack-00000.bin",
+              "flags": "4",
+              "length": "269",
+              "message_count": "3",
+              "offset": "301",
+              "start_time_ns": "1700000002000000000",
+              "stored_size": "173",
+              "track_id": 1,
+              "uncompressed_size": "126"
+            }
+          ],
+          "channels": [
+            {
+              "id": 11,
+              "message_encoding": "cdr",
+              "schema_id": 1,
+              "topic": "/camera/front/raw",
+              "track_id": 0
+            },
+            {
+              "id": 12,
+              "message_encoding": "cdr",
+              "schema_id": 2,
+              "topic": "/diagnostics",
+              "track_id": 1
+            },
+            {
+              "id": 13,
+              "message_encoding": "cdr",
+              "schema_id": 2,
+              "topic": "/unused",
+              "track_id": null
+            }
+          ],
+          "dicts": [
+            {
+              "file": "dicts/dict-001.zdict",
+              "id": 5,
+              "length": "8"
+            }
+          ],
+          "end_ns": "1700000002080000000",
+          "file_paths": [
+            "tracks/track-000-pack-00000.bin",
+            "tracks/track-001-pack-00000.bin",
+            "dicts/dict-001.zdict"
+          ],
+          "frames": [
+            {
+              "byte_length": "22",
+              "byte_offset": "0",
+              "dts_ns": "1700000000000000000",
+              "keyframe": true,
+              "pts_ns": "1700000000000000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "8",
+              "byte_offset": "22",
+              "dts_ns": "1700000000100000000",
+              "keyframe": false,
+              "pts_ns": "1700000000100000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "13",
+              "byte_offset": "0",
+              "dts_ns": "1700000001000000000",
+              "keyframe": true,
+              "pts_ns": "1700000001000000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "16",
+              "byte_offset": "13",
+              "dts_ns": "1700000001100000000",
+              "keyframe": false,
+              "pts_ns": "1700000001100000000",
+              "track_id": 0
+            }
+          ],
+          "gops": [
+            {
+              "byte_length": "30",
+              "file": "tracks/track-000-pack-00000.bin",
+              "frame_count": "2",
+              "offset": "104",
+              "start_pts_ns": "1700000000000000000",
+              "track_id": 0
+            },
+            {
+              "byte_length": "29",
+              "file": "tracks/track-000-pack-00000.bin",
+              "frame_count": "2",
+              "offset": "134",
+              "start_pts_ns": "1700000001000000000",
+              "track_id": 0
+            }
+          ],
+          "schemas": [
+            {
+              "data_crc32": "a426cd76",
+              "data_len": 27,
+              "encoding": "ros2msg",
+              "id": 1,
+              "name": "sensor_msgs/msg/Image"
+            },
+            {
+              "data_crc32": "b02623c2",
+              "data_len": 14,
+              "encoding": "ros2msg",
+              "id": 2,
+              "name": "diagnostic_msgs/msg/DiagnosticArray"
+            }
+          ],
+          "source_file_size": "0",
+          "start_ns": "1700000000000000000",
+          "tracks": [
+            {
+              "block_count": 1,
+              "block_first": 0,
+              "block_target_ms": 500,
+              "channels": [
+                11
+              ],
+              "codec": "hevc",
+              "codec_config": "{\"crf\":24,\"preset\":\"medium\",\"gop_ns\":1000000000}",
+              "declared_bitrate": "4000000",
+              "dict_id": 0,
+              "extradata_crc32": "fbb71cef",
+              "extradata_len": 6,
+              "frame_count": "4",
+              "frame_first": "0",
+              "gop_count": 2,
+              "gop_first": 0,
+              "gop_ns": "1000000000",
+              "id": 0,
+              "kind": "video"
+            },
+            {
+              "block_count": 2,
+              "block_first": 1,
+              "block_target_ms": 2000,
+              "channels": [
+                12
+              ],
+              "codec": "zstd-dict",
+              "codec_config": "",
+              "declared_bitrate": "0",
+              "dict_id": 5,
+              "extradata_crc32": "00000000",
+              "extradata_len": 0,
+              "frame_count": "0",
+              "frame_first": "0",
+              "gop_count": 0,
+              "gop_first": 0,
+              "gop_ns": "0",
+              "id": 1,
+              "kind": "state"
+            }
+          ]
+        },
+        "manifest": {
+          "format_version": 2,
+          "index_size": "783"
+        }
+      },
+      "valid": true
+    },
+    {
+      "about": "Index whose magic is not XVIDX002.",
+      "check": "index.decode",
+      "error": "invalid-magic",
+      "id": "index-bad-magic",
+      "identity": [
+        {
+          "crc32": "de6a44b5",
+          "path": "",
+          "size": 783
+        }
+      ],
+      "path": "gen2/corrupt/index-bad-magic.bin",
+      "valid": false
+    },
+    {
+      "about": "Index header claiming format_version 3, which this reader does not know.",
+      "check": "index.decode",
+      "error": "unsupported-version",
+      "id": "index-version-3",
+      "identity": [
+        {
+          "crc32": "262dffb3",
+          "path": "",
+          "size": 783
+        }
+      ],
+      "path": "gen2/corrupt/index-version-3.bin",
+      "valid": false
+    },
+    {
+      "about": "Index header_length is 81 instead of 80.",
+      "check": "index.decode",
+      "error": "bad-header-length",
+      "id": "index-header-length",
+      "identity": [
+        {
+          "crc32": "8ca68e4b",
+          "path": "",
+          "size": 783
+        }
+      ],
+      "path": "gen2/corrupt/index-header-length.bin",
+      "valid": false
+    },
+    {
+      "about": "Index with its last five bytes cut off: index_length no longer matches the file size.",
+      "check": "index.decode",
+      "error": "length-mismatch",
+      "id": "index-length-mismatch",
+      "identity": [
+        {
+          "crc32": "9db962f2",
+          "path": "",
+          "size": 778
+        }
+      ],
+      "path": "gen2/corrupt/index-length-mismatch.bin",
+      "valid": false
+    },
+    {
+      "about": "Index cut short with index_length patched to match: the body ends in the middle of a record.",
+      "check": "index.decode",
+      "error": "unexpected-eof",
+      "id": "index-truncated",
+      "identity": [
+        {
+          "crc32": "a7cc05c6",
+          "path": "",
+          "size": 778
+        }
+      ],
+      "path": "gen2/corrupt/index-truncated.bin",
+      "valid": false
+    },
+    {
+      "about": "Block whose magic is not XVBLK002.",
+      "check": "block.decode",
+      "error": "invalid-magic",
+      "id": "block-bad-magic",
+      "identity": [
+        {
+          "crc32": "a65d57c2",
+          "path": "",
+          "size": 293
+        }
+      ],
+      "path": "gen2/corrupt/block-bad-magic.bin",
+      "valid": false
+    },
+    {
+      "about": "Block header edited (message_count) without updating header_crc32.",
+      "check": "block.decode",
+      "error": "header-crc",
+      "id": "block-bad-header-crc",
+      "identity": [
+        {
+          "crc32": "6283aad4",
+          "path": "",
+          "size": 293
+        }
+      ],
+      "path": "gen2/corrupt/block-bad-header-crc.bin",
+      "valid": false
+    },
+    {
+      "about": "One byte of an uncompressed payload flipped: the payload CRC no longer matches.",
+      "check": "block.decode",
+      "error": "payload-crc",
+      "id": "block-bad-payload-crc",
+      "identity": [
+        {
+          "crc32": "b6a10b81",
+          "path": "",
+          "size": 293
+        }
+      ],
+      "path": "gen2/corrupt/block-bad-payload-crc.bin",
+      "valid": false
+    },
+    {
+      "about": "Block cut off after 40 bytes, inside the header.",
+      "check": "block.decode",
+      "error": "unexpected-eof",
+      "id": "block-truncated",
+      "identity": [
+        {
+          "crc32": "fe383b56",
+          "path": "",
+          "size": 40
+        }
+      ],
+      "path": "gen2/corrupt/block-truncated.bin",
+      "valid": false
+    },
+    {
+      "about": "Package whose index says the state track has 9 blocks; only 2 exist.",
+      "check": "package.validate",
+      "error": "inconsistent",
+      "id": "package-bad-track-range",
+      "identity": [
+        {
+          "crc32": "7ba2e582",
+          "path": "dicts/dict-001.zdict",
+          "size": 8
+        },
+        {
+          "crc32": "6ecb27bb",
+          "path": "index.bin",
+          "size": 783
+        },
+        {
+          "crc32": "28465317",
+          "path": "manifest.json",
+          "size": 749
+        },
+        {
+          "crc32": "0c108352",
+          "path": "tracks/track-000-pack-00000.bin",
+          "size": 163
+        },
+        {
+          "crc32": "894bd62b",
+          "path": "tracks/track-001-pack-00000.bin",
+          "size": 570
+        }
+      ],
+      "path": "gen2/corrupt/package-bad-track-range",
+      "valid": false
+    },
+    {
+      "about": "Package with one byte flipped inside a stored block payload.",
+      "check": "package.validate",
+      "error": "block.payload_crc",
+      "id": "package-bad-payload-crc",
+      "identity": [
+        {
+          "crc32": "7ba2e582",
+          "path": "dicts/dict-001.zdict",
+          "size": 8
+        },
+        {
+          "crc32": "32011fb4",
+          "path": "index.bin",
+          "size": 783
+        },
+        {
+          "crc32": "28465317",
+          "path": "manifest.json",
+          "size": 749
+        },
+        {
+          "crc32": "0c108352",
+          "path": "tracks/track-000-pack-00000.bin",
+          "size": 163
+        },
+        {
+          "crc32": "56b640d2",
+          "path": "tracks/track-001-pack-00000.bin",
+          "size": 570
+        }
+      ],
+      "path": "gen2/corrupt/package-bad-payload-crc",
+      "valid": false
+    },
+    {
+      "about": "Package with a block header edited and header_crc32 left as it was.",
+      "check": "package.validate",
+      "error": "block.header_crc",
+      "id": "package-bad-header-crc",
+      "identity": [
+        {
+          "crc32": "7ba2e582",
+          "path": "dicts/dict-001.zdict",
+          "size": 8
+        },
+        {
+          "crc32": "32011fb4",
+          "path": "index.bin",
+          "size": 783
+        },
+        {
+          "crc32": "28465317",
+          "path": "manifest.json",
+          "size": 749
+        },
+        {
+          "crc32": "8d6c2758",
+          "path": "tracks/track-000-pack-00000.bin",
+          "size": 163
+        },
+        {
+          "crc32": "894bd62b",
+          "path": "tracks/track-001-pack-00000.bin",
+          "size": 570
+        }
+      ],
+      "path": "gen2/corrupt/package-bad-header-crc",
+      "valid": false
+    },
+    {
+      "about": "Package whose manifest.json states the wrong size for index.bin.",
+      "check": "package.validate",
+      "error": "manifest.index_size",
+      "id": "package-bad-manifest",
+      "identity": [
+        {
+          "crc32": "7ba2e582",
+          "path": "dicts/dict-001.zdict",
+          "size": 8
+        },
+        {
+          "crc32": "32011fb4",
+          "path": "index.bin",
+          "size": 783
+        },
+        {
+          "crc32": "7ddc4675",
+          "path": "manifest.json",
+          "size": 749
+        },
+        {
+          "crc32": "0c108352",
+          "path": "tracks/track-000-pack-00000.bin",
+          "size": 163
+        },
+        {
+          "crc32": "894bd62b",
+          "path": "tracks/track-001-pack-00000.bin",
+          "size": 570
+        }
+      ],
+      "path": "gen2/corrupt/package-bad-manifest",
+      "valid": false
+    },
+    {
+      "about": ".xvp without an index.bin entry.",
+      "check": "bundle.verify",
+      "error": "missing-entry",
+      "id": "bundle-no-index",
+      "identity": [
+        {
+          "crc32": "b1633168",
+          "path": "",
+          "size": 2006
+        }
+      ],
+      "path": "gen2/corrupt/bundle-no-index.xvp",
+      "valid": false
+    },
+    {
+      "about": ".xvp whose index.bin entry has a bad magic.",
+      "check": "bundle.verify",
+      "error": "invalid-magic",
+      "id": "bundle-bad-index",
+      "identity": [
+        {
+          "crc32": "fca52564",
+          "path": "",
+          "size": 2883
+        }
+      ],
+      "path": "gen2/corrupt/bundle-bad-index.xvp",
+      "valid": false
+    },
+    {
+      "about": ".xvp with one data byte flipped: the zip entry's CRC32 no longer matches.",
+      "check": "bundle.verify",
+      "error": "payload-crc",
+      "id": "bundle-bad-entry-crc",
+      "identity": [
+        {
+          "crc32": "8e836f0b",
+          "path": "",
+          "size": 2883
+        }
+      ],
+      "path": "gen2/corrupt/bundle-bad-entry-crc.xvp",
+      "valid": false
+    },
+    {
+      "about": ".xvp cut short, so the end-of-central-directory record is gone.",
+      "check": "bundle.verify",
+      "error": "unexpected-eof",
+      "id": "bundle-truncated",
+      "identity": [
+        {
+          "crc32": "2891c391",
+          "path": "",
+          "size": 2867
+        }
+      ],
+      "path": "gen2/corrupt/bundle-truncated.xvp",
+      "valid": false
+    }
+  ]
+}

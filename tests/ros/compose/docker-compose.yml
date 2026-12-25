@@ -1,0 +1,73 @@
+# ROS 测试环境（ROS2 humble + rosbridge + foxglove_bridge + ROS1）
+# 用法：tests/ros/scripts/setup.sh [--ros1]
+services:
+  ros2:
+    build:
+      context: .
+      dockerfile: Dockerfile.ros2
+    image: xvdata-ros-test:ros2
+    container_name: xv_ros2
+    network_mode: host
+    ipc: host
+    pid: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    volumes:
+      - ../fixtures:/fixtures
+      - ../../../apps/web/public/demo.xvp:/demo.xvp:ro
+    command: ["bash", "-lc", "sleep infinity"]
+
+  rosbridge:
+    image: xvdata-ros-test:ros2
+    container_name: xv_rosbridge
+    network_mode: host
+    ipc: host
+    pid: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    depends_on: [ros2]
+    command:
+      - bash
+      - -lc
+      - |
+        source /opt/ros/humble/setup.bash
+        ros2 run rosbridge_server rosbridge_websocket --ros-args \
+          -p port:=${ROSBRIDGE_PORT:-9090} \
+          -p address:=0.0.0.0
+
+  foxglove_bridge:
+    image: xvdata-ros-test:ros2
+    container_name: xv_foxglove
+    network_mode: host
+    ipc: host
+    pid: host
+    environment:
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    depends_on: [ros2]
+    command:
+      - bash
+      - -lc
+      - |
+        source /opt/ros/humble/setup.bash
+        ros2 run foxglove_bridge foxglove_bridge --ros-args \
+          -p port:=${FOXGLOVE_PORT:-8765}
+
+  ros1:
+    profiles: ["ros1"]
+    image: ros:noetic-ros-base
+    container_name: xv_ros1
+    network_mode: host
+    environment:
+      - ROS_MASTER_URI=http://localhost:11311
+    command:
+      - bash
+      - -lc
+      - |
+        source /opt/ros/noetic/setup.bash
+        apt-get update -qq && apt-get install -y -qq ros-noetic-rosbridge-suite >/dev/null
+        roscore &
+        sleep 3
+        roslaunch rosbridge_server rosbridge_websocket.launch port:=${ROS1_BRIDGE_PORT:-9091}

@@ -1,0 +1,15 @@
+{
+  "name": "xv-layer-box",
+  "version": "1.0.0",
+  "displayName": "3D layer and transform demo",
+  "description": "Adds a box that follows a TF frame to the 3D panel, and a message transform that upper-cases JSON text.",
+  "author": "xvdata",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": ["data:read"],
+  "contributes": {
+    "layers": [{ "name": "marker-box", "title": "Marker box" }],
+    "transforms": [{ "name": "upper", "topicPattern": "/vehicle/state" }]
+  }
+}

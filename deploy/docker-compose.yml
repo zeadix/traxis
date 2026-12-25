@@ -1,0 +1,13 @@
+# 起一个网页查看器，自己的包放在 ./packages/ 里（目录包 <名字>/ 或单文件包 <名字>.xvp），
+# 页面里填 http://<主机>:8080/packages/<名字>。先构建 dist：(cd apps/web && pnpm build)
+services:
+  xvdata-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: xvdata-web:local
+    ports:
+      - "8080:80"
+    volumes:
+      - ./packages:/packages:ro
+    restart: unless-stopped

@@ -1,0 +1,104 @@
+{
+  "verdict": "FAIL 长稳测试：3 项未通过",
+  "failures": [
+    "FAIL 窗口 2 无泄漏趋势  斜率 2.861MB/min",
+    "FAIL 窗口 6 无泄漏趋势  斜率 -2.207MB/min",
+    "FAIL 窗口 11 无泄漏趋势  斜率 2.162MB/min",
+    "FAIL 长稳测试：3 项未通过"
+  ],
+  "samples": 360,
+  "elapsedSeconds": 3594.899,
+  "heapSlopeMBPerMinute": 0.0423,
+  "p10TrendMBPerMinute": 0.0416,
+  "maxWorkerMB": 6.314,
+  "gapsAtLastSample": {
+    "count": 0,
+    "max": 50
+  },
+  "windows": [
+    {
+      "n": 30,
+      "medianMB": 24.685,
+      "slopeMBPerMinute": 1.9692,
+      "workerMB": 6.314,
+      "p10MB": 15.347
+    },
+    {
+      "n": 30,
+      "medianMB": 26.282,
+      "slopeMBPerMinute": 2.8609,
+      "workerMB": 6.314,
+      "p10MB": 12.713
+    },
+    {
+      "n": 30,
+      "medianMB": 26.259,
+      "slopeMBPerMinute": 1.481,
+      "workerMB": 6.314,
+      "p10MB": 10.347
+    },
+    {
+      "n": 30,
+      "medianMB": 23.817,
+      "slopeMBPerMinute": -0.9098,
+      "workerMB": 6.314,
+      "p10MB": 12.677
+    },
+    {
+      "n": 30,
+      "medianMB": 28.951,
+      "slopeMBPerMinute": -1.5654,
+      "workerMB": 6.314,
+      "p10MB": 15.372
+    },
+    {
+      "n": 30,
+      "medianMB": 23.991,
+      "slopeMBPerMinute": -2.2069,
+      "workerMB": 6.314,
+      "p10MB": 10.321
+    },
+    {
+      "n": 30,
+      "medianMB": 26.172,
+      "slopeMBPerMinute": -0.4379,
+      "workerMB": 6.314,
+      "p10MB": 12.573
+    },
+    {
+      "n": 30,
+      "medianMB": 29.138,
+      "slopeMBPerMinute": -0.2663,
+      "workerMB": 6.314,
+      "p10MB": 15.66
+    },
+    {
+      "n": 30,
+      "medianMB": 23.884,
+      "slopeMBPerMinute": 0.8963,
+      "workerMB": 6.314,
+      "p10MB": 12.689
+    },
+    {
+      "n": 30,
+      "medianMB": 31.789,
+      "slopeMBPerMinute": -1.4146,
+      "workerMB": 6.314,
+      "p10MB": 18.056
+    },
+    {
+      "n": 30,
+      "medianMB": 26.521,
+      "slopeMBPerMinute": 2.1621,
+      "workerMB": 6.314,
+      "p10MB": 12.923
+    },
+    {
+      "n": 30,
+      "medianMB": 29.183,
+      "slopeMBPerMinute": 0.1093,
+      "workerMB": 6.314,
+      "p10MB": 15.389
+    }
+  ]
+}

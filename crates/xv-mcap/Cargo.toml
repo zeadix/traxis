@@ -1,0 +1,12 @@
+[package]
+repository.workspace = true
+name = "xv-mcap"
+description = "Minimal MCAP reader for conversion: summary section + sequential message stream"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+ruzstd = "0.9"
+lz4_flex = "0.11"

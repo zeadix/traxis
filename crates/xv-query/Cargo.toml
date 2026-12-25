@@ -1,0 +1,12 @@
+[package]
+repository.workspace = true
+name = "xv-query"
+description = "Expression filter/query engine and export writers (CSV/JSONL) for channel series"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = "1"
+xv-format = { path = "../xv-format" }
+xv-playback1 = { path = "../xv-playback1" }

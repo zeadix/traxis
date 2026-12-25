@@ -1,0 +1,113 @@
+# Rust 侧 CI（R3）：格式、clippy（阻断）、测试、一致性向量、wasm32 检查、依赖许可。
+#
+# PR 只跑 Linux；push 到 main 时测试与桌面壳多跑 macOS、Windows。
+# 读真实录制的 Rust 测试（xv-mcap / xv-playback1 / xv-io 里那几个）默认读入库的小样例，
+# 想对着自己的录制跑就设 XV_TEST_MCAP / XV_TEST_PACKAGE / XV_TEST_V1_PACKAGES 指过去。
+#
+# 这几份工作流还没有在 GitHub 上跑过（仓库没有 remote）：三平台那部分是按各平台的惯例写的，
+# 第一次跑起来要对着日志修一轮。
+name: rust
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: rustfmt
+        run: cargo fmt --all -- --check
+      - name: clippy（警告即失败）
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      # licenses/rust.md 是从 Cargo.lock 生成后入库的：动了依赖没重新生成就红
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 依赖许可清单与 Cargo.lock 一致
+        run: node scripts/licenses.mjs rust --check
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # PR 只跑 Linux；main 上三个平台
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # 桌面壳（xv-desktop）在 Linux 上要系统的 webkit，单独放在 desktop 这个 job 里
+      - name: cargo test
+        run: cargo test --workspace --exclude xv-desktop
+
+  desktop:
+    name: desktop crate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tauri 在 Linux 上的系统依赖
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      # 只做类型检查与测试：安装包的构建与冒烟在打 tag 的发布流水线里（release.yml）
+      - name: cargo check
+        run: cargo test -p xv-desktop
+
+  conformance:
+    name: format conformance vectors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # 向量本身逐字节对不对、README 列全没有，由 cargo test 里 xv-cli 的测试守；这里跑的是用户走的那条命令
+      - name: xvdata validate --conformance
+        run: cargo run -q -p xv-cli -- validate --conformance format/conformance
+
+  wasm32:
+    name: wasm32 check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      # 产物是否提交了最新版由 web.yml 的 check:wasm 守；这里只看两个 wasm 模块在目标上编不编得过
+      - name: cargo check（wasm32）
+        run: cargo check --target wasm32-unknown-unknown -p xv-wasm -p xv-convert-wasm
+
+  deny:
+    name: cargo deny（许可证、安全公告、来源）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: EmbarkStudios/cargo-deny-action@v2

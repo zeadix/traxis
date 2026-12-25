@@ -1,0 +1,33 @@
+.xv-plugin-dialog {
+  color:var(--xv-text);background:var(--xv-bg-elevated);border:1px solid var(--xv-border-strong);
+  border-radius:var(--xv-radius-lg);box-shadow:var(--xv-shadow-float);
+  width:min(560px,88vw);height:min(400px,76vh);padding:12px;
+}
+.xv-plugin-dialog header,.xv-ext-field {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.xv-plugin-dialog .xv-ext-sandbox {height:calc(100% - 32px)}
+.xv-plugin-context.xv-menu-pop {position:fixed;display:grid;z-index:160;max-height:190px;overflow:auto;width:230px}
+.xv-ext-field .xv-input {width:50%;min-width:0}
+.xv-ext-prefs {font-size:var(--xv-font-size-xs);color:var(--xv-text-mid)}
+.xv-ext-prefs summary {cursor:pointer;padding-block:4px}
+.xv-ext-prefs label {display:flex;align-items:center;min-height:24px;gap:6px}
+.xv-ext-prefs p {margin:4px 0}
+.xv-ext-prefs input {accent-color:var(--xv-accent)}
+.xv-ext-prefs input[type=checkbox]{margin:0}
+@media(max-width:1199px){.xv-appbar .xv-extension-action {display:none}}
+.xv-plugin-surface {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.xv-panel-content:has(>.xv-plugin-surface),.xv-timeline-content:has(>.xv-plugin-surface){position:relative}
+#xv-app-settings select {max-width:65%;min-width:0}
+.xv-ext-manager {container-type:inline-size}
+.xv-ext-card__head,.xv-ext-card__row {flex-wrap:wrap}
+.xv-ext-manager .xv-ext-card__title {overflow-wrap:anywhere;white-space:normal}
+.xv-ext-manager .xv-ext-card__desc {overflow-wrap:anywhere}
+.xv-ext-manager .xv-ext-card__id {overflow-wrap:anywhere;white-space:normal}
+.xv-ext-manager .xv-ext-reg-row {display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 10px;gap:4px 8px}
+.xv-ext-manager .xv-ext-reg-row__title {white-space:normal;font-weight:var(--xv-weight-medium);overflow-wrap:anywhere}
+.xv-ext-reg-row .xv-ext-reg-row__action {grid-column:2;grid-row:1/3}
+.xv-ext-manager .xv-ext-reg-row .xv-ext-card__desc {grid-column:1/-1;white-space:normal;line-height:1.45}
+@container (max-width:310px){
+  .xv-ext-manager .xv-ext-install {flex-wrap:wrap}
+  .xv-ext-manager .xv-ext-install__label {width:100%}
+  .xv-ext-manager .xv-ext-install input[type=file] {width:100%}
+}

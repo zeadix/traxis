@@ -1,0 +1,19 @@
+{
+  "name": "traxis-map-baidu",
+  "version": "1.0.0",
+  "displayName": "Baidu Maps",
+  "description": "Static Map v2 \u00b7 GPS snapshot \u00b7 BD-09",
+  "author": "traxis",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [],
+  "contributes": {
+    "mapProviders": [
+      {
+        "id": "baidu",
+        "title": "Baidu Maps"
+      }
+    ]
+  }
+}

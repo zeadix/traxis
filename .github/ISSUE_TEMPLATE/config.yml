@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage questions
+    url: https://github.com/OWNER/xvdata/discussions
+    about: Cannot install it, cannot open your own package, not sure how to do something — check the troubleshooting page of the docs site first, then ask here.

@@ -1,0 +1,19 @@
+{
+  "name": "traxis-map-google",
+  "version": "1.0.0",
+  "displayName": "Google Maps",
+  "description": "Maps Static API \u00b7 GPS snapshot \u00b7 WGS 84",
+  "author": "traxis",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [],
+  "contributes": {
+    "mapProviders": [
+      {
+        "id": "google",
+        "title": "Google Maps"
+      }
+    ]
+  }
+}

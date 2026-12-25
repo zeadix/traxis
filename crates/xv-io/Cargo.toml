@@ -1,0 +1,13 @@
+[package]
+repository.workspace = true
+name = "xv-io"
+description = "RandomAccessRead: mmap for local files, HTTP Range (with request coalescing) for remote"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+memmap2 = "0.9"
+xv-bundle = { path = "../xv-bundle" }
+xv-playback1 = { path = "../xv-playback1" }

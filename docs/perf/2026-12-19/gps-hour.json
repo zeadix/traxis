@@ -1,0 +1,129 @@
+{
+  "fixture": {
+    "synthetic": true,
+    "mcap": "1.3.1",
+    "converter": "xvconvert 0.2.0",
+    "hz": 10,
+    "seconds": 3600,
+    "samples": 36001,
+    "xvpBytes": 1437918,
+    "manifestSha256": "d5f46c02d876eaf21fcbcf981577090578ed7ace8f3d1fe77aa56eeb9617cdae"
+  },
+  "environment": {
+    "browser": "151.0.7922.34",
+    "headless": true,
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "skin": "studio",
+    "theme": "dark",
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "loadAverage": [
+      4.47,
+      2.98,
+      2.4
+    ],
+    "acOnline": "1",
+    "governor": "powersave",
+    "network": "localhost Vite, unthrottled",
+    "cache": "new context, HTTP cache disabled by routing, OS cache uncontrolled",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "panels": [
+      "map",
+      "plot",
+      "raw"
+    ],
+    "packageTransferBytes": 1443423
+  },
+  "runs": [
+    {
+      "action": "open",
+      "targetsSeconds": [
+        0
+      ],
+      "playheadSeconds": 0,
+      "fixIndex": 0,
+      "points": 3001,
+      "elapsedMs": 875,
+      "pageJsHeapUsedBytes": 16224640
+    },
+    {
+      "action": "seek",
+      "targetsSeconds": [
+        900
+      ],
+      "playheadSeconds": 900.05,
+      "fixIndex": 9000,
+      "points": 3001,
+      "elapsedMs": 106,
+      "pageJsHeapUsedBytes": 18614676
+    },
+    {
+      "action": "seek",
+      "targetsSeconds": [
+        2500
+      ],
+      "playheadSeconds": 2500.05,
+      "fixIndex": 25000,
+      "points": 3001,
+      "elapsedMs": 98,
+      "pageJsHeapUsedBytes": 17546008
+    },
+    {
+      "action": "seek",
+      "targetsSeconds": [
+        3200,
+        710,
+        2800,
+        630,
+        1710
+      ],
+      "playheadSeconds": 1710.05,
+      "fixIndex": 17100,
+      "points": 3001,
+      "elapsedMs": 114,
+      "pageJsHeapUsedBytes": 22983296
+    },
+    {
+      "action": "seek",
+      "targetsSeconds": [
+        3200,
+        20,
+        3100,
+        410,
+        2550
+      ],
+      "playheadSeconds": 2550.05,
+      "fixIndex": 25500,
+      "points": 3001,
+      "elapsedMs": 64,
+      "pageJsHeapUsedBytes": 24003172
+    },
+    {
+      "action": "fit",
+      "targetsSeconds": [
+        2550
+      ],
+      "playheadSeconds": 2550.05,
+      "fixIndex": 25500,
+      "points": 36001,
+      "elapsedMs": 540,
+      "pageJsHeapUsedBytes": 33515832
+    },
+    {
+      "action": "seek",
+      "targetsSeconds": [
+        100,
+        3210,
+        250,
+        3450
+      ],
+      "playheadSeconds": 3450.05,
+      "fixIndex": 34500,
+      "points": 36001,
+      "elapsedMs": 76,
+      "pageJsHeapUsedBytes": 25777464
+    }
+  ]
+}

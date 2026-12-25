@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>traxis</title>
+    <link rel="icon" type="image/svg+xml" href="/src/brand/icon.svg" />
+    <!-- X5.4 链接预览：静态卡（聊天工具抓不到 JS 渲染的内容，这些是兜底）；带 ?pkg= 的
+         分享链接由 deploy/oembed.mjs 提供动态 oEmbed（可选启用） -->
+    <meta name="description" content="traxis——录制数据的回放与调试工作台：打开一段录制，看视频、3D 场景、曲线与日志。" />
+    <meta property="og:title" content="traxis" />
+    <meta property="og:description" content="录制数据的回放与调试工作台：视频、3D 场景、曲线与日志。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/preview-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

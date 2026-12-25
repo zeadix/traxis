@@ -1,0 +1,39 @@
+<!doctype html>
+<!--
+  扩展沙箱文档（X1.2）。宿主用 <iframe sandbox="allow-scripts"> 指到这里，每个扩展实例一份。
+  这里的内容安全策略是文档自带的（iframe 从网络地址加载，不继承宿主的策略）：
+    - 脚本只能是自己（同源）和 blob（入口模块）；不许内联——所以运行时是一个外链的普通脚本；
+    - 样式只许内联，图片只许 data: / blob:，不放任何子框架、插件、表单提交；
+    - connect-src 这里先放行 http/https/ws/wss；运行时再插一条动态 meta 按扩展的清单收窄
+      （多条策略取交集：静态没有 connect-src 的话会被 default-src 'none' 兜住，动态放不开）。
+  其余资源类型都归到 default-src 'none'。
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src blob: data:; worker-src blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src http: https: ws: wss:"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>traxis extension sandbox</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+      }
+      #xv-root {
+        width: 100%;
+        height: 100%;
+        overflow: auto;
+        box-sizing: border-box;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="xv-root"></div>
+    <script src="./runtime.js"></script>
+  </body>
+</html>

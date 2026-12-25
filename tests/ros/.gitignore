@@ -1,0 +1,6 @@
+# 大文件不入库（由 gen_test_data.sh 生成）
+fixtures/*.bag
+fixtures/*.db3
+fixtures/*.mcap
+fixtures/*.xvp/
+!fixtures/.gitkeep

@@ -1,0 +1,189 @@
+# 网页查看器 CI（R3）：类型检查、单元测试、静态门禁、wasm 产物一致性、构建、e2e、CSP 检查；
+# 文档站（R7）：生成物与源码一致、英中两种语言都能构建，main 上再发布到 GitHub Pages。
+#
+# e2e 跑整套里除了长录制样例之外的全部脚本：默认没有脚本依赖私有样例（demo.xvp、shili-40s-v
+# 这些真实录制含公司数据，不进仓库；见 e2e/lib/samples.mjs）。缺样例即失败，只有 drive-long-1h
+# （不入库，由 tests/synth/make-long.sh 现做）除外——它和长稳档、性能门禁留在夜间档。
+# precompress / open-bench 两套要现场构建 xvdata（xvdata precompress / serve），所以这里装 Rust 工具链。
+#
+# 这几份工作流还没有在 GitHub 上跑过（仓库没有 remote）；第一次跑起来要对着日志修一轮。
+name: web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: typecheck + gates + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Check tracked files and test the commit guard
+        run: |
+          node scripts/check-index.mjs
+          node scripts/test-index.mjs
+      # pnpm workspace 在仓库根（只有 pnpm-workspace.yaml 与 lockfile，没有 package.json）
+      - run: pnpm install --frozen-lockfile
+      # licenses/web.md 是从锁文件生成后入库的：动了依赖没重新生成就红
+      - name: 依赖许可清单与锁文件一致
+        run: node scripts/licenses.mjs web --check
+      - name: 类型检查
+        working-directory: apps/web
+        run: pnpm exec tsc -b
+      - name: 单元测试
+        working-directory: apps/web
+        run: pnpm test:unit
+      - name: 静态门禁（文案、令牌、对比度、内联样式）
+        working-directory: apps/web
+        run: pnpm check:i18n && pnpm check:tokens && pnpm check:contrast && pnpm check:inline
+      # 提交进仓库的 wasm 产物与 Rust 源码对不上就红（纯 node，不需要 wasm-pack）
+      - name: wasm 产物一致性
+        working-directory: apps/web
+        run: pnpm check:wasm
+      - name: Check timeline and camera calibration
+        run: |
+          node apps/web/scripts/check-time.mjs
+          node apps/web/scripts/check-calibration.mjs
+      # 官方扩展注册表（apps/web/public/registry/）是从脚手架模板生成的：入库产物与模板对不上就红
+      - name: 扩展注册表与模板一致
+        run: node registry/build.mjs --check
+      - name: 构建（含体积预算）
+        working-directory: apps/web
+        run: pnpm build
+
+  portal:
+    name: traxis Pages preview and tutorial links
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node apps/web/scripts/export-portal.mjs --check
+      # The standalone software repository only needs the registry check.
+      - uses: dtolnay/rust-toolchain@stable
+        if: hashFiles('website/package.json') != ''
+      - uses: actions/setup-python@v5
+        if: hashFiles('website/package.json') != ''
+        with:
+          python-version: '3.11'
+      - name: Build local Pages preview and exercise the complete portal
+        if: hashFiles('website/package.json') != ''
+        run: |
+          cargo build --locked -p xv-cli
+          python -m pip install numpy==2.2.6 Pillow==12.3.0 mcap==1.3.1 rosbags==0.11.9
+          for id in amr arm grasp humanoid; do
+            if [ ! -d "apps/web/public/samples/$id" ]; then
+              python tests/synth/gen_robots.py apps/web/public/samples --cli target/debug/xvdata --only "$id"
+            fi
+          done
+          node tests/synth/check-robots.mjs
+          pnpm --dir website exec playwright install --with-deps chromium
+          pnpm --dir website build
+          pnpm --dir website test
+
+  e2e:
+    name: e2e（公开样例）
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      # 两套用例要现场构建 xvdata（precompress、serve）
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: H.264 live media fixture
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Playwright 的 Chromium
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: 起开发服务器
+        working-directory: apps/web
+        run: nohup pnpm exec vite --port 5183 --strictPort > /tmp/vite.log 2>&1 &
+      - name: 等开发服务器就绪
+        run: until curl -sf http://localhost:5183/ > /dev/null; do sleep 1; done
+      # 开发服务器供的模块必须与磁盘一致，否则通过和失败都不可信
+      - name: 审计开发服务器
+        working-directory: apps/web
+        run: node scripts/audit-devserver.mjs
+      # 缺样例即失败（样例没挂全时不会静默跳过还报绿）；长录制样例不在公开 CI 上做，允许缺
+      - name: Desktop update bridge and local device recording
+        run: |
+          cargo build --locked -p xvp-agent -p xv-cli
+          TRAXIS_WRITER="$PWD/target/debug/xvp-agent" TRAXIS_CLI="$PWD/target/debug/xvdata" node packaging/device.test.mjs
+      - name: e2e
+        working-directory: apps/web
+        env:
+          XV_E2E_REQUIRE_ALL: "1"
+          XV_E2E_ALLOW_MISSING: drive-long-1h
+        run: node e2e/run-all.mjs
+      # 桌面壳的内容安全策略（apps/desktop/src-tauri/tauri.conf.json）对着生产构建跑一遍：
+      # 紧了会把功能悄悄弄坏（Worker 起不来、取数被挡），有违规或用例失败就红（R5）。
+      - name: CSP 检查（生产构建）
+        working-directory: apps/web
+        run: pnpm build && pnpm check:csp
+      - name: 开发服务器日志
+        if: always()
+        run: tail -n 200 /tmp/vite.log
+
+  docs:
+    name: 文档站（生成物一致 + 构建）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 命令行参考出自 `xvdata __commands`；生成器默认用 cargo run，这里直接指到编好的二进制
+      XV_CLI: target/debug/xvdata
+      # Pages 项目页发布在 /<仓库名>/ 下（<用户>.github.io 这种用户页仓库在根下）；PR 上只校验，根路径就行
+      XV_DOCS_BASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.name != format('{0}.github.io', github.repository_owner) && format('/{0}/', github.event.repository.name) || '/' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/restore-fixtures.py
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: cargo build -p xv-cli
+      # CLI 的扩展子命令：单元测试 + 官方注册表里的四个包都要过校验（两端的清单规则是同一套）
+      - run: cargo test -p xv-cli ext
+      - name: 官方扩展包能被 CLI 校验
+        run: for f in apps/web/public/registry/extensions/*.xvext; do target/debug/xvdata ext validate "$f" > /dev/null; done
+      # 提交进仓库的生成物与源码对不上就红：命令表、两张翻译表、扩展 API 的接口注释、搬进站的仓库文档
+      - name: 生成物与源码一致
+        run: node docs-site/scripts/gen.mjs --check
+      # 英文与中文两种语言；站内死链、缺页都会让构建失败
+      - run: pnpm --filter @xvdata/docs-site build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xvdata-docs
+          path: docs-site/.vitepress/dist
+          if-no-files-found: error
+

@@ -1,0 +1,13 @@
+[package]
+repository.workspace = true
+name = "xv-codec-video"
+description = "Video transcoding support: RawImage protobuf parsing, NAL/AU parsing, GOP splitting, ffmpeg encoder wrapper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+
+[dev-dependencies]
+xv-mcap = { path = "../xv-mcap" }

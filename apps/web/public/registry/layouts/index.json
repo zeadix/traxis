@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "layouts": [
+    {
+      "id": "drive-review",
+      "title": "Drive review (30 s sample)",
+      "description": "The packaged layout of the public 30 s drive sample: cameras, 3D scene, plot, log, raw and image panels.",
+      "url": "registry/layouts/drive-review.json"
+    },
+    {
+      "id": "minimal-drive",
+      "title": "3D + Plot (minimal)",
+      "description": "Scene on the left, Plot with speed and steering on the right. A good starting point for the public sample.",
+      "url": "registry/layouts/minimal-drive.json"
+    }
+  ]
+}

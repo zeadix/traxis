@@ -1,0 +1,39 @@
+# Homebrew formula for a tap of your own (e.g. <owner>/homebrew-tap): installs the released
+# binaries — no Rust toolchain needed on the user's machine.
+#
+# This is a template: `node packaging/update-manifests.mjs <version>` fills in the placeholders from the
+# release's SHA256SUMS and writes the result to packaging/generated/homebrew/xvdata.rb.
+class Xvdata < Formula
+  desc "Robotics recording toolbox: convert, inspect and serve XVP packages"
+  homepage "@@HOMEPAGE@@"
+  version "@@VERSION@@"
+  license "MIT"
+
+  on_macos do
+    if Hardware::CPU.intel?
+      url "@@DOWNLOAD_BASE@@/xvdata-@@VERSION@@-x86_64-apple-darwin.tar.gz"
+      sha256 "@@SHA256:cli:x86_64-apple-darwin@@"
+    else
+      url "@@DOWNLOAD_BASE@@/xvdata-@@VERSION@@-aarch64-apple-darwin.tar.gz"
+      sha256 "@@SHA256:cli:aarch64-apple-darwin@@"
+    end
+  end
+
+  on_linux do
+    # 静态链接的 musl 版：不挑发行版的 glibc
+    url "@@DOWNLOAD_BASE@@/xvdata-@@VERSION@@-x86_64-unknown-linux-musl.tar.gz"
+    sha256 "@@SHA256:cli:x86_64-unknown-linux-musl@@"
+  end
+
+  def install
+    prefix.install "LICENSE", "NOTICE"
+    bin.install "xvdata"
+    bash_completion.install "completions/xvdata.bash" => "xvdata"
+    zsh_completion.install "completions/xvdata.zsh" => "_xvdata"
+    fish_completion.install "completions/xvdata.fish" => "xvdata.fish"
+  end
+
+  test do
+    assert_match "xvdata #{version}", shell_output("#{bin}/xvdata --version")
+  end
+end

@@ -1,0 +1,5631 @@
+{
+  "version": "0.2.0",
+  "languages": [
+    "zh",
+    "en",
+    "de",
+    "fr",
+    "ja"
+  ],
+  "groups": {
+    "pinned": {
+      "zh": "常用",
+      "en": "Pinned",
+      "de": "gepinnt",
+      "fr": "Pinnés",
+      "ja": "ピン留め"
+    },
+    "vision": {
+      "zh": "视觉",
+      "en": "Visual",
+      "de": "Visuelles",
+      "fr": "Visuel",
+      "ja": "ビジュアル"
+    },
+    "space": {
+      "zh": "空间",
+      "en": "Spatial",
+      "de": "Räumlich",
+      "fr": "Spatial",
+      "ja": "空間"
+    },
+    "signal": {
+      "zh": "信号分析",
+      "en": "Signal analysis",
+      "de": "Signalanalyse",
+      "fr": "Analyse des signaux",
+      "ja": "信号解析"
+    },
+    "can": {
+      "zh": "通信与总线",
+      "en": "Communication & buses",
+      "de": "Kommunikation & Busse",
+      "fr": "Communication et bus",
+      "ja": "通信・バス"
+    },
+    "message": {
+      "zh": "消息与诊断",
+      "en": "Messages & diagnostics",
+      "de": "Nachrichten & Diagnosen",
+      "fr": "Messages et diagnostics",
+      "ja": "メッセージと診断"
+    },
+    "review": {
+      "zh": "数据复盘",
+      "en": "Data review",
+      "de": "Datenüberprüfung",
+      "fr": "Examen des données",
+      "ja": "データレビュー"
+    },
+    "extensions": {
+      "zh": "扩展",
+      "en": "Extensions",
+      "de": "Erweiterungen",
+      "fr": "Extensions",
+      "ja": "拡張機能"
+    },
+    "vehicle": {
+      "zh": "汽车",
+      "en": "Automotive",
+      "de": "Automobile",
+      "fr": "Automobile",
+      "ja": "自動車産業"
+    },
+    "robot": {
+      "zh": "机器人",
+      "en": "Robotics",
+      "de": "Robotik",
+      "fr": "Robotique",
+      "ja": "ロボティクス"
+    },
+    "air": {
+      "zh": "飞行器",
+      "en": "Aircraft",
+      "de": "Luftfahrt",
+      "fr": "Aéronautique",
+      "ja": "航空機"
+    },
+    "marine": {
+      "zh": "航海与水下",
+      "en": "Marine & underwater",
+      "de": "Marine & Unterwasser",
+      "fr": "Marine et sous-marin",
+      "ja": "マリン&水中"
+    },
+    "energy": {
+      "zh": "能源与动力",
+      "en": "Energy & power",
+      "de": "Energie und Strom",
+      "fr": "Énergie et motorisation",
+      "ja": "エネルギー・電力"
+    },
+    "control": {
+      "zh": "控制与环境",
+      "en": "Control & environment",
+      "de": "Kontrolle & Umwelt",
+      "fr": "Contrôle & environnement",
+      "ja": "制御と環境"
+    }
+  },
+  "sections": {
+    "motion": {
+      "zh": "关节与运动",
+      "en": "Joints & motion",
+      "de": "Gelenke und Bewegung",
+      "fr": "Les articulations et la motion",
+      "ja": "ジョイント&モーション"
+    },
+    "manipulation": {
+      "zh": "机械臂与操作",
+      "en": "Arms & manipulation",
+      "de": "Waffen und Manipulation",
+      "fr": "Armes & manipulation",
+      "ja": "腕及び操作"
+    },
+    "legs": {
+      "zh": "足式机器人",
+      "en": "Legged robots",
+      "de": "Beinbeinige Roboter",
+      "fr": "Robots à pattes",
+      "ja": "頑丈なロボット"
+    },
+    "mobility": {
+      "zh": "移动与导航",
+      "en": "Mobility & navigation",
+      "de": "Mobilität und Navigation",
+      "fr": "Mobilité & navigation",
+      "ja": "モビリティ&ナビゲーション"
+    },
+    "training": {
+      "zh": "训练与学习",
+      "en": "Training & learning",
+      "de": "Ausbildung und Lernen",
+      "fr": "Formation et apprentissage",
+      "ja": "トレーニングと学習"
+    }
+  },
+  "panels": [
+    {
+      "id": "video",
+      "group": "vision",
+      "title": {
+        "zh": "视频",
+        "en": "Video",
+        "de": "Video",
+        "fr": "Vidéo",
+        "ja": "動画"
+      }
+    },
+    {
+      "id": "wall",
+      "group": "vision",
+      "title": {
+        "zh": "相机墙",
+        "en": "Camera wall",
+        "de": "Kamerawand",
+        "fr": "Mosaïque vidéo",
+        "ja": "カメラ一覧"
+      }
+    },
+    {
+      "id": "image",
+      "group": "vision",
+      "title": {
+        "zh": "图像",
+        "en": "Image",
+        "de": "Bild",
+        "fr": "Image",
+        "ja": "画像"
+      }
+    },
+    {
+      "id": "scene3d",
+      "group": "space",
+      "title": {
+        "zh": "3D 场景",
+        "en": "3D scene",
+        "de": "3D-Szene",
+        "fr": "Scène 3D",
+        "ja": "3D シーン"
+      }
+    },
+    {
+      "id": "map",
+      "group": "space",
+      "title": {
+        "zh": "地图",
+        "en": "Map",
+        "de": "Karte",
+        "fr": "Carte",
+        "ja": "地図"
+      }
+    },
+    {
+      "id": "trajectory",
+      "group": "space",
+      "title": {
+        "zh": "轨迹图",
+        "en": "Trajectory",
+        "de": "Trajektorie",
+        "fr": "Trajectoire",
+        "ja": "軌跡"
+      }
+    },
+    {
+      "id": "tf",
+      "group": "space",
+      "tool": true,
+      "title": {
+        "zh": "TF 坐标系",
+        "en": "TF frames",
+        "de": "TF-Koordinatensysteme",
+        "fr": "Repères TF",
+        "ja": "TF フレーム"
+      }
+    },
+    {
+      "id": "plot",
+      "group": "signal",
+      "title": {
+        "zh": "曲线图",
+        "en": "Plot",
+        "de": "Diagramm",
+        "fr": "Graphique",
+        "ja": "グラフ"
+      }
+    },
+    {
+      "id": "signals",
+      "group": "signal",
+      "title": {
+        "zh": "信号分析",
+        "en": "Signal analysis",
+        "de": "Signalanalyse",
+        "fr": "Analyse des signaux",
+        "ja": "信号解析"
+      }
+    },
+    {
+      "id": "gauge",
+      "group": "signal",
+      "title": {
+        "zh": "仪表盘",
+        "en": "Gauge",
+        "de": "Messgerät",
+        "fr": "Jauge",
+        "ja": "ゲージ"
+      }
+    },
+    {
+      "id": "states",
+      "group": "signal",
+      "title": {
+        "zh": "状态机",
+        "en": "State machine",
+        "de": "Zustandsautomat",
+        "fr": "Automate à états",
+        "ja": "状態機械"
+      }
+    },
+    {
+      "id": "audio",
+      "group": "signal",
+      "title": {
+        "zh": "音频",
+        "en": "Audio",
+        "de": "Audio",
+        "fr": "Audio",
+        "ja": "オーディオ"
+      }
+    },
+    {
+      "id": "variables",
+      "group": "signal",
+      "tool": true,
+      "title": {
+        "zh": "变量",
+        "en": "Variables",
+        "de": "Variablen",
+        "fr": "Variables",
+        "ja": "変数"
+      }
+    },
+    {
+      "id": "topicGraph",
+      "group": "can",
+      "title": {
+        "zh": "话题关系",
+        "en": "Topic graph",
+        "de": "Themengraph",
+        "fr": "Graphe des sujets",
+        "ja": "トピックグラフ"
+      }
+    },
+    {
+      "id": "raw",
+      "group": "message",
+      "title": {
+        "zh": "原始消息",
+        "en": "Raw",
+        "de": "Rohdaten",
+        "fr": "Données brutes",
+        "ja": "生データ"
+      }
+    },
+    {
+      "id": "table",
+      "group": "message",
+      "title": {
+        "zh": "表格",
+        "en": "Table",
+        "de": "Tabelle",
+        "fr": "Tableau",
+        "ja": "テーブル"
+      }
+    },
+    {
+      "id": "inspect",
+      "group": "message",
+      "title": {
+        "zh": "字段对比与数组",
+        "en": "Fields and arrays",
+        "de": "Felder und Arrays",
+        "fr": "Champs et tableaux",
+        "ja": "フィールドと配列"
+      }
+    },
+    {
+      "id": "query",
+      "group": "message",
+      "title": {
+        "zh": "查询",
+        "en": "Query",
+        "de": "Abfrage",
+        "fr": "Requête",
+        "ja": "クエリ"
+      }
+    },
+    {
+      "id": "log",
+      "group": "message",
+      "title": {
+        "zh": "日志",
+        "en": "Log",
+        "de": "Protokoll",
+        "fr": "Journal",
+        "ja": "ログ"
+      }
+    },
+    {
+      "id": "diagnostics",
+      "group": "message",
+      "title": {
+        "zh": "诊断",
+        "en": "Diagnostics",
+        "de": "Diagnose",
+        "fr": "Diagnostic",
+        "ja": "診断"
+      }
+    },
+    {
+      "id": "health",
+      "group": "message",
+      "title": {
+        "zh": "数据健康",
+        "en": "Data health",
+        "de": "Datenqualität",
+        "fr": "Qualité des données",
+        "ja": "データ品質"
+      }
+    },
+    {
+      "id": "datasource",
+      "group": "message",
+      "tool": true,
+      "title": {
+        "zh": "数据源",
+        "en": "Data source",
+        "de": "Datenquelle",
+        "fr": "Source de données",
+        "ja": "データソース"
+      }
+    },
+    {
+      "id": "library",
+      "group": "review",
+      "title": {
+        "zh": "记录与事件库",
+        "en": "Recording library",
+        "de": "Aufzeichnungen",
+        "fr": "Bibliothèque d’enregistrements",
+        "ja": "記録ライブラリ"
+      }
+    },
+    {
+      "id": "version",
+      "group": "review",
+      "title": {
+        "zh": "多源同步",
+        "en": "Linked sources",
+        "de": "Verknüpfte Quellen",
+        "fr": "Sources liées",
+        "ja": "連携データソース"
+      }
+    },
+    {
+      "id": "markdown",
+      "group": "review",
+      "title": {
+        "zh": "Markdown",
+        "en": "Markdown",
+        "de": "Markdown",
+        "fr": "Marquage",
+        "ja": "マークダウン"
+      }
+    },
+    {
+      "id": "proC1",
+      "group": "review",
+      "title": {
+        "zh": "多设备总览",
+        "en": "Device overview",
+        "de": "Geräteübersicht",
+        "fr": "Aperçu de l’appareil",
+        "ja": "デバイス概要"
+      }
+    },
+    {
+      "id": "annotations",
+      "group": "review",
+      "tool": true,
+      "title": {
+        "zh": "标注",
+        "en": "Annotations",
+        "de": "Anmerkungen",
+        "fr": "Annotations",
+        "ja": "注釈"
+      }
+    },
+    {
+      "id": "compare",
+      "group": "review",
+      "tool": true,
+      "title": {
+        "zh": "多包对比",
+        "en": "Compare packages",
+        "de": "Pakete vergleichen",
+        "fr": "Comparer les paquets",
+        "ja": "パッケージを比較"
+      }
+    },
+    {
+      "id": "demoCockpit",
+      "group": "vehicle",
+      "title": {
+        "zh": "驾驶舱",
+        "en": "Cockpit",
+        "de": "Cockpit",
+        "fr": "Poste de conduite",
+        "ja": "コックピット"
+      }
+    },
+    {
+      "id": "demoWheels",
+      "group": "vehicle",
+      "title": {
+        "zh": "车辆状态",
+        "en": "Vehicle status",
+        "de": "Fahrzeugstatus",
+        "fr": "État du véhicule",
+        "ja": "車両状態"
+      }
+    },
+    {
+      "id": "demoTracking",
+      "group": "vehicle",
+      "title": {
+        "zh": "控制跟踪",
+        "en": "Control tracking",
+        "de": "Regelverhalten",
+        "fr": "Suivi des consignes",
+        "ja": "制御追従"
+      }
+    },
+    {
+      "id": "joints",
+      "group": "robot",
+      "section": "motion",
+      "title": {
+        "zh": "关节状态",
+        "en": "Joint states",
+        "de": "Gelenkzustände",
+        "fr": "États articulaires",
+        "ja": "関節状態"
+      }
+    },
+    {
+      "id": "jointplot",
+      "group": "robot",
+      "section": "motion",
+      "title": {
+        "zh": "关节曲线与跟踪误差",
+        "en": "Joint tracking",
+        "de": "Gelenkverfolgung",
+        "fr": "Suivi articulaire",
+        "ja": "関節追従"
+      }
+    },
+    {
+      "id": "robotstate",
+      "group": "robot",
+      "section": "motion",
+      "title": {
+        "zh": "姿态与平衡",
+        "en": "Attitude and balance",
+        "de": "Lage und Gleichgewicht",
+        "fr": "Posture et équilibre",
+        "ja": "姿勢とバランス"
+      }
+    },
+    {
+      "id": "endpose",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "末端位姿",
+        "en": "Tool pose",
+        "de": "Werkzeugpose",
+        "fr": "Pose de l’outil",
+        "ja": "ツール姿勢"
+      }
+    },
+    {
+      "id": "gripper",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "夹爪状态",
+        "en": "Gripper",
+        "de": "Greifer",
+        "fr": "Préhenseur",
+        "ja": "グリッパー"
+      }
+    },
+    {
+      "id": "wrench",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "六维力与力矩",
+        "en": "Force and torque",
+        "de": "Kraft und Drehmoment",
+        "fr": "Force et couple",
+        "ja": "力とトルク"
+      }
+    },
+    {
+      "id": "toolpath",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "末端轨迹",
+        "en": "Tool paths",
+        "de": "Werkzeugbahnen",
+        "fr": "Trajectoires de l’outil",
+        "ja": "ツール軌跡"
+      }
+    },
+    {
+      "id": "proR6",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "双臂协作",
+        "en": "Dual-arm coordination",
+        "de": "Zweiarmkoordination",
+        "fr": "Coordination des bras",
+        "ja": "双腕協調"
+      }
+    },
+    {
+      "id": "proR7",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "灵巧手与触觉",
+        "en": "Hand & touch",
+        "de": "Hand und Tastsinn",
+        "fr": "Main et toucher",
+        "ja": "ハンドと触覚"
+      }
+    },
+    {
+      "id": "proR8",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "移动操作",
+        "en": "Mobile manipulation",
+        "de": "Mobile Manipulation",
+        "fr": "Manipulation mobile",
+        "ja": "移動マニピュレーション"
+      }
+    },
+    {
+      "id": "proR1",
+      "group": "robot",
+      "section": "legs",
+      "title": {
+        "zh": "足端接触",
+        "en": "Foot contacts",
+        "de": "Fußkontakte",
+        "fr": "Contacts des pieds",
+        "ja": "足先の接地"
+      }
+    },
+    {
+      "id": "proR2",
+      "group": "robot",
+      "section": "legs",
+      "title": {
+        "zh": "步态时序",
+        "en": "Gait timing",
+        "de": "Schrittzyklen",
+        "fr": "Cycle de marche",
+        "ja": "歩行タイミング"
+      }
+    },
+    {
+      "id": "proR3",
+      "group": "robot",
+      "section": "legs",
+      "title": {
+        "zh": "落足分析",
+        "en": "Foot placement",
+        "de": "Fußpositionen",
+        "fr": "Placement des pieds",
+        "ja": "足先の配置"
+      }
+    },
+    {
+      "id": "proR4",
+      "group": "robot",
+      "section": "legs",
+      "title": {
+        "zh": "支撑与平衡",
+        "en": "Support & balance",
+        "de": "Stützung und Balance",
+        "fr": "Appui et équilibre",
+        "ja": "支持とバランス"
+      }
+    },
+    {
+      "id": "proR5",
+      "group": "robot",
+      "section": "legs",
+      "title": {
+        "zh": "轮腿协同",
+        "en": "Wheel & leg motion",
+        "de": "Rad- und Beinbewegung",
+        "fr": "Mouvement des roues et des pattes",
+        "ja": "車輪と脚の動き"
+      }
+    },
+    {
+      "id": "demoChassis",
+      "group": "robot",
+      "section": "mobility",
+      "title": {
+        "zh": "移动底盘",
+        "en": "Mobile base",
+        "de": "Mobile Basis",
+        "fr": "Base mobile",
+        "ja": "移動台車"
+      }
+    },
+    {
+      "id": "navigation",
+      "group": "robot",
+      "section": "mobility",
+      "title": {
+        "zh": "机器人导航",
+        "en": "Robot navigation",
+        "de": "Roboternavigation",
+        "fr": "Navigation des robots",
+        "ja": "ロボットナビゲーション"
+      }
+    },
+    {
+      "id": "episode",
+      "group": "robot",
+      "section": "training",
+      "title": {
+        "zh": "训练回合",
+        "en": "Episode",
+        "de": "Episode",
+        "fr": "Épisode",
+        "ja": "エピソード"
+      }
+    },
+    {
+      "id": "proA1",
+      "group": "air",
+      "title": {
+        "zh": "主飞行仪表",
+        "en": "Flight display",
+        "de": "Fluginstrumente",
+        "fr": "Instruments de vol",
+        "ja": "飛行計器"
+      }
+    },
+    {
+      "id": "proA2",
+      "group": "air",
+      "title": {
+        "zh": "航线与高度剖面",
+        "en": "Route & altitude",
+        "de": "Route und Höhe",
+        "fr": "Itinéraire et altitude",
+        "ja": "経路と高度"
+      }
+    },
+    {
+      "id": "proA3",
+      "group": "air",
+      "title": {
+        "zh": "飞控健康与事件",
+        "en": "Flight events",
+        "de": "Flugereignisse",
+        "fr": "Événements de vol",
+        "ja": "飛行イベント"
+      }
+    },
+    {
+      "id": "proA4",
+      "group": "air",
+      "title": {
+        "zh": "云台与视场",
+        "en": "Gimbal & FOV",
+        "de": "Gimbal und Sichtfeld",
+        "fr": "Nacelle et champ de vision",
+        "ja": "ジンバルと視野角"
+      }
+    },
+    {
+      "id": "proM1",
+      "group": "marine",
+      "title": {
+        "zh": "航海驾驶台",
+        "en": "Navigation bridge",
+        "de": "Kommandobrücke",
+        "fr": "Passerelle de navigation",
+        "ja": "船橋"
+      }
+    },
+    {
+      "id": "proM2",
+      "group": "marine",
+      "title": {
+        "zh": "操舵与推进",
+        "en": "Helm & propulsion",
+        "de": "Ruder und Antrieb",
+        "fr": "Barre et propulsion",
+        "ja": "操舵と推進"
+      }
+    },
+    {
+      "id": "proM3",
+      "group": "marine",
+      "title": {
+        "zh": "AIS 目标与会遇",
+        "en": "AIS encounters",
+        "de": "AIS-Begegnungen",
+        "fr": "Rencontres AIS",
+        "ja": "AIS 船舶接近"
+      }
+    },
+    {
+      "id": "proM4",
+      "group": "marine",
+      "title": {
+        "zh": "水深剖面",
+        "en": "Depth profile",
+        "de": "Tiefenprofil",
+        "fr": "Profil de profondeur",
+        "ja": "水深プロファイル"
+      }
+    },
+    {
+      "id": "proM5",
+      "group": "marine",
+      "title": {
+        "zh": "声呐回波",
+        "en": "Sonar",
+        "de": "Sonar",
+        "fr": "Sonar",
+        "ja": "ソナー"
+      }
+    },
+    {
+      "id": "demoBattery",
+      "group": "energy",
+      "title": {
+        "zh": "电池与能源",
+        "en": "Battery and energy",
+        "de": "Batterie und Energie",
+        "fr": "Batterie et énergie",
+        "ja": "バッテリーとエネルギー"
+      }
+    },
+    {
+      "id": "demoCells",
+      "group": "energy",
+      "title": {
+        "zh": "电芯监控",
+        "en": "Cells",
+        "de": "Batteriezellen",
+        "fr": "Cellules",
+        "ja": "セル"
+      }
+    },
+    {
+      "id": "demoMotor",
+      "group": "energy",
+      "title": {
+        "zh": "动力系统",
+        "en": "Powertrain",
+        "de": "Antriebsstrang",
+        "fr": "Groupe motopropulseur",
+        "ja": "パワートレイン"
+      }
+    },
+    {
+      "id": "proC2",
+      "group": "energy",
+      "title": {
+        "zh": "动力与执行器",
+        "en": "Actuators",
+        "de": "Aktoren",
+        "fr": "Actionneurs",
+        "ja": "アクチュエーター"
+      }
+    },
+    {
+      "id": "proC3",
+      "group": "control",
+      "title": {
+        "zh": "遥控输入",
+        "en": "RC inputs",
+        "de": "RC-Eingänge",
+        "fr": "Entrées radio",
+        "ja": "RC 入力"
+      }
+    },
+    {
+      "id": "proC4",
+      "group": "control",
+      "title": {
+        "zh": "风向风速",
+        "en": "Wind",
+        "de": "Wind",
+        "fr": "Vent",
+        "ja": "風"
+      }
+    },
+    {
+      "id": "demoAssist",
+      "group": "vehicle",
+      "title": {
+        "zh": "驾驶辅助",
+        "en": "Driver assistance",
+        "de": "Fahrassistenz",
+        "fr": "Aide à la conduite",
+        "ja": "運転支援"
+      },
+      "demo": [
+        "aeb"
+      ]
+    },
+    {
+      "id": "demoPower",
+      "group": "energy",
+      "title": {
+        "zh": "电池功率曲线",
+        "en": "Battery power",
+        "de": "Batterieleistung",
+        "fr": "Puissance de la batterie",
+        "ja": "バッテリー電力"
+      },
+      "demo": [
+        "regen"
+      ]
+    },
+    {
+      "id": "demoJointCurve",
+      "group": "robot",
+      "section": "motion",
+      "title": {
+        "zh": "关节运动曲线",
+        "en": "Joint motion",
+        "de": "Gelenkbewegung",
+        "fr": "Mouvement articulaire",
+        "ja": "関節運動"
+      },
+      "demo": [
+        "force"
+      ]
+    },
+    {
+      "id": "demoArm",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "机械臂关节",
+        "en": "Arm joints",
+        "de": "Armgelenke",
+        "fr": "Articulations du bras",
+        "ja": "アーム関節"
+      },
+      "demo": [
+        "force"
+      ]
+    },
+    {
+      "id": "demoWrench",
+      "group": "robot",
+      "section": "manipulation",
+      "title": {
+        "zh": "六维力与力矩（示例）",
+        "en": "Force and torque (demo)",
+        "de": "Kraft und Drehmoment (Demo)",
+        "fr": "Force et couple (démo)",
+        "ja": "力とトルク（デモ）"
+      },
+      "demo": [
+        "force"
+      ]
+    },
+    {
+      "id": "demoGauges",
+      "group": "signal",
+      "title": {
+        "zh": "信号仪表组",
+        "en": "Signal gauges",
+        "de": "Signalanzeigen",
+        "fr": "Jauges de signaux",
+        "ja": "信号メーター"
+      },
+      "demo": [
+        "can"
+      ]
+    },
+    {
+      "id": "demoBus",
+      "group": "can",
+      "title": {
+        "zh": "CAN 报文",
+        "en": "CAN frames",
+        "de": "CAN-Frames",
+        "fr": "Trames CAN",
+        "ja": "CAN フレーム"
+      },
+      "demo": [
+        "can"
+      ]
+    },
+    {
+      "id": "demoDbc",
+      "group": "can",
+      "title": {
+        "zh": "DBC 解码",
+        "en": "DBC decoder",
+        "de": "DBC-Dekoder",
+        "fr": "Décodeur DBC",
+        "ja": "DBC デコーダー"
+      },
+      "demo": [
+        "can"
+      ]
+    },
+    {
+      "id": "demoDecoded",
+      "group": "can",
+      "title": {
+        "zh": "解码信号",
+        "en": "Decoded signal",
+        "de": "Dekodiertes Signal",
+        "fr": "Signal décodé",
+        "ja": "デコード済み信号"
+      },
+      "demo": [
+        "can"
+      ]
+    },
+    {
+      "id": "demoImu",
+      "group": "robot",
+      "section": "motion",
+      "title": {
+        "zh": "惯性姿态",
+        "en": "Attitude",
+        "de": "Lage",
+        "fr": "Attitude",
+        "ja": "姿勢"
+      },
+      "demo": [
+        "omni"
+      ]
+    },
+    {
+      "id": "demoPath",
+      "group": "robot",
+      "section": "mobility",
+      "title": {
+        "zh": "底盘运动轨迹",
+        "en": "Base path",
+        "de": "Basispfad",
+        "fr": "Emplacement de base",
+        "ja": "ベースパス"
+      },
+      "demo": [
+        "omni"
+      ]
+    },
+    {
+      "id": "demoVelocity",
+      "group": "robot",
+      "section": "mobility",
+      "title": {
+        "zh": "速度分量",
+        "en": "Velocity",
+        "de": "Geschwindigkeit",
+        "fr": "Vitesse",
+        "ja": "速度"
+      },
+      "demo": [
+        "omni"
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "id": "aeb",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "驾驶舱 · 制动跟踪 · AEB",
+        "en": "Cockpit · Brake response · AEB",
+        "de": "Cockpit · Bremsverhalten · AEB",
+        "fr": "Poste de conduite · Réponse au freinage · AEB",
+        "ja": "コックピット · ブレーキ応答 · AEB"
+      },
+      "local": true,
+      "title": {
+        "zh": "城市紧急制动",
+        "en": "Urban emergency braking",
+        "de": "Notbremsung in der Stadt",
+        "fr": "Freinage d’urgence en ville",
+        "ja": "市街地での緊急ブレーキ"
+      },
+      "events": [
+        {
+          "time": 12.48,
+          "title": {
+            "zh": "车辆转向",
+            "en": "Turning",
+            "de": "Drehen",
+            "fr": "Tourner",
+            "ja": "回転する"
+          }
+        },
+        {
+          "time": 19.6,
+          "title": {
+            "zh": "紧急制动",
+            "en": "Emergency braking",
+            "de": "Notbremsung",
+            "fr": "Frein d'urgence",
+            "ja": "緊急ブレーキ"
+          }
+        },
+        {
+          "time": 24,
+          "title": {
+            "zh": "停车开门",
+            "en": "Door opens",
+            "de": "Tür öffnet sich",
+            "fr": "Ouverture de la porte",
+            "ja": "ドアが開きます"
+          }
+        }
+      ]
+    },
+    {
+      "id": "regen",
+      "group": "energy",
+      "duration": 30,
+      "description": {
+        "zh": "96 节电芯 · 电流 · 电机",
+        "en": "96 cells · Current · Motor",
+        "de": "96 Zellen · Strom · Motor",
+        "fr": "96 cellules · Courant · Moteur",
+        "ja": "96 セル · 電流 · モーター"
+      },
+      "local": true,
+      "title": {
+        "zh": "制动能量回收",
+        "en": "Regenerative braking",
+        "de": "Rekuperation",
+        "fr": "Freinage régénératif",
+        "ja": "回生ブレーキ"
+      },
+      "events": [
+        {
+          "time": 13.6,
+          "title": {
+            "zh": "加速放电",
+            "en": "Acceleration",
+            "de": "Beschleunigung",
+            "fr": "Accélération",
+            "ja": "アクセラレーション"
+          }
+        },
+        {
+          "time": 19.8,
+          "title": {
+            "zh": "能量回收",
+            "en": "Regeneration",
+            "de": "Regeneration",
+            "fr": "Régénération",
+            "ja": "再生回数"
+          }
+        },
+        {
+          "time": 22.6,
+          "title": {
+            "zh": "停车待机",
+            "en": "Standby",
+            "de": "Standby",
+            "fr": "En attente",
+            "ja": "スタンバイ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "force",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "关节角度 · 末端六维力",
+        "en": "Joint angles · Wrist force and torque",
+        "de": "Gelenkwinkel · Kraft und Drehmoment am Handgelenk",
+        "fr": "Angles articulaires · Force et couple au poignet",
+        "ja": "関節角度 · 手首の力とトルク"
+      },
+      "local": true,
+      "title": {
+        "zh": "六轴机械臂力控",
+        "en": "Robot arm force control",
+        "de": "Kraftregelung des Roboterarms",
+        "fr": "Commande en force du bras robotisé",
+        "ja": "ロボットアームの力制御"
+      },
+      "events": [
+        {
+          "time": 5,
+          "title": {
+            "zh": "手腕翻转",
+            "en": "Wrist rotation",
+            "de": "Handgelenkrotation",
+            "fr": "Rotation des poignets",
+            "ja": "腕時計の回転"
+          }
+        },
+        {
+          "time": 12.48,
+          "title": {
+            "zh": "关节联动",
+            "en": "Joint motion",
+            "de": "Gelenkbewegung",
+            "fr": "Mouvement articulaire",
+            "ja": "関節運動"
+          }
+        },
+        {
+          "time": 18.32,
+          "title": {
+            "zh": "末端受力",
+            "en": "Tool load",
+            "de": "Werkzeuglast",
+            "fr": "Chargement de l'outil",
+            "ja": "ツールの負荷"
+          }
+        }
+      ]
+    },
+    {
+      "id": "can",
+      "group": "ros",
+      "duration": 30,
+      "description": {
+        "zh": "原始报文 · DBC · 信号对照",
+        "en": "Raw frames · DBC · Decoded signals",
+        "de": "Rohframes · DBC · Dekodierte Signale",
+        "fr": "Trames brutes · DBC · Signaux décodés",
+        "ja": "生フレーム · DBC · デコード済み信号"
+      },
+      "local": true,
+      "title": {
+        "zh": "CAN 总线解码",
+        "en": "CAN bus decoding",
+        "de": "CAN-Bus-Dekodierung",
+        "fr": "Décodage du bus CAN",
+        "ja": "CAN バスのデコード"
+      },
+      "events": [
+        {
+          "time": 12.48,
+          "title": {
+            "zh": "底盘报文",
+            "en": "Chassis frame",
+            "de": "Fahrwerksrahmen",
+            "fr": "Châssis",
+            "ja": "シャーシフレーム"
+          }
+        },
+        {
+          "time": 19.6,
+          "title": {
+            "zh": "制动反馈",
+            "en": "Brake feedback",
+            "de": "Bremsrückmeldung",
+            "fr": "Feedback du frein",
+            "ja": "ブレーキフィードバック"
+          }
+        },
+        {
+          "time": 20.2,
+          "title": {
+            "zh": "电池报文",
+            "en": "Battery frame",
+            "de": "Batterierahmen",
+            "fr": "Cadre de la batterie",
+            "ja": "バッテリーフレーム"
+          }
+        }
+      ]
+    },
+    {
+      "id": "omni",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "四轮转速 · 运动轨迹 · 姿态",
+        "en": "Wheel speeds · Path · Attitude",
+        "de": "Raddrehzahlen · Pfad · Lage",
+        "fr": "Vitesses des roues · Trajet · Orientation",
+        "ja": "車輪速度 · 経路 · 姿勢"
+      },
+      "local": true,
+      "title": {
+        "zh": "全向底盘运动",
+        "en": "Omnidirectional base",
+        "de": "Omnidirektionales Fahrwerk",
+        "fr": "Base omnidirectionnelle",
+        "ja": "全方向移動台車"
+      },
+      "events": [
+        {
+          "time": 4.28,
+          "title": {
+            "zh": "底盘转向",
+            "en": "Turning",
+            "de": "Drehen",
+            "fr": "Tourner",
+            "ja": "回転する"
+          }
+        },
+        {
+          "time": 11,
+          "title": {
+            "zh": "横向运动",
+            "en": "Strafing",
+            "de": "Strafvollzug",
+            "fr": "En Strafing",
+            "ja": "ストラフティング"
+          }
+        },
+        {
+          "time": 18.7,
+          "title": {
+            "zh": "速度变化",
+            "en": "Speed change",
+            "de": "Geschwindigkeitsänderung",
+            "fr": "Changement de vitesse",
+            "ja": "速度変化"
+          }
+        }
+      ]
+    },
+    {
+      "id": "steering",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "方向盘 · 目标与反馈 · 前轮",
+        "en": "Steering · Target vs. feedback · Wheels",
+        "de": "Lenkung · Soll- und Istwert · Räder",
+        "fr": "Direction · Consigne et mesure · Roues",
+        "ja": "操舵 · 目標値と実測値 · 車輪"
+      },
+      "local": true,
+      "title": {
+        "zh": "转向与变道",
+        "en": "Steering and lane changes",
+        "de": "Lenkung und Spurwechsel",
+        "fr": "Direction et changement de voie",
+        "ja": "操舵と車線変更"
+      },
+      "events": [
+        {
+          "time": 6.38,
+          "title": {
+            "zh": "向右转向",
+            "en": "Turn right",
+            "de": "Abbiegerecht",
+            "fr": "Tournez à droite",
+            "ja": "右折"
+          }
+        },
+        {
+          "time": 11.95,
+          "title": {
+            "zh": "向左转向",
+            "en": "Turn left",
+            "de": "Abbiegen nach links",
+            "fr": "Tourner à gauche",
+            "ja": "左折"
+          }
+        },
+        {
+          "time": 15.92,
+          "title": {
+            "zh": "转向回正",
+            "en": "Recenter",
+            "de": "Recenter",
+            "fr": "Plus récent",
+            "ja": "最近の投稿"
+          }
+        }
+      ]
+    },
+    {
+      "id": "motorcycle",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "车把转向 · 车身倾角 · 前后轮",
+        "en": "Handlebars · Lean · Front and rear wheels",
+        "de": "Lenker · Schräglage · Vorder- und Hinterrad",
+        "fr": "Guidon · Inclinaison · Roues avant et arrière",
+        "ja": "ハンドル · 傾斜角 · 前後輪"
+      },
+      "local": true,
+      "title": {
+        "zh": "摩托车弯道骑行",
+        "en": "Motorcycle cornering",
+        "de": "Kurvenfahrt mit dem Motorrad",
+        "fr": "Moto en virage",
+        "ja": "オートバイの旋回"
+      },
+      "events": [
+        {
+          "time": 6.38,
+          "title": {
+            "zh": "向右转向",
+            "en": "Turn right",
+            "de": "Abbiegerecht",
+            "fr": "Tournez à droite",
+            "ja": "右折"
+          }
+        },
+        {
+          "time": 11.95,
+          "title": {
+            "zh": "向左转向",
+            "en": "Turn left",
+            "de": "Abbiegen nach links",
+            "fr": "Tourner à gauche",
+            "ja": "左折"
+          }
+        },
+        {
+          "time": 19.6,
+          "title": {
+            "zh": "减速制动",
+            "en": "Braking",
+            "de": "Bremsen",
+            "fr": "Freinage",
+            "ja": "制動"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lidar",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "10 Hz 合成街景 · 按强度或高度着色",
+        "en": "10 Hz synthetic scan · Intensity or height",
+        "de": "10 Hz simuliert · Intensität oder Höhe",
+        "fr": "Simulation à 10 Hz · Intensité ou hauteur",
+        "ja": "10 Hz の模擬走行 · 反射強度と高さで色分け"
+      },
+      "local": true,
+      "title": {
+        "zh": "城市激光雷达点云",
+        "en": "Urban LiDAR point cloud",
+        "de": "LiDAR-Punktwolke einer Stadt",
+        "fr": "Nuage de points LiDAR urbain",
+        "ja": "市街地のLiDAR点群"
+      },
+      "events": [
+        {
+          "time": 3,
+          "title": {
+            "zh": "街区巡航",
+            "en": "City driving",
+            "de": "Stadtfahrt",
+            "fr": "Trajet en ville",
+            "ja": "市街地走行"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "行人过街",
+            "en": "Pedestrian crossing",
+            "de": "Fußgänger überquert die Straße",
+            "fr": "Traversée d’un piéton",
+            "ja": "歩行者の横断"
+          }
+        },
+        {
+          "time": 24,
+          "title": {
+            "zh": "会车",
+            "en": "Oncoming traffic",
+            "de": "Gegenverkehr",
+            "fr": "Véhicule en sens inverse",
+            "ja": "対向車とのすれ違い"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fusion",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "四路同步图像 · 3D 点云 · 目标投影",
+        "en": "Four synced views · 3D point cloud · Object projection",
+        "de": "Vier synchrone Ansichten · 3D-Punktwolke · Objektprojektion",
+        "fr": "Quatre vues synchronisées · Nuage de points 3D · Projection d’objets",
+        "ja": "4方向の同期映像 · 3D点群 · 物体の投影"
+      },
+      "local": true,
+      "title": {
+        "zh": "多相机行车",
+        "en": "Multi-camera drive",
+        "de": "Fahrt mit mehreren Kameras",
+        "fr": "Conduite multicaméra",
+        "ja": "マルチカメラ走行"
+      },
+      "events": [
+        {
+          "time": 3,
+          "title": {
+            "zh": "街区巡航",
+            "en": "City driving",
+            "de": "Stadtfahrt",
+            "fr": "Trajet en ville",
+            "ja": "市街地走行"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "行人过街",
+            "en": "Pedestrian crossing",
+            "de": "Fußgänger überquert die Straße",
+            "fr": "Traversée d’un piéton",
+            "ja": "歩行者の横断"
+          }
+        },
+        {
+          "time": 24,
+          "title": {
+            "zh": "会车",
+            "en": "Oncoming traffic",
+            "de": "Gegenverkehr",
+            "fr": "Véhicule en sens inverse",
+            "ja": "対向車とのすれ違い"
+          }
+        }
+      ]
+    },
+    {
+      "id": "drive",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "四路测试色卡 · PointCloud2 · XVP",
+        "en": "Four color test patterns · PointCloud2 · XVP",
+        "de": "Vier Farbtestbilder · PointCloud2 · XVP",
+        "fr": "Quatre mires de couleur · PointCloud2 · XVP",
+        "ja": "4系統のカラーバー · PointCloud2 · XVP"
+      },
+      "local": false,
+      "title": {
+        "zh": "多路视频解码",
+        "en": "Multi-stream video decoding",
+        "de": "Mehrkanal-Videodekodierung",
+        "fr": "Décodage vidéo multicanal",
+        "ja": "複数映像のデコード"
+      }
+    },
+    {
+      "id": "arm",
+      "group": "robot",
+      "duration": 16,
+      "description": {
+        "zh": "关节反馈 · 跟踪误差 · 末端位姿",
+        "en": "Joints · Tracking error · Tool pose",
+        "de": "Gelenke · Tracking-Fehler · Werkzeughaltung",
+        "fr": "Œuvres · Erreur de suivi · Pose de l'outil",
+        "ja": "ジョイント · トラッキングエラー · ツールポーズ"
+      },
+      "local": false,
+      "title": {
+        "zh": "六轴机械臂",
+        "en": "Six-axis robot arm",
+        "de": "Sechsachsiger Roboterarm",
+        "fr": "Bras robot à six axes",
+        "ja": "6軸ロボットアーム"
+      }
+    },
+    {
+      "id": "amr",
+      "group": "robot",
+      "duration": 16,
+      "description": {
+        "zh": "栅格地图 · 规划路径 · 里程计",
+        "en": "Grid map · Plan · Odometry",
+        "de": "Rasterkarte · Plan · Odometrie",
+        "fr": "Carte des grilles · Plan · Odométrie",
+        "ja": "グリッドマップ · プラン · オドメトリー"
+      },
+      "local": false,
+      "title": {
+        "zh": "移动机器人导航",
+        "en": "Mobile navigation",
+        "de": "Mobile Navigation",
+        "fr": "Navigation mobile",
+        "ja": "モバイルナビゲーション"
+      }
+    },
+    {
+      "id": "grasp",
+      "group": "robot",
+      "duration": 16,
+      "description": {
+        "zh": "多路相机 · 夹爪 · 训练回合",
+        "en": "Cameras · Gripper · Episode",
+        "de": "Kameras · Greifer · Episode",
+        "fr": "Caméras · Poignée · Épisode",
+        "ja": "カメラ · グリップパー · エピソード"
+      },
+      "local": false,
+      "title": {
+        "zh": "视觉抓取",
+        "en": "Vision-guided grasp",
+        "de": "Sichtgeführter Griff",
+        "fr": "Prise guidée par la vision",
+        "ja": "ビジョンガイド型把持"
+      }
+    },
+    {
+      "id": "humanoid",
+      "group": "robot",
+      "duration": 16,
+      "description": {
+        "zh": "双臂轨迹 · 全身关节 · 平衡",
+        "en": "Tool paths · Joints · Balance",
+        "de": "Werkzeugpfade · Gelenke · Saldo",
+        "fr": "Chemins d'outils · Œuvres · Solde",
+        "ja": "ツールパス · ジョイント · バランス"
+      },
+      "local": false,
+      "title": {
+        "zh": "双臂与人形机器人",
+        "en": "Humanoid and dual arms",
+        "de": "Humanoide und Dual Arme",
+        "fr": "Humanoïde et bras doubles",
+        "ja": "ヒューマノイドとデュアルアーム"
+      }
+    },
+    {
+      "id": "misc-ros2",
+      "group": "ros",
+      "duration": "snapshot",
+      "description": {
+        "zh": "LaserScan / Path / OccupancyGrid / TF：看 2D 轨迹图与 3D 场景面板",
+        "en": "LaserScan / Path / OccupancyGrid / TF: see the 2D trajectory and 3D scene panels",
+        "de": "LaserScan / Path / OccupancyGrid / TF: siehe die 2D Flugbahn und 3D Szenetafeln",
+        "fr": "LaserScan / Chemin / OccupationGrid / TF: voir 2D trajectoire et 3D panneaux de scène",
+        "ja": "レーザースキャン/パス/占領グリッド/ TF: 参照 2D 軌跡と 3D シーンパネル"
+      },
+      "local": false,
+      "title": {
+        "zh": "ROS2 混合",
+        "en": "ROS2 mixed",
+        "de": "ROS2 gemischt",
+        "fr": "ROS2 mélangés",
+        "ja": "ROS2 ミックスミックス"
+      }
+    },
+    {
+      "id": "misc-ros2-bundle",
+      "group": "ros",
+      "duration": "snapshot",
+      "description": {
+        "zh": "同一个 ROS2 混合样例的单文件形式：一个 .xvp 文件就是一个包",
+        "en": "The same mixed ROS 2 sample as one file: a single .xvp file is a whole package",
+        "de": "Die gleiche Mischung ROS 2 Sample als eine Datei: eine einzelne .xvp Datei ist ein ganzes Paket",
+        "fr": "Le même mélange ROS 2 exemples en un seul fichier : un seul .xvp fichier est un paquet entier",
+        "ja": "同じ混合される ROS 1つのファイルとして2つのサンプル:単一の .xvp file はパッケージ全体です"
+      },
+      "local": false,
+      "title": {
+        "zh": "ROS2 单文件包",
+        "en": "ROS2 single-file bundle",
+        "de": "ROS2 Single-File-Bundle",
+        "fr": "ROS2 paquet de fichiers uniques",
+        "ja": "ROS2 単一ファイル束"
+      }
+    },
+    {
+      "id": "markers-ros2",
+      "group": "ros",
+      "duration": "snapshot",
+      "description": {
+        "zh": "MarkerArray 全类型 + 车模",
+        "en": "MarkerArray all types + car model",
+        "de": "MarkerArray alle Typen + Automodell",
+        "fr": "MarqueurArray tous types + modèle de voiture",
+        "ja": "MarkerArray すべての種類 + 車モデル"
+      },
+      "local": false,
+      "title": {
+        "zh": "ROS 标记",
+        "en": "ROS markers",
+        "de": "ROS Marker",
+        "fr": "ROS marqueurs",
+        "ja": "ROS マーカー"
+      }
+    },
+    {
+      "id": "images-ros2",
+      "group": "ros",
+      "duration": "snapshot",
+      "description": {
+        "zh": "彩色图像与深度图快照",
+        "en": "Color and depth image snapshots",
+        "de": "Farb- und Tiefenbilder",
+        "fr": "Instantanés couleur et profondeur",
+        "ja": "カラー画像と深度画像のスナップショット"
+      },
+      "local": false,
+      "title": {
+        "zh": "ROS 2 图像",
+        "en": "ROS 2 images",
+        "de": "ROS 2 Bilder",
+        "fr": "ROS 2 images",
+        "ja": "ROS 2 イメージ"
+      }
+    },
+    {
+      "id": "simple-ros1",
+      "group": "ros",
+      "duration": 0.99,
+      "description": {
+        "zh": "3D 位姿与朝向 · PoseStamped · 数值和文本",
+        "en": "3D position and heading · PoseStamped · Numbers and text",
+        "de": "3D Position und Richtung · PoseStampft · Zahlen und Text",
+        "fr": "3D position et cap · PoseStampé · Nombres et texte",
+        "ja": "3D 位置および見出し · ポーズスタンプ · 数字とテキスト"
+      },
+      "local": false,
+      "title": {
+        "zh": "ROS 1 位姿与基础消息",
+        "en": "ROS 1 poses and messages",
+        "de": "ROS 1 Posen und Nachrichten",
+        "fr": "ROS 1 poses et messages",
+        "ja": "ROS 1 ポーズとメッセージ"
+      }
+    },
+    {
+      "id": "simple-ros2",
+      "group": "ros",
+      "duration": 0.99,
+      "description": {
+        "zh": "消息结构 · 原始数据",
+        "en": "Message structure · raw data",
+        "de": "Nachrichtenstruktur · Rohdaten",
+        "fr": "Structure des messages · données brutes",
+        "ja": "メッセージ構成 · 生データ"
+      },
+      "local": false,
+      "title": {
+        "zh": "ROS 2 基础消息",
+        "en": "ROS 2 messages",
+        "de": "ROS 2 Meldungen",
+        "fr": "ROS 2 messages",
+        "ja": "ROS 2 メッセージ"
+      }
+    },
+    {
+      "id": "quadruped",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "足端载荷 · 步态延迟",
+        "en": "Contact forces · Gait timing",
+        "de": "Kontaktkräfte · Schrittzyklen",
+        "fr": "Forces de contact · Cycle de marche",
+        "ja": "接地力 · 歩行タイミング"
+      },
+      "local": true,
+      "title": {
+        "zh": "四足巡检",
+        "en": "Quadruped inspection",
+        "de": "Inspektion mit Vierbeiner",
+        "fr": "Inspection par robot quadrupède",
+        "ja": "四足ロボットによる点検"
+      },
+      "events": [
+        {
+          "time": 2,
+          "title": {
+            "zh": "起步",
+            "en": "Start",
+            "de": "Beginn",
+            "fr": "Démarrer",
+            "ja": "スタート"
+          }
+        },
+        {
+          "time": 12.08,
+          "title": {
+            "zh": "右后足延迟",
+            "en": "Rear right late",
+            "de": "rechts hinten spät",
+            "fr": "Arrière droit en retard",
+            "ja": "右遅れ"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "恢复",
+            "en": "Recovery",
+            "de": "Wiedereinziehung",
+            "fr": "Récupération",
+            "ja": "バックアップ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "wheel-leg",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "滚动 · 抬腿 · 重新接地",
+        "en": "Rolling · Stepping · Landing",
+        "de": "Rollen · Schreiten · Aufsetzen",
+        "fr": "Roulement · Pas · Appui",
+        "ja": "走行 · 踏み出し · 着地"
+      },
+      "local": true,
+      "title": {
+        "zh": "轮足越障",
+        "en": "Wheel-legged crossing",
+        "de": "Hindernisfahrt mit Radbeinen",
+        "fr": "Franchissement sur roues et pattes",
+        "ja": "車輪脚ロボットの障害物走破"
+      },
+      "events": [
+        {
+          "time": 2,
+          "title": {
+            "zh": "滚动",
+            "en": "Rolling",
+            "de": "Rollen",
+            "fr": "Roulement",
+            "ja": "ロールスロイス"
+          }
+        },
+        {
+          "time": 12.08,
+          "title": {
+            "zh": "抬腿",
+            "en": "Lift",
+            "de": "Lift",
+            "fr": "Soulevée",
+            "ja": "リフトアップ"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "重新接地",
+            "en": "Contact",
+            "de": "Kontakt",
+            "fr": "Personne à contacter",
+            "ja": "コンタクト"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tracked",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "左右驱动 · 姿态对照",
+        "en": "Drive sides · Attitude",
+        "de": "Antrieb links und rechts · Lage",
+        "fr": "Entraînement gauche et droit · Orientation",
+        "ja": "左右の駆動 · 姿勢"
+      },
+      "local": true,
+      "title": {
+        "zh": "履带坡道",
+        "en": "Tracked ascent",
+        "de": "Steigung mit Kettenantrieb",
+        "fr": "Montée sur chenilles",
+        "ja": "クローラーの登坂"
+      },
+      "events": [
+        {
+          "time": 2,
+          "title": {
+            "zh": "上坡",
+            "en": "Ascent",
+            "de": "Anstieg",
+            "fr": "Ascension",
+            "ja": "アスセント"
+          }
+        },
+        {
+          "time": 12.08,
+          "title": {
+            "zh": "差速转弯",
+            "en": "Differential turn",
+            "de": "Differenzdrehung",
+            "fr": "Tour différentiel",
+            "ja": "差動の回転"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "停车",
+            "en": "Stop",
+            "de": "Stoppen",
+            "fr": "Arrêter",
+            "ja": "ストップ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hexapod",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "交替支撑 · 断采恢复",
+        "en": "Support patterns · Dropout",
+        "de": "Stützmuster · Signalausfall",
+        "fr": "Appuis · Perte de signal",
+        "ja": "支持パターン · 信号欠落"
+      },
+      "local": true,
+      "title": {
+        "zh": "六足行走",
+        "en": "Hexapod walk",
+        "de": "Sechsbeiniger Gang",
+        "fr": "Marche hexapode",
+        "ja": "六脚歩行"
+      },
+      "events": [
+        {
+          "time": 2,
+          "title": {
+            "zh": "起步",
+            "en": "Start",
+            "de": "Beginn",
+            "fr": "Démarrer",
+            "ja": "スタート"
+          }
+        },
+        {
+          "time": 12.08,
+          "title": {
+            "zh": "单足断采",
+            "en": "Foot dropout",
+            "de": "Fußabbrecher",
+            "fr": "Décrochage des pieds",
+            "ja": "フットドロップアウト"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "恢复",
+            "en": "Recovery",
+            "de": "Wiedereinziehung",
+            "fr": "Récupération",
+            "ja": "バックアップ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bimanual",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "双臂交接 · 指尖触觉",
+        "en": "Tool poses · Touch",
+        "de": "Werkzeugposen · Tastsinn",
+        "fr": "Poses des outils · Contact",
+        "ja": "ツール姿勢 · 触覚"
+      },
+      "local": true,
+      "title": {
+        "zh": "固定双臂工位",
+        "en": "Dual-arm handoff",
+        "de": "Übergabe zwischen Roboterarmen",
+        "fr": "Transfert entre deux bras",
+        "ja": "双腕ロボットの受け渡し"
+      },
+      "events": [
+        {
+          "time": 4,
+          "title": {
+            "zh": "夹取",
+            "en": "Grip",
+            "de": "Griff",
+            "fr": "Poignée",
+            "ja": "グリップ"
+          }
+        },
+        {
+          "time": 12,
+          "title": {
+            "zh": "交接",
+            "en": "Handoff",
+            "de": "Übergabe",
+            "fr": "Remise",
+            "ja": "ハンドオフ"
+          }
+        },
+        {
+          "time": 19,
+          "title": {
+            "zh": "释放",
+            "en": "Release",
+            "de": "Freigabe",
+            "fr": "Libération",
+            "ja": "リリース"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile-pick",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "底盘运动 · 工具偏差",
+        "en": "Base motion · Tool error",
+        "de": "Basisbewegung · Werkzeugabweichung",
+        "fr": "Mouvement de la base · Écart de l’outil",
+        "ja": "台車の動き · ツール誤差"
+      },
+      "local": true,
+      "title": {
+        "zh": "移动抓取",
+        "en": "Mobile manipulation",
+        "de": "Mobile Manipulation",
+        "fr": "Manipulation mobile",
+        "ja": "移動マニピュレーション"
+      },
+      "events": [
+        {
+          "time": 4,
+          "title": {
+            "zh": "到站",
+            "en": "Arrival",
+            "de": "Ankunft",
+            "fr": "Arrivée",
+            "ja": "到着予定"
+          }
+        },
+        {
+          "time": 12,
+          "title": {
+            "zh": "伸臂",
+            "en": "Reach",
+            "de": "Reichweite",
+            "fr": "Portée",
+            "ja": "リーチ"
+          }
+        },
+        {
+          "time": 19,
+          "title": {
+            "zh": "抓取",
+            "en": "Grasp",
+            "de": "Gras",
+            "fr": "Grasp",
+            "ja": "グラスプ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quad-load",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "左前足增载 · 重心回正",
+        "en": "Front-left load · Balance recovery",
+        "de": "Last vorne links · Stabilisierung",
+        "fr": "Charge avant gauche · Rééquilibrage",
+        "ja": "左前脚の荷重 · バランス回復"
+      },
+      "local": true,
+      "title": {
+        "zh": "四足机器人偏载调平",
+        "en": "Quadruped load shift",
+        "de": "Lastverlagerung beim Vierbeiner",
+        "fr": "Transfert de charge du quadrupède",
+        "ja": "四足ロボットの荷重移動"
+      },
+      "events": [
+        {
+          "time": 5,
+          "title": {
+            "zh": "四足均载",
+            "en": "Balanced load",
+            "de": "Ausgewogene Last",
+            "fr": "Charge équilibrée",
+            "ja": "バランスのとれた負荷"
+          }
+        },
+        {
+          "time": 13,
+          "title": {
+            "zh": "左前足增载",
+            "en": "Front-left load peak",
+            "de": "Vorderlinkslastspitze",
+            "fr": "Forte de la charge avant gauche",
+            "ja": "フロント左荷重ピーク"
+          }
+        },
+        {
+          "time": 21,
+          "title": {
+            "zh": "重心回正",
+            "en": "Balance restored",
+            "de": "Restbetrag wiederhergestellt",
+            "fr": "Solde rétabli",
+            "ja": "バランスの回復"
+          }
+        }
+      ]
+    },
+    {
+      "id": "biped",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "单双支撑切换 · 左右足力",
+        "en": "Stance transitions · Foot forces",
+        "de": "Stützphasenwechsel · Fußkräfte",
+        "fr": "Changements d’appui · Forces aux pieds",
+        "ja": "支持脚の切り替え · 足裏荷重"
+      },
+      "local": true,
+      "title": {
+        "zh": "双足机器人换重迈步",
+        "en": "Biped weight transfer",
+        "de": "Gewichtsverlagerung beim Zweibeiner",
+        "fr": "Transfert de poids du bipède",
+        "ja": "二足ロボットの重心移動"
+      },
+      "events": [
+        {
+          "time": 6,
+          "title": {
+            "zh": "双足支撑",
+            "en": "Double support",
+            "de": "Doppelter Support",
+            "fr": "Double soutien",
+            "ja": "ダブルサポート"
+          }
+        },
+        {
+          "time": 12.5,
+          "title": {
+            "zh": "右足承重 · 左足摆动",
+            "en": "Right stance · Left swing",
+            "de": "Rechter Standpunkt · linke Schwinge",
+            "fr": "Position droite · Bascule gauche",
+            "ja": "右スタンス · 左スイング"
+          }
+        },
+        {
+          "time": 13.5,
+          "title": {
+            "zh": "左足承重 · 右足摆动",
+            "en": "Left stance · Right swing",
+            "de": "linke Haltung · Rechtsschwung",
+            "fr": "Position gauche · Bascule droite",
+            "ja": "左のスタンス · 右スイング"
+          }
+        }
+      ]
+    },
+    {
+      "id": "quad-flight",
+      "group": "air",
+      "duration": 30,
+      "description": {
+        "zh": "飞行仪表 · 云台与视场",
+        "en": "Flight display · Gimbal",
+        "de": "Fluginstrumente · Gimbal",
+        "fr": "Instruments de vol · Nacelle",
+        "ja": "飛行計器 · ジンバル"
+      },
+      "local": true,
+      "title": {
+        "zh": "四旋翼巡检",
+        "en": "Quadrotor survey",
+        "de": "Vermessung mit Quadrokopter",
+        "fr": "Relevé par quadricoptère",
+        "ja": "クアッドコプター測量"
+      },
+      "events": [
+        {
+          "time": 3,
+          "title": {
+            "zh": "起飞",
+            "en": "Takeoff",
+            "de": "Start",
+            "fr": "Décollage",
+            "ja": "テイクオフ"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "航点转向",
+            "en": "Waypoint turn",
+            "de": "Wegstreckenkurve",
+            "fr": "Tour du point de départ",
+            "ja": "ウェイポイントターン"
+          }
+        },
+        {
+          "time": 24,
+          "title": {
+            "zh": "返航",
+            "en": "Return",
+            "de": "Rückkehr",
+            "fr": "Retour",
+            "ja": "返品について"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fixed-wing",
+      "group": "air",
+      "duration": 30,
+      "description": {
+        "zh": "姿态 · 空速 · 高度剖面",
+        "en": "Attitude · Airspeed · Altitude",
+        "de": "Fluglage · Fluggeschwindigkeit · Höhe",
+        "fr": "Attitude · Vitesse air · Altitude",
+        "ja": "姿勢 · 対気速度 · 高度"
+      },
+      "local": true,
+      "title": {
+        "zh": "固定翼航线",
+        "en": "Fixed-wing mission",
+        "de": "Starrflügler-Mission",
+        "fr": "Mission à voilure fixe",
+        "ja": "固定翼機の飛行"
+      },
+      "events": [
+        {
+          "time": 4,
+          "title": {
+            "zh": "爬升",
+            "en": "Climb",
+            "de": "Klettern",
+            "fr": "Escalade",
+            "ja": "クライム"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "盘旋",
+            "en": "Orbit",
+            "de": "Orbit",
+            "fr": "Orbite",
+            "ja": "オルビット"
+          }
+        },
+        {
+          "time": 25,
+          "title": {
+            "zh": "进近",
+            "en": "Approach",
+            "de": "Ansatz",
+            "fr": "Approche",
+            "ja": "アプローチ"
+          }
+        }
+      ]
+    },
+    {
+      "id": "usv",
+      "group": "marine",
+      "duration": 30,
+      "description": {
+        "zh": "航海驾驶台 · 差速推进",
+        "en": "Helm · Twin propulsion",
+        "de": "Ruder · Doppelantrieb",
+        "fr": "Barre · Double propulsion",
+        "ja": "操舵 · 双発推進"
+      },
+      "local": true,
+      "title": {
+        "zh": "双体无人船",
+        "en": "Catamaran survey",
+        "de": "Vermessung mit Katamaran",
+        "fr": "Relevé par catamaran",
+        "ja": "双胴船による測量"
+      },
+      "events": [
+        {
+          "time": 3,
+          "title": {
+            "zh": "离泊",
+            "en": "Departure",
+            "de": "Abfahrt",
+            "fr": "Départ",
+            "ja": "出発点"
+          }
+        },
+        {
+          "time": 13,
+          "title": {
+            "zh": "转向",
+            "en": "Turn",
+            "de": "Wende",
+            "fr": "Tourner",
+            "ja": "ターンオフ"
+          }
+        },
+        {
+          "time": 23,
+          "title": {
+            "zh": "航向恢复",
+            "en": "On course",
+            "de": "Auf Kurs",
+            "fr": "En cours",
+            "ja": "コースについて"
+          }
+        }
+      ]
+    },
+    {
+      "id": "harbor-ais",
+      "group": "marine",
+      "duration": 30,
+      "description": {
+        "zh": "AIS 目标 · 历史轨迹",
+        "en": "AIS targets · History",
+        "de": "AIS-Ziele · Verlauf",
+        "fr": "Cibles AIS · Historique",
+        "ja": "AIS ターゲット · 履歴"
+      },
+      "local": true,
+      "title": {
+        "zh": "港口会遇",
+        "en": "Harbor encounters",
+        "de": "Begegnungen im Hafen",
+        "fr": "Croisements au port",
+        "ja": "港内での行き会い"
+      },
+      "events": [
+        {
+          "time": 5,
+          "title": {
+            "zh": "目标出现",
+            "en": "Acquisition",
+            "de": "Übernahme",
+            "fr": "Achats",
+            "ja": "株式の取得"
+          }
+        },
+        {
+          "time": 15,
+          "title": {
+            "zh": "最近会遇",
+            "en": "Closest approach",
+            "de": "Engster Ansatz",
+            "fr": "Approche la plus proche",
+            "ja": "最も近いアプローチ"
+          }
+        },
+        {
+          "time": 25,
+          "title": {
+            "zh": "信号过期",
+            "en": "Stale target",
+            "de": "Abstellziel",
+            "fr": "Cible de l'échelle",
+            "ja": "スタトルターゲット"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gust-flight",
+      "group": "air",
+      "duration": 30,
+      "description": {
+        "zh": "阵风扰动 · 横向偏差",
+        "en": "Wind gust · Cross-track error",
+        "de": "Windböe · Querabweichung",
+        "fr": "Rafale · Écart latéral",
+        "ja": "突風 · 横方向の偏差"
+      },
+      "local": true,
+      "title": {
+        "zh": "无人机侧风纠偏",
+        "en": "Drone crosswind recovery",
+        "de": "Drohne bei Seitenwind",
+        "fr": "Correction de dérive du drone",
+        "ja": "ドローンの横風補正"
+      },
+      "events": [
+        {
+          "time": 7,
+          "title": {
+            "zh": "稳定巡线",
+            "en": "On course",
+            "de": "Auf Kurs",
+            "fr": "En cours",
+            "ja": "コースについて"
+          }
+        },
+        {
+          "time": 15,
+          "title": {
+            "zh": "侧偏 8 米",
+            "en": "8 m off course",
+            "de": "8 m abseits des Kurses",
+            "fr": "8 m hors parcours",
+            "ja": "8mオフコース"
+          }
+        },
+        {
+          "time": 23,
+          "title": {
+            "zh": "重回航线",
+            "en": "Back on course",
+            "de": "Zurück auf Kurs",
+            "fr": "Retour sur le cours",
+            "ja": "コースに戻る"
+          }
+        }
+      ]
+    },
+    {
+      "id": "shoal",
+      "group": "marine",
+      "duration": 30,
+      "description": {
+        "zh": "多波束声呐 · 浅水减速",
+        "en": "Multibeam sonar · Speed reduction",
+        "de": "Mehrstrahlsonar · Verzögerung",
+        "fr": "Sonar multifaisceaux · Ralentissement",
+        "ja": "マルチビームソナー · 減速"
+      },
+      "local": true,
+      "title": {
+        "zh": "测量船穿越浅滩",
+        "en": "Survey boat over a shoal",
+        "de": "Vermessungsboot im Flachwasser",
+        "fr": "Levé en eaux peu profondes",
+        "ja": "測量船の浅瀬通過"
+      },
+      "events": [
+        {
+          "time": 9,
+          "title": {
+            "zh": "进浅滩减速",
+            "en": "Slowing down",
+            "de": "Verlangsamung",
+            "fr": "Ralentissement",
+            "ja": "スローダウン"
+          }
+        },
+        {
+          "time": 15,
+          "title": {
+            "zh": "最浅 1.8 米",
+            "en": "Minimum depth · 1.8 m",
+            "de": "Mindesttiefe · 1.8 m",
+            "fr": "Profondeur minimale · 1.8 m",
+            "ja": "最低の深さ · 1.8 m"
+          }
+        },
+        {
+          "time": 24,
+          "title": {
+            "zh": "恢复巡航",
+            "en": "Cruise resumed",
+            "de": "Cruise wieder aufgenommen",
+            "fr": "Croisière reprise",
+            "ja": "クルーズ再開"
+          }
+        }
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "id": "project:parking",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "preview-0",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-1",
+              "preview-2"
+            ],
+            "splitPercentages": [
+              70,
+              30
+            ]
+          }
+        ],
+        "splitPercentages": [
+          48,
+          52
+        ]
+      },
+      "types": {
+        "preview-0": "wall",
+        "preview-1": "scene3d",
+        "preview-2": "plot"
+      },
+      "title": {
+        "zh": "泊车复盘",
+        "en": "Parking review",
+        "de": "Überprüfung des Parkens",
+        "fr": "Examen du stationnement",
+        "ja": "パーキングレビュー"
+      }
+    },
+    {
+      "id": "project:perception",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "preview-0",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-1",
+              "preview-2",
+              "preview-3"
+            ],
+            "splitPercentages": [
+              30,
+              36,
+              34
+            ]
+          }
+        ],
+        "splitPercentages": [
+          65,
+          35
+        ]
+      },
+      "types": {
+        "preview-0": "scene3d",
+        "preview-1": "states",
+        "preview-2": "plot",
+        "preview-3": "diagnostics"
+      },
+      "title": {
+        "zh": "感知调试",
+        "en": "Perception debugging",
+        "de": "Perception Debugging",
+        "fr": "Débogage des perceptions",
+        "ja": "パーセプションデバッグ"
+      }
+    },
+    {
+      "id": "project:gps",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "preview-0",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-1",
+              "preview-2"
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          64,
+          36
+        ]
+      },
+      "types": {
+        "preview-0": "map",
+        "preview-1": "plot",
+        "preview-2": "table"
+      },
+      "title": {
+        "zh": "定位对比",
+        "en": "Position comparison",
+        "de": "Positionsvergleich",
+        "fr": "Comparaison de la position",
+        "ja": "位置比較"
+      }
+    },
+    {
+      "id": "project:ros",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "preview-0",
+          "preview-1"
+        ],
+        "splitPercentages": [
+          68,
+          32
+        ]
+      },
+      "types": {
+        "preview-0": "scene3d",
+        "preview-1": "raw"
+      },
+      "title": {
+        "zh": "ROS 机器人",
+        "en": "ROS robotics",
+        "de": "ROS Robotik",
+        "fr": "ROS robotique",
+        "ja": "ROS ロボット工学"
+      }
+    },
+    {
+      "id": "project:amr",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-0",
+              "preview-2"
+            ],
+            "splitPercentages": [
+              70,
+              30
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-1",
+              {
+                "type": "tabs",
+                "tabs": [
+                  "preview-4",
+                  "preview-3"
+                ],
+                "activeTabIndex": 0
+              }
+            ],
+            "splitPercentages": [
+              65,
+              35
+            ]
+          }
+        ],
+        "splitPercentages": [
+          56,
+          44
+        ]
+      },
+      "types": {
+        "preview-0": "scene3d",
+        "preview-1": "navigation",
+        "preview-2": "plot",
+        "preview-3": "raw",
+        "preview-4": "wall"
+      },
+      "title": {
+        "zh": "移动机器人导航",
+        "en": "Mobile navigation",
+        "de": "Mobile Navigation",
+        "fr": "Navigation mobile",
+        "ja": "モバイルナビゲーション"
+      }
+    },
+    {
+      "id": "project:arm",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-0",
+              "preview-3"
+            ],
+            "splitPercentages": [
+              60,
+              40
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-1",
+              {
+                "type": "tabs",
+                "tabs": [
+                  "preview-2",
+                  "preview-4",
+                  "preview-5"
+                ],
+                "activeTabIndex": 0
+              }
+            ],
+            "splitPercentages": [
+              52,
+              48
+            ]
+          }
+        ],
+        "splitPercentages": [
+          61,
+          39
+        ]
+      },
+      "types": {
+        "preview-0": "scene3d",
+        "preview-1": "joints",
+        "preview-2": "endpose",
+        "preview-3": "jointplot",
+        "preview-4": "toolpath",
+        "preview-5": "wrench"
+      },
+      "title": {
+        "zh": "机械臂调试",
+        "en": "Robot arm",
+        "de": "Roboterarm",
+        "fr": "Bras robotisé",
+        "ja": "ロボットアーム"
+      }
+    },
+    {
+      "id": "project:grasp",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "preview-0",
+              "preview-1"
+            ],
+            "splitPercentages": [
+              46,
+              54
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              {
+                "type": "tabs",
+                "tabs": [
+                  "preview-2",
+                  "preview-6"
+                ],
+                "activeTabIndex": 0
+              },
+              {
+                "type": "tabs",
+                "tabs": [
+                  "preview-3",
+                  "preview-4"
+                ],
+                "activeTabIndex": 0
+              },
+              "preview-5"
+            ],
+            "splitPercentages": [
+              34,
+              32,
+              34
+            ]
+          }
+        ],
+        "splitPercentages": [
+          59,
+          41
+        ]
+      },
+      "types": {
+        "preview-0": "scene3d",
+        "preview-1": "wall",
+        "preview-2": "toolpath",
+        "preview-3": "gripper",
+        "preview-4": "wrench",
+        "preview-5": "episode",
+        "preview-6": "joints"
+      },
+      "title": {
+        "zh": "视觉抓取",
+        "en": "Vision-guided grasp",
+        "de": "Sichtgeführter Griff",
+        "fr": "Prise guidée par la vision",
+        "ja": "ビジョンガイド型把持"
+      }
+    },
+    {
+      "id": "project:humanoid",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-0",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "preview-3",
+                  "preview-4"
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "tabs",
+                "tabs": [
+                  "preview-1",
+                  "preview-6"
+                ],
+                "activeTabIndex": 0
+              },
+              {
+                "type": "tabs",
+                "tabs": [
+                  "preview-2",
+                  "preview-5"
+                ],
+                "activeTabIndex": 0
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          57,
+          43
+        ]
+      },
+      "types": {
+        "preview-0": "scene3d",
+        "preview-1": "joints",
+        "preview-2": "robotstate",
+        "preview-3": "toolpath",
+        "preview-4": "toolpath",
+        "preview-5": "wall",
+        "preview-6": "jointplot"
+      },
+      "title": {
+        "zh": "双臂与人形机器人",
+        "en": "Humanoid and dual arms",
+        "de": "Humanoide und Dual Arme",
+        "fr": "Humanoïde et bras doubles",
+        "ja": "ヒューマノイドとデュアルアーム"
+      }
+    },
+    {
+      "id": "project:px4",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-0",
+              "preview-1"
+            ],
+            "splitPercentages": [
+              52,
+              48
+            ]
+          },
+          "preview-2"
+        ],
+        "splitPercentages": [
+          38,
+          62
+        ]
+      },
+      "types": {
+        "preview-0": "gauge",
+        "preview-1": "raw",
+        "preview-2": "plot"
+      },
+      "title": {
+        "zh": "PX4 飞行分析",
+        "en": "PX4 flight analysis",
+        "de": "PX4-Fluganalyse",
+        "fr": "Analyse de vol PX4",
+        "ja": "PX4 フライト解析"
+      }
+    },
+    {
+      "id": "project:remote",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          "preview-0",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "preview-1",
+              "preview-2"
+            ],
+            "splitPercentages": [
+              60,
+              40
+            ]
+          }
+        ],
+        "splitPercentages": [
+          52,
+          48
+        ]
+      },
+      "types": {
+        "preview-0": "plot",
+        "preview-1": "log",
+        "preview-2": "table"
+      },
+      "title": {
+        "zh": "远程排障",
+        "en": "Remote triage",
+        "de": "Fernsteuerung",
+        "fr": "Triage à distance",
+        "ja": "リモートトリガ"
+      }
+    },
+    {
+      "id": "template:video",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          "image-1",
+          "plot-1"
+        ],
+        "splitPercentages": [
+          55,
+          45
+        ]
+      },
+      "types": {
+        "image-1": "image",
+        "plot-1": "plot"
+      },
+      "title": {
+        "zh": "视频巡检",
+        "en": "Video inspection",
+        "de": "Videoprüfung",
+        "fr": "Contrôle vidéo",
+        "ja": "ビデオ検査"
+      }
+    },
+    {
+      "id": "template:remote",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          "plot-1",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "log-1",
+                  "table-1"
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "raw-1"
+                ],
+                "splitPercentages": [
+                  100
+                ]
+              }
+            ],
+            "splitPercentages": [
+              50,
+              50
+            ]
+          }
+        ],
+        "splitPercentages": [
+          55,
+          45
+        ]
+      },
+      "types": {
+        "plot-1": "plot",
+        "log-1": "log",
+        "table-1": "table",
+        "raw-1": "raw"
+      },
+      "title": {
+        "zh": "远程排障 · 原始消息",
+        "en": "Remote triage · Raw",
+        "de": "Fernsteuerung · Rohdaten",
+        "fr": "Triage à distance · Données brutes",
+        "ja": "リモートトリガ · 生データ"
+      }
+    },
+    {
+      "id": "template:minimal",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d-1",
+          "plot-1"
+        ],
+        "splitPercentages": [
+          40,
+          60
+        ]
+      },
+      "types": {
+        "scene3d-1": "scene3d",
+        "plot-1": "plot"
+      },
+      "title": {
+        "zh": "极简",
+        "en": "Minimal",
+        "de": "Minimal",
+        "fr": "Minimale",
+        "ja": "最小限"
+      }
+    },
+    {
+      "id": "template:ros1",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d-1",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "plot-1",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "raw-1",
+                  "log-1"
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          40,
+          60
+        ]
+      },
+      "types": {
+        "scene3d-1": "scene3d",
+        "plot-1": "plot",
+        "raw-1": "raw",
+        "log-1": "log"
+      },
+      "title": {
+        "zh": "ROS 1",
+        "en": "ROS 1",
+        "de": "ROS 1",
+        "fr": "ROS 1",
+        "ja": "ROS 1"
+      }
+    },
+    {
+      "id": "template:ros2",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d-1",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "plot-1",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "raw-1",
+                  "log-1"
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          40,
+          60
+        ]
+      },
+      "types": {
+        "scene3d-1": "scene3d",
+        "plot-1": "plot",
+        "raw-1": "raw",
+        "log-1": "log"
+      },
+      "title": {
+        "zh": "ROS 2",
+        "en": "ROS 2",
+        "de": "ROS 2",
+        "fr": "ROS 2",
+        "ja": "ROS 2"
+      }
+    },
+    {
+      "id": "demo:aeb:0",
+      "sample": "aeb",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoCockpit",
+                  "demoWheels"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoTracking",
+                  "demoAssist"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              }
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
+        "demoWheels": "demoWheels",
+        "demoTracking": "demoTracking",
+        "demoAssist": "demoAssist"
+      },
+      "title": {
+        "zh": "驾驶状态总览",
+        "en": "Driving overview",
+        "de": "Fahrübersicht",
+        "fr": "Vue de conduite",
+        "ja": "走行概要"
+      }
+    },
+    {
+      "id": "demo:aeb:1",
+      "sample": "aeb",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoCockpit",
+                  "demoAssist"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              "demoTracking"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
+        "demoAssist": "demoAssist",
+        "demoTracking": "demoTracking"
+      },
+      "title": {
+        "zh": "制动响应对照",
+        "en": "Brake response",
+        "de": "Bremswirkung",
+        "fr": "Réponse des freins",
+        "ja": "ブレーキ応答"
+      }
+    },
+    {
+      "id": "demo:regen:0",
+      "sample": "regen",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoBattery",
+                  "demoCells"
+                ],
+                "splitPercentages": [
+                  52,
+                  48
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoMotor",
+                  "demoPower"
+                ],
+                "splitPercentages": [
+                  52,
+                  48
+                ]
+              }
+            ],
+            "splitPercentages": [
+              57,
+              43
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoBattery": "demoBattery",
+        "demoCells": "demoCells",
+        "demoMotor": "demoMotor",
+        "demoPower": "demoPower"
+      },
+      "title": {
+        "zh": "电池与电驱",
+        "en": "Battery and drive",
+        "de": "Batterie und Antrieb",
+        "fr": "Batterie et entraînement",
+        "ja": "電池およびドライブ"
+      }
+    },
+    {
+      "id": "demo:regen:1",
+      "sample": "regen",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "demoCells",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "demoBattery",
+                  "demoPower"
+                ],
+                "splitPercentages": [
+                  57,
+                  43
+                ]
+              }
+            ],
+            "splitPercentages": [
+              58,
+              42
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoCells": "demoCells",
+        "demoBattery": "demoBattery",
+        "demoPower": "demoPower"
+      },
+      "title": {
+        "zh": "单体电芯诊断",
+        "en": "Cell diagnostics",
+        "de": "Zelldiagnose",
+        "fr": "Diagnostic cellulaire",
+        "ja": "細胞診断"
+      }
+    },
+    {
+      "id": "demo:force:0",
+      "sample": "force",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoArm",
+                  "demoWrench"
+                ],
+                "splitPercentages": [
+                  61,
+                  39
+                ]
+              },
+              "demoJointCurve"
+            ],
+            "splitPercentages": [
+              59,
+              41
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoArm": "demoArm",
+        "demoWrench": "demoWrench",
+        "demoJointCurve": "demoJointCurve"
+      },
+      "title": {
+        "zh": "关节与末端力",
+        "en": "Joints and tool force",
+        "de": "Gelenke und Werkzeugkraft",
+        "fr": "Les articulations et la force des outils",
+        "ja": "ジョイントとツールの力"
+      }
+    },
+    {
+      "id": "demo:force:1",
+      "sample": "force",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "demoArm",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "demoJointCurve",
+                  "demoWrench"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              59,
+              41
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoArm": "demoArm",
+        "demoJointCurve": "demoJointCurve",
+        "demoWrench": "demoWrench"
+      },
+      "title": {
+        "zh": "六轴运动对照",
+        "en": "Six-axis comparison",
+        "de": "Sechs-Achsen-Vergleich",
+        "fr": "Comparaison à six axes",
+        "ja": "6軸比較"
+      }
+    },
+    {
+      "id": "demo:can:0",
+      "sample": "can",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoBus",
+                  "demoDbc"
+                ],
+                "splitPercentages": [
+                  52,
+                  48
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoDecoded",
+                  "demoGauges"
+                ],
+                "splitPercentages": [
+                  52,
+                  48
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoBus": "demoBus",
+        "demoDbc": "demoDbc",
+        "demoDecoded": "demoDecoded",
+        "demoGauges": "demoGauges"
+      },
+      "title": {
+        "zh": "CAN 解码台",
+        "en": "CAN decoder",
+        "de": "CAN Decoder",
+        "fr": "CAN décodeur",
+        "ja": "CAN デコーダー"
+      }
+    },
+    {
+      "id": "demo:can:1",
+      "sample": "can",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoBus",
+                  "demoDbc"
+                ],
+                "splitPercentages": [
+                  53,
+                  47
+                ]
+              },
+              "demoDecoded"
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoBus": "demoBus",
+        "demoDbc": "demoDbc",
+        "demoDecoded": "demoDecoded"
+      },
+      "title": {
+        "zh": "报文与信号",
+        "en": "Frames and signals",
+        "de": "Rahmen und Signale",
+        "fr": "Cadres et signaux",
+        "ja": "フレームおよび信号"
+      }
+    },
+    {
+      "id": "demo:omni:0",
+      "sample": "omni",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoChassis",
+                  "demoPath"
+                ],
+                "splitPercentages": [
+                  49,
+                  51
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoImu",
+                  "demoVelocity"
+                ],
+                "splitPercentages": [
+                  49,
+                  51
+                ]
+              }
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoChassis": "demoChassis",
+        "demoPath": "demoPath",
+        "demoImu": "demoImu",
+        "demoVelocity": "demoVelocity"
+      },
+      "title": {
+        "zh": "全向底盘总览",
+        "en": "Mobile base overview",
+        "de": "Mobile Basisübersicht",
+        "fr": "Aperçu de la base mobile",
+        "ja": "モバイルベース概要"
+      }
+    },
+    {
+      "id": "demo:omni:1",
+      "sample": "omni",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "demoPath",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "demoImu",
+                  "demoVelocity"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoPath": "demoPath",
+        "demoImu": "demoImu",
+        "demoVelocity": "demoVelocity"
+      },
+      "title": {
+        "zh": "里程计与姿态",
+        "en": "Odometry and attitude",
+        "de": "Odometrie und Lage",
+        "fr": "Odométrie et attitude",
+        "ja": "オドメトリーと態度"
+      }
+    },
+    {
+      "id": "demo:steering:0",
+      "sample": "steering",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoCockpit",
+                  "demoWheels"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              "demoTracking"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
+        "demoWheels": "demoWheels",
+        "demoTracking": "demoTracking"
+      },
+      "title": {
+        "zh": "转向控制对照",
+        "en": "Steering response",
+        "de": "Lenkungsreaktion",
+        "fr": "Réponse de la direction",
+        "ja": "ステアリング応答"
+      }
+    },
+    {
+      "id": "demo:steering:1",
+      "sample": "steering",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "demoWheels",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "demoCockpit",
+                  "demoTracking"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              }
+            ],
+            "splitPercentages": [
+              44,
+              56
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoWheels": "demoWheels",
+        "demoCockpit": "demoCockpit",
+        "demoTracking": "demoTracking"
+      },
+      "title": {
+        "zh": "四轮状态监控",
+        "en": "Wheel status",
+        "de": "Radstatus",
+        "fr": "État des roues",
+        "ja": "ホイールの状態"
+      }
+    },
+    {
+      "id": "demo:motorcycle:0",
+      "sample": "motorcycle",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "demoCockpit",
+              "demoWheels"
+            ],
+            "splitPercentages": [
+              48,
+              52
+            ]
+          }
+        ],
+        "splitPercentages": [
+          57,
+          43
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
+        "demoWheels": "demoWheels"
+      },
+      "title": {
+        "zh": "两轮骑行总览",
+        "en": "Motorcycle overview",
+        "de": "Motorradübersicht",
+        "fr": "Vue d'ensemble des motocycles",
+        "ja": "オートバイの概要"
+      }
+    },
+    {
+      "id": "demo:motorcycle:1",
+      "sample": "motorcycle",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              "demoWheels"
+            ],
+            "splitPercentages": [
+              62,
+              38
+            ]
+          },
+          "plot"
+        ],
+        "splitPercentages": [
+          67,
+          33
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "demoWheels": "demoWheels",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "倾角与转向对照",
+        "en": "Lean and steering",
+        "de": "Lean und Steering",
+        "fr": "Poignée et direction",
+        "ja": "リーンとステアリング"
+      }
+    },
+    {
+      "id": "demo:lidar:0",
+      "sample": "lidar",
+      "tree": "scene3d",
+      "types": {
+        "scene3d": "scene3d"
+      },
+      "title": {
+        "zh": "城市点云 · 反射强度",
+        "en": "Urban point cloud · Intensity",
+        "de": "Stadtpunktwolke · Intensität",
+        "fr": "Nuage de points urbain · Intensité",
+        "ja": "市街地点群 · 反射強度"
+      }
+    },
+    {
+      "id": "demo:lidar:1",
+      "sample": "lidar",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          "scene3d",
+          "plot"
+        ],
+        "splitPercentages": [
+          73,
+          27
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "城市点云 · 高度剖析",
+        "en": "Urban point cloud · Height",
+        "de": "Stadtpunktwolke · Höhe",
+        "fr": "Nuage de points urbain · Hauteur",
+        "ja": "市街地点群 · 高さ"
+      }
+    },
+    {
+      "id": "demo:fusion:0",
+      "sample": "fusion",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "wall",
+              "plot"
+            ],
+            "splitPercentages": [
+              74,
+              26
+            ]
+          }
+        ],
+        "splitPercentages": [
+          44,
+          56
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "wall": "wall",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "四路环视与点云",
+        "en": "Four cameras and point cloud",
+        "de": "Vier Kameras und Punktwolke",
+        "fr": "Quatre caméras et nuage de points",
+        "ja": "4方向の映像と点群"
+      }
+    },
+    {
+      "id": "demo:fusion:1",
+      "sample": "fusion",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "image",
+              "plot"
+            ],
+            "splitPercentages": [
+              70,
+              30
+            ]
+          }
+        ],
+        "splitPercentages": [
+          38,
+          62
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "image": "image",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "前视投影与车速",
+        "en": "Front camera projection and speed",
+        "de": "Frontkameraprojektion und Geschwindigkeit",
+        "fr": "Projection sur la vue avant et vitesse",
+        "ja": "前方映像への投影と車速"
+      }
+    },
+    {
+      "id": "demo:quadruped:0",
+      "sample": "quadruped",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR1",
+                  "proR4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR2",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR1": "proR1",
+        "proR4": "proR4",
+        "proR2": "proR2",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "机身与四足载荷",
+        "en": "Body & foot loads",
+        "de": "Körper- und Fußlasten",
+        "fr": "Charges du corps et du pied",
+        "ja": "ボディ及びフィートの負荷"
+      }
+    },
+    {
+      "id": "demo:quadruped:1",
+      "sample": "quadruped",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR3",
+                  "proR4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR2",
+                  "joints"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR3": "proR3",
+        "proR4": "proR4",
+        "proR2": "proR2",
+        "joints": "joints"
+      },
+      "title": {
+        "zh": "步态与落点对照",
+        "en": "Gait & placement",
+        "de": "Gait & Placement",
+        "fr": "Gait & placement",
+        "ja": "ガイト&配置"
+      }
+    },
+    {
+      "id": "demo:wheel-leg:0",
+      "sample": "wheel-leg",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proR5",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proC2",
+                  "proR1"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR5": "proR5",
+        "proC2": "proC2",
+        "proR1": "proR1"
+      },
+      "title": {
+        "zh": "轮腿与地形",
+        "en": "Wheel & terrain",
+        "de": "Rad und Gelände",
+        "fr": "Roue et terrain",
+        "ja": "車輪及び地形"
+      }
+    },
+    {
+      "id": "demo:wheel-leg:1",
+      "sample": "wheel-leg",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR4",
+                  "proR5"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proC2",
+                  "joints"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR4": "proR4",
+        "proR5": "proR5",
+        "proC2": "proC2",
+        "joints": "joints"
+      },
+      "title": {
+        "zh": "模式与滑移对照",
+        "en": "Mode & slip",
+        "de": "Mode und Slip",
+        "fr": "Mode & glissement",
+        "ja": "モード及びスリップ"
+      }
+    },
+    {
+      "id": "demo:tracked:0",
+      "sample": "tracked",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proR5",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR1",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR5": "proR5",
+        "proR1": "proR1",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "机身与导航",
+        "en": "Body & path",
+        "de": "Körper und Weg",
+        "fr": "Corps & chemin",
+        "ja": "ボディ&パス"
+      }
+    },
+    {
+      "id": "demo:tracked:1",
+      "sample": "tracked",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proC2",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR5",
+                  "proR4"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proC2": "proC2",
+        "proR5": "proR5",
+        "proR4": "proR4"
+      },
+      "title": {
+        "zh": "双侧驱动对照",
+        "en": "Drive comparison",
+        "de": "Antriebsvergleich",
+        "fr": "Comparaison de l'entraînement",
+        "ja": "ドライブ比較"
+      }
+    },
+    {
+      "id": "demo:hexapod:0",
+      "sample": "hexapod",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proR1",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR4",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR1": "proR1",
+        "proR4": "proR4",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "六足载荷",
+        "en": "Six foot loads",
+        "de": "6-Fuß-Last",
+        "fr": "Charges de six pieds",
+        "ja": "6フィートの負荷"
+      }
+    },
+    {
+      "id": "demo:hexapod:1",
+      "sample": "hexapod",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR2",
+                  "proR3"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR4",
+                  "joints"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR2": "proR2",
+        "proR3": "proR3",
+        "proR4": "proR4",
+        "joints": "joints"
+      },
+      "title": {
+        "zh": "交替支撑时序",
+        "en": "Support sequence",
+        "de": "Unterstützungssequenz",
+        "fr": "Séquence de prise en charge",
+        "ja": "サポートシーケンス"
+      }
+    },
+    {
+      "id": "demo:bimanual:0",
+      "sample": "bimanual",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proR6",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR7",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR6": "proR6",
+        "proR7": "proR7",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "双臂交接",
+        "en": "Arm handoff",
+        "de": "Armübergabe",
+        "fr": "Remise des bras",
+        "ja": "腕の handoff"
+      }
+    },
+    {
+      "id": "demo:bimanual:1",
+      "sample": "bimanual",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proR7",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proC2",
+                  "proR6"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR7": "proR7",
+        "proC2": "proC2",
+        "proR6": "proR6"
+      },
+      "title": {
+        "zh": "指尖触觉与力控",
+        "en": "Tactile & force",
+        "de": "Taktil und Kraft",
+        "fr": "Tactile & force",
+        "ja": "蝕知及び力"
+      }
+    },
+    {
+      "id": "demo:mobile-pick:0",
+      "sample": "mobile-pick",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proR8",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR7",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR8": "proR8",
+        "proR7": "proR7",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "导航与机械臂",
+        "en": "Navigation & arm",
+        "de": "Navigation und Arm",
+        "fr": "Navigation & bras",
+        "ja": "ナビゲーションとアーム"
+      }
+    },
+    {
+      "id": "demo:mobile-pick:1",
+      "sample": "mobile-pick",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proC2",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR8",
+                  "proR7"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proC2": "proC2",
+        "proR8": "proR8",
+        "proR7": "proR7"
+      },
+      "title": {
+        "zh": "底盘与末端误差",
+        "en": "Base & tool error",
+        "de": "Grund- und Werkzeugfehler",
+        "fr": "Erreur de base et d'outil",
+        "ja": "ベース&ツールエラー"
+      }
+    },
+    {
+      "id": "demo:quad-load:0",
+      "sample": "quad-load",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR1",
+                  "proR4"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              57,
+              43
+            ]
+          },
+          "plot"
+        ],
+        "splitPercentages": [
+          71,
+          29
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR1": "proR1",
+        "proR4": "proR4",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "偏载与四足支撑",
+        "en": "Payload & foot support",
+        "de": "Nutzlast und Fußstütze",
+        "fr": "Charge utile & support du pied",
+        "ja": "ペイロード&フットサポート"
+      }
+    },
+    {
+      "id": "demo:quad-load:1",
+      "sample": "quad-load",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proC2",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "joints",
+                  "proR4"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              55,
+              45
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proC2": "proC2",
+        "joints": "joints",
+        "proR4": "proR4"
+      },
+      "title": {
+        "zh": "关节与驱动负载",
+        "en": "Joints & actuator loads",
+        "de": "Gelenke und Aktuatorlasten",
+        "fr": "Charges des articulations et des actionneurs",
+        "ja": "ジョイント&アクチュエータロード"
+      }
+    },
+    {
+      "id": "demo:biped:0",
+      "sample": "biped",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              {
+                "type": "split",
+                "direction": "column",
+                "children": [
+                  "proR4",
+                  "proR2"
+                ],
+                "splitPercentages": [
+                  51,
+                  49
+                ]
+              }
+            ],
+            "splitPercentages": [
+              57,
+              43
+            ]
+          },
+          "plot"
+        ],
+        "splitPercentages": [
+          71,
+          29
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR4": "proR4",
+        "proR2": "proR2",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "双足换重与步态",
+        "en": "Weight transfer & gait",
+        "de": "Gewichtsübertragung & Gang",
+        "fr": "Transfert de poids & démarche",
+        "ja": "重量の移動及び歩行"
+      }
+    },
+    {
+      "id": "demo:biped:1",
+      "sample": "biped",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR3",
+                  "proR1"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "joints",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proR3": "proR3",
+        "proR1": "proR1",
+        "joints": "joints",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "落足与关节驱动",
+        "en": "Foot placement & joints",
+        "de": "Fußplatzierung und Gelenke",
+        "fr": "Placement des pieds & articulations",
+        "ja": "フット配置とジョイント"
+      }
+    },
+    {
+      "id": "demo:quad-flight:0",
+      "sample": "quad-flight",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA1",
+                  "proA2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA4",
+                  "proA3"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proA1": "proA1",
+        "proA2": "proA2",
+        "proA4": "proA4",
+        "proA3": "proA3"
+      },
+      "title": {
+        "zh": "飞行仪表与航线",
+        "en": "Flight & route",
+        "de": "Flug und Strecke",
+        "fr": "Vol & itinéraire",
+        "ja": "フライト&ルート"
+      }
+    },
+    {
+      "id": "demo:quad-flight:1",
+      "sample": "quad-flight",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proC2",
+                  "proC3"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA3",
+                  "proC4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proC2": "proC2",
+        "proC3": "proC3",
+        "proA3": "proA3",
+        "proC4": "proC4"
+      },
+      "title": {
+        "zh": "动力与飞控事件",
+        "en": "Motors & events",
+        "de": "Motoren und Veranstaltungen",
+        "fr": "Moteurs et événements",
+        "ja": "モータ・イベント"
+      }
+    },
+    {
+      "id": "demo:fixed-wing:0",
+      "sample": "fixed-wing",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA1",
+                  "map"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA2",
+                  "proA3"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proA1": "proA1",
+        "map": "map",
+        "proA2": "proA2",
+        "proA3": "proA3"
+      },
+      "title": {
+        "zh": "姿态与航迹",
+        "en": "Attitude & track",
+        "de": "Lage und Gleis",
+        "fr": "Attitude et piste",
+        "ja": "高度及びトラック"
+      }
+    },
+    {
+      "id": "demo:fixed-wing:1",
+      "sample": "fixed-wing",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA2",
+                  "proC4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA1",
+                  "proC3"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proA2": "proA2",
+        "proC4": "proC4",
+        "proA1": "proA1",
+        "proC3": "proC3"
+      },
+      "title": {
+        "zh": "空速与高度剖面",
+        "en": "Airspeed & altitude",
+        "de": "Fluggeschwindigkeit und Höhe",
+        "fr": "Vitesse et altitude",
+        "ja": "航空速度および高度"
+      }
+    },
+    {
+      "id": "demo:usv:0",
+      "sample": "usv",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM1",
+                  "proM2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM4",
+                  "proC4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proM1": "proM1",
+        "proM2": "proM2",
+        "proM4": "proM4",
+        "proC4": "proC4"
+      },
+      "title": {
+        "zh": "航海驾驶台",
+        "en": "Navigation bridge",
+        "de": "Kommandobrücke",
+        "fr": "Passerelle de navigation",
+        "ja": "船橋"
+      }
+    },
+    {
+      "id": "demo:usv:1",
+      "sample": "usv",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM2",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM5",
+                  "proC3"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proM2": "proM2",
+        "proC2": "proC2",
+        "proM5": "proM5",
+        "proC3": "proC3"
+      },
+      "title": {
+        "zh": "差速与航迹跟踪",
+        "en": "Propulsion & tracking",
+        "de": "Antrieb und Tracking",
+        "fr": "Propulsion & suivi",
+        "ja": "推進と追跡"
+      }
+    },
+    {
+      "id": "demo:harbor-ais:0",
+      "sample": "harbor-ais",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM3",
+                  "map"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM1",
+                  "proM4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          42,
+          58
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proM3": "proM3",
+        "map": "map",
+        "proM1": "proM1",
+        "proM4": "proM4"
+      },
+      "title": {
+        "zh": "本船与周边船舶",
+        "en": "Vessel traffic",
+        "de": "Schiffsverkehr",
+        "fr": "Trafic maritime",
+        "ja": "船舶交通"
+      }
+    },
+    {
+      "id": "demo:harbor-ais:1",
+      "sample": "harbor-ais",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM3",
+                  "proM2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proC4",
+                  "proM5"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          35,
+          65
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proM3": "proM3",
+        "proM2": "proM2",
+        "proC4": "proC4",
+        "proM5": "proM5"
+      },
+      "title": {
+        "zh": "AIS 目标对照",
+        "en": "Encounter review",
+        "de": "Überprüfung der Begegnung",
+        "fr": "Examen en réunion",
+        "ja": "Encounterレビュー"
+      }
+    },
+    {
+      "id": "demo:gust-flight:0",
+      "sample": "gust-flight",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "map",
+                  {
+                    "type": "split",
+                    "direction": "column",
+                    "children": [
+                      "proA1",
+                      "proC4"
+                    ],
+                    "splitPercentages": [
+                      51,
+                      49
+                    ]
+                  }
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "splitPercentages": [
+              42,
+              58
+            ]
+          },
+          "plot"
+        ],
+        "splitPercentages": [
+          71,
+          29
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "map": "map",
+        "proA1": "proA1",
+        "proC4": "proC4",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "侧风与航迹偏差",
+        "en": "Crosswind & track error",
+        "de": "Crosswind & Track Fehler",
+        "fr": "Erreur de vent de travers et de piste",
+        "ja": "クロスウィンド&トラックエラー"
+      }
+    },
+    {
+      "id": "demo:gust-flight:1",
+      "sample": "gust-flight",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              "proC2"
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proA2",
+              "proC3"
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          54,
+          46
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proC2": "proC2",
+        "proA2": "proA2",
+        "proC3": "proC3"
+      },
+      "title": {
+        "zh": "姿态与电机响应",
+        "en": "Attitude & motor response",
+        "de": "Haltung und motorische Reaktion",
+        "fr": "Attitude & réponse motrice",
+        "ja": "高度及びモーター応答"
+      }
+    },
+    {
+      "id": "demo:shoal:0",
+      "sample": "shoal",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proM5",
+                  {
+                    "type": "split",
+                    "direction": "column",
+                    "children": [
+                      "proM4",
+                      "proM1"
+                    ],
+                    "splitPercentages": [
+                      51,
+                      49
+                    ]
+                  }
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "splitPercentages": [
+              42,
+              58
+            ]
+          },
+          "plot"
+        ],
+        "splitPercentages": [
+          71,
+          29
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "proM5": "proM5",
+        "proM4": "proM4",
+        "proM1": "proM1",
+        "plot": "plot"
+      },
+      "title": {
+        "zh": "浅滩测深与航速",
+        "en": "Depth & speed over shoal",
+        "de": "Tiefe & Geschwindigkeit über Schwarm",
+        "fr": "Profondeur et vitesse au-dessus du haut-fond",
+        "ja": "深さ及び速度の上のshoal"
+      }
+    },
+    {
+      "id": "demo:shoal:1",
+      "sample": "shoal",
+      "tree": {
+        "type": "split",
+        "direction": "column",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              "map"
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "proM2",
+              "proC2"
+            ],
+            "splitPercentages": [
+              54,
+              46
+            ]
+          }
+        ],
+        "splitPercentages": [
+          54,
+          46
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "map": "map",
+        "proM2": "proM2",
+        "proC2": "proC2"
+      },
+      "title": {
+        "zh": "航迹与双侧推进",
+        "en": "Track & twin propulsion",
+        "de": "Gleis- und Doppelantrieb",
+        "fr": "Piste & propulsion jumelle",
+        "ja": "トラック&ツイン推進"
+      }
+    }
+  ]
+}

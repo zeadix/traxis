@@ -1,0 +1,17 @@
+{
+  "name": "csv-source",
+  "version": "1.0.0",
+  "displayName": "CSV data source",
+  "description": "Opens comma-separated files with a numeric time column as a data source: csv:<url> in the address bar.",
+  "author": "xvdata",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": ["network"],
+  "hosts": ["https:", "http://localhost:*", "http://127.0.0.1:*"],
+  "contributes": {
+    "dataSources": [
+      { "id": "csv", "title": "CSV file", "schemes": ["csv:<url>"] }
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+ "layout": {
+  "Settings only": {
+   "firstMap": "DataSourceInfo!x1",
+   "secondMap": "PlayerSettings!x2",
+   "direction": "row",
+   "splitPercentage": 50,
+   "panels": {
+    "DataSourceInfo!x1": {
+     "type": "DataSourceInfo",
+     "title": "Data source"
+    },
+    "PlayerSettings!x2": {
+     "type": "PlayerSettings",
+     "title": "Player"
+    }
+   }
+  }
+ }
+}

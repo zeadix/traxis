@@ -1,0 +1,19 @@
+{
+  "name": "traxis-map-tianditu",
+  "version": "1.0.0",
+  "displayName": "Tianditu",
+  "description": "WMTS \u00b7 vector, imagery and labels",
+  "author": "traxis",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [],
+  "contributes": {
+    "mapProviders": [
+      {
+        "id": "tianditu",
+        "title": "Tianditu"
+      }
+    ]
+  }
+}

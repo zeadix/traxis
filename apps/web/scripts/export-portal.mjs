@@ -1,0 +1,81 @@
+// A reproducible product catalogue. Load the workbench's own registries offline,
+// without a running browser, private data, user preferences or installed plug-ins.
+import {createServer} from "vite";
+import {fileURLToPath} from "node:url";
+import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
+import assert from "node:assert/strict";
+process.chdir(fileURLToPath(new URL("..",import.meta.url)));
+globalThis.location=new URL("http://localhost/");
+globalThis.document={baseURI:location.href,documentElement:{},addEventListener(){}};
+globalThis.localStorage={getItem:()=>null,setItem(){}};
+const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,ws:false,watch:null},logLevel:"silent"});
+try {
+  const load=path=>vite.ssrLoadModule("/src/"+path+".ts");
+  const {setLocale,t,languageNames}=await load("i18n");
+  const {localSamples}=await load("start/catalog");
+  const {buildPanelLibrary}=await load("layout/panelLibrary");
+  const {categories,robotSections}=await load("layout/panelCatalog");
+  const {demos,demoIds,demoInner,demoEntry}=await load("telemetry/projects");
+  const {matchProjects}=await load("layout/layouts");
+  const {projects}=await load("layout/projects");
+  const {applyTemplate,TEMPLATE_DEFS}=await load("panels/registry");
+  const panels=new Map(),samples=new Map(),layouts=new Map(),groups={},sections={};
+  const languages=Object.keys(languageNames);
+  // The public drive generator provides two fixes. The GPS project selects a
+  // table for JSON position fields and a raw message for a CDR-only source.
+  // Reproduce its channel shape without requiring a recording in the checkout.
+  const drivePosition=[
+    {id:15,topic:"/localization/pose",encoding:"json",schemaName:"json",paths:["lat","lon"]},
+    {id:37,topic:"/vehicle/gps/fix",encoding:"cdr",schemaName:"sensor_msgs/msg/NavSatFix",paths:["latitude","longitude"]},
+  ];
+  const row=(list,id,fields)=>{if(!list.has(id))list.set(id,{id,...fields,title:{}});return list.get(id)};
+  for(const lang of languages){
+    await setLocale(lang,false);
+    for(const [id,key] of Object.entries(categories))(groups[id]??={})[lang]=t(key);
+    for(const [id,key] of Object.entries(robotSections))(sections[id]??={})[lang]=t(key);
+    for(const sample of localSamples()){
+      const item=row(samples,sample.id,{group:sample.group,duration:sample.duration,description:{},local:!!sample.telemetry});
+      item.title[lang]=sample.name;
+      item.description[lang]=sample.desc;
+    }
+    const base=new Set();
+    for(const project of [undefined,...demoIds]){
+      for(const entry of buildPanelLibrary(project,[])){
+        const id=entry.type??entry.tool;
+        if(!id)continue;
+        const item=row(panels,id,{group:entry.group,section:entry.section,tool:entry.tool?true:undefined});
+        item.title[lang]=entry.label;
+        if (!project)base.add(id);
+        else if(!base.has(id)&&lang==="zh")(item.demo??=[]).push(project);
+      }
+    }
+    const layout=(id,title,inner,sample)=>{
+      const types=Object.fromEntries(Object.entries(inner.windows).map(([k,v])=>[k,v.type]));
+      const item=row(layouts,id,{sample,tree:inner.tree,types});
+      item.title[lang]=title;
+    };
+    const gps=matchProjects(drivePosition,[]).find(match=>match.id==="gps");
+    for (const match of matchProjects([],[])){
+      layout("project:"+match.id,t(projects[match.id].title),match.id==="gps"?gps.preview:match.preview);
+    }
+    for (const def of TEMPLATE_DEFS) {
+      if (Object.hasOwn(projects,def.id)&&def.id!=="remote") continue;
+      layout("template:"+def.id,t(def.nameKey)+(def.id==="remote"?" · "+t("panel.raw"):""),applyTemplate(def,[],[]).layout.inner);
+    }
+    for(const id of demoIds){
+      const demo=demos[id];
+      const events=samples.get(id).events??=demo.moments.map(([time])=>({time,title:{}}));
+      demo.moments.forEach(([,key],i)=>events[i].title[lang]=t(key));
+      demo.layouts.forEach(({title},i)=>layout(demoEntry(id,i),t(title),demoInner(id,i,[]),id));
+    }
+  }
+  const version=JSON.parse(readFileSync("package.json")).version;
+  const data={version,languages,groups,sections,panels:[...panels.values()],samples:[...samples.values()],layouts:[...layouts.values()]};
+  for(const item of [...data.samples,...data.panels,...data.layouts])for(const l of languages)assert.ok(item.title[l],item.id+" "+l);
+  const json=JSON.stringify(data,null,2)+String.fromCharCode(10);
+  const path="portal/catalog.json";
+  if(process.argv.includes("--check")){
+    assert.ok(readFileSync(path,"utf8")===json,"Regenerate portal catalogue with node apps/web/scripts/export-portal.mjs");
+  }else{mkdirSync("portal",{recursive:true});writeFileSync(path,json);}
+  console.log("traxis",version,panels.size,"panels + tools,",samples.size,"examples,",layouts.size,"layouts");
+} finally { await vite.close(); }

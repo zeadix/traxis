@@ -1,0 +1,269 @@
+/* Skin-specific chrome stays outside data canvases and the saved dock tree. */
+html[data-skin="cloud"] .xv-app {
+  background: var(--xv-cloud-backdrop);
+}
+html[data-skin="cloud"] .xv-app :is(.xv-header.xv-appbar, .xv-statusbar) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-skin="cloud"] .xv-appbar .xv-shell-menus::before,
+html[data-skin="cloud"] .xv-appbar .xv-shell-menus::after {
+  visibility: hidden;
+}
+html[data-skin="cloud"] .xv-appbar :is(#xv-open-menu, #xv-appbar-search-btn, .xv-device-entry) {
+  border-radius: var(--xv-radius-full);
+}
+html[data-skin="cloud"] .xv-appbar :is(#xv-appbar-search-btn, .xv-device-entry:not([data-recording=true])) {
+  color: var(--xv-text-mid);
+  background: var(--xv-bg-elevated);
+  border-color: transparent;
+  box-shadow: var(--xv-shadow-panel);
+}
+html[data-skin="cloud"] .xv-appbar .xv-device-entry .xv-btn {
+  border-radius: var(--xv-radius-full);
+}
+html[data-skin="cloud"] .xv-appbar #xv-appbar-search-btn:hover {
+  color: var(--xv-accent-strong);
+  background: var(--xv-bg-hover);
+}
+html[data-skin="cloud"] .xv-app .xv-desk {
+  --shell-rail: var(--xv-bg-elevated);
+  --shell-line: transparent;
+  --shell-rule: none;
+  --shell-margin: 4px;
+  --shell-radius: var(--xv-radius-lg);
+  --shell-shadow: var(--xv-shadow-panel);
+  --shell-active-bg: var(--xv-bg-active);
+  --shell-active-shadow: none;
+  --shell-tab-h: 26px;
+  --shell-tab-radius: 13px;
+  --shell-panel-icon: var(--xv-accent-strong);
+  --shell-panel-selection: var(--xv-accent);
+  --shell-panel-h: 30px;
+}
+html[data-skin="cloud"] .xv-desk-body {
+  padding-inline: 5px;
+}
+html[data-skin="cloud"] .xv-app .xv-desk .xv-switches {
+  align-self: flex-start;
+  margin: 4px;
+  padding: 6px 4px;
+  width: 40px;
+  max-height: calc(100% - 8px);
+  gap: 6px;
+  background: var(--xv-bg-elevated);
+  border: 0;
+  border-radius: var(--xv-radius-full);
+  box-shadow: var(--xv-shadow-panel);
+}
+html[data-skin="cloud"] .xv-switches .xv-rail__spacer {
+  display: none;
+}
+html[data-skin="cloud"] .xv-switches .xv-rail__item {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+html[data-skin="cloud"] .xv-switches .xv-rail__item[aria-pressed=true] {
+  background: var(--xv-accent);
+  color: var(--xv-accent-contrast);
+  box-shadow: none;
+}
+html[data-skin="cloud"] .xv-switches .xv-rail__item[aria-pressed=true]::before {
+  display: none;
+}
+html[data-skin="cloud"] .xv-desk :is(.xv-mosaic--outer, .xv-mosaic--inner),
+html[data-skin="cloud"] .xv-desk .xv-mosaic-window--workspace > .mosaic-window-body {
+  background: transparent;
+}
+/* Only the workspace loses its enclosing surface. Its child windows keep theirs. */
+html[data-skin="cloud"] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root >
+  :is(.mosaic-tile, .mosaic-tabs-container):has(.xv-mosaic-window--workspace) {
+  --shell-rail: transparent;
+  --shell-active-bg: var(--xv-bg-elevated);
+  --shell-active-shadow: var(--xv-shadow-panel);
+  background: transparent;
+  box-shadow: none;
+}
+html[data-skin="cloud"] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root >
+  .mosaic-tabs-container:has(.xv-mosaic-window--workspace) > .mosaic-tile {
+  background: transparent;
+}
+html[data-skin="cloud"] .xv-desk .xv-mosaic-window--view > .mosaic-window-toolbar,
+html[data-skin="cloud"] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar {
+  padding-inline-start: 5px;
+}
+html[data-skin="cloud"] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-bar-tabs {
+  align-items: center;
+}
+html[data-skin="cloud"] .xv-desk .xv-mosaic--inner > .mosaic > .mosaic-root > :is(.mosaic-tile, .mosaic-tabs-container) {
+  border-radius: var(--xv-radius-lg);
+  box-shadow: var(--xv-shadow-panel);
+}
+html[data-skin="cloud"] .xv-desk .xv-mosaic-window--panel > .mosaic-window-toolbar .mosaic-window-title {
+  font-size: var(--xv-font-size-sm);
+  font-weight: var(--xv-weight-semibold);
+}
+html[data-skin="cloud"] .xv-desk .xv-transport-bar .xv-player__btn--primary {
+  box-shadow: var(--xv-shadow-panel);
+}
+@media (max-width: 720px), (max-height: 440px) {
+  html[data-skin="cloud"] .xv-desk-body { padding: 0; }
+  html[data-skin="cloud"] .xv-app .xv-desk .xv-switches {
+    width: 32px;
+    margin-inline: 2px;
+    gap: 3px;
+  }
+  html[data-skin="cloud"] .xv-switches .xv-rail__item { width: 26px; height: 26px; }
+}
+
+/* Paper places the window toggles above the dock and exposes their names. */
+html[data-skin="paper"] .xv-app .xv-desk {
+  --shell-rail: var(--xv-bg);
+  --shell-margin: 0px;
+  --shell-radius: 0px;
+  --shell-line: var(--xv-dock-line);
+  --shell-active-bg: transparent;
+  --shell-active-text: var(--xv-text);
+  --shell-active-shadow: none;
+  --shell-panel-selection: var(--xv-accent);
+}
+html[data-skin="paper"] .xv-app .xv-header.xv-appbar {
+  border-bottom: 1px solid var(--xv-text-mid);
+}
+html[data-skin="paper"] .xv-appbar #xv-open-menu:not(:disabled) {
+  color: var(--xv-bg-elevated);
+  background: var(--xv-text);
+  border-color: var(--xv-text);
+}
+html[data-skin="paper"] .xv-appbar #xv-open-menu:is(:hover,[aria-expanded=true]):not(:disabled) {
+  color: var(--xv-accent-contrast);
+  background: var(--xv-accent);
+  border-color: var(--xv-accent);
+}
+html[data-skin="paper"] .xv-appbar .xv-device-entry:not([data-recording=true]) {
+  border-color: var(--xv-text-mid);
+  color: var(--xv-text);
+  background: transparent;
+}
+html[data-skin="paper"] .xv-desk-body {
+  flex-direction: column;
+}
+html[data-skin="paper"] .xv-app .xv-desk .xv-switches {
+  width: 100%;
+  height: 34px;
+  flex-direction: row;
+  padding: 0 8px;
+  overflow: auto hidden;
+  border: 0;
+  border-bottom: 1px solid var(--xv-border);
+  background: var(--xv-bg-elevated);
+}
+html[data-skin="paper"] .xv-switches .xv-rail__item {
+  width: auto;
+  height: 100%;
+  min-width: 27px;
+  padding-inline: 8px;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--xv-font-size-sm);
+  white-space: nowrap;
+}
+html[data-skin="paper"] .xv-switches .xv-rail__item[aria-pressed=true] {
+  color: var(--xv-accent-strong);
+  background: var(--xv-bg-active);
+  box-shadow: inset 0 -2px var(--xv-accent);
+  font-weight: var(--xv-weight-semibold);
+}
+html[data-skin="paper"] .xv-switches .xv-rail__item::before,
+html[data-skin="paper"] .xv-switches .xv-rail__item::after { display: none; }
+@media (max-width: 860px) {
+  html[data-skin="paper"] .xv-switches .xv-rail__item span { display: none; }
+  html[data-skin="paper"] .xv-switches .xv-rail__item { padding-inline: 4px; }
+}
+html[data-skin="paper"] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > :is(.mosaic-tile, .mosaic-tabs-container) {
+  border-inline-end: 1px solid var(--xv-dock-line);
+  border-bottom: 1px solid var(--xv-dock-line);
+}
+html[data-skin="paper"] .xv-desk .xv-mosaic-window--view > .mosaic-window-toolbar .mosaic-window-title > svg,
+html[data-skin="paper"] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .xv-tab-title > svg {
+  display: none;
+}
+html[data-skin="paper"] .xv-desk .xv-mosaic-window--view > .mosaic-window-toolbar .mosaic-window-title::before,
+html[data-skin="paper"] .xv-desk .mosaic-tab-button.-active .xv-tab-title::before {
+  content: "";
+  display: block;
+  width: 4px;
+  height: 13px;
+  background: var(--xv-accent);
+  border-radius: 0;
+}
+/* Keep the 4px hit area around every tile. Fill it visually and draw a single
+   hairline inside the existing splitter instead of shrinking drag targets. */
+html[data-skin="paper"] .xv-desk .xv-mosaic--inner > .mosaic > .mosaic-root {
+  counter-reset: paper-panel;
+}
+html[data-skin="paper"] .xv-desk .xv-mosaic--inner > .mosaic > .mosaic-root > :is(.mosaic-tile, .mosaic-tabs-container) {
+  counter-increment: paper-panel;
+  border-radius: 0;
+  box-shadow: 0 0 0 4px var(--xv-dock-panel);
+}
+html[data-skin="paper"] .xv-desk .xv-mosaic--inner .mosaic-split:not(:hover) .mosaic-split-line {
+  background: var(--xv-border);
+  border-radius: 0;
+}
+html[data-skin="paper"] .xv-mosaic--inner .mosaic-split.-row .mosaic-split-line { right: 5px; }
+html[data-skin="paper"] .xv-mosaic--inner .mosaic-split.-column .mosaic-split-line { bottom: 5px; }
+html[data-skin="paper"] .xv-desk .xv-mosaic-window--panel > .mosaic-window-toolbar .mosaic-window-title > svg {
+  display: none;
+}
+html[data-skin="paper"] .xv-desk .xv-mosaic-window--panel > .mosaic-window-toolbar .mosaic-window-title::before {
+  content: counter(paper-panel, decimal-leading-zero);
+  display: inline-block;
+  width: auto;
+  height: auto;
+  mask: none;
+  color: var(--xv-accent-strong);
+  background: none;
+  font: 600 var(--xv-font-size-xs)/1.2 var(--xv-font-mono);
+  padding-inline-end: 6px;
+  border-inline-end: 1px solid var(--xv-border-strong);
+}
+html[data-skin="paper"] .xv-demo-dock .xv-layout-item {
+  margin: 0;
+  border-bottom: 1px solid var(--xv-border);
+}
+html[data-skin="paper"] .xv-demo-dock .xv-layout-item .xv-demo-row[aria-pressed=true] {
+  background: var(--xv-bg-elevated);
+  border-color: transparent;
+  box-shadow: inset 3px 0 var(--xv-accent);
+}
+html[data-skin="paper"] .xv-desk .xv-transport-bar .xv-player__btn--primary { border-radius: var(--xv-radius-sm); }
+
+/* The three utility tabs share the remaining space after the group controls.
+   Measure that space rather than the viewport. Keep the full accessible label. */
+html:is([data-skin="cloud"],[data-skin="paper"]) .xv-desk .mosaic-tab-bar-tabs:has([data-dock-tab-id="panels"]) {
+  container: utility-tabs / inline-size;
+}
+@container utility-tabs (max-width: 165px) {
+  html[data-skin] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button {
+    padding-inline: 3px;
+  }
+  html[data-skin="cloud"] .xv-desk .mosaic-tab-button .xv-tab-title svg { display: none; }
+}
+@container utility-tabs (max-width: 120px) {
+  html[data-skin] .xv-desk .xv-mosaic--outer .mosaic-tab-bar .mosaic-tab-button .xv-tab-title {
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+    min-width: 16px;
+  }
+  html[data-skin] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button .xv-tab-title svg {
+    display: block;
+  }
+  html[data-skin="paper"] .xv-desk .mosaic-tab-button.-active .xv-tab-title::before { display: none; }
+  html[data-skin="paper"] .xv-desk .mosaic-tab-button.-active { --shell-active-shadow: inset 0 -2px var(--xv-accent); }
+}

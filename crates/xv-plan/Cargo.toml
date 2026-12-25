@@ -1,0 +1,10 @@
+[package]
+repository.workspace = true
+name = "xv-plan"
+description = "Deterministic track planner for xvconvert (pass-1 statistics to track assignment)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+xv-format = { path = "../xv-format" }

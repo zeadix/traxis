@@ -1,0 +1,29 @@
+{
+  "name": "channel-inspector",
+  "version": "1.0.0",
+  "displayName": "通道消息 · Channel inspector",
+  "description": "跟随播放头查看消息和格式化 JSON · Inspect messages and pretty-print JSON.",
+  "author": "traxis",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [
+    "data:read",
+    "playback:control"
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "type": "example-channel",
+        "title": "通道消息 · Channel inspector",
+        "icon": "braces"
+      }
+    ],
+    "transforms": [
+      {
+        "name": "pretty-json",
+        "topicPattern": "/vehicle/state"
+      }
+    ]
+  }
+}

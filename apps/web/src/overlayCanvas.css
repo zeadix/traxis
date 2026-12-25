@@ -1,0 +1,14 @@
+canvas.xv-wireframes, canvas.xv-sensor-overlay {
+  width: 100%;
+  height: 100%;
+}
+canvas.xv-wireframes:focus-visible, canvas.xv-sensor-overlay:focus-visible,
+.xv-sensor-overlay g:focus-visible {
+  outline: 2px solid var(--xv-focus);
+  outline-offset: -2px;
+}
+/* The projection plane has already applied the media fit, including crop. */
+.xv-wall[data-fit] .xv-wall-zoom canvas.xv-wireframes,
+.xv-wall[data-fit] .xv-wall-zoom canvas.xv-sensor-overlay {
+  object-fit: fill !important;
+}

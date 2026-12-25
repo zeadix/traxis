@@ -1,0 +1,16 @@
+{
+  "name": "xv-theme-night",
+  "version": "1.0.0",
+  "displayName": "Night theme",
+  "description": "A high-contrast dark skin: teal accent, warmer panels, bigger radius.",
+  "author": "xvdata",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [],
+  "contributes": {
+    "themes": [
+      { "id": "night", "title": "Night", "tokens": { "--xv-accent": "#2dd4bf", "--xv-accent-contrast": "#042f2e", "--xv-accent-soft": "rgba(45, 212, 191, 0.16)", "--xv-accent-strong": "#5eead4", "--xv-ok": "#34d399", "--xv-warn": "#fbbf24", "--xv-danger": "#fb7185", "--xv-radius-sm": "4px", "--xv-radius-md": "8px", "--xv-radius-lg": "12px", "--xv-series-1": "#2dd4bf", "--xv-series-2": "#fbbf24", "--xv-series-3": "#f472b6", "--xv-series-4": "#a78bfa", "--xv-series-5": "#60a5fa", "--xv-series-6": "#fb923c" } }
+    ]
+  }
+}

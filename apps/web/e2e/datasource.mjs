@@ -1,0 +1,23 @@
+import { chromium } from "playwright";
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e).slice(0, 140)));
+await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
+await page.waitForTimeout(1200);
+await page.locator('[data-window-switch="panels"]').click();
+await page.waitForTimeout(200);
+await page.locator('[data-panel-tool="datasource"]').click();
+await page.waitForTimeout(600);
+const r = await page.evaluate(() => {
+  const t = Array.from(document.querySelectorAll(".mosaic-tile")).find((x) => x.querySelector(".mosaic-window-title")?.textContent === "数据源");
+  const txt = t?.textContent ?? "";
+  return { found: !!t, hasUrl: txt.includes("/samples/drive"), hasMessages: txt.includes("11,283"), hasEnc: txt.includes("json") };
+});
+console.log("数据源:", JSON.stringify(r));
+console.log("JS 错误:", errors.length ? errors.slice(0, 2) : "无");
+const ok = r.found && r.hasUrl && r.hasMessages && r.hasEnc && errors.length === 0;
+console.log(ok ? "OK 数据源信息面板通过" : "FAIL");
+await browser.close();
+process.exit(ok ? 0 : 1);

@@ -1,0 +1,31 @@
+[package]
+name = "xv-cli"
+description = "xvdata command line: convert / inspect / serve (M1: convert + inspect)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "xvdata"
+path = "src/main.rs"
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+xv-convert = { path = "../xv-convert" }
+xv-bundle = { path = "../xv-bundle" }
+xv-query = { path = "../xv-query" }
+xv-record = { path = "../xv-record" }
+xv-mcp = { path = "../xv-mcp" }
+# `xvdata export --fmt parquet`：只开 PLAIN + 不压缩需要的最小面（不引 arrow）
+parquet = { version = "55", default-features = false, features = ["zstd"] }
+serde_json = "1"
+# `xvdata ext`：注册表条目的 sha256 核对（sha2 本来就在依赖树里）；装扩展要取注册表与包（ureq：rustls，不带 OpenSSL）
+sha2 = "0.10"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+# N7：索引预压缩（gzip）。flate2 本来就在依赖树里（png 用它），不增加编译负担
+flate2 = "1"
+xv-playback1 = { path = "../xv-playback1" }
+
+[dev-dependencies]
+base64 = "0.22"
+minisign-verify = "0.2.5"

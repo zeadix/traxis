@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 155" aria-hidden="true">
+<rect width="300" height="155" fill="#dceefe"/>
+<path d="M-120 155L133 33H168L435 155" fill="#b9d1ef"/>
+<path d="M-70 155L137 33 M368 155L164 33" stroke="white" stroke-width="3"/>
+<path d="M63 155L145 33M241 155L156 33" stroke="white" stroke-width="2" stroke-dasharray="18 8"/>
+<path d="M150 117Q121 82 152 34" stroke="#04bea4" stroke-width="4" fill="none"/>
+<path d="M99 122Q150 84 201 122M75 127Q150 66 225 127M57 132Q150 52 243 132" fill="none" stroke="#3078ec" stroke-width="1.6" opacity=".7"/>
+<g fill="#4c61de" stroke="#f4fdff" stroke-width="1.8">
+<path d="M119 114L122 98L130 85Q150 81 170 85L178 98L181 114L178 124H122Z"/>
+<path d="M128 99L134 89H166L172 99Z" fill="#253674"/>
+<path d="M121 111H135M165 111H179" stroke="#ff9f7c" stroke-width="4"/>
+</g>
+<g fill="#2b5591">
+<rect x="77" y="68" width="28" height="15" rx="3"/>
+<rect x="170" y="47" width="14" height="10" rx="2"/>
+</g>
+<path d="M72 61H110V88H72ZM166 42H188V61H166Z" fill="none" stroke="#00a692" stroke-width="2"/>
+</svg>

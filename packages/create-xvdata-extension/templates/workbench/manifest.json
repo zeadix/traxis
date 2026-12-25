@@ -1,0 +1,38 @@
+{
+  "name": "signal-lab",
+  "version": "1.0.0",
+  "engines": ">=3.0.0",
+  "displayName": "Signal Lab",
+  "author": "traxis",
+  "license": "MIT",
+  "description": "信号实验室 · Signal Lab · panels, inspector, actions and a synthetic source",
+  "permissions": ["data:read", "playback:control"],
+  "contributes": {
+    "icons": [{"id":"pulse","path":"M1 8H4L6 2L10 14L12 8H15"}],
+    "panels": [
+      {"type":"signal","title":"信号监视 · Signal Monitor","category":"signal","icon":"pulse"},
+      {"type":"summary","title":"通道概要 · Summary","category":"review","icon":"list"}
+    ],
+    "windows": [{"id":"inspect","panel":"summary","title":"信号检查 · Signal Inspector","icon":"braces","defaultDock":"right"}],
+    "dialogs": [{"id":"show","panel":"signal","title":"信号详情 · Signal Detail"}],
+    "commands": [{"id":"monitor","title":"添加监视器 · Add monitor","icon":"plus"}],
+    "analyzers": [{"id":"count","title":"统计通道 · Count channels","icon":"activity"}],
+    "exporters": [{"id":"report","title":"导出通道 · Export channels","icon":"download"}],
+    "menus": [{"location":"menubar.new","title":"Signal Lab","command":"count"},{"location":"menubar.tools","command":"show"}],
+    "toolbars": [{"id":"shortcut","command":"show"}],
+    "keybindings": [{"key":"Ctrl+Alt+J","command":"show"}],
+    "contextMenus": [{"location":"panel","command":"inspect"},{"location":"topic","command":"show"},{"location":"timeline","command":"count"}],
+    "statusBar": [{"command":"inspect"}],
+    "settings": [{"id":"caption","title":"标题 · Caption","panel":"signal","initial":"Signal Lab"},{"id":"markers","title":"时间标记 · Markers","input":"checkbox","initial":"true"}],
+    "languages": [{"locale":"es","title":"Español (vista previa)","strings":{"shell.tools":"Herramientas","shell.edit":"Editar","menu.view":"Ventana","app.open":"Abrir","view.extensions":"Extensiones"}}],
+    "themes": [{"id":"ocean","title":"海蓝 · Ocean","tokens":{"--xv-radius-sm":"5px"},"light":{"--xv-accent":"#075ba6"},"dark":{"--xv-accent":"#96cdff"}}],
+    "layouts": [{"id":"signals","title":"信号实验室 · Signal Lab","panels":["summary","signal"]}],
+    "dataSources": [{"id":"lab","title":"Signal Lab"}],
+    "fileHandlers": [{"suffix":".labdata","source":"lab"}],
+    "connections": [{"title":"Signal Lab","source":"lab"}],
+    "samples": [{"id":"wave","title":"合成信号 · Synthetic wave","url":"lab:wave"}],
+    "derivedTopics": [{"id":"squared","title":"/lab/squared","topic":"/lab/value"}],
+    "decoders": [{"id":"read","topic":"/lab/value"}],
+    "timelineTracks": [{"id":"quarters","title":"Quartiles"}]
+  }
+}

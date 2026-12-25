@@ -1,0 +1,81 @@
+/* Reserve the same spot for the version and the update prompt. */
+.xv-version-entry {
+  display:flex;
+  align-items:center;
+  flex:none;
+  margin-inline-start:auto;
+  padding-inline-start:var(--xv-space-8);
+  border-inline-start:1px solid var(--xv-border-strong);
+}
+.xv-header .xv-version-button {
+  min-width:82px;
+  max-width:128px;
+  padding-inline:var(--xv-space-6);
+  font-variant-numeric:tabular-nums;
+  font-weight:var(--xv-weight-medium);
+}
+.xv-version-button span { overflow:hidden; text-overflow:ellipsis; }
+.xv-version-button:not(.xv-btn--active) {
+  font-family:var(--xv-font-mono);
+  color:var(--xv-text-mid);
+}
+.xv-header .xv-version-button.xv-btn--active {
+  color:var(--xv-accent-strong);
+  background:var(--xv-accent-soft);
+  border-color:transparent;
+}
+.xv-header .xv-version-button.xv-btn--active:hover { border-color:var(--xv-accent-strong); }
+.xv-version {
+  width:min(440px,94vw);
+  max-height:88vh;
+  padding:0;
+  background:var(--xv-bg-elevated);
+  color:var(--xv-text);
+  border:1px solid var(--xv-border-strong);
+  border-radius:var(--xv-radius-lg);
+  box-shadow:var(--xv-shadow-float);
+  font-size:var(--xv-font-size-sm);
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.xv-version::backdrop { background:color-mix(in srgb,var(--xv-text) 24%,transparent); }
+.xv-version header,.xv-version-row {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--xv-space-8);
+}
+.xv-version header {
+  padding:12px 16px;
+  border-bottom:1px solid var(--xv-border);
+}
+.xv-version h2,.xv-version strong { margin:0; font-size:var(--xv-font-size-lg); }
+.xv-version strong span { font-weight:var(--xv-weight-medium); }
+.xv-version h3 { margin:12px 0 6px; font-size:var(--xv-font-size-sm); }
+.xv-version-body { padding:16px; }
+.xv-version-status,.xv-version p { color:var(--xv-text-dim); margin:8px 0; }
+.xv-version-status:empty { margin:0; }
+.xv-version pre {
+  max-height:26vh;
+  overflow:auto;
+  padding:12px;
+  white-space:pre-wrap;
+  font:inherit;
+  background:var(--xv-surface-sunken);
+  border-radius:var(--xv-radius-md);
+}
+.xv-version fieldset {
+  display:grid;
+  gap:10px;
+  margin:16px 0 0;
+  padding:14px 0 0;
+  border:0;
+  border-top:1px solid var(--xv-border);
+  min-width:0;
+}
+.xv-version label { display:flex; align-items:center; gap:8px; }
+.xv-version label select { margin-inline-start:auto; }
+.xv-version input,.xv-version progress { accent-color:var(--xv-accent); margin:0; }
+.xv-version progress { width:100%; }
+.xv-version-later { margin-inline-start:var(--xv-space-6); }

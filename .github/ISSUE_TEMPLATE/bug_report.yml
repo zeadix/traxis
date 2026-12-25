@@ -1,0 +1,68 @@
+name: Bug report
+description: Something does not behave as expected. The more specific, the faster it gets fixed.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report security problems in a public issue — see [SECURITY.md](../SECURITY.md).
+        Do not upload recordings that contain company data: the output of `xvdata inspect <pkg>` plus a
+        minimal reproducing slice is usually enough.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Output of `xvdata --version`. For the web viewer, say whether it is the dev server, a static deployment or the desktop app."
+      placeholder: "xvdata 0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Conversion (convert / convert-batch)
+        - Other CLI commands (serve / validate / export / sidecar)
+        - Web viewer
+        - Desktop app
+        - Live connections (rosbridge / Foxglove)
+        - File format / third-party readers
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The error or behaviour you saw (paste the error text as it is).
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The minimal steps from an empty command line, plus the conditions that matter (network, package size, number of panels).
+      placeholder: |
+        1. xvdata convert a.mcap -o out --video
+        2. xvdata serve out
+        3. Open http://localhost:5183 and enter http://localhost:8080/out in the address bar
+        4. Play at 16×
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, browser (with version), the first line of `ffmpeg -version`, and which tool recorded the data.
+  - type: textarea
+    id: data
+    attributes:
+      label: Data
+      description: Can you share a minimal package that may be public? If not, the output of `xvdata inspect` helps too.

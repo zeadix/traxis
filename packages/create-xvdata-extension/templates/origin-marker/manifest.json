@@ -1,0 +1,19 @@
+{
+  "name": "origin-marker",
+  "version": "1.0.0",
+  "displayName": "原点标记 · Origin marker",
+  "description": "在 3D 场景原点添加球形标记 · Adds a sphere at the scene origin.",
+  "author": "traxis",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [],
+  "contributes": {
+    "layers": [
+      {
+        "name": "origin",
+        "title": "原点 · Origin"
+      }
+    ]
+  }
+}

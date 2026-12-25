@@ -1,0 +1,3323 @@
+/* ============ 设计令牌 ============ */
+/* 单一来源：颜色、字体、间距、圆角、层级、阴影、动效都从这里取，组件里不再写死数值。
+ * 双轴主题：<html data-skin="studio|cloud|paper|cockpit"> × <html data-theme="dark|light">，
+ * 共 8 种组合运行时可切。默认是云屿 · 浅色（:root 兜底，data-skin 缺省时就是它）。
+ * 布局令牌（字号/圆角/控件高/面板间距）只按皮肤分档；颜色按皮肤 × 明暗共 8 张表，
+ * 每张表都是完整的一套（npm run check:contrast 逐一校验，序列色另按画布底 ≥3:1 校验）。 */
+:root {
+  color-scheme: light;
+
+  /* —— 云屿 · 浅色（默认颜色表）—— */
+  --xv-bg: #e9effb;
+  --xv-cloud-sky: #c7eaf9;
+  --xv-cloud-mist: #e0dcfa;
+  --xv-cloud-backdrop:
+    radial-gradient(ellipse at 98% 1%, var(--xv-cloud-sky), transparent 60%),
+    radial-gradient(ellipse at 1% 90%, var(--xv-cloud-mist), transparent 60%), var(--xv-bg);
+  --xv-bg-elevated: #ffffff;
+  --xv-bg-hover: #f0f4fa;
+  --xv-bg-active: #ebeafd;
+  --xv-surface-sunken: #f0f4fa;
+  --xv-border: #dde4ee;
+  --xv-border-subtle: #eaf0f7;
+  --xv-border-strong: #b9c7dc;
+  --xv-chrome: var(--xv-bg-elevated);
+  --xv-control-border: #707d94;
+  --xv-control-hover: var(--xv-text-mid);
+
+  --xv-text: #172336;
+  --xv-text-mid: #33445a;
+  /* 文字四档。最淡的一档也要在四种底色上保持 4.5:1（npm run check:contrast 把关），
+   * 提示、占位、时间戳都用它，不是可有无的装饰 */
+  --xv-text-dim: #455367;
+  --xv-text-faint: #566378;
+
+  --xv-accent: #554bd3;
+  --xv-accent-strong: #4239be;
+  --xv-accent-contrast: #ffffff;
+  --xv-accent-soft: rgb(85 75 211 / 0.12);
+  /* 强调色之外的第二强调（选中高亮、当前项），以及警示级的琥珀 */
+  --xv-highlight: #a1440a;
+  /* 状态色：既画圆点也写文字，所以按文字的要求取——在四种底色上都不低于 4.5:1 */
+  --xv-ok: #07674b;
+  --xv-warn: #805306;
+  --xv-danger: #b62243;
+  --xv-danger-dim: #8a4d54;
+
+  /* canvas（3D / 时间轴 / Plot）绘制用 */
+  --xv-canvas-bg: #ffffff;
+  --xv-canvas-grid: #dde4ee;
+  --xv-canvas-tick: #b8c7db;
+  --xv-canvas-faint: #5d687c;
+  --xv-canvas-label: #4a5b73;
+  /* 图像上标注框的颜色：要在明暗两种图像上都看得清 */
+  --xv-canvas-annotate: #f9a04f;
+  /* 视频的信箱区：画面比例与容器不一致时露出来的边 */
+  --xv-canvas-video: #000000;
+  --xv-code-bg: #f0f4fa;
+  --xv-code-text: #34475e;
+
+  /* 数据序列的颜色（曲线、图例）：按出现顺序取用，画布底色上 ≥3:1。
+   * 界面色不用于数据，数据色不用于界面 */
+  --xv-series-1: #2169d9;
+  --xv-series-2: #00836d;
+  --xv-series-3: #ce690a;
+  --xv-series-4: #dc2626;
+  --xv-series-5: #7c3aed;
+  --xv-series-6: #0369a1;
+  --xv-series-7: #be185d;
+  --xv-series-8: #4d7c0f;
+
+  /* 3D 场景环境（scene/environment.ts 读取；画布不认 var()，经 themeColor 解析） */
+  --xv-3d-sky-top: #bcd8f5;
+  --xv-3d-sky-horizon: #fff6ea;
+  --xv-3d-ground: #a7bbd2;
+  --xv-3d-ground-far: #e1eaf3;
+  --xv-3d-grid: #687f9e;
+
+  /* 两级层级（Dock）色板：外层分割线 / Dock 轨 / 视图面 / 工作区画布 / 子面板面 / 眉条 / 子面板边框 */
+  --xv-dock-line: #d1dced;
+  --xv-dock-rail: #ffffff;
+  --xv-dock-bg: #ffffff;
+  --xv-dock-stage: #e9effb;
+  --xv-dock-panel: #ffffff;
+  --xv-dock-panel-bar: #ffffff;
+  --xv-dock-panel-border: #dde4ee;
+  --xv-dock-panel-border-hover: #b1bed7;
+
+  /* —— 云屿布局（其他皮肤在各自的令牌块覆盖）—— */
+  --xv-gap-panel: 9px;
+  /* 固定高度磁贴的实际高度：由 PanelMosaic 在运行时按内容量测后写到磁贴元素上，
+   * 这里只给静态兜底值（令牌门禁要求引用的令牌必须有定义） */
+  --xv-fixed-tile-h: auto;
+  --xv-radius-sm: 7px;
+  --xv-radius-md: 9px;
+  --xv-radius-lg: 13px;
+  --xv-control-h: 28px;
+  --xv-control-h-sm: 24px;
+  --xv-control-h-lg: 32px;
+
+  /* 阴影两档：panel 给浮在画布上的小件，float 给离开面板表面的东西（菜单、对话框） */
+  --xv-shadow-panel: 0 2px 4px rgb(31 54 80 / 0.04), 0 6px 14px rgb(20 41 77 / 0.05);
+  --xv-shadow-float: 0 6px 24px rgb(21 39 70 / 0.14), 0 2px 4px rgb(21 39 70 / 0.06);
+
+  /* 字体：界面用系统无衬线，数据（数值、话题名、坐标）用等宽。
+   * 显式写出来，否则界面字体取决于每台机器浏览器的默认设置 */
+  --xv-font-ui: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans CJK SC", sans-serif;
+  --xv-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* 字号：2xs 辅助说明与成排等宽细节，xs 控件与标签，sm 正文与区块标题，lg 读数与品牌名，xl 大读数 */
+  --xv-font-size-2xs: 11px;
+  --xv-font-size-xs: 12px;
+  --xv-font-size-sm: 13px;
+  --xv-font-size-lg: 16px;
+  --xv-font-size-xl: 20px;
+  --xv-leading-tight: 1.3;
+  --xv-leading-normal: 1.5;
+  --xv-weight-regular: 400;
+  --xv-weight-medium: 500;
+  --xv-weight-semibold: 600;
+
+  /* 间距：名字就是像素数。小步 2px，8px 之后每档加 4px */
+  --xv-space-2: 2px;
+  --xv-space-4: 4px;
+  --xv-space-6: 6px;
+  --xv-space-8: 8px;
+  --xv-space-12: 12px;
+  --xv-space-16: 16px;
+  --xv-space-20: 20px;
+
+  /* 圆角全档 */
+  --xv-radius-full: 999px;
+
+  /* 层级：面板内浮动 → 下拉 → 遮罩。只用这些档，不写别的数 */
+  --xv-z-float: 5;
+  --xv-z-dropdown: 50;
+  --xv-z-backdrop: 200;
+
+  /* 键盘焦点环 */
+  --xv-focus: var(--xv-accent);
+  --xv-focus-width: 2px;
+
+  /* 动效：只用于状态变化，不做入场编排 */
+  --xv-dur-fast: 120ms;
+  --xv-dur-base: 180ms;
+  --xv-dur-slow: 320ms;
+  --xv-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* —— 云屿 · 深色 —— */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --xv-control-hover: var(--xv-text-mid);
+
+  --xv-bg: #253142;
+  --xv-cloud-sky: #254551;
+  --xv-cloud-mist: #353552;
+  --xv-cloud-backdrop:
+    radial-gradient(ellipse at 98% 1%, var(--xv-cloud-sky), transparent 60%),
+    radial-gradient(ellipse at 1% 90%, var(--xv-cloud-mist), transparent 60%), var(--xv-bg);
+  --xv-bg-elevated: #313b4a;
+  --xv-bg-hover: #39465a;
+  --xv-bg-active: #3f4463;
+  --xv-surface-sunken: #222d3c;
+  --xv-border: #57667c;
+  --xv-border-subtle: #48566a;
+  --xv-border-strong: #a7b5c8;
+  --xv-chrome: #253142;
+  --xv-control-border: var(--xv-border-strong);
+
+  --xv-text: #ffffff;
+  --xv-text-mid: #dce5f2;
+  --xv-text-dim: #c3cddb;
+  --xv-text-faint: #aeb7c8;
+
+  --xv-accent: #c1baff;
+  --xv-accent-strong: #e1ddff;
+  --xv-accent-contrast: #1d2042;
+  --xv-accent-soft: rgb(193 186 255 / 0.12);
+  --xv-highlight: #ffca79;
+  --xv-ok: #79ecbb;
+  --xv-warn: #ffd18b;
+  --xv-danger: #ffb8bd;
+  --xv-danger-dim: #f4b4b7;
+
+  --xv-canvas-bg: #313b4a;
+  --xv-canvas-grid: #53647b;
+  --xv-canvas-tick: #92a3bb;
+  --xv-canvas-faint: #c2cede;
+  --xv-canvas-label: #d8e2f1;
+  --xv-code-bg: #222d3c;
+  --xv-code-text: #c0dcff;
+
+  --xv-series-1: #74baff;
+  --xv-series-2: #59d5b3;
+  --xv-series-3: #fbbf24;
+  --xv-series-4: #fb7185;
+  --xv-series-5: #c084fc;
+  --xv-series-6: #38bdf8;
+  --xv-series-7: #a3e635;
+  --xv-series-8: #fb923c;
+
+  --xv-3d-sky-top: #23344c;
+  --xv-3d-sky-horizon: #62778e;
+  --xv-3d-ground: #2d3d54;
+  --xv-3d-ground-far: #4e647f;
+  --xv-3d-grid: #95b8d0;
+
+  --xv-dock-line: #48566a;
+  --xv-dock-rail: #313b4a;
+  --xv-dock-bg: #313b4a;
+  --xv-dock-stage: #253142;
+  --xv-dock-panel: #313b4a;
+  --xv-dock-panel-bar: #313b4a;
+  --xv-dock-panel-border: #48566a;
+  --xv-dock-panel-border-hover: #889ab5;
+
+  --xv-shadow-panel: 0 2px 4px rgb(8 16 32 / 0.12), 0 6px 14px rgb(8 16 32 / 0.09);
+  --xv-shadow-float: 0 8px 24px rgb(7 14 26 / 0.32), 0 2px 4px rgb(7 14 26 / 0.14);
+}
+
+/* ============ 皮肤布局 + 浅色颜色 ============ */
+/* Studio：深浅双主题都耐看的「工作台」。信息密度最高（12px 正文、26px 控件、4px 缝隙），
+ * 蓝色强调，方块圆角。适合长时间盯数据。 */
+html[data-skin="studio"] {
+  --xv-gap-panel: 4px;
+  --xv-radius-sm: 4px;
+  --xv-radius-md: 6px;
+  --xv-radius-lg: 8px;
+  --xv-control-h: 26px;
+  --xv-control-h-sm: 22px;
+  --xv-control-h-lg: 30px;
+
+  --xv-font-size-2xs: 10px;
+  --xv-font-size-xs: 11px;
+  --xv-font-size-sm: 12px;
+  --xv-font-size-lg: 15px;
+  --xv-font-size-xl: 18px;
+
+  color-scheme: light;
+  --xv-control-border: var(--xv-border);
+  --xv-control-hover: var(--xv-border-strong);
+  --xv-bg: #f1f2f5;
+  --xv-bg-elevated: #ffffff;
+  --xv-bg-hover: #edeff3;
+  --xv-bg-active: #e4ecfa;
+  --xv-surface-sunken: #e9ebef;
+  --xv-border: #d9dde5;
+  --xv-border-subtle: #e9ebf0;
+  --xv-border-strong: #c2c9d5;
+
+  --xv-text: #1b1f27;
+  --xv-text-mid: #3c4453;
+  --xv-text-dim: #4c5565;
+  --xv-text-faint: #5e6776;
+
+  --xv-accent: #2563eb;
+  --xv-accent-strong: #1d4ed8;
+  --xv-accent-contrast: #ffffff;
+  --xv-accent-soft: rgb(37 99 235 / 0.12);
+  --xv-highlight: #d97706;
+  --xv-ok: #0c6b48;
+  --xv-warn: #8a5a08;
+  --xv-danger: #c0262c;
+  --xv-danger-dim: #91544b;
+
+  --xv-canvas-bg: #ffffff;
+  --xv-canvas-grid: #d9dee7;
+  --xv-canvas-tick: #b9c0cc;
+  --xv-canvas-faint: #626b79;
+  --xv-canvas-label: #5b6473;
+  --xv-code-bg: #f3f5f9;
+  --xv-code-text: #2b3a4a;
+
+  --xv-series-1: #2563eb;
+  --xv-series-2: #d9600f;
+  --xv-series-3: #0f9d6a;
+  --xv-series-4: #c2185b;
+  --xv-series-5: #7c3aed;
+  --xv-series-6: #4d7c0f;
+  --xv-series-7: #0369a1;
+  --xv-series-8: #b45309;
+
+  --xv-3d-sky-top: #9bafcf;
+  --xv-3d-sky-horizon: #fff4e7;
+  --xv-3d-ground: #aebdd5;
+  --xv-3d-ground-far: #e7e4eb;
+  --xv-3d-grid: #5b6d8f;
+
+  --xv-dock-line: #cfd6e2;
+  --xv-dock-rail: #e9edf4;
+  --xv-dock-bg: #f8f9fb;
+  --xv-dock-stage: #ebeff5;
+  --xv-dock-panel: #ffffff;
+  --xv-dock-panel-bar: #f7f8fb;
+  --xv-dock-panel-border: #d8dee9;
+  --xv-dock-panel-border-hover: #b4bfd3;
+
+  --xv-shadow-panel: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 2px rgb(15 23 42 / 0.06);
+  --xv-shadow-float: 0 4px 8px rgb(15 23 42 / 0.14), 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+html[data-skin="studio"][data-theme="dark"] {
+  color-scheme: dark;
+  --xv-bg: #29323e;
+  --xv-bg-elevated: #35404f;
+  --xv-bg-hover: #3e495a;
+  --xv-bg-active: #334969;
+  --xv-surface-sunken: #29323e;
+  --xv-border: #69778b;
+  --xv-border-subtle: #566377;
+  --xv-border-strong: #a7b5c8;
+  --xv-chrome: #414b5b;
+  --xv-control-border: var(--xv-border-strong);
+
+  --xv-text: #ffffff;
+  --xv-text-mid: #dce5f2;
+  --xv-text-dim: #c3cddb;
+  --xv-text-faint: #aeb7c8;
+
+  --xv-accent: #b7deff;
+  --xv-accent-strong: #d8edff;
+  --xv-accent-contrast: #08111d;
+  --xv-accent-soft: rgb(183 222 255 / 0.12);
+  --xv-highlight: #ffca79;
+  --xv-ok: #79ecbb;
+  --xv-warn: #ffd18b;
+  --xv-danger: #ffb8bd;
+  --xv-danger-dim: #f4b4b7;
+
+  --xv-canvas-bg: #344355;
+  --xv-canvas-grid: #586981;
+  --xv-canvas-tick: #93a3b8;
+  --xv-canvas-faint: #c3cddb;
+  --xv-canvas-label: #dce5f2;
+  --xv-code-bg: #29323e;
+  --xv-code-text: #c0dcff;
+
+  --xv-series-1: #4f9cf9;
+  --xv-series-2: #f9a04f;
+  --xv-series-3: #35d0a0;
+  --xv-series-4: #ed70a0;
+  --xv-series-5: #c88af9;
+  --xv-series-6: #22d3ee;
+  --xv-series-7: #a3e635;
+  --xv-series-8: #fb923c;
+
+  --xv-3d-sky-top: #354665;
+  --xv-3d-sky-horizon: #c6afb1;
+  --xv-3d-ground: #283449;
+  --xv-3d-ground-far: #847e94;
+  --xv-3d-grid: #7e90b0;
+
+  --xv-dock-line: #69778b;
+  --xv-dock-rail: #414b5b;
+  --xv-dock-bg: #35404f;
+  --xv-dock-stage: #29323e;
+  --xv-dock-panel: #35404f;
+  --xv-dock-panel-bar: #485366;
+  --xv-dock-panel-border: #69778b;
+  --xv-dock-panel-border-hover: #a7b5c8;
+
+  --xv-shadow-panel: 0 2px 6px rgb(0 0 0 / 0.45);
+  --xv-shadow-float: 0 4px 8px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* 素纸：暖白底和墨色分隔，序列与场景色独立于界面强调色。 */
+html[data-skin="paper"] {
+  --xv-gap-panel: 1px;
+  --xv-radius-sm: 2px;
+  --xv-radius-md: 3px;
+  --xv-radius-lg: 5px;
+  --xv-control-h: 26px;
+  --xv-control-h-sm: 22px;
+  --xv-control-h-lg: 30px;
+
+  --xv-font-size-2xs: 10px;
+  --xv-font-size-xs: 11px;
+  --xv-font-size-sm: 12px;
+  --xv-font-size-lg: 15px;
+  --xv-font-size-xl: 18px;
+
+  color-scheme: light;
+  --xv-control-border: #887d70;
+  --xv-control-hover: var(--xv-text-mid);
+  --xv-bg: #f4efe4;
+  --xv-chrome: #f4efe4;
+  --xv-bg-elevated: #fffcf6;
+  --xv-bg-hover: #f2eee5;
+  --xv-bg-active: #f9e7d9;
+  --xv-surface-sunken: #f2eee5;
+  --xv-border: #ddd6c9;
+  --xv-border-subtle: #e9e3d7;
+  --xv-border-strong: #bfb6a6;
+
+  --xv-text: #312c26;
+  --xv-text-mid: #453f38;
+  --xv-text-dim: #585047;
+  --xv-text-faint: #675f56;
+
+  --xv-accent: #ab421a;
+  --xv-accent-strong: #873313;
+  --xv-accent-contrast: #ffffff;
+  --xv-accent-soft: rgb(171 66 26 / 0.12);
+  --xv-highlight: #97470e;
+  --xv-ok: #136345;
+  --xv-warn: #7d5105;
+  --xv-danger: #b42340;
+  --xv-danger-dim: #8f5043;
+
+  --xv-canvas-bg: #fffcf6;
+  --xv-canvas-grid: #ddd6c9;
+  --xv-canvas-tick: #b5ab9f;
+  --xv-canvas-faint: #675f56;
+  --xv-canvas-label: #585047;
+  --xv-code-bg: #f2eee5;
+  --xv-code-text: #443c35;
+
+  --xv-series-1: #2169d9;
+  --xv-series-2: #00836d;
+  --xv-series-3: #ce690a;
+  --xv-series-4: #dc2626;
+  --xv-series-5: #7c3aed;
+  --xv-series-6: #0369a1;
+  --xv-series-7: #be185d;
+  --xv-series-8: #4d7c0f;
+
+  --xv-3d-sky-top: #bcd8f5;
+  --xv-3d-sky-horizon: #fff6ea;
+  --xv-3d-ground: #a7bbd2;
+  --xv-3d-ground-far: #e1eaf3;
+  --xv-3d-grid: #687f9e;
+
+  --xv-dock-line: #c9bfad;
+  --xv-dock-rail: #fffcf6;
+  --xv-dock-bg: #f4efe4;
+  --xv-dock-stage: #f4efe4;
+  --xv-dock-panel: #fffcf6;
+  --xv-dock-panel-bar: #fffcf6;
+  --xv-dock-panel-border: #fffcf6;
+  --xv-dock-panel-border-hover: #9e8e7a;
+
+  --xv-shadow-panel: 0 1px 2px rgb(53 45 32 / 0.08);
+  --xv-shadow-float: 0 4px 12px rgb(53 45 32 / 0.14), 0 1px 2px rgb(53 45 32 / 0.07);
+}
+
+html[data-skin="paper"][data-theme="dark"] {
+  color-scheme: dark;
+  --xv-bg: #2f2b28;
+  --xv-bg-elevated: #373432;
+  --xv-bg-hover: #45403b;
+  --xv-bg-active: #523f34;
+  --xv-surface-sunken: #272522;
+  --xv-border: #71685f;
+  --xv-border-subtle: #5b554d;
+  --xv-border-strong: #b0a69b;
+  --xv-chrome: #2f2b28;
+  --xv-control-border: var(--xv-border-strong);
+
+  --xv-text: #fcf9f4;
+  --xv-text-mid: #e6ddd2;
+  --xv-text-dim: #cdc5bc;
+  --xv-text-faint: #b7afa7;
+
+  --xv-accent: #ffb490;
+  --xv-accent-strong: #ffd2ba;
+  --xv-accent-contrast: #392516;
+  --xv-accent-soft: rgb(255 180 144 / 0.12);
+  --xv-highlight: #ffca79;
+  --xv-ok: #83e6bb;
+  --xv-warn: #ffd18b;
+  --xv-danger: #ffb8bd;
+  --xv-danger-dim: #f4b4b7;
+
+  --xv-canvas-bg: #373432;
+  --xv-canvas-grid: #5b554d;
+  --xv-canvas-tick: #a4998c;
+  --xv-canvas-faint: #d5cdc4;
+  --xv-canvas-label: #e6ddd2;
+  --xv-code-bg: #272522;
+  --xv-code-text: #f4e8dc;
+
+  --xv-series-1: #74baff;
+  --xv-series-2: #59d5b3;
+  --xv-series-3: #fbbf24;
+  --xv-series-4: #fb7185;
+  --xv-series-5: #c084fc;
+  --xv-series-6: #38bdf8;
+  --xv-series-7: #a3e635;
+  --xv-series-8: #fb923c;
+
+  --xv-3d-sky-top: #23344c;
+  --xv-3d-sky-horizon: #62778e;
+  --xv-3d-ground: #2d3d54;
+  --xv-3d-ground-far: #4e647f;
+  --xv-3d-grid: #95b8d0;
+
+  --xv-dock-line: #72695e;
+  --xv-dock-rail: #373432;
+  --xv-dock-bg: #2f2b28;
+  --xv-dock-stage: #2f2b28;
+  --xv-dock-panel: #373432;
+  --xv-dock-panel-bar: #373432;
+  --xv-dock-panel-border: #373432;
+  --xv-dock-panel-border-hover: #a79a89;
+
+  --xv-shadow-panel: 0 1px 2px rgb(13 11 10 / 0.18);
+  --xv-shadow-float: 0 4px 12px rgb(13 11 10 / 0.32), 0 1px 2px rgb(13 11 10 / 0.12);
+}
+
+/* Cockpit：驾驶舱。深色优先、琥珀强调、青色数据色，直角锐利、缝隙最紧。
+ * 浅色档是「纸上的仪表盘」：暖灰纸面 + 琥珀强调。 */
+html[data-skin="cockpit"] {
+  --xv-gap-panel: 4px;
+  --xv-radius-sm: 3px;
+  --xv-radius-md: 4px;
+  --xv-radius-lg: 6px;
+  --xv-control-h: 26px;
+  --xv-control-h-sm: 22px;
+  --xv-control-h-lg: 30px;
+
+  --xv-font-size-2xs: 10px;
+  --xv-font-size-xs: 11px;
+  --xv-font-size-sm: 12px;
+  --xv-font-size-lg: 15px;
+  --xv-font-size-xl: 18px;
+
+  color-scheme: light;
+  --xv-control-border: var(--xv-border);
+  --xv-control-hover: var(--xv-border-strong);
+  --xv-bg: #eef0ef;
+  --xv-bg-elevated: #fcfcfb;
+  --xv-bg-hover: #f1f2f1;
+  --xv-bg-active: #f0e6d2;
+  --xv-surface-sunken: #e4e7e5;
+  --xv-border: #d3d7d4;
+  --xv-border-subtle: #e4e6e3;
+  --xv-border-strong: #b0b7b2;
+
+  --xv-text: #15181a;
+  --xv-text-mid: #3a4146;
+  --xv-text-dim: #4b5359;
+  --xv-text-faint: #5c656c;
+
+  --xv-accent: #b45309;
+  --xv-accent-strong: #92400e;
+  --xv-accent-contrast: #ffffff;
+  --xv-accent-soft: rgb(180 83 9 / 0.14);
+  --xv-highlight: #d97706;
+  --xv-ok: #0b5d43;
+  --xv-warn: #85510b;
+  --xv-danger: #b3183e;
+  --xv-danger-dim: #95574a;
+
+  --xv-canvas-bg: #fcfcfb;
+  --xv-canvas-grid: #d2d6d3;
+  --xv-canvas-tick: #b4bab5;
+  --xv-canvas-faint: #5c656c;
+  --xv-canvas-label: #515a60;
+  --xv-code-bg: #f1f2f1;
+  --xv-code-text: #33403f;
+
+  --xv-series-1: #b45309;
+  --xv-series-2: #0e7490;
+  --xv-series-3: #4d7c0f;
+  --xv-series-4: #be123c;
+  --xv-series-5: #7e22ce;
+  --xv-series-6: #1d4ed8;
+  --xv-series-7: #a21caf;
+  --xv-series-8: #b91c1c;
+
+  --xv-3d-sky-top: #9bafcf;
+  --xv-3d-sky-horizon: #fff4e7;
+  --xv-3d-ground: #aebdd5;
+  --xv-3d-ground-far: #e7e4eb;
+  --xv-3d-grid: #14708c;
+
+  --xv-dock-line: #ccd3cf;
+  --xv-dock-rail: #e4e8e5;
+  --xv-dock-bg: #f6f8f6;
+  --xv-dock-stage: #e2e6e3;
+  --xv-dock-panel: #fcfcfb;
+  --xv-dock-panel-bar: #f3f5f3;
+  --xv-dock-panel-border: #d9dedb;
+  --xv-dock-panel-border-hover: #aeb8b2;
+
+  --xv-shadow-panel: 0 1px 3px rgb(15 23 42 / 0.1), 0 1px 2px rgb(15 23 42 / 0.06);
+  --xv-shadow-float: 0 4px 8px rgb(15 23 42 / 0.14), 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+html[data-skin="cockpit"][data-theme="dark"] {
+  color-scheme: dark;
+  --xv-bg: #29323e;
+  --xv-bg-elevated: #35404f;
+  --xv-bg-hover: #3e495a;
+  --xv-bg-active: #554534;
+  --xv-surface-sunken: #29323e;
+  --xv-border: #69778b;
+  --xv-border-subtle: #566377;
+  --xv-border-strong: #a7b5c8;
+  --xv-chrome: #414b5b;
+  --xv-control-border: var(--xv-border-strong);
+
+  --xv-text: #ffffff;
+  --xv-text-mid: #dce5f2;
+  --xv-text-dim: #c3cddb;
+  --xv-text-faint: #aeb7c8;
+
+  --xv-accent: #ffdb9f;
+  --xv-accent-strong: #ffe9c6;
+  --xv-accent-contrast: #1a1200;
+  --xv-accent-soft: rgb(255 219 159 / 0.12);
+  --xv-highlight: #ffca79;
+  --xv-ok: #79ecbb;
+  --xv-warn: #ffd18b;
+  --xv-danger: #ffb8bd;
+  --xv-danger-dim: #f4b4b7;
+
+  --xv-canvas-bg: #344355;
+  --xv-canvas-grid: #586981;
+  --xv-canvas-tick: #93a3b8;
+  --xv-canvas-faint: #c3cddb;
+  --xv-canvas-label: #dce5f2;
+  --xv-code-bg: #29323e;
+  --xv-code-text: #c0dcff;
+
+  --xv-series-1: #f5a524;
+  --xv-series-2: #22d3ee;
+  --xv-series-3: #a3e635;
+  --xv-series-4: #fb7185;
+  --xv-series-5: #c084fc;
+  --xv-series-6: #93c5fd;
+  --xv-series-7: #34d399;
+  --xv-series-8: #fb923c;
+
+  --xv-3d-sky-top: #354665;
+  --xv-3d-sky-horizon: #c6afb1;
+  --xv-3d-ground: #283449;
+  --xv-3d-ground-far: #847e94;
+  --xv-3d-grid: #2f8ba8;
+
+  --xv-dock-line: #69778b;
+  --xv-dock-rail: #414b5b;
+  --xv-dock-bg: #35404f;
+  --xv-dock-stage: #29323e;
+  --xv-dock-panel: #35404f;
+  --xv-dock-panel-bar: #485366;
+  --xv-dock-panel-border: #69778b;
+  --xv-dock-panel-border-hover: #a7b5c8;
+
+  --xv-shadow-panel: 0 2px 6px rgb(0 0 0 / 0.45);
+  --xv-shadow-float: 0 4px 8px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* 全局兜底：任何未显式着色的元素都是深底浅字（避免 UA 默认黑字/白底） */
+html,
+body {
+  margin: 0;
+  background: var(--xv-bg);
+  color: var(--xv-text);
+  font-family: var(--xv-font-ui);
+  font-size: var(--xv-font-size-sm);
+  line-height: var(--xv-leading-tight);
+}
+
+/* 应用外壳 */
+.xv-app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 键盘焦点环：鼠标点击不出现（:focus-visible），Tab 键到达时出现 */
+:where(button, select, input, textarea, a, [tabindex]):focus-visible {
+  outline: var(--xv-focus-width) solid var(--xv-focus);
+  outline-offset: 1px;
+}
+
+/* 尊重系统的「减弱动态」设置：过渡与动画即时完成，功能不受影响 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============ 按钮：三级 ============ */
+/* 所有按钮都用 .xv-btn，外观由三级的修饰类决定：
+ *   --primary    当前语境里唯一的主操作（打开、连接、提交、转换）。实心强调色，一屏里越少越好
+ *   --secondary  普通操作。描边，不带修饰类时的默认
+ *   --ghost      工具条、窗口标题栏里的操作。透明，靠位置表意，悬停才出现底色
+ * 尺寸：默认 24px；--sm 20px（窗口标题栏）；--lg 30px（顶栏）；--icon 正方形（只有图标时）。
+ * --active 是开关类按钮的按下态（跟随、同步、标注模式），叠在前三级的任意一级上。 */
+.xv-btn,
+.xv-btn--secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--xv-space-6);
+  height: var(--xv-control-h);
+  padding: 0 var(--xv-space-8);
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-control-border);
+  border-radius: var(--xv-radius-md);
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-xs);
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: background var(--xv-dur-fast) var(--xv-ease-out), color var(--xv-dur-fast) var(--xv-ease-out), border-color var(--xv-dur-fast) var(--xv-ease-out);
+}
+.xv-btn:hover:not(:disabled) {
+  background: var(--xv-bg-hover);
+  color: var(--xv-text);
+}
+.xv-btn:active:not(:disabled) {
+  background: var(--xv-bg-active);
+}
+.xv-btn--secondary:hover:not(:disabled) {
+  border-color: var(--xv-control-hover);
+}
+
+.xv-btn--primary {
+  background: var(--xv-accent);
+  border-color: var(--xv-accent);
+  color: var(--xv-accent-contrast);
+  font-weight: var(--xv-weight-medium);
+}
+.xv-btn--primary:hover:not(:disabled),
+.xv-btn--primary:active:not(:disabled) {
+  background: var(--xv-accent-strong);
+  border-color: var(--xv-accent-strong);
+  color: var(--xv-accent-contrast);
+}
+
+.xv-btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--xv-text-dim);
+}
+.xv-btn--ghost:hover:not(:disabled) {
+  background: var(--xv-bg-hover);
+  color: var(--xv-text);
+}
+.xv-btn--ghost:active:not(:disabled) {
+  background: var(--xv-bg-active);
+}
+
+.xv-btn:disabled {
+  /* 禁用态也要看出是什么按钮：降对比但不至于消失 */
+  color: var(--xv-text-dim);
+  background: var(--xv-bg-elevated);
+  border-color: var(--xv-border-subtle);
+  font-weight: var(--xv-weight-regular);
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* 按下态：用 accent-strong 而不是 accent——accent 的文字在激活底色上只有 4.3:1 */
+.xv-btn--active,
+.xv-btn--active:hover:not(:disabled) {
+  background: var(--xv-bg-active);
+  border-color: var(--xv-accent);
+  color: var(--xv-accent-strong);
+}
+
+.xv-btn--icon {
+  width: var(--xv-control-h);
+  padding: 0;
+}
+.xv-btn--lg {
+  height: var(--xv-control-h-lg);
+  padding: 0 var(--xv-space-12);
+  font-size: var(--xv-font-size-sm);
+  gap: var(--xv-space-8);
+}
+.xv-btn--sm {
+  height: var(--xv-control-h-sm);
+  padding: 0 var(--xv-space-6);
+  font-size: var(--xv-font-size-2xs);
+}
+/* 按钮里的图标：跟随文字大小，不占行高 */
+.xv-btn__icon {
+  flex: none;
+  display: inline-flex;
+}
+
+/* ============ 表单控件：输入框、下拉框 ============ */
+/* 工具条里统一 24px 高；顶栏与表单里用 --lg（30px）。原生控件的外观不重画，只统一尺寸与配色。 */
+.xv-input,
+.xv-select,
+.xv-plot-field {
+  height: var(--xv-control-h);
+  box-sizing: border-box;
+  padding: 0 var(--xv-space-8);
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-control-border);
+  border-radius: var(--xv-radius-md);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-xs);
+  font-family: inherit;
+  min-width: 0;
+  transition: border-color var(--xv-dur-fast) var(--xv-ease-out);
+}
+/* 输入的多是路径、URL、表达式：等宽字体，字符宽度一致才好核对 */
+.xv-input,
+.xv-plot-field {
+  font-family: var(--xv-font-mono);
+}
+.xv-input::placeholder,
+.xv-plot-field::placeholder {
+  color: var(--xv-text-faint);
+}
+.xv-select {
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.xv-input:hover,
+.xv-select:hover,
+.xv-plot-field:hover {
+  border-color: var(--xv-control-hover);
+}
+/* 焦点用边框色表示（对比度足够），不再叠一圈全局的焦点环 */
+.xv-input:focus,
+.xv-select:focus,
+.xv-plot-field:focus {
+  outline: none;
+  border-color: var(--xv-accent);
+}
+.xv-input:disabled,
+.xv-select:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.xv-input--lg {
+  height: var(--xv-control-h-lg);
+  padding: 0 var(--xv-space-12);
+  font-size: var(--xv-font-size-sm);
+}
+
+/* 图例里的色块：颜色由 --xv-swatch 给（曲线、对比包） */
+.xv-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--xv-radius-sm);
+  flex: none;
+  background: var(--xv-swatch, transparent);
+}
+
+/* ============ 语义组件类（U1）：布局与状态在这里定，组件里不再手搓 ============ */
+/* 分段控件：互斥的小选项组（皮肤切换、速度档）。外层容器 + 选中态高亮 */
+.xv-seg {
+  display: inline-flex;
+  align-items: center;
+  height: var(--xv-control-h-sm);
+  padding: 2px;
+  gap: 2px;
+  background: var(--xv-surface-sunken);
+  border: 1px solid var(--xv-control-border);
+  border-radius: var(--xv-radius-md);
+}
+.xv-seg__item {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 var(--xv-space-8);
+  height: 100%;
+  border-radius: calc(var(--xv-radius-md) - 2px);
+  color: var(--xv-text-dim);
+  font: inherit;
+  font-size: var(--xv-font-size-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.xv-seg__item:hover {
+  color: var(--xv-text);
+  background: var(--xv-bg-hover);
+}
+.xv-seg__item--on {
+  background: var(--xv-bg-elevated);
+  color: var(--xv-accent-strong);
+  font-weight: var(--xv-weight-medium);
+  box-shadow: var(--xv-shadow-panel);
+}
+
+/* 芯片：状态/计数/标签的小胶囊（图例、话题计数、等级标签） */
+.xv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  height: var(--xv-control-h-sm);
+  padding: 0 var(--xv-space-8);
+  border-radius: var(--xv-radius-full);
+  background: var(--xv-bg-hover);
+  border: 1px solid var(--xv-border);
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-2xs);
+  white-space: nowrap;
+}
+.xv-chip--ok { color: var(--xv-ok); }
+.xv-chip--warn { color: var(--xv-warn); }
+
+/* 键位提示（kbd）：命令面板、时间轴提示里出现的按键名 */
+.xv-kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: var(--xv-radius-sm);
+  border: 1px solid var(--xv-border-strong);
+  border-bottom-width: 2px;
+  background: var(--xv-bg-elevated);
+  color: var(--xv-text-dim);
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-2xs);
+  text-align: center;
+}
+
+/* 面板空状态：图标 + 一句话 + 可选动作。面板内容区居中 */
+.xv-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--xv-space-8);
+  height: 100%;
+  padding: var(--xv-space-20);
+  text-align: center;
+  color: var(--xv-text-faint);
+}
+.xv-empty__icon { opacity: 0.5; }
+.xv-empty__title {
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-sm);
+  font-weight: var(--xv-weight-medium);
+}
+.xv-empty__hint { font-size: var(--xv-font-size-xs); max-width: 40em; }
+
+/* 区块：面板内成组的设置区（标题行 + 内容） */
+.xv-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-6);
+}
+
+/* 骨架屏：数据未到时的占位微光 */
+.xv-skeleton {
+  border-radius: var(--xv-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--xv-surface-sunken) 25%,
+    var(--xv-bg-hover) 50%,
+    var(--xv-surface-sunken) 75%
+  );
+  background-size: 200% 100%;
+  animation: xv-skeleton 1.4s ease-in-out infinite;
+}
+@keyframes xv-skeleton {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* ============ 应用栏（U2：品牌 + 菜单 + 数据源 + 搜索 + 外观，一行 44px） ============ */
+.xv-header {
+  display: flex;
+  gap: var(--xv-space-8);
+  align-items: center;
+  height: 44px;
+  flex: none;
+  padding: 0 var(--xv-space-12);
+  border-bottom: 1px solid var(--xv-border);
+  background: var(--xv-chrome);
+}
+.xv-blank-workspace {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  padding: var(--xv-space-16);
+  text-align: center;
+  overflow: auto;
+  container-type: inline-size;
+}
+.xv-blank-workspace section {
+  margin: auto;
+  max-width: 100%;
+  color: var(--xv-text-mid);
+}
+.xv-blank-workspace h2, .xv-quickstart h2 {
+  margin: var(--xv-space-8) 0;
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-lg);
+  font-weight: 600;
+  line-height: var(--xv-leading-normal);
+}
+.xv-blank-workspace p {
+  margin: var(--xv-space-4) 0 0;
+  font-size: var(--xv-font-size-sm);
+}
+.xv-blank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--xv-space-8);
+  margin-top: var(--xv-space-16);
+}
+.xv-blank-actions .xv-btn {
+  min-height: 30px;
+  height: auto;
+  white-space: normal;
+}
+@container (width < 490px) {
+  .xv-blank-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    max-width: 300px;
+    margin-inline: auto;
+  }
+}
+button.xv-header__brand {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button.xv-header__brand:hover { background: var(--xv-accent-soft); border-radius: var(--xv-radius-sm); }
+.xv-app .xv-header button.xv-header__brand[data-idle] { display: flex; }
+/* 菜单容器：应用栏内的槽位（Workspace 通过 portal 把菜单渲染进来） */
+.xv-menubar {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-2);
+  flex: none;
+}
+.xv-header__source {
+  flex: 0 1 300px;
+  min-width: 140px;
+}
+.xv-header__error {
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-danger);
+}
+/* 搜索按钮（⌘K 命令面板的入口，Workspace portal 渲染） */
+.xv-searchbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  height: var(--xv-control-h-sm);
+  padding: 0 var(--xv-space-8);
+  min-width: 150px;
+  border: 1px solid var(--xv-control-border);
+  border-radius: var(--xv-radius-md);
+  background: var(--xv-surface-sunken);
+  color: var(--xv-text-faint);
+  font-size: var(--xv-font-size-2xs);
+  cursor: pointer;
+}
+.xv-searchbox:hover {
+  border-color: var(--xv-control-hover);
+  color: var(--xv-text-dim);
+}
+
+/* 数据源状态：圆点 + 文字。颜色不是唯一的载体，文字同时说明状态 */
+.xv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-dim);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--xv-radius-full);
+  flex: none;
+  background: var(--xv-text-faint);
+}
+.xv-status__dot--ok {
+  background: var(--xv-ok);
+}
+.xv-status__dot--warn {
+  background: var(--xv-warn);
+}
+.xv-status__dot--danger {
+  background: var(--xv-danger);
+}
+
+/* ============ 底部状态栏（U2：包统计 + 加载进度 + 提示，一行 26px） ============ */
+.xv-statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-16);
+  height: 26px;
+  flex: none;
+  padding: 0 var(--xv-space-12);
+  border-top: 1px solid var(--xv-border);
+  background: var(--xv-chrome);
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.xv-statusbar__stat {
+  /* 纯行内（flex 会把子项块化，innerText 换行会破坏「轨道 16」这类可检索文本） */
+  display: inline;
+}
+/* Keep hints on the brighter titanium rails legible without brightening the panel text. */
+:root[data-theme="dark"] :is(.xv-header, .xv-statusbar, .mosaic-window-toolbar, .mosaic-tab-bar) {
+  --xv-text-faint: var(--xv-text-dim);
+}
+.xv-statusbar__stat b {
+  font-weight: var(--xv-weight-medium);
+  color: var(--xv-text-mid);
+  font-family: var(--xv-font-mono);
+}
+/* 播放头闸门（N3）：缓冲中——播放头停着是在等哪几路相机的数据。圆点呼吸，文字用主题色 */
+/* N5：视频面板的「仅关键帧」徽标（高倍速只取关键帧时出现） */
+.xv-video__keyonly {
+  position: absolute;
+  top: var(--xv-space-4);
+  left: var(--xv-space-4);
+  padding: 2px var(--xv-space-8);
+  border-radius: var(--xv-radius-sm);
+  background: color-mix(in srgb, var(--xv-bg-elevated) 85%, transparent);
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-xs);
+  pointer-events: none;
+}
+
+.xv-statusbar__buffer {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  color: var(--xv-text-mid);
+}
+.xv-statusbar__buffer::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: var(--xv-radius-full);
+  background: var(--xv-accent-strong);
+  animation: xv-breathe 1.2s var(--xv-ease-out) infinite;
+}
+.xv-statusbar__buffer b {
+  font-weight: var(--xv-weight-medium);
+  color: var(--xv-accent-strong);
+}
+.xv-statusbar__slow {
+  color: var(--xv-warn);
+}
+/* W2：状态栏「取数失败」——原因 + 全局重试 */
+.xv-statusbar__netfail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-8);
+  color: var(--xv-danger);
+}
+/* W2：状态栏「服务器不支持按区间取数」——主句 + 一句怎么办 */
+.xv-statusbar__norange {
+  color: var(--xv-warn);
+}
+.xv-statusbar__norange-hint {
+  color: var(--xv-text-dim);
+  margin-left: var(--xv-space-6);
+}
+
+/* W2 取数失败的引导：原因、建议、技术细节、重试 */
+.xv-neterror {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--xv-space-4);
+  padding: var(--xv-space-12) var(--xv-space-16);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-sm);
+  border-bottom: 1px solid var(--xv-border-subtle);
+}
+.xv-neterror__reason {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  color: var(--xv-danger);
+  font-weight: var(--xv-weight-medium);
+}
+.xv-neterror__hint {
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-xs);
+  line-height: 1.6;
+}
+.xv-neterror__detail {
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-2xs);
+}
+.xv-neterror__detail summary {
+  cursor: pointer;
+}
+.xv-neterror__detail pre {
+  margin: var(--xv-space-4) 0 0;
+  padding: var(--xv-space-4) var(--xv-space-8);
+  border-radius: var(--xv-radius-sm);
+  background: var(--xv-bg-elevated);
+  font-family: var(--xv-font-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 6em;
+  overflow: auto;
+}
+
+/* 本地 XVP 服务指南 */
+.xv-quickstart {
+  box-sizing: border-box;
+  width: min(540px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  color: var(--xv-text);
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-md);
+  box-shadow: var(--xv-shadow-float);
+  padding: var(--xv-space-16);
+}
+.xv-quickstart::backdrop { background: color-mix(in srgb, var(--xv-text) 24%, transparent); }
+.xv-quickstart header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--xv-space-12);
+}
+.xv-quickstart h2 { margin: 0; }
+.xv-qs-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-8);
+}
+.xv-qs-steps > li {
+  display: flex;
+  gap: var(--xv-space-8);
+  align-items: flex-start;
+}
+.xv-qs-n {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  margin-top: 2px;
+  border-radius: var(--xv-radius-full);
+  background: var(--xv-accent-soft);
+  color: var(--xv-accent-strong);
+  font-size: var(--xv-font-size-2xs);
+  font-weight: var(--xv-weight-semibold);
+  display: grid;
+  place-items: center;
+}
+.xv-qs-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-4);
+}
+.xv-qs-label {
+  font-size: var(--xv-font-size-sm);
+  color: var(--xv-text-mid);
+  font-weight: var(--xv-weight-medium);
+}
+.xv-qs-note {
+  margin: 0;
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-faint);
+  line-height: var(--xv-leading-normal);
+}
+.xv-qs-command {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+}
+/* user-select: all——点一下就选中整条命令，没给剪贴板权限时也能直接 Ctrl+C */
+.xv-qs-command > code {
+  flex: 1;
+  min-width: 0;
+  padding: var(--xv-space-4) var(--xv-space-8);
+  border-radius: var(--xv-radius-sm);
+  background: var(--xv-code-bg);
+  color: var(--xv-code-text);
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-xs);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}
+.xv-qs-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--xv-space-4);
+}
+.xv-qs-origin {
+  flex: none;
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-text-faint);
+}
+.xv-qs-open > .xv-input {
+  flex: 1;
+  width: 8rem;
+}
+.xv-qs-more {
+  margin-top: var(--xv-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-4);
+}
+.xv-quickstart > .xv-qs-note {
+  margin-top: var(--xv-space-8);
+}
+.xv-qs-desktop {
+  margin: var(--xv-space-12) 0 0;
+  font-size: var(--xv-font-size-sm);
+  color: var(--xv-text-dim);
+  line-height: var(--xv-leading-normal);
+}
+@keyframes xv-breathe {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ============ 左侧面板库（U2：图标栏，点击添加，拖拽创建） ============ */
+.xv-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--xv-space-2);
+  flex: none;
+  width: 44px;
+  padding: var(--xv-space-4) 0;
+  border-right: 1px solid var(--xv-border);
+  background: var(--xv-bg-elevated);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.xv-rail__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--xv-radius-md);
+  background: transparent;
+  color: var(--xv-text-dim);
+  cursor: grab;
+}
+.xv-rail__item:hover {
+  background: var(--xv-bg-hover);
+  color: var(--xv-text);
+  border-color: var(--xv-border);
+}
+.xv-rail__item:active {
+  cursor: grabbing;
+}
+.xv-rail__item:disabled {
+  color: var(--xv-text-faint);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 工具栏容器 */
+.xv-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  flex-wrap: wrap;
+}
+.xv-toolbar__sep {
+  width: 1px;
+  height: 16px;
+  background: var(--xv-border-subtle);
+  margin: 0 var(--xv-space-2);
+}
+
+/* ---- Plot 面板：单行紧凑工具栏（矮面板不挤压画布） ---- */
+.xv-plot-toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+/* Plot 工具条里的通道、路径、过滤：外观就是通用的下拉框与输入框（见「表单控件」），这里只定弹性宽度 */
+.xv-plot-field--chan {
+  flex: 0 1 170px;
+}
+.xv-plot-field--path {
+  flex: 0 1 150px;
+}
+.xv-plot-field--filter {
+  flex: 0 1 130px;
+}
+
+/* 画布上浮动的工具条与状态：要轻，不抢画面的注意力。
+ * 容器不接指针事件（拖拽旋转/测量要穿过工具条的空白区域），只有控件本身接收 */
+.xv-canvas-toolbar {
+  pointer-events: none;
+  position: absolute;
+  top: var(--xv-space-6);
+  left: var(--xv-space-8);
+  right: var(--xv-space-8);
+  display: flex;
+  gap: var(--xv-space-8);
+  align-items: center;
+  flex-wrap: wrap;
+  z-index: var(--xv-z-float);
+}
+.xv-canvas-toolbar > * { pointer-events: auto; }
+/* 浮在图像上的工具条：容器不拦点击（图像本身要能拖拽标注），只有控件接得住 */
+.xv-canvas-toolbar--passive {
+  pointer-events: none;
+}
+.xv-canvas-toolbar--passive > * {
+  pointer-events: auto;
+}
+.xv-canvas-toolbar--passive > .xv-canvas-note {
+  pointer-events: none;
+}
+/* Playback status is out of flow. Only user actions can change a toolbar's contents. */
+.xv-panel-content, .xv-version-body, .xv-signals { position: relative; }
+.xv-panel-status {
+  position: absolute;
+  z-index: var(--xv-z-float);
+  bottom: var(--xv-space-6);
+  left: var(--xv-space-8);
+  max-width: calc(100% - 16px);
+  font-size: var(--xv-font-size-xs);
+  padding: var(--xv-space-2) var(--xv-space-6);
+  border-radius: var(--xv-radius-sm);
+  color: var(--xv-warn);
+  background: var(--xv-bg-elevated);
+  box-sizing: border-box;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  pointer-events: none;
+}
+.xv-panel-status:empty { display: none; }
+.xv-version-body[data-outside] canvas { visibility: hidden; }
+.xv-image-panel .xv-canvas-toolbar {
+  gap: var(--xv-space-4);
+  align-content: flex-start;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.xv-image-panel .xv-canvas-toolbar > :first-child:not(button) { width: min(190px,100%); }
+.xv-image-panel .xv-canvas-toolbar > button { flex: none; }
+.xv-image-footer, .xv-message-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-8);
+  font-size: var(--xv-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--xv-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.xv-image-footer {
+  position: absolute;
+  bottom: var(--xv-space-6);
+  left: var(--xv-space-8);
+  right: var(--xv-space-8);
+  height: 22px;
+  pointer-events: none;
+}
+.xv-image-footer .xv-panel-status { position: static; flex: 0 1 auto; }
+.xv-image-footer .xv-note, .xv-image-footer .xv-panel-status { pointer-events: auto; }
+.xv-image-meta, .xv-message-meta > span, .xv-trajectory-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-image-meta { flex: 1; }
+.xv-message-meta { flex: none; height: 22px; }
+.xv-log-count { display: inline-block; width: 4ch; font-variant-numeric: tabular-nums; text-align: end; }
+.xv-trajectory-summary { flex: 0 1 18em; font: var(--xv-font-size-2xs) var(--xv-font-mono); color: var(--xv-text-dim); }
+
+/* 转换结果每行开头的对勾或叉 */
+.xv-result-mark {
+  vertical-align: -2px;
+  margin-right: var(--xv-space-4);
+}
+
+/* JSON / 消息树的一行 */
+.xv-tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--xv-space-4);
+  font-size: var(--xv-font-size-xs);
+  font-family: var(--xv-font-mono);
+  cursor: pointer;
+  user-select: none;
+}
+.xv-tree-row__caret {
+  flex: none;
+  align-self: center;
+  color: var(--xv-text-faint);
+}
+.xv-tree-row__key {
+  color: var(--xv-series-5);
+}
+
+/* 垫一层底的等宽状态文字：浅色、深色画布上都读得清 */
+.xv-canvas-note {
+  display: inline-block;
+  padding: 0 var(--xv-space-6);
+  border-radius: var(--xv-radius-sm);
+  background: color-mix(in srgb, var(--xv-bg-elevated) 85%, transparent);
+  font-size: var(--xv-font-size-xs);
+  line-height: 18px;
+  font-family: var(--xv-font-mono);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 区块标题：侧栏面板里的分组名（数据绑定、布局模板…）。与正文同字号，靠字重区分 */
+.xv-section-title {
+  font-size: var(--xv-font-size-sm);
+  font-weight: var(--xv-weight-semibold);
+  color: var(--xv-text);
+  margin-bottom: var(--xv-space-8);
+}
+
+/* 设置面板：分区、一行设置项 */
+.xv-settings-section {
+  padding: var(--xv-space-12) var(--xv-space-16);
+  border-bottom: 1px solid var(--xv-border-subtle);
+}
+.xv-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--xv-space-12);
+  padding: var(--xv-space-4) 0;
+}
+
+/* 数值读数：等宽、比正文大一号，数字一眼能找到 */
+.xv-readout {
+  font-size: var(--xv-font-size-lg);
+  color: var(--xv-text);
+  font-family: var(--xv-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 状态说明文字：颜色和文字（或图标）一起表达状态，颜色不是唯一的载体 */
+.xv-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  font-size: var(--xv-font-size-xs);
+}
+.xv-note--ok {
+  color: var(--xv-ok);
+}
+.xv-note--warn {
+  color: var(--xv-warn);
+}
+
+/* ============ 时间轴画布：标尺 + 轨道 + 概览条（三段的高度在这里定，绘制代码按名字读取） ============ */
+.xv-timeline {
+  --xv-tl-ruler-h: 14px;
+  --xv-tl-track-h: 20px;
+  --xv-tl-overview-h: 5px;
+  display: block;
+  width: 100%;
+  height: calc(var(--xv-tl-ruler-h) + var(--xv-tl-track-h) + var(--xv-tl-overview-h));
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+/* ============ 播放器式传输控制（时间轴上方） ============ */
+.xv-player {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 var(--xv-space-12);
+  margin-top: var(--xv-space-2);
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border-subtle);
+  border-radius: var(--xv-radius-lg);
+  box-sizing: border-box;
+}
+
+/* 左右槽固定宽度，配合绝对居中的中槽，保证按钮组永远在正中 */
+.xv-player__side {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  min-width: 150px;
+}
+.xv-player__side--right {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.xv-player__center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+}
+
+.xv-player__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--xv-radius-lg);
+  color: var(--xv-text-dim);
+  cursor: pointer;
+  transition: background var(--xv-dur-fast) var(--xv-ease-out), color var(--xv-dur-fast) var(--xv-ease-out), border-color var(--xv-dur-fast) var(--xv-ease-out);
+}
+.xv-player__btn:hover:not(:disabled) {
+  background: var(--xv-bg-hover);
+  color: var(--xv-text);
+}
+.xv-player__btn:active:not(:disabled) {
+  background: var(--xv-bg-active);
+}
+.xv-player__btn.is-active {
+  color: var(--xv-accent);
+  background: var(--xv-bg-active);
+  border-color: var(--xv-accent);
+}
+.xv-player__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 主播放键：实心圆，靠颜色而不是发光成为焦点 */
+.xv-player__btn--primary {
+  width: 38px;
+  height: 38px;
+  margin: 0 var(--xv-space-6);
+  border-radius: var(--xv-radius-full);
+  background: var(--xv-accent);
+  color: var(--xv-accent-contrast);
+}
+.xv-player__btn--primary:hover:not(:disabled) {
+  background: var(--xv-accent-strong);
+  color: var(--xv-accent-contrast);
+}
+.xv-player__btn--primary:active:not(:disabled) {
+  background: var(--xv-accent-strong);
+  color: var(--xv-accent-contrast);
+}
+.xv-player__btn--primary.is-active {
+  background: var(--xv-accent-strong);
+  color: var(--xv-accent-contrast);
+  border-color: transparent;
+}
+
+.xv-player__time {
+  font-family: var(--xv-font-mono);
+  /* 读数是时间轴的锚点，用当前皮肤的大档字号。 */
+  font-size: var(--xv-font-size-lg);
+  font-weight: var(--xv-weight-semibold);
+  color: var(--xv-text);
+  font-variant-numeric: tabular-nums;
+}
+.xv-player__dur {
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+.xv-player__side .xv-seg .xv-player__speed {
+  height: 100%;
+  width: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-2xs);
+}
+.xv-player__speed {
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-md);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-xs);
+  height: var(--xv-control-h-sm);
+  padding: 0 var(--xv-space-6);
+  cursor: pointer;
+}
+.xv-player__speed:hover {
+  border-color: var(--xv-border-strong);
+}
+
+/* 窗口右上控件（替代 Blueprint 默认的空白按钮） */
+.xv-win-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-2);
+  padding-right: var(--xv-space-2);
+}
+/* C2：标题栏上的按钮（设置/最大/关闭/拆出）悬停或键盘聚焦到当前窗格时才出现，
+ * 平时不占视觉；用直接子代限定当前窗格自己的 toolbar，避免外层「工作区」悬停/聚焦时
+ * 连带把内部所有子面板的标题栏按钮一齐亮出来。 */
+.xv-mosaic-theme .mosaic-window > .mosaic-window-toolbar :is(.xv-win-controls, .xv-panel-settings-btn),
+.xv-mosaic-theme .mosaic-tabs-toolbar :is(.xv-win-controls, .xv-panel-settings-btn) {
+  opacity: 0;
+  transition: opacity var(--xv-dur-fast) var(--xv-ease-out);
+}
+.xv-mosaic-theme .mosaic-window:hover > .mosaic-window-toolbar :is(.xv-win-controls, .xv-panel-settings-btn),
+.xv-mosaic-theme .mosaic-window:focus-within > .mosaic-window-toolbar :is(.xv-win-controls, .xv-panel-settings-btn),
+.xv-mosaic-theme .mosaic-tabs-toolbar:hover :is(.xv-win-controls, .xv-panel-settings-btn),
+.xv-mosaic-theme .mosaic-tabs-toolbar:focus-within :is(.xv-win-controls, .xv-panel-settings-btn) {
+  opacity: 1;
+}
+/* 特殊：外层「工作区」内部包含嵌套子面板，仅悬停到工作区自己的标题栏或标题栏聚焦时才亮工作区自己的控件 */
+.xv-mosaic-theme .xv-mosaic-window--workspace:hover > .mosaic-window-toolbar :is(.xv-win-controls, .xv-panel-settings-btn),
+.xv-mosaic-theme .xv-mosaic-window--workspace:focus-within > .mosaic-window-toolbar :is(.xv-win-controls, .xv-panel-settings-btn) {
+  opacity: 0;
+}
+.xv-mosaic-theme .xv-mosaic-window--workspace > .mosaic-window-toolbar:hover :is(.xv-win-controls, .xv-panel-settings-btn),
+.xv-mosaic-theme .xv-mosaic-window--workspace > .mosaic-window-toolbar:focus-within :is(.xv-win-controls, .xv-panel-settings-btn) {
+  opacity: 1;
+}
+/* 窗口标题栏右上角的控件：布局在这里，外观是 xv-btn--ghost 的 xv-btn--sm */
+.xv-win-controls .xv-btn__icon {
+  opacity: 0.85;
+}
+.xv-win-controls .xv-btn:hover .xv-btn__icon {
+  opacity: 1;
+}
+
+/* ============================================================================
+ * Dock 结构（自研停靠引擎的结构性 CSS，替代已移除的 react-mosaic 库样式）。
+ * 只定几何骨架；颜色/皮肤样式沿用下方 .xv-mosaic-theme 各规则（保持在后覆盖）。
+ * ============================================================================ */
+.xv-dock {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.xv-dock > .mosaic {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.xv-dock .mosaic-root {
+  position: absolute;
+  inset: 0;
+}
+.xv-dock .mosaic-tile {
+  position: absolute;
+  overflow: hidden;
+}
+.xv-dock .mosaic-split {
+  position: absolute;
+  z-index: 5;
+}
+/* 分割线：尺寸（10px 居中热区）由 DockLayout 内联给出，这里只管交互与可见线 */
+.xv-dock .mosaic-split.-row {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.xv-dock .mosaic-split.-column {
+  cursor: ns-resize;
+  touch-action: none;
+}
+.xv-dock .mosaic-split .mosaic-split-line {
+  position: absolute;
+  border-radius: 2px;
+  background: transparent;
+  transition: background var(--xv-dur-fast) var(--xv-ease-out);
+}
+.xv-dock .mosaic-split.-row .mosaic-split-line {
+  left: 4px;
+  right: 4px;
+  top: 0;
+  bottom: 0;
+}
+.xv-dock .mosaic-split.-column .mosaic-split-line {
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+}
+.xv-dock .mosaic-split:hover .mosaic-split-line {
+  background: var(--xv-border-strong);
+}
+body.xv-dock-dragging,
+body.xv-dock-dragging * {
+  cursor: grabbing !important;
+}
+body.xv-dock-resize-ew,
+body.xv-dock-resize-ew * {
+  cursor: ew-resize !important;
+}
+body.xv-dock-resize-ns,
+body.xv-dock-resize-ns * {
+  cursor: ns-resize !important;
+}
+.xv-dock .mosaic-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.xv-dock .mosaic-window-toolbar {
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  height: 30px;
+}
+.xv-dock .mosaic-window-toolbar.draggable {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.xv-dock .mosaic-window-title {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: 15px;
+  flex: 1;
+  min-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.xv-dock .mosaic-window-controls {
+  display: flex;
+  height: 100%;
+  align-items: center;
+}
+.xv-dock .mosaic-window-body {
+  position: relative;
+  flex: 1;
+  height: 0;
+  overflow: hidden;
+  z-index: 1;
+}
+.xv-dock .mosaic-tabs-container {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.xv-dock .mosaic-tab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  flex-shrink: 0;
+  z-index: 4;
+  gap: 4px;
+}
+.xv-dock .mosaic-tab-bar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+}
+.xv-dock .mosaic-tab-bar-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.xv-dock .mosaic-tab-toolbar-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.xv-dock .mosaic-tabs-container > .mosaic-tile {
+  position: relative;
+  flex: 1;
+  height: 0;
+  overflow: hidden;
+}
+.xv-dock .mosaic-tab-button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  touch-action: none;
+}
+.xv-dock .mosaic-tab-button .mosaic-tab-close-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  margin-left: 2px;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.xv-dock .mosaic-tab-drag-button {
+  cursor: grab;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+}
+.xv-dock .xv-dock-source-dragging {
+  opacity: 0.45;
+}
+.xv-dock-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--xv-text-faint);
+  font-size: var(--xv-font-size-sm);
+}
+
+/* ---- 拖拽反馈层：磁吸变形预览框 / Tab 插入指示线 / 跟随浮卡 ---- */
+.xv-dock-preview {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--xv-accent);
+  border-radius: var(--xv-radius-sm);
+  background: color-mix(in srgb, var(--xv-accent) 12%, transparent);
+  box-shadow: var(--xv-shadow-float);
+  transition:
+    left 140ms var(--xv-ease-out),
+    top 140ms var(--xv-ease-out),
+    width 140ms var(--xv-ease-out),
+    height 140ms var(--xv-ease-out);
+}
+.xv-dock-preview--tab-merge {
+  border-style: solid;
+}
+.xv-dock-preview__label {
+  pointer-events: none;
+  padding: 2px 10px;
+  border-radius: var(--xv-radius-full);
+  background: var(--xv-accent);
+  color: var(--xv-accent-contrast);
+  font-size: var(--xv-font-size-2xs);
+  white-space: nowrap;
+}
+.xv-dock-caret {
+  position: absolute;
+  width: 2px;
+  z-index: 41;
+  pointer-events: none;
+  background: var(--xv-accent);
+  border-radius: 1px;
+  transition: left 100ms var(--xv-ease-out);
+}
+.xv-dock-caret::before,
+.xv-dock-caret::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--xv-accent);
+}
+.xv-dock-caret::before { top: -3px; }
+.xv-dock-caret::after { bottom: -3px; }
+.xv-dock-ghost {
+  position: fixed;
+  z-index: var(--xv-z-backdrop);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--xv-bg-elevated) 88%, transparent);
+  backdrop-filter: blur(3px);
+  border: 1px solid var(--xv-accent);
+  border-radius: var(--xv-radius-md);
+  box-shadow: var(--xv-shadow-float);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-xs);
+}
+.xv-dock-ghost__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-dock-ghost__count {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--xv-radius-full);
+  background: var(--xv-accent);
+  color: var(--xv-accent-contrast);
+  font-size: var(--xv-font-size-2xs);
+}
+
+/* 工作台暗色主题（覆盖 react-mosaic 默认浅色样式） */
+
+.xv-mosaic-theme,
+.xv-mosaic-theme .mosaic-root {
+  background: var(--xv-bg);
+  height: 100%;
+  width: 100%;
+}
+.xv-mosaic-theme .mosaic-root {
+  width: auto;
+  height: auto;
+}
+.xv-tile-frame,
+.xv-tile-frame > .mosaic-window,
+.xv-panel-content {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.xv-panel-content > div {
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+/* Focus only changes visibility and geometry in this Mosaic; panels remain mounted. */
+.xv-mosaic-focused > .mosaic > .mosaic-root > :is(.mosaic-tile, .mosaic-tabs-container) {
+  display: none;
+}
+.xv-mosaic-focused > .mosaic > .mosaic-root > .mosaic-tile:has(> .xv-tile-frame[data-focused="true"]),
+.xv-mosaic-focused > .mosaic > .mosaic-root > .mosaic-tabs-container:has(> .mosaic-tile > .xv-tile-frame[data-focused="true"]) {
+  display: block;
+  inset: 0 !important;
+}
+.xv-mosaic-focused > .mosaic > .mosaic-root > .mosaic-tabs-container:has(> .mosaic-tile > .xv-tile-frame[data-focused="true"]) {
+  display: flex;
+}
+.xv-mosaic-focused > .mosaic > .mosaic-root > .mosaic-split {
+  display: none;
+}
+.xv-workspace-surface {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.xv-workspace-main { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.xv-panel-mosaic { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.xv-mosaic-theme .mosaic-split.xv-height-locked { pointer-events: none; cursor: default; }
+.xv-mosaic-theme .xv-fixed-height-tile { height: var(--xv-fixed-tile-h) !important; bottom: auto !important; }
+.xv-timeline-content { padding: var(--xv-space-4) var(--xv-space-12); overflow-x: auto; }
+.xv-timeline-content > div { min-width: 640px; }
+
+.xv-mosaic-theme .mosaic-tile {
+  background: var(--xv-bg);
+  border: 1px solid var(--xv-border);
+  box-shadow: none;
+  /* 停靠工作区另行保留拖拽命中余量。 */
+  margin: calc(var(--xv-gap-panel) / 2);
+}
+
+.xv-mosaic-theme .mosaic-window-toolbar {
+  background: var(--xv-bg-elevated);
+  height: 26px;
+  border-bottom: 1px solid var(--xv-border);
+}
+
+/* U3 窗口三形态之一：拖拽中的预览窗（离开面板表面 → 浮起 + 描边强调） */
+.xv-mosaic-theme .mosaic-preview {
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-accent);
+  box-shadow: var(--xv-shadow-float);
+  border-radius: var(--xv-radius-md);
+  overflow: hidden;
+}
+.xv-mosaic-theme .mosaic-preview .mosaic-window-toolbar {
+  background: var(--xv-bg-elevated);
+}
+
+/* U3 标题栏前导标（皮肤各自的小记号，D1）：一眼认出当前皮肤 */
+.xv-mosaic-theme .mosaic-window-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-xs);
+  font-family: var(--xv-font-mono);
+  line-height: 26px;
+}
+.xv-mosaic-theme .mosaic-window-title::before {
+  content: "";
+  flex: none;
+  background: var(--xv-accent);
+}
+html[data-skin="cloud"] .xv-mosaic-theme .mosaic-window-title::before {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--xv-radius-full);
+}
+html[data-skin="studio"] .xv-mosaic-theme .mosaic-window-title::before {
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+}
+html[data-skin="cockpit"] .xv-mosaic-theme .mosaic-window-title::before {
+  width: 9px;
+  height: 2px;
+  border-radius: 0;
+  background: var(--xv-highlight);
+}
+
+/* 面板内容区：react-mosaic 默认白底，会把浅色文字/标题吞掉 */
+.xv-mosaic-theme .mosaic-window-body,
+.xv-mosaic-theme .mosaic-window-additional-actions-bar,
+.xv-mosaic-theme .mosaic-preview .mosaic-window-body {
+  background: var(--xv-bg);
+  color: var(--xv-text);
+}
+
+/* 合并 tab 后的标签页：默认按钮文字是 UA 黑色，需显式着色 */
+.xv-mosaic-theme .mosaic-tab-button {
+  color: var(--xv-text-dim);
+  font-size: var(--xv-font-size-xs);
+  font-family: var(--xv-font-mono);
+  padding: var(--xv-space-2) var(--xv-space-4);
+  border-radius: var(--xv-radius-sm);
+}
+.xv-mosaic-theme .mosaic-tab-button:hover {
+  color: var(--xv-text);
+  background: var(--xv-bg-hover);
+}
+.xv-mosaic-theme .mosaic-tab-button.-active {
+  color: var(--xv-accent);
+  background: var(--xv-bg-active);
+}
+.xv-mosaic-theme .mosaic-tab-button.-active .mosaic-tab-button-content {
+  font-weight: var(--xv-weight-semibold);
+}
+/* Blueprint 图标未加载 → 关闭按钮里是空 span。用与图标集同一副叉的 SVG 遮罩补上，颜色跟随文字 */
+.xv-mosaic-theme .mosaic-tab-close-button {
+  color: var(--xv-text-faint);
+}
+.xv-mosaic-theme .mosaic-tab-close-button::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 4l8 8M12 4l-8 8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.xv-mosaic-theme .mosaic-tab-close-button:hover {
+  color: var(--xv-danger);
+}
+
+/* 合并 tab 后的标签栏：占满工具条高度，贴底对齐，激活项连到内容区 */
+.xv-mosaic-theme .mosaic-tabs-toolbar {
+  background: var(--xv-bg-elevated);
+  border-bottom: 1px solid var(--xv-border);
+}
+.xv-mosaic-theme .mosaic-tabs-toolbar .mosaic-tab-button {
+  height: 26px;
+  border-radius: var(--xv-radius-sm) var(--xv-radius-sm) 0 0;
+}
+
+.xv-mosaic-theme .mosaic-window .mosaic-toolbar-control button,
+.xv-mosaic-theme .mosaic-controls button {
+  color: var(--xv-text-dim);
+}
+
+/* ---- 拖拽落点（drop target）----
+ * 库默认四个边缘各占 30%：左右是宽度的 30%（宽面板 ~130px），
+ * 上下是高度的 30%（矮面板仅 ~34px）→ 垂直分割经常拖不中。
+ * 左右两侧各占 25%，上下只占中间区域的 25%，避免角部误判成上下分割。
+ *
+ * 注意：不要用 `-dragging` 让所有落点容器 display:block——外层「工作区」窗口的
+ * 容器是 absolute inset:0，会盖住内层面板画布，导致内层面板收不到 dragover、
+ * 永远无法重排。容器显示必须由库按"当前悬停的那个窗口"逐个控制。 */
+.xv-mosaic-theme .mosaic-window > .drop-target-container .drop-target.top {
+  inset: 0 25% 75%;
+}
+.xv-mosaic-theme .mosaic-window > .drop-target-container .drop-target.bottom {
+  inset: 75% 25% 0;
+}
+.xv-mosaic-theme .mosaic-window > .drop-target-container .drop-target.left {
+  inset: 0 75% 0 0;
+}
+.xv-mosaic-theme .mosaic-window > .drop-target-container .drop-target.right {
+  inset: 0 0 0 75%;
+}
+/* 悬停高亮在暗色主题下更亮更清楚（默认 rgba(0,122,204,.2) 几乎看不见） */
+.xv-mosaic-theme .drop-target-container .drop-target.drop-target-hover {
+  background: color-mix(in srgb, var(--xv-accent) 16%, transparent);
+  border: 2px dashed var(--xv-accent);
+}
+/* swap（交换位置）区域：虚线框 + 淡底，避免误当成"没反应" */
+.xv-mosaic-theme .drop-target-container .drop-target.swap {
+  background: color-mix(in srgb, var(--xv-warn) 10%, transparent);
+  border: 2px dashed var(--xv-warn);
+}
+
+/* 标签组拖拽手柄：Blueprint 图标未加载时是 16px 空白方块，用字符兜底 */
+/* 标签组拖拽手柄：Blueprint 图标未加载时是 16px 空白方块。
+ * 补六个点的抓手（SVG 遮罩）+ 明文「拖动」，让"整组拖走"这件事可发现（tab 组没有标题栏）。 */
+.xv-mosaic-theme .mosaic-tab-drag-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  width: auto;
+  min-width: 16px;
+  padding: 0 var(--xv-space-4);
+  background: transparent;
+  border: 0;
+  border-radius: var(--xv-radius-sm);
+  color: var(--xv-text-faint);
+  font-size: var(--xv-font-size-2xs);
+  cursor: grab;
+}
+.xv-mosaic-theme .mosaic-tab-drag-button::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Ccircle cx='5.5' cy='3' r='1.4'/%3E%3Ccircle cx='10.5' cy='3' r='1.4'/%3E%3Ccircle cx='5.5' cy='8' r='1.4'/%3E%3Ccircle cx='10.5' cy='8' r='1.4'/%3E%3Ccircle cx='5.5' cy='13' r='1.4'/%3E%3Ccircle cx='10.5' cy='13' r='1.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='black'%3E%3Ccircle cx='5.5' cy='3' r='1.4'/%3E%3Ccircle cx='10.5' cy='3' r='1.4'/%3E%3Ccircle cx='5.5' cy='8' r='1.4'/%3E%3Ccircle cx='10.5' cy='8' r='1.4'/%3E%3Ccircle cx='5.5' cy='13' r='1.4'/%3E%3Ccircle cx='10.5' cy='13' r='1.4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.xv-mosaic-theme .mosaic-tab-drag-button::after {
+  content: "拖动";
+  line-height: 1;
+}
+.xv-mosaic-theme .mosaic-tab-drag-button:hover {
+  background: var(--xv-bg-hover);
+  color: var(--xv-text);
+}
+
+.xv-mosaic-theme .mosaic-splitter {
+  background: var(--xv-bg-elevated);
+}
+.xv-mosaic-theme .mosaic-splitter:hover {
+  background: var(--xv-border-strong);
+}
+
+.xv-mosaic-theme .mosaic-preview {
+  background: var(--xv-bg-hover);
+  border: 1px dashed var(--xv-border-strong);
+}
+
+.xv-panel-placeholder {
+  background: var(--xv-bg-elevated);
+  display: grid;
+  place-items: center;
+  color: var(--xv-text-faint);
+  font-size: var(--xv-font-size-sm);
+}
+
+/* ---- 菜单（U2 起渲染在应用栏槽位里；菜单本体样式不变） ---- */
+.xv-menu { position: relative; }
+.xv-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  height: 30px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-xs);
+  padding: 0 var(--xv-space-8);
+  cursor: pointer;
+  border-radius: var(--xv-radius-sm);
+}
+.xv-menu-btn:hover, .xv-menu-btn.open {
+  background: var(--xv-bg-hover);
+  border-color: var(--xv-border);
+}
+.xv-menu-pop {
+  max-height:calc(100vh - 56px);
+  overflow-y:auto;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 160px;
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-sm);
+  box-shadow: var(--xv-shadow-float);
+  z-index: var(--xv-z-dropdown);
+  display: flex;
+  flex-direction: column;
+  padding: var(--xv-space-4) 0;
+}
+.xv-menu-item {
+  background: transparent;
+  border: none;
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-sm);
+  padding: var(--xv-space-6) var(--xv-space-16);
+  text-align: left;
+  cursor: pointer;
+}
+.xv-menu-item:hover { background: var(--xv-bg-hover); }
+.xv-menu-item:disabled { color: var(--xv-text-faint); cursor: default; }
+.xv-menu-sep {
+  height: 1px;
+  margin: var(--xv-space-4) var(--xv-space-8);
+  background: var(--xv-border-subtle);
+}
+.xv-menubar-hint {
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* MosaicWindow 内容区撑满（嵌套 mosaic 的高度链） */
+.xv-mosaic-theme .mosaic-window-body,
+.xv-mosaic-theme .mosaic-preview .mosaic-window-body {
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.xv-mosaic-theme .mosaic-window-body > div { box-sizing: border-box; }
+
+/* U6 对象检查器：3D 面板右上角的选中实例详情浮卡 */
+.xv-inspector {
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  padding: var(--xv-space-8) var(--xv-space-8);
+  border-radius: var(--xv-radius-md);
+  border: 1px solid var(--xv-border);
+  background: var(--xv-bg-elevated);
+  box-shadow: var(--xv-shadow-panel);
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-dim);
+  z-index: var(--xv-z-float);
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-4);
+}
+.xv-inspector__head {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  color: var(--xv-text);
+  font-weight: var(--xv-weight-medium);
+}
+.xv-inspector__close {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--xv-text-faint);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: var(--xv-radius-sm);
+}
+.xv-inspector__close:hover { color: var(--xv-text); background: var(--xv-bg-hover); }
+.xv-inspector__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--xv-space-8);
+}
+.xv-inspector__row code {
+  font-family: var(--xv-font-mono);
+  color: var(--xv-text-mid);
+}
+
+/* ============ U8 状态与动效 ============ */
+/* 主题/皮肤切换的表面过渡（只给颜色类属性；prefers-reduced-motion 时全局禁用，见上方媒体查询） */
+@media (prefers-reduced-motion: no-preference) {
+  :where(body, .xv-header, .xv-statusbar, .xv-rail, .xv-mosaic-theme .mosaic-tile, .xv-mosaic-theme .mosaic-window-toolbar, .xv-btn, .xv-select, .xv-input, .xv-menu-pop, .xv-seg__item) {
+    transition-property: background-color, border-color, color, box-shadow;
+    transition-duration: var(--xv-dur-base);
+    transition-timing-function: var(--xv-ease-out);
+  }
+}
+
+/* 命令面板：浮层 + 入场微动效 */
+.xv-palette__backdrop {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--xv-canvas-video) 55%, transparent);
+  backdrop-filter: blur(2px);
+  z-index: var(--xv-z-backdrop);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 120px;
+}
+.xv-palette {
+  width: 520px;
+  max-width: calc(100vw - 48px);
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--xv-shadow-float);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xv-palette { animation: xv-pop var(--xv-dur-base) var(--xv-ease-out); }
+  @keyframes xv-pop {
+    from { transform: translateY(-6px) scale(0.98); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+}
+.xv-palette__input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--xv-border);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-sm);
+  padding: var(--xv-space-12) var(--xv-space-16);
+  outline: none;
+}
+.xv-palette__list { max-height: 320px; overflow-y: auto; }
+.xv-palette__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--xv-space-12);
+  padding: var(--xv-space-8) var(--xv-space-16);
+  font-size: var(--xv-font-size-sm);
+  color: var(--xv-text-mid);
+  cursor: pointer;
+}
+.xv-palette__item--on { background: var(--xv-bg-hover); color: var(--xv-text); }
+.xv-palette__hint { color: var(--xv-text-faint); font-size: var(--xv-font-size-2xs); display: inline-flex; align-items: center; gap: var(--xv-space-4); }
+
+/* Toast：右下角操作结果反馈 */
+.xv-toasts {
+  position: fixed;
+  right: var(--xv-space-16);
+  bottom: var(--xv-space-16);
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-8);
+  z-index: var(--xv-z-backdrop);
+}
+.xv-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-8);
+  max-width: 340px;
+  padding: var(--xv-space-8) var(--xv-space-12);
+  border-radius: var(--xv-radius-md);
+  border: 1px solid var(--xv-border);
+  background: var(--xv-bg-elevated);
+  box-shadow: var(--xv-shadow-float);
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-text-mid);
+}
+.xv-toast--ok svg { color: var(--xv-ok); }
+.xv-toast--danger { border-color: color-mix(in srgb, var(--xv-danger) 45%, var(--xv-border)); }
+.xv-toast--danger svg { color: var(--xv-danger); }
+.xv-toast--info svg { color: var(--xv-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .xv-toast { animation: xv-toast-in var(--xv-dur-base) var(--xv-ease-out); }
+  @keyframes xv-toast-in {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+}
+
+/* 面板库拖拽反馈：按下微缩，正在拖拽的项半透明 */
+.xv-rail__item:active { transform: scale(0.92); }
+@media (prefers-reduced-motion: no-preference) {
+  .xv-rail__item:active { transition: transform var(--xv-dur-fast) var(--xv-ease-out); }
+}
+
+/* ============================================================================
+ * 两级停靠窗口基础样式。工作台标题轨及皮肤差异见 dock/shell.css 与 dock/skins.css。
+ *
+ * 视觉体系：
+ *   1. 外层一级视图（工作区 / 设置 / 布局列表 / 时间轴…）：
+ *      0 圆角、0 沟槽、1px 建筑分割线与顶栏/左栏/底栏严丝合缝咬合。
+ *      每个视图顶部均为统一的 28px Dock 标签轨：单个视图即 1 个“顶边 2px 强调色线 + 贴底连通内容”
+ *      的页签块 + 右侧空轨；合并成 Tab 时自然在同一轨上并排延展，平级与可折叠感零跳变。
+ *   2. 工作区内部二级数据子面板（camera / 3D / Plot / Raw / 图像…）：
+ *      住在「工作区」沉静画布内（画布色从等宽 tile 缝隙透出，克制 2px 微圆角）。
+ *      采用 22px 通栏轻眉条（无页签块、无强调色顶线，仅 12px 类型线框小图标 + 11px 等宽名称）；
+ *      合并成 Tab 时保持 22px 等高，用底边 2px 强调色线轻文字切换，与外层顶线页签形成鲜明层级对仗。
+ * ============================================================================ */
+
+/* ---- 0. 外层容器：0 沟槽、0 缝隙，与顶栏/左栏/底栏严丝合缝，内部精准 1px 单像素共享分割线 ---- */
+html[data-skin] .xv-mosaic--outer {
+  background: var(--xv-dock-bg);
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root {
+  background: var(--xv-dock-bg);
+}
+
+/* ---- 1. 外层一级视图（工作区 / 设置 / 布局列表 / 时间轴 / 话题…）：0 圆角无缝建筑区块 ---- */
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tile,
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container {
+  margin: 0;
+  background: var(--xv-dock-bg);
+  border: 0;
+  border-right: 1px solid var(--xv-dock-line);
+  border-bottom: 1px solid var(--xv-dock-line);
+  border-radius: 0;
+  box-sizing: border-box;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+/* 外层一级视图顶部：统一 28px Dock 标签轨（单视图 = 1 个顶边 2px 蓝线贴底页签块 + 右侧空轨） */
+html[data-skin] .xv-mosaic-window--view > .mosaic-window-toolbar {
+  height: 28px;
+  padding: 0 var(--xv-space-4) 0 0;
+  background: var(--xv-dock-rail);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--xv-dock-line);
+}
+html[data-skin] .xv-mosaic-window--view > .mosaic-window-toolbar .mosaic-window-title {
+  flex: 0 1 auto;
+  height: 28px;
+  padding: 0 var(--xv-space-12);
+  box-sizing: border-box;
+  background: var(--xv-dock-bg);
+  border-right: 1px solid var(--xv-dock-line);
+  box-shadow: inset 0 2px 0 var(--xv-accent);
+  font-family: var(--xv-font-ui);
+  font-size: var(--xv-font-size-sm);
+  font-weight: var(--xv-weight-semibold);
+  letter-spacing: 0.01em;
+  color: var(--xv-text);
+  line-height: 28px;
+  gap: 0;
+  position: relative;
+  z-index: 2;
+}
+/* 顶边 2px 蓝线已承担一级视觉锚点，去掉冗余蓝色竖块 */
+html[data-skin] .xv-mosaic-window--view > .mosaic-window-toolbar .mosaic-window-title::before {
+  display: none;
+}
+html[data-skin] .xv-mosaic-window--view > .mosaic-window-body {
+  background: var(--xv-dock-bg);
+}
+
+/* 「工作区」一级视图：页签块与下方沉静画布同色无缝连通，明确它是承载数据子面板的画布容器 */
+html[data-skin] .xv-mosaic-window--workspace > .mosaic-window-toolbar .mosaic-window-title {
+  background: var(--xv-dock-stage);
+}
+html[data-skin] .xv-mosaic-window--workspace > .mosaic-window-body {
+  background: var(--xv-dock-stage);
+}
+html[data-skin] .xv-mosaic--inner {
+  background: var(--xv-dock-stage);
+}
+/* 内层 root 透出工作区画布底色（结构定位由 Dock 结构块统一给 inset:0） */
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root {
+  background: transparent;
+}
+
+/* 外层一级视图合并 Tab 组：与单视图 28px Dock 标签轨完全同构（零跳变） */
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar {
+  height: 28px;
+  padding: 0;
+  background: var(--xv-dock-rail);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--xv-dock-line);
+  align-items: stretch;
+  gap: 0;
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-bar-tabs {
+  align-items: stretch;
+  gap: 0;
+  padding-right: 20px;
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button {
+  position: relative;
+  height: 28px;
+  padding: 0 var(--xv-space-8) 0 var(--xv-space-12);
+  border-radius: 0;
+  border-right: 1px solid var(--xv-dock-line);
+  font-family: var(--xv-font-ui);
+  font-size: var(--xv-font-size-sm);
+  font-weight: var(--xv-weight-medium);
+  color: var(--xv-text-dim);
+  background: transparent;
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button:hover {
+  color: var(--xv-text);
+  background: color-mix(in srgb, var(--xv-dock-bg) 55%, transparent);
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button.-active {
+  background: var(--xv-dock-bg);
+  color: var(--xv-text);
+  font-weight: var(--xv-weight-semibold);
+  box-shadow: inset 0 2px 0 var(--xv-accent);
+  z-index: 2;
+}
+/* 若外层 Tab 组当前激活的是「工作区」，激活页签同样无缝连通工作区画布色 */
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container:has(> .mosaic-tile .xv-mosaic-window--workspace) > .mosaic-tab-bar .mosaic-tab-button.-active {
+  background: var(--xv-dock-stage);
+  box-shadow: inset 0 2px 0 var(--xv-accent);
+}
+/* 合并为 Tab 的外层视图：Tab 栏已承担一级身份，隐藏重复标题栏（保留 DOM） */
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tile {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tile > .xv-tile-frame > .xv-mosaic-window--view > .mosaic-window-toolbar {
+  display: none;
+}
+
+/* ---- 2. 工作区内部二级功能子面板（camera / 3D / Plot / Raw / 图像…）：嵌入式轻量分格 ---- */
+/* margin 固定 4px：它是「拖到目标边缘外 5px」容差的命中余量（窗口右缘到内层
+ * mosaic 边界 = margin + border，小于 5px 时越界落点会掉进外层导致内层收不到 drop） */
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tile,
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container {
+  margin: 4px;
+  background: var(--xv-dock-panel);
+  border: 1px solid var(--xv-dock-panel-border);
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: none;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tile:hover,
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container:hover {
+  border-color: var(--xv-dock-panel-border-hover);
+}
+/* 选中联动：点击工作区某子面板时，1px 边框微亮蓝呼应右侧「设置」窗 */
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tile:has(> .xv-tile-frame > .xv-mosaic-window--panel.is-selected),
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container:has(.xv-mosaic-window--panel.is-selected) {
+  border-color: color-mix(in srgb, var(--xv-accent) 62%, var(--xv-dock-panel-border));
+}
+
+/* 二级子面板眉条：22px 通栏轻条，无页签块、无顶蓝线，仅 12px 类型线框图标 + 11px 等宽名称 */
+html[data-skin] .xv-mosaic-window--panel > .mosaic-window-toolbar {
+  height: 22px;
+  padding: 0 var(--xv-space-4) 0 var(--xv-space-8);
+  background: var(--xv-dock-panel-bar);
+  border-bottom: 1px solid var(--xv-border-subtle);
+  box-shadow: none;
+}
+html[data-skin] .xv-mosaic-window--panel.is-selected > .mosaic-window-toolbar {
+  background: color-mix(in srgb, var(--xv-accent) 7%, var(--xv-dock-panel-bar));
+  border-bottom-color: color-mix(in srgb, var(--xv-accent) 24%, var(--xv-border-subtle));
+}
+html[data-skin] .xv-mosaic-window--panel > .mosaic-window-toolbar .mosaic-window-title {
+  flex: 1;
+  padding-left: 0;
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-xs);
+  font-weight: var(--xv-weight-medium);
+  color: var(--xv-text-dim);
+  line-height: 22px;
+  gap: 5px;
+}
+html[data-skin] .xv-mosaic-window--panel:hover > .mosaic-window-toolbar .mosaic-window-title,
+html[data-skin] .xv-mosaic-window--panel.is-selected > .mosaic-window-toolbar .mosaic-window-title {
+  color: var(--xv-text);
+}
+html[data-skin] .xv-mosaic-window--panel > .mosaic-window-body {
+  background: var(--xv-dock-panel);
+}
+
+/* 二级子面板眉条类型图标（与左侧面板库 Icon.tsx 同一套 16×16 线框几何） */
+html[data-skin] .xv-mosaic-window--panel > .mosaic-window-toolbar .mosaic-window-title::before {
+  width: 12px;
+  height: 12px;
+  border-radius: 0;
+  background-color: var(--xv-text-faint);
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='11' height='11' rx='1.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='2.5' width='11' height='11' rx='1.5'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-mosaic-window--panel:hover > .mosaic-window-toolbar .mosaic-window-title::before,
+html[data-skin] .xv-mosaic-window--panel.is-selected > .mosaic-window-toolbar .mosaic-window-title::before {
+  background-color: var(--xv-accent);
+}
+html[data-skin] .xv-panel-kind--video > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.5' y='4' width='9' height='8' rx='1.5'/%3E%3Cpath d='M10.5 8.5 14 11V5l-3.5 2.5v1z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='1.5' y='4' width='9' height='8' rx='1.5'/%3E%3Cpath d='M10.5 8.5 14 11V5l-3.5 2.5v1z'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--scene3d > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8 14 5v6l-6 3.2L2 11V5Z'/%3E%3Cpath d='M2 5l6 3.2L14 5M8 8.2v6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.8 14 5v6l-6 3.2L2 11V5Z'/%3E%3Cpath d='M2 5l6 3.2L14 5M8 8.2v6'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--plot > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5v11h11M4.5 10.5l2.5-3 2 1.5 3.5-4.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 2.5v11h11M4.5 10.5l2.5-3 2 1.5 3.5-4.5'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--raw > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2.5c-1.5 0-2 .8-2 2V6c0 1-.7 1.7-1.5 2 .8.3 1.5 1 1.5 2v1.5c0 1.2.5 2 2 2M10 2.5c1.5 0 2 .8 2 2V6c0 1 .7 1.7 1.5 2-.8.3-1.5 1-1.5 2v1.5c0 1.2-.5 2-2 2'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2.5c-1.5 0-2 .8-2 2V6c0 1-.7 1.7-1.5 2 .8.3 1.5 1 1.5 2v1.5c0 1.2.5 2 2 2M10 2.5c1.5 0 2 .8 2 2V6c0 1 .7 1.7 1.5 2-.8.3-1.5 1-1.5 2v1.5c0 1.2-.5 2-2 2'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--image > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='12' height='10' rx='1.5'/%3E%3Ccircle cx='5.5' cy='6.5' r='1.1'/%3E%3Cpath d='M4 11.5l2.5-2.5 2 2 2-2 1.5 1.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='12' height='10' rx='1.5'/%3E%3Ccircle cx='5.5' cy='6.5' r='1.1'/%3E%3Cpath d='M4 11.5l2.5-2.5 2 2 2-2 1.5 1.5'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--log > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M5.5 4h8M5.5 8h8M5.5 12h8M2.8 4h.1M2.8 8h.1M2.8 12h.1'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M5.5 4h8M5.5 8h8M5.5 12h8M2.8 4h.1M2.8 8h.1M2.8 12h.1'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--table > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='2' y='3' width='12' height='10' rx='1'/%3E%3Cpath d='M2 6.5h12M6.5 6.5V13M10.5 6.5V13'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Crect x='2' y='3' width='12' height='10' rx='1'/%3E%3Cpath d='M2 6.5h12M6.5 6.5V13M10.5 6.5V13'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--gauge > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M3 11.5a5 5 0 0 1 10 0M8 11.5 10.5 8'/%3E%3Ccircle cx='8' cy='11.5' r='1' fill='black' stroke='none'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M3 11.5a5 5 0 0 1 10 0M8 11.5 10.5 8'/%3E%3Ccircle cx='8' cy='11.5' r='1' fill='black' stroke='none'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--diagnostics > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8.5h3L6.5 5l3 6 1.5-2.5H14'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 8.5h3L6.5 5l3 6 1.5-2.5H14'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--states > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5 14 5.5 8 8.5 2 5.5 8 2.5zM3.5 8.2 8 10.5l4.5-2.3M3.5 10.9 8 13.2l4.5-2.3'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.5 14 5.5 8 8.5 2 5.5 8 2.5zM3.5 8.2 8 10.5l4.5-2.3M3.5 10.9 8 13.2l4.5-2.3'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--trajectory > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='4' cy='12' r='1.6'/%3E%3Ccircle cx='12' cy='4' r='1.6'/%3E%3Cpath d='M5.6 12H9a2.2 2.2 0 0 0 2.2-2.2V5.8'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='4' cy='12' r='1.6'/%3E%3Ccircle cx='12' cy='4' r='1.6'/%3E%3Cpath d='M5.6 12H9a2.2 2.2 0 0 0 2.2-2.2V5.8'/%3E%3C/svg%3E");
+}
+html[data-skin] .xv-panel-kind--query > .mosaic-window-toolbar .mosaic-window-title::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='7.3' cy='7.3' r='4.2'/%3E%3Cpath d='M10.5 10.5 13.8 13.8'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='7.3' cy='7.3' r='4.2'/%3E%3Cpath d='M10.5 10.5 13.8 13.8'/%3E%3C/svg%3E");
+}
+
+html[data-skin] .xv-mosaic-window--panel > .mosaic-window-toolbar .xv-btn--sm,
+html[data-skin] .xv-mosaic-window--panel > .mosaic-window-toolbar .xv-panel-settings-btn {
+  height: 18px;
+  padding: 0 5px;
+}
+
+/* 二级子面板合并 Tab 组：22px 极简底线文字切换条（外层顶线实体页签 vs 内层底线轻文字） */
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar {
+  height: 22px;
+  padding: 0 var(--xv-space-4) 0 var(--xv-space-6);
+  background: var(--xv-dock-panel-bar);
+  border-bottom: 1px solid var(--xv-border-subtle);
+  align-items: stretch;
+  gap: 0;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-bar-tabs {
+  align-items: stretch;
+  gap: 2px;
+  padding-right: 16px;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button {
+  height: 22px;
+  padding: 0 var(--xv-space-6);
+  border-radius: 0;
+  border: 0;
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-xs);
+  font-weight: var(--xv-weight-medium);
+  color: var(--xv-text-faint);
+  background: transparent;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button:hover {
+  color: var(--xv-text-mid);
+  background: transparent;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button.-active {
+  background: transparent;
+  color: var(--xv-text);
+  font-weight: var(--xv-weight-medium);
+  box-shadow: inset 0 -2px 0 var(--xv-accent);
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .xv-btn--sm {
+  height: 18px;
+  padding: 0 5px;
+}
+/* 合并为 Tab 的内层子面板：隐藏重复子眉条 */
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tile {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tile > .xv-tile-frame > .xv-mosaic-window--panel > .mosaic-window-toolbar {
+  display: none;
+}
+
+/* 两层 Tab 栏右侧操作条：平时收起把宽度全让给页签，悬停/聚焦浮现完整操作。
+ * 操作条绝对定位悬在栏右端：收起时必须 pointer-events:none（透明也会拦指针），
+ * 且指针悬到页签上时强制让位——否则窄栏里右侧页签的点按会被操作条吃掉（页签点击优先）。 */
+html[data-skin] .xv-mosaic-theme .mosaic-tab-bar .mosaic-tab-drag-button::after {
+  content: none;
+}
+html[data-skin] .xv-mosaic-theme .mosaic-tab-bar .mosaic-tab-bar-controls {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 4px 0 18px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--xv-dur-fast) var(--xv-ease-out);
+  z-index: 6;
+}
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-bar-controls {
+  background: linear-gradient(90deg, transparent 0%, var(--xv-dock-rail) 22%, var(--xv-dock-rail) 100%);
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-bar-controls {
+  background: linear-gradient(90deg, transparent 0%, var(--xv-dock-panel-bar) 22%, var(--xv-dock-panel-bar) 100%);
+}
+html[data-skin] .xv-mosaic-theme .mosaic-tab-bar:hover .mosaic-tab-bar-controls,
+html[data-skin] .xv-mosaic-theme .mosaic-tab-bar:focus-within .mosaic-tab-bar-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* 只有悬浮工具条才需要让位。工作台已给工具条留出独立列，切换页签时保留设置入口。 */
+html[data-skin] .xv-mosaic-theme .mosaic-tab-bar:not(:where(.xv-desk *)):has(> .mosaic-tab-bar-tabs .mosaic-tab-button:hover) .mosaic-tab-bar-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-skin] .xv-mosaic-theme .mosaic-tab-bar .xv-win-controls {
+  opacity: 1;
+}
+
+/* 外层分割线：拖拽悬停时强调亮线（手柄几何由 Dock 结构块统一给 6px 热区） */
+html[data-skin] .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-split:hover .mosaic-split-line {
+  background: var(--xv-accent);
+  opacity: 0.85;
+}
+html[data-skin] .xv-mosaic--inner > .mosaic > .mosaic-root > .mosaic-split:hover .mosaic-split-line {
+  background: var(--xv-border-strong);
+}
+
+/* ============ 时间轴：循环区间的数值输入（W6） ============ */
+.xv-tl-region {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+}
+.xv-tl-region__label {
+  color: var(--xv-text-dim);
+}
+.xv-tl-region__input {
+  width: 5.25rem;
+  height: var(--xv-control-h-sm);
+  text-align: right;
+  padding: 0 var(--xv-space-4);
+  font-size: var(--xv-font-size-2xs);
+}
+.xv-tl-region__input::-webkit-outer-spin-button,
+.xv-tl-region__input::-webkit-inner-spin-button {
+  margin: 0;
+}
+.xv-tl-region__sep {
+  color: var(--xv-text-faint);
+}
+
+/* ============ 扩展（X1）：管理视图、沙箱面板、布局依赖横幅 ============ */
+.xv-ext-manager {
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: var(--xv-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-8);
+}
+.xv-ext-manager__intro {
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-text-dim);
+  line-height: var(--xv-leading-normal);
+}
+.xv-ext-manager__section { margin-top: var(--xv-space-8); }
+.xv-ext-manager__url { flex: 1; min-width: 0; font-family: var(--xv-font-mono); font-size: var(--xv-font-size-2xs); }
+.xv-ext-manager__empty { font-size: var(--xv-font-size-xs); color: var(--xv-text-faint); }
+.xv-ext-manager__how {
+  margin-top: var(--xv-space-8);
+  padding-top: var(--xv-space-8);
+  border-top: 1px solid var(--xv-border-subtle);
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-faint);
+  line-height: var(--xv-leading-normal);
+}
+
+/* 安装行：标签 + 输入框 + 按钮 */
+.xv-ext-install {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  min-height: var(--xv-control-h-sm);
+}
+.xv-ext-install__label {
+  flex: none;
+  min-width: 6.5em;
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-text-dim);
+}
+
+/* 安装结果的提示条 */
+.xv-ext-notice {
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-ok);
+  word-break: break-all;
+}
+.xv-ext-notice--error { color: var(--xv-danger); }
+
+/* 注册表条目行 */
+.xv-ext-reg-row {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  padding: var(--xv-space-4) var(--xv-space-6);
+  border: 1px solid var(--xv-border-subtle);
+  border-radius: var(--xv-radius-sm);
+  font-size: var(--xv-font-size-2xs);
+}
+.xv-ext-reg-row__title { color: var(--xv-text); white-space: nowrap; }
+.xv-ext-reg-row__action { margin-left: auto; flex: none; }
+.xv-ext-reg-row .xv-ext-card__desc {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 已安装的扩展卡片 */
+.xv-ext-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--xv-space-4);
+  padding: var(--xv-space-6) var(--xv-space-8);
+  border: 1px solid var(--xv-border-subtle);
+  border-radius: var(--xv-radius-sm);
+  font-size: var(--xv-font-size-2xs);
+}
+.xv-ext-card[data-ext-enabled="0"] { opacity: 0.55; }
+.xv-ext-card__head {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+}
+.xv-ext-card__title {
+  color: var(--xv-text);
+  font-weight: var(--xv-weight-medium);
+  white-space: nowrap;
+}
+.xv-ext-card__id {
+  font-family: var(--xv-font-mono);
+  color: var(--xv-text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-ext-card__actions { margin-left: auto; flex: none; display: inline-flex; gap: var(--xv-space-2); }
+.xv-ext-card__desc {
+  color: var(--xv-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-ext-card__row {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.xv-ext-card__label { color: var(--xv-text-faint); flex: none; min-width: 3.5em; }
+.xv-ext-card__dim { color: var(--xv-text-dim); font-family: var(--xv-font-mono); }
+.xv-ext-card__from {
+  color: var(--xv-text-faint);
+  font-family: var(--xv-font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.xv-ext-card__issues summary { cursor: pointer; color: var(--xv-warn); }
+.xv-ext-card__issues ul {
+  margin: var(--xv-space-4) 0 0;
+  padding-left: var(--xv-space-12);
+  color: var(--xv-text-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  word-break: break-all;
+}
+
+/* 沙箱面板容器与错误覆盖层 */
+.xv-ext-sandbox {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: var(--xv-bg);
+}
+.xv-ext-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--xv-space-6);
+  padding: var(--xv-space-12);
+  text-align: center;
+  background: var(--xv-bg-elevated);
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-danger);
+}
+.xv-ext-error pre {
+  max-width: 100%;
+  max-height: 60%;
+  overflow: auto;
+  text-align: left;
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-2xs);
+  color: var(--xv-text-dim);
+  background: var(--xv-code-bg);
+  color: var(--xv-code-text);
+  padding: var(--xv-space-4) var(--xv-space-6);
+  border-radius: var(--xv-radius-sm);
+}
+.xv-ext-error__actions { display: flex; gap: var(--xv-space-4); }
+
+/* 布局依赖横幅（工作台顶部的一条） */
+.xv-ext-deps {
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  flex-wrap: wrap;
+  padding: var(--xv-space-4) var(--xv-space-8);
+  border-bottom: 1px solid var(--xv-border);
+  background: var(--xv-accent-soft);
+  font-size: var(--xv-font-size-2xs);
+}
+.xv-ext-deps__title { color: var(--xv-accent-strong); font-weight: var(--xv-weight-medium); white-space: nowrap; }
+.xv-ext-deps__item { display: inline-flex; align-items: center; gap: var(--xv-space-4); min-width: 0; }
+.xv-ext-deps__dim { color: var(--xv-text-dim); }
+.xv-ext-deps__perms { display: inline-flex; align-items: center; gap: var(--xv-space-2); color: var(--xv-text-dim); }
+.xv-ext-deps code {
+  font-family: var(--xv-font-mono);
+  background: var(--xv-bg-elevated);
+  border: 1px solid var(--xv-border-subtle);
+  border-radius: var(--xv-radius-sm);
+  padding: 0 var(--xv-space-4);
+}
+
+/* 菜单项右侧的小字（扩展名） */
+
+/* ---- Markdown 面板（V3）：运行手册等静态内容 ---- */
+.xv-markdown h2, .xv-markdown h3, .xv-markdown h4, .xv-markdown h5 {
+  color: var(--xv-text);
+  margin: var(--xv-space-8) 0 var(--xv-space-4);
+}
+.xv-markdown p, .xv-markdown ul, .xv-markdown ol {
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-xs);
+  line-height: var(--xv-leading-normal);
+  margin: var(--xv-space-4) 0;
+}
+.xv-markdown code {
+  font-family: var(--xv-font-mono);
+  font-size: var(--xv-font-size-2xs);
+  background: var(--xv-code-bg);
+  color: var(--xv-code-text);
+  padding: 0 var(--xv-space-4);
+  border-radius: var(--xv-radius-sm);
+}
+.xv-markdown pre {
+  background: var(--xv-code-bg);
+  padding: var(--xv-space-6);
+  border-radius: var(--xv-radius-sm);
+  overflow-x: auto;
+}
+.xv-markdown a { color: var(--xv-accent-strong); }
+.xv-markdown hr { border: 0; border-top: 1px solid var(--xv-border); }
+
+@media (hover: hover) {
+  [data-xv-video]:not(:hover):not(:focus-within) .xv-video-export { opacity: 0; }
+}
+.xv-frame-sync {
+  position: fixed;
+  bottom: 5rem;
+  left: 4rem;
+  z-index: 50;
+  background: var(--xv-bg-elevated);
+  color: var(--xv-text);
+  box-shadow: var(--xv-shadow-float);
+  padding: var(--xv-space-12);
+  line-height: 1.6;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.xv-delta-limit { width: 7em; }
+.xv-plot-legend {
+  display: flex;
+  gap: var(--xv-space-4);
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: none;
+  scrollbar-width: thin;
+  margin-block-end: var(--xv-space-4);
+}
+.xv-plot-legend > div {
+  flex: 0 0 auto;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-8);
+  padding: 2px var(--xv-space-4);
+  font-size: var(--xv-font-size-xs);
+  pointer-events: auto;
+  background: color-mix(in srgb, var(--xv-bg-elevated) 80%, transparent);
+  border-radius: var(--xv-radius-sm);
+}
+
+.xv-relations { height: 100%; overflow: auto; font-size: var(--xv-font-size-sm); }
+.xv-relations header, .xv-relations__row {
+  display: grid; align-items: center; gap: var(--xv-space-8); padding: var(--xv-space-8);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, .85fr);
+  border-bottom: 1px solid var(--xv-border-subtle); overflow-wrap: anywhere;
+}
+.xv-relations header { grid-template-columns: 1fr auto; position: sticky; top: 0; background: var(--xv-bg); }
+.xv-relations__row span { color: var(--xv-text-dim); }
+.xv-relations__row span, .xv-relations__row button { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.xv-relations__row button {
+  border: 1px solid var(--xv-border); border-radius: var(--xv-radius-sm);
+  background: var(--xv-bg); color: var(--xv-accent); padding: var(--xv-space-4);
+  font: inherit; overflow-wrap: anywhere; cursor: pointer;
+}
+.xv-relations__row button:hover { border-color: var(--xv-accent); }
+.xv-relations__row button:disabled { color: var(--xv-text); cursor: default; }
+
+.xv-audio { display: flex; flex-direction: column; gap: var(--xv-space-6); padding: var(--xv-space-8); height: 100%; box-sizing: border-box; overflow: auto; }
+.xv-audio header { display: flex; align-items: center; gap: var(--xv-space-8); }
+.xv-audio select { flex: 1; min-width: 0; }
+.xv-audio svg { width: 100%; flex: 1; min-height: 48px; }
+.xv-audio input { accent-color: var(--xv-accent); margin: 0; }
+.xv-audio small, .xv-audio span { color: var(--xv-text-dim); font-size: var(--xv-font-size-sm); }
+
+.xv-mcap-nav {
+  display: flex;
+  gap: var(--xv-space-4);
+  align-items: center;
+  font-size: var(--xv-font-size-xs);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.xv-mcap-nav {
+  padding: var(--xv-space-4) var(--xv-space-12);
+  border-bottom: 1px solid var(--xv-border);
+  background: var(--xv-bg-elevated);
+  gap: var(--xv-space-8);
+}
+.xv-mcap-nav strong { color: var(--xv-accent-strong); }
+.xv-mcap-range { min-width: 15em; color: var(--xv-text-dim); }
+.xv-mcap-nav input[type=number] { width: 8em; }
+.xv-mcap-bytes { margin-inline-start: auto; color: var(--xv-text-dim); }
+@media (max-width: 900px) { .xv-mcap-bytes { display: none; } }
+.xv-live-host { width: 100%; height: 100%; min-height: 0; overflow: auto; }
+.xv-live-video { width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; }
+.xv-drive {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--xv-space-6);
+  font-size: var(--xv-font-size-xs);
+}
+.xv-drive button { touch-action: none; user-select: none; }
+.xv-drive span { color: var(--xv-warn); }
+
+.xv-wireframes, .xv-wall-projection, .xv-wall-projection-viewport {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.xv-wireframes rect[role=button] { pointer-events: all; cursor: pointer; }
+.xv-wireframes rect:focus-visible { outline: 2px solid var(--xv-focus); }
+.xv-wall-zoom { position: relative; }
+.xv-wall-projection-plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
+}
+.xv-wall header .xv-wall-project {
+  flex: none;
+  min-width: 24px;
+  padding: 0 var(--xv-space-4);
+  height: 24px;
+  font-size: var(--xv-font-size-xs);
+}
+
+
+
+.xv-ext-manager__how summary { color: var(--xv-text); cursor: pointer; }
+.xv-ext-manager__how p { color: var(--xv-text-mid); overflow-wrap: anywhere; }
+.xv-qs-feedback { font-size: var(--xv-font-size-xs); color: var(--xv-text-mid); }
+.xv-version-empty { padding: var(--xv-space-12); color: var(--xv-text-mid); }
+
+.xv-shortcuts {
+  height: 100%;
+  overflow: auto;
+  background: var(--xv-bg-elevated);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-sm);
+}
+.xv-shortcuts .xv-lib-search {
+  position: sticky;
+  top: 0;
+  background: var(--xv-bg-elevated);
+  padding: var(--xv-space-8);
+}
+.xv-shortcuts input { width: 100%; }
+.xv-shortcuts h3 {
+  background: var(--xv-bg);
+  font-size: inherit;
+  margin: 0;
+  padding: var(--xv-space-6) var(--xv-space-12);
+}
+.xv-shortcuts dl, .xv-shortcuts dd { margin: 0; }
+.xv-shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--xv-space-6);
+  padding: var(--xv-space-8) var(--xv-space-12);
+  border-bottom: 1px solid var(--xv-border-subtle);
+}
+.xv-shortcuts small, .xv-shortcuts p {
+  display: block;
+  font-size: var(--xv-font-size-xs);
+  color: var(--xv-text-mid);
+}
+.xv-shortcuts p { padding-inline: var(--xv-space-12); }
+.xv-shortcuts kbd {
+  display: inline-block;
+  font: var(--xv-font-size-xs) var(--xv-font-mono);
+  padding: 2px var(--xv-space-6);
+  background: var(--xv-bg);
+  border: 1px solid var(--xv-border);
+  border-radius: var(--xv-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.xv-batch-web, .xv-data-info {
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--xv-space-12);
+  overflow: auto;
+  background: var(--xv-bg-elevated);
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-sm);
+  line-height: var(--xv-leading-normal);
+}
+.xv-batch-web p { margin: 0 0 var(--xv-space-12); }
+.xv-batch-web > button { margin-top: var(--xv-space-12); white-space: normal; height: auto; min-height: 24px; }
+.xv-data-info h3 {
+  color: var(--xv-text);
+  margin: var(--xv-space-16) 0 var(--xv-space-4);
+  font-size: inherit;
+}
+.xv-data-info dl { margin: 0; }
+.xv-data-info dl > div, .xv-compare-prompt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--xv-space-4) var(--xv-space-8);
+  padding-block: var(--xv-space-6);
+  border-bottom: 1px solid var(--xv-border-subtle);
+  overflow-wrap: anywhere;
+}
+.xv-data-info dd { margin: 0; color: var(--xv-text); font-variant-numeric: tabular-nums; }
+.xv-compare-prompt { align-items: center; margin-bottom: var(--xv-space-8); }

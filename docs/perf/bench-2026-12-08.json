@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "date": "2026-12-08",
+  "method": {
+    "sample": "/samples/drive",
+    "latencyMs": 30,
+    "bandwidthsMbps": [
+      5,
+      20,
+      50
+    ],
+    "opensPerBandwidth": 7,
+    "seeksPerBandwidth": 20,
+    "scrubSeconds": 10,
+    "seekToleranceS": 0.25,
+    "layout": "default",
+    "viewport": "1600x950",
+    "pageBootIncluded": false
+  },
+  "environment": {
+    "platform": "Linux 6.8.0-40-generic x64",
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13650HX",
+    "logicalCpus": 20,
+    "memoryGb": 40,
+    "node": "v22.22.3",
+    "browser": "151.0.7922.34"
+  },
+  "convert": {
+    "skipped": "没有编好的 xvdata（设 XV_CLI 指向它）"
+  },
+  "results": {
+    "open": {
+      "5": {
+        "firstFrameMs": {
+          "n": 7,
+          "p50": 7736,
+          "p95": 7987,
+          "max": 7987
+        },
+        "allFramesMs": {
+          "n": 7,
+          "p50": 8583,
+          "p95": 8631,
+          "max": 8631
+        },
+        "bytesToFirstFrameMedian": 5049303
+      },
+      "20": {
+        "firstFrameMs": {
+          "n": 7,
+          "p50": 2326,
+          "p95": 2544,
+          "max": 2544
+        },
+        "allFramesMs": {
+          "n": 7,
+          "p50": 2585,
+          "p95": 2598,
+          "max": 2598
+        },
+        "bytesToFirstFrameMedian": 5049303
+      },
+      "50": {
+        "firstFrameMs": {
+          "n": 7,
+          "p50": 1344,
+          "p95": 1361,
+          "max": 1361
+        },
+        "allFramesMs": {
+          "n": 7,
+          "p50": 1522,
+          "p95": 1562,
+          "max": 1562
+        },
+        "bytesToFirstFrameMedian": 5311447
+      }
+    },
+    "seek": {
+      "5": {
+        "n": 20,
+        "p50": 91,
+        "p95": 530,
+        "max": 569,
+        "timeouts": 0,
+        "bytesMedian": 0
+      },
+      "20": {
+        "n": 20,
+        "p50": 89,
+        "p95": 228,
+        "max": 272,
+        "timeouts": 0,
+        "bytesMedian": 0
+      },
+      "50": {
+        "n": 20,
+        "p50": 91,
+        "p95": 163,
+        "max": 192,
+        "timeouts": 0,
+        "bytesMedian": 0
+      }
+    },
+    "scrub": {
+      "5": {
+        "seconds": 10,
+        "bytes": 524288,
+        "headAdvanceS": 10.27,
+        "bufferTips": 0
+      },
+      "20": {
+        "seconds": 10,
+        "bytes": 524288,
+        "headAdvanceS": 10.27,
+        "bufferTips": 0
+      },
+      "50": {
+        "seconds": 10,
+        "bytes": 524288,
+        "headAdvanceS": 10.3,
+        "bufferTips": 0
+      }
+    },
+    "runtime": {
+      "5": {
+        "jsHeapPeakBytes": 50655248,
+        "packResidentPeakBytes": 6843854,
+        "fpsMedian": 60,
+        "fpsMin": 59.6
+      },
+      "20": {
+        "jsHeapPeakBytes": 57940862,
+        "packResidentPeakBytes": 6843854,
+        "fpsMedian": 60,
+        "fpsMin": 59.7
+      },
+      "50": {
+        "jsHeapPeakBytes": 47693487,
+        "packResidentPeakBytes": 6843854,
+        "fpsMedian": 60,
+        "fpsMin": 59.8
+      }
+    }
+  }
+}

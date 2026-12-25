@@ -1,0 +1,21 @@
+.rb-joints .rb-limb td {
+  background:var(--xv-bg);
+  padding:var(--xv-space-2);
+}
+.rb-joints .rb-limb td button {
+  display:flex;
+  position:sticky;
+  left:var(--xv-space-4);
+  min-width:96px;
+  justify-content:start;
+  font-family:var(--xv-font-ui);
+}
+.rb-joints .rb-limb .xv-btn--active {
+  color:var(--xv-accent);
+  background:var(--xv-accent-soft);
+}
+.rb-joints tbody[data-active=true] > tr > td:first-child {
+  box-shadow:inset 2px 0 var(--xv-accent);
+}
+.rb-joints .rb-load meter {min-width:44px}
+.rb-joints .rb-limb small {font-family:var(--xv-font-mono)}

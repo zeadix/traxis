@@ -1,0 +1,45 @@
+.tm-appearance .tm-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 78px), 1fr));
+  gap: var(--xv-space-6);
+}
+.tm-appearance .tm-choices:has([data-appearance="steeringControl"]) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 66px), 1fr));
+}
+.tm-appearance .xv-btn {
+  position: relative;
+  flex-direction: column;
+  height: auto;
+  min-width: 0;
+  gap: var(--xv-space-4);
+  padding: var(--xv-space-6) var(--xv-space-2);
+  font-size: var(--xv-font-size-xs);
+  background: var(--xv-canvas-bg);
+  border-radius: var(--xv-radius-md);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tm-appearance canvas {
+  width: min(72px, 100%);
+  height: auto;
+}
+.tm-appearance .xv-btn:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--xv-accent);
+  color: var(--xv-accent-strong);
+}
+.tm-appearance .xv-btn[aria-pressed="true"] {
+  background: var(--xv-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--xv-accent);
+  font-weight: var(--xv-weight-semibold);
+}
+.tm-appearance .xv-btn svg {
+  position: absolute;
+  right: var(--xv-space-4);
+  top: var(--xv-space-4);
+}
+.tm-appearance p {
+  margin: var(--xv-space-8) 0 0;
+  font-size: var(--xv-font-size-xs);
+  line-height: 1.5;
+  color: var(--xv-text-mid);
+}

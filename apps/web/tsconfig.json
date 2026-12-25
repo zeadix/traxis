@@ -1,0 +1,47 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/dock/tree.test.mts",
+    "src/netError.test.mts",
+    "src/dock/history.test.mts",
+    "src/timeline/step.test.mts",
+    "src/ipcRange.test.mts",
+    "src/plotSeed.test.mts",
+    "src/replaySession.test.mts",
+    "src/wallRaster.test.mts",
+    "src/remoteMcap.test.mts",
+    "src/frameTiming.test.mts",
+    "src/scene/*.test.mts",
+    "src/gpu/*.test.mts",
+    "src/ui/topicSearch.test.mts",
+    "src/theme.test.mts",
+    "src/panels/wallPlan.test.mts",
+    "src/map/*.test.mts",
+    "src/layout/*.test.mts",
+    "src/analysis.test.mts",
+    "src/seriesValues.test.mts"
+  ]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "xvp-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "xvp-agent: connect a live robot bridge (Foxglove WebSocket), record rolling XVP blocks and serve the XVP/1 streaming protocol"
+
+[[bin]]
+name = "xvp-agent"
+path = "src/main.rs"
+
+[dependencies]
+xv-format = { path = "../xv-format" }
+xv-query = { path = "../xv-query" }
+tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
+serde_json = "1"
+
+base64 = "0.22"
+[ target.'cfg(unix)'.dependencies ]
+signal-hook = "0.3"

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 155" aria-hidden="true">
+<rect width="300" height="155" fill="#e8ebff"/>
+<path d="M-80 160L160 50 M-20 160L220 50 M40 160L280 50 M100 160L340 50 M160 160L400 50 M220 160L460 50 M-130 50L110 160 M-70 50L170 160 M-10 50L230 160 M50 50L290 160 M110 50L350 160 M170 50L410 160 M230 50L470 160" stroke="#587bae" opacity=".17"/>
+<ellipse cx="130" cy="131" rx="86" ry="9" fill="#4864bb" opacity=".14"/>
+<g transform="translate(64 118)">
+<path d="M0 0l34 -15.3 34 15.3 -34 15.3Z" fill="#7088ce"/>
+<path d="M0 0v9l34 15.3v-9Z" fill="#7088ce"/>
+<path d="M68 0v9l-34 15.3v-9Z" fill="#7088ce"/>
+<path d="M0 0v9l34 15.3v-9Z" fill="#103096" opacity=".18"/>
+<path d="M68 0v9l-34 15.3v-9Z" fill="#182e6d" opacity=".4"/>
+</g>
+<g fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path d="M98 117L98 92L143 33L202 62L202 84" stroke="#3b5391" stroke-width="23"/>
+<path d="M94 117L94 90L141 30L200 59L200 81" stroke="#f9fbff" stroke-width="15"/>
+<path d="M190 101V87H214V101" stroke="#243658" stroke-width="5"/>
+</g>
+<g transform="translate(98 92)">
+<circle r="13" fill="#2d4782"/>
+<circle r="10" fill="#738bfc"/>
+<circle r="5" fill="#e5f0ff"/>
+</g>
+<g transform="translate(143 33)">
+<circle r="13" fill="#2d4782"/>
+<circle r="10" fill="#738bfc"/>
+<circle r="5" fill="#e5f0ff"/>
+</g>
+<g transform="translate(202 62)">
+<circle r="13" fill="#2d4782"/>
+<circle r="10" fill="#738bfc"/>
+<circle r="5" fill="#e5f0ff"/>
+</g>
+<g transform="translate(189 116)">
+<path d="M0 0l13 -5.8500000000000005 13 5.8500000000000005 -13 5.8500000000000005Z" fill="#0dc8ac"/>
+<path d="M0 0v14l13 5.8500000000000005v-14Z" fill="#0dc8ac"/>
+<path d="M26 0v14l-13 5.8500000000000005v-14Z" fill="#0dc8ac"/>
+<path d="M0 0v14l13 5.8500000000000005v-14Z" fill="#103096" opacity=".18"/>
+<path d="M26 0v14l-13 5.8500000000000005v-14Z" fill="#182e6d" opacity=".4"/>
+</g>
+</svg>

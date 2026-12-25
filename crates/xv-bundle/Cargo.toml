@@ -1,0 +1,10 @@
+[package]
+repository.workspace = true
+name = "xv-bundle"
+description = "XVP single-file bundle: zip-store read/write (ZIP64) and PackResolver adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+xv-format = { path = "../xv-format" }

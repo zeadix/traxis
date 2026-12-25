@@ -1,0 +1,11 @@
+{
+  "invalid": ["日志格式或校验不正确，请检查文件。", "Invalid recording format or checksum. Check the source file."],
+  "empty": ["没有找到可回放的有效帧，请检查协议、校验和与分片。", "No valid frames. Check the protocol, checksums and fragments."],
+  "limit": ["超过本地日志导入上限。请截取较短片段，原文件和解码数据各不超过 64 MiB、25 万条消息，DBC 不超过 2 MiB。", "Import limit reached. Use a shorter segment with up to 64 MiB each of input and decoded data, 250,000 messages and a 2 MiB DBC."],
+  "dictionary": ["DBC 定义与 CAN 日志不匹配。请检查帧 ID、长度和信号位。", "DBC does not match this CAN log. Check frame IDs, lengths and signal offsets."],
+  "unsupported": ["当前解析器不支持此日志版本或消息定义。", "Unsupported log version or message definition."],
+  "time": ["日志时间戳缺失、时基冲突或时间跨度过大。", "Missing timestamps, conflicting time bases or excessive duration."],
+  "sequence": ["缺少实测时间戳，按记录顺序回放，每条显示间隔 0.1 秒。", "No timestamps. Playback uses a display interval of 0.1 s per record."],
+  "mixed": ["无时间戳的帧按相邻有时间戳的记录定位，原始消息保留时钟来源。", "Frames without timestamps use an adjacent recorded time. The raw inspector shows the clock source."],
+  "partial": ["已跳过 {bad} 处无效数据与 {unknown} 条暂不支持的记录。", "Skipped {bad} invalid entries and {unknown} unsupported records."]
+}

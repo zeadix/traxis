@@ -1,0 +1,50 @@
+{
+ "layout": {
+  "Parked review": {
+   "firstMap": "3D!a1b2",
+   "secondMap": {
+    "firstMap": "Plot!c3d4",
+    "secondMap": "Log!e5f6",
+    "direction": "row",
+    "splitPercentage": 60
+   },
+   "direction": "column",
+   "splitPercentage": 55,
+   "panels": {
+    "3D!a1b2": {
+     "type": "3D",
+     "title": "3D",
+     "state": {
+      "topics": {
+       "/planning/scene/objects": {
+        "visible": true
+       }
+      }
+     }
+    },
+    "Plot!c3d4": {
+     "type": "Plot",
+     "title": "Plot",
+     "state": {
+      "paths": [
+       {
+        "value": "/vehicle/state.speed_kph"
+       },
+       {
+        "value": "/vehicle/wheels.steering_deg"
+       }
+      ]
+     }
+    },
+    "Log!e5f6": {
+     "type": "Log",
+     "title": "Log"
+    },
+    "TabControl!g7": {
+     "type": "TabControl",
+     "title": "Tabs"
+    }
+   }
+  }
+ }
+}

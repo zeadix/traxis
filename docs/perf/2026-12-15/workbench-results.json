@@ -1,0 +1,1481 @@
+{
+  "beforeWall": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "wall",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 105,
+        "firstMs": 641,
+        "allMs": 753,
+        "bytesAtObservation": 1490360,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "play": {
+          "spanS": 59.981,
+          "rafHz": 38.68,
+          "rafGapP95ms": 83,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 13.69,
+              "mediaS": 59.313,
+              "gapP95ms": 167
+            },
+            {
+              "id": "1",
+              "updatesHz": 13.6,
+              "mediaS": 59.313,
+              "gapP95ms": 167
+            },
+            {
+              "id": "2",
+              "updatesHz": 13.64,
+              "mediaS": 59.313,
+              "gapP95ms": 167
+            },
+            {
+              "id": "3",
+              "updatesHz": 13.65,
+              "mediaS": 59.313,
+              "gapP95ms": 167
+            }
+          ],
+          "loops": 1,
+          "advanceS": 59.36,
+          "playheadLabel": "29.38s",
+          "scenePoints": 1440
+        },
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 12.42,
+            "max": 74.6
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            47700
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            34161
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            34161
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-255046",
+            206,
+            255047
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-24673",
+            206,
+            24674
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-252695",
+            206,
+            252696
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-54375",
+            206,
+            54376
+          ]
+        ]
+      }
+    ]
+  },
+  "wall": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "wall",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 81,
+        "firstMs": 530,
+        "allMs": 643,
+        "bytesAtObservation": 1490360,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "play": {
+          "spanS": 59.981,
+          "rafHz": 43.53,
+          "rafGapP95ms": 83,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.34,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.34,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.34,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.34,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            }
+          ],
+          "loops": 2,
+          "advanceS": 60,
+          "playheadLabel": "0.04s",
+          "scenePoints": 1440
+        },
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 18.98,
+            "max": 76.4
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            47700
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            34161
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            34161
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-255046",
+            206,
+            255047
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-24673",
+            206,
+            24674
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-252695",
+            206,
+            252696
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-54375",
+            206,
+            54376
+          ]
+        ]
+      }
+    ]
+  },
+  "all": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "all",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 82,
+        "firstMs": 409,
+        "allMs": 560,
+        "bytesAtObservation": 1235313,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "play": {
+          "spanS": 59.981,
+          "rafHz": 43.5,
+          "rafGapP95ms": 83,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.42,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.42,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.42,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.42,
+              "mediaS": 59.96,
+              "gapP95ms": 133
+            }
+          ],
+          "loops": 2,
+          "advanceS": 60,
+          "playheadLabel": "0.04s",
+          "scenePoints": 1440
+        },
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 19.78,
+            "max": 75.7
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            47700
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            34161
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            34161
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-24673",
+            206,
+            24674
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-54375",
+            206,
+            54376
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-252695",
+            206,
+            252696
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-255046",
+            206,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "nine": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "nine",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 78,
+        "firstMs": 366,
+        "allMs": 636,
+        "bytesAtObservation": 1311268,
+        "stateBytes": 13052,
+        "errors": [],
+        "backend": null,
+        "gl": null,
+        "play": {
+          "spanS": 7.983,
+          "rafHz": 58.12,
+          "rafGapP95ms": 17,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "4",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "5",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "6",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "7",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "8",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            }
+          ],
+          "loops": 0,
+          "advanceS": 8,
+          "playheadLabel": "8.00s",
+          "scenePoints": 0
+        },
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 15.82,
+            "max": 32
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48576
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            36472
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-163143",
+            206,
+            163144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-163143",
+            206,
+            163144
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-13051",
+            206,
+            13052
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-43140",
+            206,
+            43141
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-13051",
+            206,
+            13052
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-43140",
+            206,
+            43141
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ]
+        ]
+      },
+      {
+        "name": "nine",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 108,
+        "firstMs": 304,
+        "allMs": 560,
+        "bytesAtObservation": 1311268,
+        "stateBytes": 13052,
+        "errors": [],
+        "backend": null,
+        "gl": null,
+        "play": {
+          "spanS": 7.983,
+          "rafHz": 58.12,
+          "rafGapP95ms": 17,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "4",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "5",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "6",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "7",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            },
+            {
+              "id": "8",
+              "updatesHz": 14.91,
+              "mediaS": 7.933,
+              "gapP95ms": 83
+            }
+          ],
+          "loops": 0,
+          "advanceS": 8,
+          "playheadLabel": "8.00s",
+          "scenePoints": 0
+        },
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 16,
+            "max": 28.8
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48576
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            36472
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-163143",
+            206,
+            163144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-43140",
+            206,
+            43141
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-163143",
+            206,
+            163144
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-13051",
+            206,
+            13052
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-43140",
+            206,
+            43141
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-13051",
+            206,
+            13052
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ]
+        ]
+      },
+      {
+        "name": "nine",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 113,
+        "firstMs": 280,
+        "allMs": 536,
+        "bytesAtObservation": 1311268,
+        "stateBytes": 13052,
+        "errors": [],
+        "backend": null,
+        "gl": null,
+        "play": {
+          "spanS": 7.966,
+          "rafHz": 59.88,
+          "rafGapP95ms": 17,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "4",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "5",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "6",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "7",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            },
+            {
+              "id": "8",
+              "updatesHz": 14.94,
+              "mediaS": 7.933,
+              "gapP95ms": 67
+            }
+          ],
+          "loops": 0,
+          "advanceS": 7.99,
+          "playheadLabel": "7.99s",
+          "scenePoints": 0
+        },
+        "profile": {
+          "视频解码": {
+            "n": 80,
+            "mean": 16.64,
+            "max": 30.6
+          }
+        },
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            48576
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            36472
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            1
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-163143",
+            206,
+            163144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-13051",
+            206,
+            13052
+          ],
+          [
+            "track-006-pack-00000.bin",
+            "GET",
+            "bytes=0-163143",
+            206,
+            163144
+          ],
+          [
+            "track-007-pack-00000.bin",
+            "GET",
+            "bytes=0-43140",
+            206,
+            43141
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-43140",
+            206,
+            43141
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-13051",
+            206,
+            13052
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ],
+          [
+            "track-008-pack-00000.bin",
+            "GET",
+            "bytes=262144-524287",
+            206,
+            0
+          ]
+        ]
+      }
+    ]
+  },
+  "finalWall": {
+    "chromium": "151.0.7922.34",
+    "results": [
+      {
+        "name": "wall",
+        "mbps": 100,
+        "latencyMs": 20,
+        "dclMs": 88,
+        "firstMs": 520,
+        "allMs": 632,
+        "bytesAtObservation": 1490360,
+        "stateBytes": 524288,
+        "errors": [],
+        "backend": "webgl2",
+        "gl": {
+          "msaa": "off",
+          "software": "true"
+        },
+        "play": {
+          "spanS": 59.848,
+          "rafHz": 44.61,
+          "rafGapP95ms": 67,
+          "tracks": [
+            {
+              "id": "0",
+              "updatesHz": 14.44,
+              "mediaS": 59.78,
+              "gapP95ms": 133
+            },
+            {
+              "id": "1",
+              "updatesHz": 14.44,
+              "mediaS": 59.78,
+              "gapP95ms": 133
+            },
+            {
+              "id": "2",
+              "updatesHz": 14.44,
+              "mediaS": 59.78,
+              "gapP95ms": 133
+            },
+            {
+              "id": "3",
+              "updatesHz": 14.44,
+              "mediaS": 59.78,
+              "gapP95ms": 133
+            }
+          ],
+          "loops": 1,
+          "advanceS": 59.82,
+          "playheadLabel": "29.84s",
+          "scenePoints": 1440
+        },
+        "profile": {},
+        "requests": [
+          [
+            "manifest.json",
+            "GET",
+            "",
+            200,
+            47700
+          ],
+          [
+            "index.bin",
+            "GET",
+            "",
+            200,
+            34161
+          ],
+          [
+            "index.bin",
+            "GET",
+            "bytes=0-0",
+            206,
+            34161
+          ],
+          [
+            "annotations.json",
+            "GET",
+            "",
+            200,
+            1113
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-005-pack-00000.bin",
+            "GET",
+            "bytes=0-524287",
+            206,
+            524288
+          ],
+          [
+            "track-004-pack-00000.bin",
+            "GET",
+            "bytes=0-255046",
+            206,
+            255047
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "HEAD",
+            "",
+            200,
+            0
+          ],
+          [
+            "track-001-pack-00000.bin",
+            "GET",
+            "bytes=0-24673",
+            206,
+            24674
+          ],
+          [
+            "track-000-pack-00000.bin",
+            "GET",
+            "bytes=0-262143",
+            206,
+            262144
+          ],
+          [
+            "track-002-pack-00000.bin",
+            "GET",
+            "bytes=0-252695",
+            206,
+            252696
+          ],
+          [
+            "track-003-pack-00000.bin",
+            "GET",
+            "bytes=0-54375",
+            206,
+            54376
+          ]
+        ]
+      }
+    ]
+  }
+}

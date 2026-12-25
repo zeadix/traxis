@@ -1,0 +1,32 @@
+{
+  "zh": {
+    "search": "搜索面板名称或类别",
+    "tip": "点击添加，或拖入工作区",
+    "new": "新建",
+    "import": "导入导出",
+    "newTitle": "新建空白布局",
+    "saveAs": "另存当前布局",
+    "options": "更多操作",
+    "workspace": "工作区",
+    "recommended": "推荐",
+    "examples": "通用示例",
+    "fileError": "部分示例加载失败",
+    "filter": "筛选保存范围",
+    "actions": "当前布局操作"
+  },
+  "en": {
+    "search": "Find panels or categories",
+    "tip": "Click to add or drag into the workspace",
+    "new": "New",
+    "import": "Files",
+    "newTitle": "New blank layout",
+    "saveAs": "Save current layout as",
+    "options": "More actions",
+    "workspace": "workspaces",
+    "recommended": "Recommended",
+    "examples": "General examples",
+    "fileError": "Some examples could not be loaded",
+    "filter": "Filter by save scope",
+    "actions": "Current layout actions"
+  }
+}

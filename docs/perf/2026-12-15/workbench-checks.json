@@ -1,0 +1,342 @@
+{
+  "firstRun": {
+    "exit": 143,
+    "passed": [
+      "analysis-export.mjs",
+      "annotations-palette.mjs",
+      "batch-panel.mjs",
+      "block-lazy.mjs",
+      "buffer-visual.mjs",
+      "bundle-load.mjs",
+      "bundle-sidecar.mjs",
+      "cache-layer.mjs",
+      "compare-j1.mjs",
+      "compare.mjs",
+      "datasource.mjs",
+      "design-skins.mjs",
+      "dock-dnd.mjs",
+      "dock-exact.mjs",
+      "dock-resize.mjs",
+      "dock-skins.mjs",
+      "drag-layout.mjs",
+      "empty-theme.mjs",
+      "error-presentation.mjs",
+      "export-webm.mjs",
+      "extensions-v2.mjs",
+      "f3-open-mcap.mjs",
+      "first-visible.mjs",
+      "foxglove-live.mjs",
+      "gop-prefetch.mjs",
+      "header-datasource.mjs",
+      "image-ros.mjs",
+      "image.mjs",
+      "j3-review.mjs",
+      "j4-urdf.mjs",
+      "j5-extensions.mjs",
+      "j9-basemap.mjs",
+      "k3-live-panels.mjs",
+      "k3b-live-more.mjs",
+      "layout-history.mjs",
+      "layout-share.mjs",
+      "layout-templates.mjs",
+      "layouts.mjs",
+      "linked-review.mjs",
+      "live-connection.mjs",
+      "live-control.mjs",
+      "long-play.mjs",
+      "net-error.mjs",
+      "net-playback.mjs",
+      "open-bench.mjs",
+      "pack-load-dedupe.mjs",
+      "panel-state.mjs",
+      "perf-backend.mjs",
+      "play.mjs",
+      "plot-overview.mjs",
+      "plot-sync.mjs",
+      "precompress.mjs",
+      "raw.mjs",
+      "remote-mcap.mjs",
+      "review-workbench.mjs",
+      "scene3d-2d.mjs",
+      "scene3d-camera.mjs",
+      "scene3d-info.mjs",
+      "scene3d-ros.mjs",
+      "scene3d-webgpu.mjs",
+      "scene3d.mjs",
+      "seek-while-playing.mjs",
+      "settings-panels.mjs",
+      "settings-sidebar.mjs",
+      "smoke.mjs",
+      "sparse-proto.mjs",
+      "stability.mjs",
+      "tab-detach.mjs",
+      "tf-plot-image.mjs",
+      "timeline-panel.mjs",
+      "timeline-u4.mjs",
+      "topics-sidebar.mjs",
+      "trajectory-ros.mjs",
+      "video-playback-motion.mjs",
+      "welcome.mjs",
+      "x2-layouts.mjs",
+      "x3-ulog.mjs",
+      "x4-agent.mjs"
+    ],
+    "incomplete": [
+      "x4-live-tf.mjs",
+      "x5-markdown.mjs",
+      "x5-object-store.mjs",
+      "x5-url-params.mjs",
+      "xvp-live.mjs"
+    ]
+  },
+  "dev": [
+    "audio-clips",
+    "drive-control",
+    "live-media",
+    "image-projection",
+    "range-loader",
+    "plot-filter",
+    "plot-ros",
+    "pointcloud-lod",
+    "scene-bounds",
+    "scene3d-primitives",
+    "u6-3d-interactions",
+    "variables",
+    "i18n",
+    "i18n-en"
+  ],
+  "bridge": {
+    "events": [
+      {
+        "state": "connecting"
+      },
+      {
+        "state": "open"
+      },
+      {
+        "name": "/xv_test/trigger",
+        "value": {
+          "success": true,
+          "message": "17"
+        }
+      },
+      {
+        "name": "set-2",
+        "value": [
+          {
+            "name": "/xv_roundtrip.marker",
+            "value": 29
+          }
+        ]
+      },
+      {
+        "name": "get-3",
+        "value": [
+          {
+            "name": "/xv_roundtrip.marker",
+            "value": 29
+          }
+        ]
+      },
+      {
+        "name": "/xv_test/trigger",
+        "value": {
+          "success": true,
+          "message": "29"
+        }
+      },
+      {
+        "state": "closed"
+      }
+    ],
+    "initial": {
+      "success": true,
+      "message": "17"
+    },
+    "updated": {
+      "success": true,
+      "message": "29"
+    },
+    "sent": true,
+    "set": true,
+    "get": true,
+    "channels": 6,
+    "image": [
+      "cam",
+      2,
+      1
+    ],
+    "cloud": [
+      1,
+      2,
+      3,
+      "lidar"
+    ],
+    "echo": {
+      "data": "xv loop"
+    },
+    "pcm": [
+      800,
+      0.5,
+      -0.5
+    ],
+    "video": [
+      96,
+      64
+    ],
+    "tf": 1.25
+  },
+  "prePauseFix": {
+    "12csp": {
+      "passed": [
+        "compare-j1.mjs",
+        "image-ros.mjs",
+        "review-cursors.mjs",
+        "review-workbench.mjs",
+        "x4-live-tf.mjs",
+        "x5-markdown.mjs",
+        "x5-object-store.mjs",
+        "x5-url-params.mjs",
+        "xvp-live.mjs"
+      ],
+      "failed": [
+        "video-playback-motion.mjs"
+      ]
+    },
+    "12motion": {
+      "passed": [
+        "video-playback-motion.mjs",
+        "video-playback-motion.mjs"
+      ],
+      "failed": [
+        "video-playback-motion.mjs"
+      ]
+    },
+    "14motion": {
+      "passed": [
+        "video-playback-motion.mjs",
+        "video-playback-motion.mjs",
+        "video-playback-motion.mjs",
+        "video-playback-motion.mjs"
+      ],
+      "failed": [
+        "video-playback-motion.mjs"
+      ]
+    },
+    "previewMotionPasses": 5,
+    "rewindsUs": [
+      [
+        1700000002066666,
+        1700000000000000
+      ],
+      [
+        1700000002066666,
+        1700000000000000
+      ],
+      [
+        1700000002066666,
+        1700000000000000
+      ],
+      [
+        1700000002066666,
+        1700000000000000
+      ]
+    ]
+  },
+  "postPauseFix": {
+    "passed": [
+      "play.mjs",
+      "review-cursors.mjs",
+      "seek-while-playing.mjs",
+      "video-playback-motion.mjs",
+      "video-playback-motion.mjs",
+      "video-playback-motion.mjs",
+      "video-playback-motion.mjs",
+      "video-playback-motion.mjs"
+    ],
+    "failed": [
+      "review-workbench.mjs"
+    ]
+  },
+  "afterWaitingForExactSourceTimestamp": {
+    "passed": [
+      "review-cursors.mjs",
+      "review-workbench.mjs",
+      "review-workbench.mjs"
+    ],
+    "failed": []
+  },
+  "desktopSmoke": [
+    "ok   欢迎页启动（不带参数）",
+    "ok   目录包：按目录包打开",
+    "ok   单文件包：按字节区间读着打开",
+    "ok   录制：转成旁边的目录包并打开",
+    "ok   录制：转出来的包在录制旁边",
+    "ok   不是包的文件：报错",
+    "PASS 桌面冒烟 5 项全过"
+  ],
+  "releaseSha256": {
+    "xvdata-web-0.2.0.tar.gz": "3fe28920b399308e95771f6f76139b32653976837535715892f6c79efefe25a5",
+    "xvdata_0.2.0_amd64.deb": "66914f033e0beaf4b3fd219075c0ef628cfe765a703af4d97e5c2f405eea95f9"
+  },
+  "cameraSync": {
+    "csp": [
+      "f3-open-mcap.mjs",
+      "review-workbench.mjs",
+      "video-playback-motion.mjs"
+    ],
+    "unitPassed": 10,
+    "checksPassed": [
+      "i18n",
+      "tokens",
+      "inline",
+      "contrast",
+      "wasm"
+    ],
+    "firstRunFailures": [
+      "review-cursors.mjs PNG download timeout"
+    ],
+    "retryPassed": [
+      "review-cursors.mjs"
+    ]
+  },
+  "conversion": {
+    "testsPassed": 26,
+    "sameFiles": true,
+    "messages": 6315,
+    "tracks": 11
+  },
+  "previewTeam": {
+    "csp": [
+      "review-workbench.mjs",
+      "seek-while-playing.mjs",
+      "video-playback-motion.mjs"
+    ],
+    "httpChecks": 6,
+    "unitPassed": 10
+  },
+  "wallRendering": {
+    "csp": [
+      "review-workbench.mjs",
+      "scene3d-ros.mjs",
+      "seek-while-playing.mjs",
+      "video-playback-motion.mjs"
+    ],
+    "unitFiles": 11,
+    "wallRasterTests": 3,
+    "lod": "OK 点云 LOD（1,000,000 点 / 解码 121.2ms / 裁剪掉 6 块 / 绘制 500,000）",
+    "webGL": "OK WebGL2 语义全部通过（11 项）"
+  },
+  "wallThroughput": {
+    "csp": [
+      "review-workbench.mjs",
+      "scene3d-ros.mjs",
+      "seek-while-playing.mjs",
+      "video-playback-motion.mjs"
+    ],
+    "unitFiles": 11,
+    "wallRasterTests": 5,
+    "pixelComparisons": 9,
+    "resourceCycles": 4
+  }
+}

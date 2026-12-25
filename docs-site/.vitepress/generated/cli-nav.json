@@ -1,0 +1,102 @@
+{
+  "en": [
+    {
+      "text": "xvdata convert",
+      "link": "/reference/cli/convert"
+    },
+    {
+      "text": "xvdata convert-batch",
+      "link": "/reference/cli/convert-batch"
+    },
+    {
+      "text": "xvdata inspect",
+      "link": "/reference/cli/inspect"
+    },
+    {
+      "text": "xvdata export",
+      "link": "/reference/cli/export"
+    },
+    {
+      "text": "xvdata export-mcap",
+      "link": "/reference/cli/export-mcap"
+    },
+    {
+      "text": "xvdata mcp",
+      "link": "/reference/cli/mcp"
+    },
+    {
+      "text": "xvdata serve",
+      "link": "/reference/cli/serve"
+    },
+    {
+      "text": "xvdata validate",
+      "link": "/reference/cli/validate"
+    },
+    {
+      "text": "xvdata sidecar",
+      "link": "/reference/cli/sidecar"
+    },
+    {
+      "text": "xvdata ext",
+      "link": "/reference/cli/ext"
+    },
+    {
+      "text": "xvdata precompress",
+      "link": "/reference/cli/precompress"
+    },
+    {
+      "text": "xvdata completion",
+      "link": "/reference/cli/completion"
+    }
+  ],
+  "zh": [
+    {
+      "text": "xvdata convert",
+      "link": "/zh/reference/cli/convert"
+    },
+    {
+      "text": "xvdata convert-batch",
+      "link": "/zh/reference/cli/convert-batch"
+    },
+    {
+      "text": "xvdata inspect",
+      "link": "/zh/reference/cli/inspect"
+    },
+    {
+      "text": "xvdata export",
+      "link": "/zh/reference/cli/export"
+    },
+    {
+      "text": "xvdata export-mcap",
+      "link": "/zh/reference/cli/export-mcap"
+    },
+    {
+      "text": "xvdata mcp",
+      "link": "/zh/reference/cli/mcp"
+    },
+    {
+      "text": "xvdata serve",
+      "link": "/zh/reference/cli/serve"
+    },
+    {
+      "text": "xvdata validate",
+      "link": "/zh/reference/cli/validate"
+    },
+    {
+      "text": "xvdata sidecar",
+      "link": "/zh/reference/cli/sidecar"
+    },
+    {
+      "text": "xvdata ext",
+      "link": "/zh/reference/cli/ext"
+    },
+    {
+      "text": "xvdata precompress",
+      "link": "/zh/reference/cli/precompress"
+    },
+    {
+      "text": "xvdata completion",
+      "link": "/zh/reference/cli/completion"
+    }
+  ]
+}

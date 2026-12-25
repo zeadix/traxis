@@ -1,0 +1,19 @@
+{
+  "name": "traxis-map-amap",
+  "version": "1.0.0",
+  "displayName": "AMap",
+  "description": "Static Map \u00b7 GPS snapshot \u00b7 GCJ-02",
+  "author": "traxis",
+  "license": "MIT",
+  "engines": ">=3.0.0",
+  "entry": "main.js",
+  "permissions": [],
+  "contributes": {
+    "mapProviders": [
+      {
+        "id": "amap",
+        "title": "AMap"
+      }
+    ]
+  }
+}

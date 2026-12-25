@@ -1,0 +1,188 @@
+/* The middle grid track never borrows width from either side. Range editing
+   and optional controls get a separate row on smaller dock surfaces. */
+.xv-tile-frame[data-panel-key="timeline"] {
+  container: timeline-frame / inline-size;
+}
+.xv-desk .xv-timeline-content {
+  --tl-pad: 8px;
+  --tl-title: 34px;
+  padding: 0 var(--tl-pad) 4px;
+}
+.xv-desk .xv-timeline-content > div { min-width: 0; }
+/* On phones, let the readout and controls share a row before wrapping. */
+@container timeline-frame (max-width: 405px) {
+  html[data-skin="cloud"] .xv-desk .xv-timeline-content { --tl-pad: 4px; }
+}
+.xv-transport { display: flow-root; }
+.xv-transport .xv-timeline { margin-top: 4px; }
+.xv-desk .xv-transport > .xv-player {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.xv-transport-bar {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  min-height: var(--tl-title);
+  font-size: var(--xv-font-size-xs);
+  white-space: nowrap;
+  color: var(--xv-text-mid);
+}
+.xv-transport-left, .xv-transport-readout, .xv-transport-options,
+.xv-transport-range, .xv-transport-bar .xv-player__side {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.xv-transport-left { grid-column: 1; grid-row: 1; gap: 12px; }
+.xv-transport-readout { overflow-x: auto; scrollbar-width: thin; }
+.xv-transport-readout :is(.xv-player__time,.xv-player__dur) {
+  color: var(--xv-text-mid);
+  font-size: var(--xv-font-size-xs);
+}
+.xv-transport-readout .xv-player__time { color: var(--xv-text); }
+.xv-transport-options, .xv-transport-shared {
+  border-inline-start: 1px solid var(--xv-dock-line);
+  padding-inline-start: 8px;
+  gap: 2px;
+  flex: none;
+}
+.xv-desk .xv-player .xv-transport-bar .xv-player__center {
+  position: static;
+  transform: none;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  gap: 6px;
+  margin: 0 4px;
+}
+.xv-desk .xv-transport-bar .xv-player__btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  margin: 0;
+}
+.xv-transport-bar .xv-player__btn--primary svg {
+  fill: currentColor;
+}
+.xv-transport-bar .xv-player__side--right {
+  grid-column: 3;
+  grid-row: 1;
+  flex-wrap: nowrap;
+  justify-self: end;
+}
+.xv-transport .xv-btn {
+  min-width: 24px;
+  height: 24px;
+  padding-inline: 5px;
+  font-size: var(--xv-font-size-xs);
+}
+.xv-transport-options .xv-btn--icon { padding: 0; width: 24px; }
+.xv-transport .xv-btn > svg { flex: none; }
+.xv-transport .xv-btn:disabled { cursor: default; }
+.xv-transport-bar .xv-transport-more { display: none; }
+.xv-transport .xv-seg { background: transparent; border-color: var(--xv-dock-line); }
+:root[data-theme="dark"] .xv-transport .xv-seg { border-color: var(--xv-control-border); }
+.xv-transport .xv-seg__item { padding-inline: 6px; }
+.xv-transport .xv-player__side .xv-seg .xv-player__speed { width: 56px; padding-inline: 3px; }
+.xv-transport .xv-compact-speed {
+  width: 61px;
+  height: 24px;
+  padding-inline: 4px;
+  font-size: var(--xv-font-size-xs);
+}
+.xv-transport-range {
+  flex-wrap: wrap;
+  padding-block-start: 4px;
+}
+.xv-transport-range .xv-tl-region { flex-wrap: wrap; }
+.xv-transport .xv-frame-sync {
+  position: static;
+  max-width: 100%;
+  max-height: min(18vh, 112px);
+  margin: 0;
+  padding: 5px;
+  background: var(--xv-surface-sunken);
+  font: var(--xv-font-size-xs)/1.5 var(--xv-font-mono);
+  box-shadow: none;
+}
+
+/* In a single wide tile the controls share the title row. Only the controls
+   themselves receive pointer events, leaving the rest of the title draggable.
+   In a tab group the regular title is hidden, so keep the bar in the body. */
+@container timeline-frame (min-width: 940px) {
+  html[data-skin] .xv-tile-frame[data-panel-key="timeline"] .mosaic-window-toolbar[data-dock-title-drag="yes"] {
+    height: 34px;
+    flex: 0 0 34px;
+  }
+  html[data-skin] .xv-tile-frame[data-panel-key="timeline"] .mosaic-window-toolbar[data-dock-title-drag="yes"] .mosaic-window-title {
+    height: var(--shell-tab-h, 100%);
+    line-height: var(--shell-tab-h, 34px);
+  }
+  .xv-desk .xv-tile-frame[data-panel-key="timeline"] .mosaic-window-toolbar[data-dock-title-drag="yes"] + .mosaic-window-body { z-index: 4; }
+  .xv-desk .xv-tile-frame[data-panel-key="timeline"] .mosaic-window-toolbar[data-dock-title-drag="yes"] + .mosaic-window-body,
+  .xv-desk .mosaic-window-toolbar[data-dock-title-drag="yes"] + .mosaic-window-body .xv-timeline-content {
+    overflow: visible;
+  }
+  .mosaic-window-toolbar[data-dock-title-drag="yes"] + .mosaic-window-body .xv-transport > .xv-player {
+    margin-top: calc(-1 * var(--tl-title));
+    pointer-events: none;
+  }
+  .mosaic-window-toolbar[data-dock-title-drag="yes"] + .mosaic-window-body .xv-transport-bar {
+    padding-inline: 116px;
+  }
+  .xv-transport :is(button,select,.xv-transport-readout,.xv-transport-shared,.xv-frame-sync,.xv-transport-range) { pointer-events: auto; }
+}
+@container transport (max-width: 1310px) {
+  .xv-transport .xv-transport-options .xv-btn:not(.xv-transport-sync) span { display: none; }
+}
+@container transport (max-width: 1180px) {
+  .xv-transport .xv-transport-options .xv-btn span { display: none; }
+  .xv-transport .xv-transport-options .xv-btn { padding: 0; width: 24px; }
+  .xv-transport .xv-player__side--right .xv-seg { display: none; }
+  .xv-transport .xv-player__side--right .xv-compact-speed { display: block; }
+}
+@container transport (max-width: 740px) {
+  .xv-transport-left { display: contents; }
+  .xv-transport-readout { grid-column: 1; grid-row: 1; }
+  .xv-transport-options {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    justify-content: center;
+    border: none;
+    padding: 2px 0;
+  }
+  .xv-transport-options[data-expanded=false], .xv-transport-shared { display: none; }
+  .xv-transport-bar .xv-transport-more { display: inline-flex; }
+  .xv-transport-bar .xv-player__side--right { gap: 3px; }
+}
+@container transport (max-width: 485px) {
+  .xv-transport .xv-transport-mark span { display: none; }
+  .xv-transport .xv-transport-mark, .xv-transport .xv-transport-more { padding: 0; width: 24px; }
+  .xv-desk .xv-player .xv-transport-bar .xv-player__center { gap: 2px; }
+  .xv-transport-readout .xv-player__dur { display: none; }
+}
+@container transport (max-width: 335px) {
+  .xv-transport-bar { grid-template-columns: minmax(0,1fr) auto; padding-top: 3px; gap: 2px; }
+  .xv-desk .xv-player .xv-transport-bar .xv-player__center { grid-column: 1 / -1; }
+  .xv-transport-readout { grid-row: 2; }
+  .xv-transport-bar .xv-player__side--right { grid-column: 2; grid-row: 2; }
+  .xv-transport-options { grid-row: 3; }
+}
+@container transport (max-width: 193px) {
+  .xv-transport-readout { grid-column: 1 / -1; justify-self: center; }
+  .xv-transport-bar .xv-player__side--right { grid-column: 1 / -1; grid-row: 3; justify-self: center; margin: 0; }
+  .xv-transport-options { grid-row: 4; }
+}

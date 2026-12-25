@@ -1,0 +1,134 @@
+/* Single windows and tab groups share one title treatment in each skin. */
+.xv-desk-body {display:flex;flex:1;min-height:0;min-width:0}
+.xv-shell-menus {display:flex;align-items:center;gap:2px}
+.xv-shell-menus .xv-menu.is-compact {display:none}
+.xv-app .xv-shell-menus .xv-menu-btn {font-size:var(--xv-font-size-sm);padding-inline:8px;color:var(--xv-text)}
+.xv-app .xv-shell-menus .xv-menu-btn.open {color:var(--xv-accent-strong);background:var(--xv-accent-soft);border-color:transparent}
+.xv-app .xv-shell-menus .xv-menu-pop {
+  top:calc(100% + 6px);width:max-content;min-width:222px;max-width:calc(100vw - 16px);
+  border-radius:var(--xv-radius-md);padding:5px;gap:1px;max-height:calc(100dvh - 60px);z-index:65
+}
+.xv-shell-menus .xv-menu-item {display:flex;gap:10px;align-items:center;min-height:31px;padding:5px 10px;
+  border-radius:var(--xv-radius-sm);color:var(--xv-text);flex:none}
+.xv-shell-menus .xv-menu-item:hover:not(:disabled) {color:var(--xv-accent-strong);background:var(--xv-accent-soft)}
+.xv-shell-menus .xv-menu-item span {flex:1}
+.xv-shell-menus .xv-menu-item kbd {font:var(--xv-font-size-xs) var(--xv-font-mono);color:var(--xv-text-dim);margin-left:14px}
+.xv-shell-menus .xv-menu-item[aria-pressed=true] svg:last-child {color:var(--xv-accent-strong)}
+.xv-shell-menus .xv-menu-category {margin-top:3px;color:var(--xv-text-dim)}
+.xv-app .xv-desk .xv-rail.xv-switches {display:flex;width:37px;box-sizing:border-box;padding:6px 3px;gap:4px;
+  background:var(--xv-surface-sunken);scrollbar-width:none;border-inline-end:1px solid var(--xv-dock-line)}
+.xv-switches .xv-rail__spacer {flex:1}
+.xv-switches .xv-rail__item {width:29px;height:29px;cursor:pointer;border-radius:var(--xv-radius-sm);position:relative;
+  flex:none;color:var(--xv-text-mid);padding:0}
+.xv-switches .xv-rail__item[aria-pressed=true],.xv-switches .xv-rail__item[aria-expanded=true] {
+  background:var(--xv-bg-elevated);color:var(--xv-accent-strong);box-shadow:0 1px 4px var(--xv-dock-line)
+}
+.xv-switches .xv-rail__item[aria-pressed=true]::before {content:"";position:absolute;left:-4px;top:6px;
+  bottom:6px;border-left:3px solid var(--xv-accent);border-radius:3px}
+.xv-switches [data-window-switch=layouts] {margin-top:10px}
+.xv-switches [data-window-switch=settings]::after {content:"";position:absolute;inset:auto 3px -8px;border-top:1px solid var(--xv-border-strong)}
+.xv-app .xv-desk {--shell-rail:color-mix(in srgb,var(--xv-accent) 6%,var(--xv-surface-sunken));
+  --shell-panel-bar:var(--xv-bg-elevated);
+  --shell-panel-icon:var(--xv-ok);
+  --shell-panel-selection:var(--xv-ok);
+  --shell-line:color-mix(in srgb,var(--xv-dock-line) 78%,var(--xv-accent) 22%)}
+:root[data-theme="dark"] .xv-desk {
+  --shell-rail:var(--xv-dock-rail);
+  --shell-line:var(--xv-dock-line);
+  --shell-panel-bar:var(--xv-dock-panel-bar);
+  --shell-panel-icon:var(--xv-text-mid);
+  --shell-panel-selection:var(--xv-accent);
+}
+html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root {background:var(--shell-line)}
+html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root>:is(.mosaic-tile,.mosaic-tabs-container) {
+  border:0; margin:var(--shell-margin,2px);border-radius:var(--shell-radius,4px);
+  background:var(--xv-bg-elevated);box-shadow:var(--shell-shadow,none)
+}
+html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root>.mosaic-tabs-container>.mosaic-tab-bar,
+html[data-skin] .xv-desk .xv-mosaic-window--view>.mosaic-window-toolbar {
+  height:34px;min-height:34px;box-sizing:border-box;background:var(--shell-rail);
+  box-shadow:var(--shell-rule,inset 0 -1px var(--xv-border));padding-right:3px
+}
+html[data-skin] .xv-desk .xv-mosaic-window--view>.mosaic-window-toolbar .mosaic-window-title,
+html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root>.mosaic-tabs-container>.mosaic-tab-bar .mosaic-tab-button.-active {
+  height:var(--shell-tab-h,34px);box-shadow:var(--shell-active-shadow,inset 0 -2px var(--xv-accent));
+  border-radius:var(--shell-tab-radius,0);color:var(--shell-active-text,var(--xv-accent-strong));
+  border:0;background:var(--shell-active-bg,var(--xv-bg-elevated));gap:5px;line-height:var(--shell-tab-h,34px);font-weight:600
+}
+html[data-skin] .xv-desk .xv-mosaic-window--view>.mosaic-window-toolbar .mosaic-window-title {
+  display:flex;align-items:center;min-width:0;padding-inline:9px;white-space:nowrap
+}
+.xv-desk .xv-mosaic-window--view>.mosaic-window-toolbar .mosaic-window-title svg {color:inherit}
+html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root>.mosaic-tabs-container>.mosaic-tab-bar .mosaic-tab-button {
+  height:var(--shell-tab-h,34px);border-radius:var(--shell-tab-radius,0);padding:0 7px;border:0;font-size:var(--xv-font-size-xs)
+}
+html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root>.mosaic-tabs-container>.mosaic-tab-bar .mosaic-tab-bar-tabs {
+  padding:0;scrollbar-width:none
+}
+.xv-desk .xv-tab-title {display:flex;align-items:center;gap:4px;white-space:nowrap}
+.xv-desk .mosaic-tab-button:not(.-active) .xv-tab-title svg {display:none}
+.xv-desk .xv-mosaic-window--workspace>.mosaic-window-toolbar,.xv-desk .mosaic-tab-bar {container:windows / inline-size}
+.xv-desk .mosaic-window-controls,.xv-desk .mosaic-tab-toolbar-controls,.xv-desk .xv-space-tools {
+  display:flex;align-items:center;gap:1px;margin-inline-start:auto;min-width:0
+}
+.xv-desk .xv-space-tools .xv-btn.xv-current-layout {
+  border-left:1px solid var(--xv-border-strong);border-radius:0;max-width:165px;margin-inline:4px;
+  font-size:var(--xv-font-size-xs);padding:0 7px;justify-content:flex-start;overflow:hidden
+}
+.xv-desk .xv-space-tools .xv-btn.xv-current-layout span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xv-desk .mosaic-tab-toolbar-controls .xv-space-tools {margin-inline:0 4px}
+.xv-desk .xv-win-controls .xv-btn:disabled {opacity:.36}
+html[data-skin] .xv-desk .xv-mosaic-window--panel>.mosaic-window-toolbar,
+html[data-skin] .xv-desk .xv-mosaic--inner>.mosaic>.mosaic-root>.mosaic-tabs-container>.mosaic-tab-bar {
+  height:var(--shell-panel-h,29px);min-height:var(--shell-panel-h,29px);
+  box-sizing:border-box;background:var(--shell-panel-bar);border-bottom:1px solid var(--xv-border-subtle)
+}
+html[data-skin] .xv-desk .xv-mosaic-window--panel>.mosaic-window-toolbar .mosaic-window-title {
+  font-family:var(--xv-font-ui);font-size:var(--xv-font-size-xs);color:var(--xv-text);gap:6px;font-weight:500
+}
+html[data-skin] .xv-desk .xv-mosaic-window--panel>.mosaic-window-toolbar .mosaic-window-title svg {
+  color:var(--shell-panel-icon);width:15px;height:15px
+}
+html[data-skin] .xv-desk .xv-mosaic-window--panel>.mosaic-window-toolbar .xv-btn {height:24px;width:24px;padding:0}
+html[data-skin] .xv-desk .xv-mosaic-window--panel.is-selected>.mosaic-window-toolbar {background:color-mix(in srgb,var(--shell-panel-selection) 6%,var(--shell-panel-bar))}
+/* On the brighter header strip, even inactive tabs need full text contrast. */
+:root[data-theme="dark"] .xv-desk .xv-mosaic--inner :is(.mosaic-tab-bar,.mosaic-window-toolbar) {
+  --xv-text-dim:var(--xv-text-mid);
+}
+.xv-desk .xv-tab-pair .mosaic-tab-close-button {flex:none;width:18px;height:22px}
+.xv-desk .xv-tab-pair:has(.mosaic-tab-button:not(.-active)) .mosaic-tab-close-button {display:none}
+.xv-desk .xv-tab-pair:has(.mosaic-tab-button.-active) .mosaic-tab-close-button {margin-inline-end:2px}
+.xv-desk .mosaic-tab-bar:has([data-dock-tab-id="workspace"]) .xv-tab-pair .mosaic-tab-close-button {display:grid}
+@container windows (max-width:550px) {
+  .xv-desk .xv-space-tools .xv-btn.xv-current-layout {display:none}
+}
+@container windows (max-width:345px) {
+  html[data-skin] .xv-desk .xv-mosaic--outer>.mosaic>.mosaic-root>.mosaic-tabs-container>.mosaic-tab-bar .mosaic-tab-button {padding-inline:5px}
+  .xv-desk .mosaic-tab-bar:has([data-dock-tab-id="panels"]) .xv-tab-pair .mosaic-tab-close-button {display:none}
+}
+@media(max-width:659px) {
+  .xv-app .xv-shell-menus .xv-menu:not(.is-compact) {display:none}
+  .xv-app .xv-shell-menus .xv-menu.is-compact {display:flex}
+  .xv-app .xv-shell-menus .xv-menu-btn {width:26px;justify-content:center;padding:0}
+  .xv-app .xv-shell-menus .xv-menu-btn>svg {display:block}
+  .xv-app .xv-shell-menus .xv-menu-pop {position:fixed;top:45px;inset-inline-start:5px}
+  .xv-app .xv-desk .xv-rail.xv-switches {width:32px}
+  .xv-switches .xv-rail__item {width:26px;height:26px}
+}
+.xv-desk .xv-palette__backdrop {padding-top:clamp(44px,12vh,130px);background:color-mix(in srgb,var(--xv-canvas-video) 28%,transparent)}
+.xv-desk .xv-palette {width:min(590px,95vw);max-width:calc(100vw - 20px)}
+.xv-palette__find,.xv-desk .xv-palette footer {display:flex;align-items:center;gap:10px;padding:10px 14px;color:var(--xv-text-mid)}
+.xv-palette__find {border-bottom:1px solid var(--xv-border)}
+.xv-palette__find .xv-palette__input {flex:1;min-width:0;padding:7px 0;background:none;border:none;font:inherit}
+.xv-palette__find button,.xv-desk .xv-palette kbd {border:1px solid var(--xv-border-strong);background:var(--xv-surface-sunken);color:var(--xv-text-mid);border-radius:4px;
+  padding:3px 6px;font:var(--xv-font-size-xs) var(--xv-font-mono)}
+.xv-palette__find button {cursor:pointer}
+.xv-desk .xv-palette__list {padding:6px;max-height:min(52dvh,425px);scrollbar-width:thin}
+.xv-desk .xv-palette__item {display:flex;gap:11px;align-items:center;padding:9px 10px;border-radius:var(--xv-radius-sm);font-size:var(--xv-font-size-sm)}
+.xv-desk .xv-palette__item svg {flex:none}
+.xv-desk .xv-palette__item span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xv-desk .xv-palette__item .xv-palette__hint {display:block;max-width:45%;margin-left:auto;color:var(--xv-text-dim);font-size:var(--xv-font-size-xs)}
+.xv-desk .xv-palette__item--on {background:var(--xv-accent-soft);color:var(--xv-accent-strong);box-shadow:inset 3px 0 var(--xv-accent)}
+.xv-desk .xv-palette footer {border-top:1px solid var(--xv-border);gap:6px;font-size:var(--xv-font-size-xs)}
+.xv-desk .xv-palette kbd:not(:first-child) {margin-left:10px}
+.xv-desk .xv-palette p {margin-inline:18px;color:var(--xv-text-dim)}

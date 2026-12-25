@@ -1,0 +1,25 @@
+[package]
+repository.workspace = true
+name = "xv-rosmsg"
+description = "ROS1/ROS2 message definition parser + table-driven CDR/bag decoder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["bz2", "sqlite"]
+# bz2 用纯 Rust 解码器（bzip2-rs，wasm32 可用）；sqlite 依赖 C 库（wasm32 关闭默认特性）
+bz2 = ["dep:bzip2-rs"]
+sqlite = ["dep:rusqlite"]
+
+[dependencies]
+serde_json = "1"
+lz4_flex = "0.11"
+rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+bzip2-rs = { version = "0.1", optional = true }
+
+[dev-dependencies]
+# float_roundtrip：小数解析保证精确往返，解码回归才能与参考实现逐字段比较。
+# 只放在开发依赖里：运行时不启用它——wasm 会因此增大约 60KB（gzip +17KB），
+# 而它修正的只是「需要 17 位有效数字才能精确表示的值」上至多一个最小精度单位的偏差。
+serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -1,0 +1,534 @@
+<h1 align="center">
+  <a href="https://traxis.zeadix.com/ja/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="apps/web/src/brand/traxis-dark.svg">
+      <img src="apps/web/src/brand/traxis-light.svg" width="244" alt="traxis">
+    </picture>
+  </a>
+</h1>
+
+[English](README.md)　·　[简体中文](README.zh-CN.md)　·　[Deutsch](README.de.md)　·　**日本語**
+
+**すべてのセンサーを一つのタイムラインで。** traxis は車両、ロボット、航空機、船舶のためのオープンソースのデータ可視化ツールです。カメラ映像、3D 点群、制御信号を同期再生し、異常が起きた瞬間をコマ単位で調べられます。
+
+[MIT ライセンス、商用利用も無料](LICENSE)　·　Web / Windows / Linux / macOS
+
+## [▶ traxis をブラウザーで体験](https://traxis.zeadix.com/viewer/?sample=fusion&lang=ja&t=14)
+
+インストール不要で、走行サンプルの 14 秒地点から始められます。前方カメラの歩行者の枠を選び、点群で同じ人を確認してから、車が減速し始めた時点まで巻き戻してみましょう。
+
+[公式サイト](https://traxis.zeadix.com/ja/)　·　[ビューアー](https://traxis.zeadix.com/viewer/?lang=ja)　·　[全サンプル](https://traxis.zeadix.com/ja/examples/)　·　[ダウンロード](https://traxis.zeadix.com/ja/download/)　·　[チュートリアル](https://traxis.zeadix.com/docs/ja/guide/learn.html)
+
+[![マルチカメラ走行 — 14 秒時点のカメラ 4 台、街路の点群、車速](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&t=14&lang=ja&skin=cloud&theme=light)
+
+[ライトテーマ](#ライトテーマ) · [主な機能](#主な機能) · [プロジェクト集](#プロジェクト集) · [ローカル開発](#ローカル開発) · [ビルドとパッケージ作成](#ビルドとパッケージ作成) · [テスト](#テスト) · [基本操作](#基本操作) · [拡張機能](#拡張機能)
+
+## ライトテーマ
+
+画像をクリックすると、同じサンプル、レイアウト、テーマを日本語で開きます。各言語版で共通のスクリーンショットには中国語の画面を使用しています。
+
+| 操舵と車線変更 | 四足ロボットによる点検 |
+| --- | --- |
+| [![操舵と車線変更 — Cockpit · ハンドル操作と前輪の舵角を比較。](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/viewer/?sample=steering&t=11.95&lang=ja&skin=cockpit&theme=light) | [![四足ロボットによる点検 — Paper · 足先の位置と支持多角形を確認。](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=ja&skin=paper&theme=light&layout=demo:quadruped:1) |
+| Cockpit · ハンドル操作と前輪の舵角を比較。 [原寸](docs/images/projects/steering-light.webp) | Paper · 足先の位置と支持多角形を確認。 [原寸](docs/images/projects/quadruped-light.webp) |
+
+| クアッドコプター測量 | ロボットアームの力制御 |
+| --- | --- |
+| [![クアッドコプター測量 — Cloud · 帰還時の視野と高度の変化を追跡。](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=24&lang=ja&skin=cloud&theme=light) | [![ロボットアームの力制御 — Studio · 関節の動きと手先にかかる力を確認。](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=12.48&lang=ja&skin=studio&theme=light&layout=demo:force:1) |
+| Cloud · 帰還時の視野と高度の変化を追跡。 [原寸](docs/images/projects/quad-flight-light.webp) | Studio · 関節の動きと手先にかかる力を確認。 [原寸](docs/images/projects/force-light.webp) |
+
+## 主な機能
+
+- **大容量データのオンライン再生。** シーク先に必要な XVP のブロックと映像を HTTP Range で優先取得し、次の区間を先読みします。 [再生性能](https://traxis.zeadix.com/ja/performance/)
+- **イベントの追跡。** MCAP をドロップし、カメラへの投影、3D 物体、生メッセージを照合。グラフ上で区間を選び、繰り返し再生できます。 [信号解析](https://traxis.zeadix.com/docs/ja/guide/panels/signals.html)
+- **ワークスペースのカスタマイズ。** 分割やタブ化、トピックからの自動配置、JSON 共有に対応。4 種のスキンに明暗モードがあり、表示言語は 5 種類です。 [61 種のレイアウト](https://traxis.zeadix.com/ja/templates/)
+- **リモート収録。** ビューアーから Linux 端末の収録、分割、ダウンロードを操作。MCAP の一括変換にも対応します。 [ツール](https://traxis.zeadix.com/docs/ja/guide/toolchain.html)
+- **ツール連携。** API v3 でパネル、ウィンドウ、メニューを追加できます。自分のサイトにビューアーを埋め込むこともできます。 [拡張ガイド](https://traxis.zeadix.com/docs/ja/guide/extend.html)
+
+### 街路の LiDAR 点群を拡大
+
+[![市街地のLiDAR点群 — 反射強度で色分けした街路の点群](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&t=3&lang=ja&skin=cockpit&theme=dark)
+
+## プロジェクト集
+
+[センサーと ROS](#センサーと-ros) · [車両とエネルギー](#車両とエネルギー) · [ロボットアームと触覚](#ロボットアームと触覚) · [脚式ロボットとヒューマノイド](#脚式ロボットとヒューマノイド) · [移動台車と荷重](#移動台車と荷重) · [航空機と飛行制御](#航空機と飛行制御) · [船舶とソナー](#船舶とソナー)
+
+### センサーと ROS
+
+| マルチカメラ走行 | 市街地のLiDAR点群 |
+| --- | --- |
+| [![マルチカメラ走行 — 対向バスを画像と点群の両方で特定。](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&lang=ja&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![市街地のLiDAR点群 — 高さで色分けし、停車した時点に移動。](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&lang=ja&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
+| 対向バスを画像と点群の両方で特定。 [画像](https://traxis.zeadix.com/docs/ja/guide/panels/image.html) · [原寸](docs/images/projects/fusion-alt.webp) | 高さで色分けし、停車した時点に移動。 [3D シーン](https://traxis.zeadix.com/docs/ja/guide/panels/scene3d.html) · [原寸](docs/images/projects/lidar-alt.webp) |
+
+| ROS2 ミックスミックス | モバイルナビゲーション |
+| --- | --- |
+| [![ROS2 ミックスミックス — レーザースキャンの元のメッセージを確認。](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/viewer/?sample=misc-ros2&lang=ja&skin=studio&theme=light&panel=topicGraph) | [![モバイルナビゲーション — 計画経路とオドメトリを比較。](docs/images/projects/amr.webp)](https://traxis.zeadix.com/viewer/?sample=amr&lang=ja&skin=studio&theme=light&t=8) |
+| レーザースキャンの元のメッセージを確認。 [トピックグラフ](https://traxis.zeadix.com/docs/ja/guide/panels/topicGraph.html) · [生データ](https://traxis.zeadix.com/docs/ja/guide/panels/raw.html) · [原寸](docs/images/projects/misc-ros2.webp) | 計画経路とオドメトリを比較。 [ロボットナビゲーション](https://traxis.zeadix.com/docs/ja/guide/panels/navigation.html) · [原寸](docs/images/projects/amr.webp) |
+
+### 車両とエネルギー
+
+| 市街地での緊急ブレーキ | オートバイの旋回 |
+| --- | --- |
+| [![市街地での緊急ブレーキ — 車間距離が縮まると、いつ制動が始まるか。](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/viewer/?sample=aeb&t=19.6&lang=ja&skin=cockpit&theme=dark) | [![オートバイの旋回 — バンク角と前後輪の回転数を比較。](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/viewer/?sample=motorcycle&t=11.95&lang=ja&skin=cloud&theme=light) |
+| 車間距離が縮まると、いつ制動が始まるか。 [運転支援](https://traxis.zeadix.com/docs/ja/guide/panels/demoAssist.html) · [原寸](docs/images/projects/aeb.webp) | バンク角と前後輪の回転数を比較。 [コックピット](https://traxis.zeadix.com/docs/ja/guide/panels/demoCockpit.html) · [車両状態](https://traxis.zeadix.com/docs/ja/guide/panels/demoWheels.html) · [原寸](docs/images/projects/motorcycle.webp) |
+
+| 回生ブレーキ | CAN バスのデコード |
+| --- | --- |
+| [![回生ブレーキ — 電力の流れと全 96 セルの状態を確認。](docs/images/projects/regen.webp)](https://traxis.zeadix.com/viewer/?sample=regen&t=19.8&lang=ja&skin=paper&theme=light) | [![CAN バスのデコード — 生のバイト列とデコードした信号を照合。](docs/images/projects/can.webp)](https://traxis.zeadix.com/viewer/?sample=can&t=19.6&lang=ja&skin=studio&theme=dark) |
+| 電力の流れと全 96 セルの状態を確認。 [バッテリー電力](https://traxis.zeadix.com/docs/ja/guide/panels/demoPower.html) · [セル](https://traxis.zeadix.com/docs/ja/guide/panels/demoCells.html) · [原寸](docs/images/projects/regen.webp) | 生のバイト列とデコードした信号を照合。 [CAN フレーム](https://traxis.zeadix.com/docs/ja/guide/panels/demoBus.html) · [DBC デコーダー](https://traxis.zeadix.com/docs/ja/guide/panels/demoDbc.html) · [原寸](docs/images/projects/can.webp) |
+
+### ロボットアームと触覚
+
+| ビジョンガイド型把持 | 6軸ロボットアーム |
+| --- | --- |
+| [![ビジョンガイド型把持 — グリッパーが閉じる瞬間を手首カメラで確認。](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/viewer/?sample=grasp&lang=ja&skin=cloud&theme=light&t=6) | [![6軸ロボットアーム — 関節の可動限界と手先姿勢を確認。](docs/images/projects/arm.webp)](https://traxis.zeadix.com/viewer/?sample=arm&lang=ja&skin=cockpit&theme=light&t=7) |
+| グリッパーが閉じる瞬間を手首カメラで確認。 [カメラ一覧](https://traxis.zeadix.com/docs/ja/guide/panels/wall.html) · [グリッパー](https://traxis.zeadix.com/docs/ja/guide/panels/gripper.html) · [エピソード](https://traxis.zeadix.com/docs/ja/guide/panels/episode.html) · [原寸](docs/images/projects/grasp.webp) | 関節の可動限界と手先姿勢を確認。 [関節追従](https://traxis.zeadix.com/docs/ja/guide/panels/jointplot.html) · [ツール姿勢](https://traxis.zeadix.com/docs/ja/guide/panels/endpose.html) · [原寸](docs/images/projects/arm.webp) |
+
+| ロボットアームの力制御 | 移動マニピュレーション |
+| --- | --- |
+| [![ロボットアームの力制御 — 接触時の 6 軸の力とモーメントを追跡。](docs/images/projects/force.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=18.32&lang=ja&skin=paper&theme=light) | [![移動マニピュレーション — 台車が動く間の手先軌跡を追跡。](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/viewer/?sample=mobile-pick&t=12&lang=ja&skin=cloud&theme=light) |
+| 接触時の 6 軸の力とモーメントを追跡。 [関節運動](https://traxis.zeadix.com/docs/ja/guide/panels/demoJointCurve.html) · [原寸](docs/images/projects/force.webp) | 台車が動く間の手先軌跡を追跡。 [移動マニピュレーション](https://traxis.zeadix.com/docs/ja/guide/panels/proR8.html) · [原寸](docs/images/projects/mobile-pick.webp) |
+
+| 双腕ロボットの受け渡し | 双腕ロボットの受け渡し |
+| --- | --- |
+| [![双腕ロボットの受け渡し — 各指先の圧力をヒートマップで確認。](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&lang=ja&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![双腕ロボットの受け渡し — 受け渡し時の両手の位置を比較。](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&t=12&lang=ja&skin=cockpit&theme=dark) |
+| 各指先の圧力をヒートマップで確認。 [ハンドと触覚](https://traxis.zeadix.com/docs/ja/guide/panels/proR7.html) · [原寸](docs/images/projects/bimanual-alt.webp) | 受け渡し時の両手の位置を比較。 [双腕協調](https://traxis.zeadix.com/docs/ja/guide/panels/proR6.html) · [原寸](docs/images/projects/bimanual.webp) |
+
+### 脚式ロボットとヒューマノイド
+
+| 四足ロボットによる点検 | 二足ロボットの重心移動 |
+| --- | --- |
+| [![四足ロボットによる点検 — どの足が荷重を支えているか。](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=ja&skin=cloud&theme=dark) | [![二足ロボットの重心移動 — 片足支持期の左右の床反力を比較。](docs/images/projects/biped.webp)](https://traxis.zeadix.com/viewer/?sample=biped&t=12.5&lang=ja&skin=studio&theme=light) |
+| どの足が荷重を支えているか。 [足先の接地](https://traxis.zeadix.com/docs/ja/guide/panels/proR1.html) · [原寸](docs/images/projects/quadruped.webp) | 片足支持期の左右の床反力を比較。 [支持とバランス](https://traxis.zeadix.com/docs/ja/guide/panels/proR4.html) · [原寸](docs/images/projects/biped.webp) |
+
+| 六脚歩行 | ヒューマノイドとデュアルアーム |
+| --- | --- |
+| [![六脚歩行 — 中央の脚の計測が再開する瞬間を確認。](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/viewer/?sample=hexapod&lang=ja&skin=paper&theme=light&t=14) | [![ヒューマノイドとデュアルアーム — 両手の軌跡と全身の関節状態を比較。](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/viewer/?sample=humanoid&lang=ja&skin=paper&theme=light&t=7) |
+| 中央の脚の計測が再開する瞬間を確認。 [アクチュエーター](https://traxis.zeadix.com/docs/ja/guide/panels/proC2.html) · [原寸](docs/images/projects/hexapod.webp) | 両手の軌跡と全身の関節状態を比較。 [ツール軌跡](https://traxis.zeadix.com/docs/ja/guide/panels/toolpath.html) · [姿勢とバランス](https://traxis.zeadix.com/docs/ja/guide/panels/robotstate.html) · [原寸](docs/images/projects/humanoid.webp) |
+
+### 移動台車と荷重
+
+| 車輪脚ロボットの障害物走破 | クローラーの登坂 |
+| --- | --- |
+| [![車輪脚ロボットの障害物走破 — 障害物を越える各車輪の動きを確認。](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/viewer/?sample=wheel-leg&lang=ja&skin=studio&theme=light&t=12.08) | [![クローラーの登坂 — 登坂時の左右の駆動負荷を比較。](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/viewer/?sample=tracked&lang=ja&skin=cockpit&theme=light&t=12.08) |
+| 障害物を越える各車輪の動きを確認。 [車輪と脚の動き](https://traxis.zeadix.com/docs/ja/guide/panels/proR5.html) · [原寸](docs/images/projects/wheel-leg.webp) | 登坂時の左右の駆動負荷を比較。 [アクチュエーター](https://traxis.zeadix.com/docs/ja/guide/panels/proC2.html) · [原寸](docs/images/projects/tracked.webp) |
+
+| 全方向移動台車 | 四足ロボットの荷重移動 |
+| --- | --- |
+| [![全方向移動台車 — 横移動中の姿勢と速度を確認。](docs/images/projects/omni.webp)](https://traxis.zeadix.com/viewer/?sample=omni&t=11&lang=ja&skin=paper&theme=dark) | [![四足ロボットの荷重移動 — 左前足への荷重の偏りを確認。](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/viewer/?sample=quad-load&lang=ja&skin=cloud&theme=light&t=13) |
+| 横移動中の姿勢と速度を確認。 [ベースパス](https://traxis.zeadix.com/docs/ja/guide/panels/demoPath.html) · [姿勢](https://traxis.zeadix.com/docs/ja/guide/panels/demoImu.html) · [原寸](docs/images/projects/omni.webp) | 左前足への荷重の偏りを確認。 [足先の接地](https://traxis.zeadix.com/docs/ja/guide/panels/proR1.html) · [グラフ](https://traxis.zeadix.com/docs/ja/guide/panels/plot.html) · [原寸](docs/images/projects/quad-load.webp) |
+
+### 航空機と飛行制御
+
+| クアッドコプター測量 | クアッドコプター測量 |
+| --- | --- |
+| [![クアッドコプター測量 — ウェイポイントで旋回中のジンバル角を確認。](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=14&lang=ja&skin=studio&theme=dark) | [![クアッドコプター測量 — スティック入力と各モーターの回転数を比較。](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&lang=ja&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
+| ウェイポイントで旋回中のジンバル角を確認。 [飛行計器](https://traxis.zeadix.com/docs/ja/guide/panels/proA1.html) · [ジンバルと視野角](https://traxis.zeadix.com/docs/ja/guide/panels/proA4.html) · [原寸](docs/images/projects/quad-flight.webp) | スティック入力と各モーターの回転数を比較。 [RC 入力](https://traxis.zeadix.com/docs/ja/guide/panels/proC3.html) · [飛行イベント](https://traxis.zeadix.com/docs/ja/guide/panels/proA3.html) · [原寸](docs/images/projects/quad-flight-alt.webp) |
+
+| ドローンの横風補正 | 固定翼機の飛行 |
+| --- | --- |
+| [![ドローンの横風補正 — 横風による航路のずれとロール角を確認。](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/viewer/?sample=gust-flight&t=15&lang=ja&skin=cockpit&theme=light) | [![固定翼機の飛行 — 旋回中の高度と飛行軌跡を比較。](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/viewer/?sample=fixed-wing&t=14&lang=ja&skin=cloud&theme=light) |
+| 横風による航路のずれとロール角を確認。 [風](https://traxis.zeadix.com/docs/ja/guide/panels/proC4.html) · [地図](https://traxis.zeadix.com/docs/ja/guide/panels/map.html) · [原寸](docs/images/projects/gust-flight.webp) | 旋回中の高度と飛行軌跡を比較。 [経路と高度](https://traxis.zeadix.com/docs/ja/guide/panels/proA2.html) · [原寸](docs/images/projects/fixed-wing.webp) |
+
+### 船舶とソナー
+
+| 双胴船による測量 | 双胴船による測量 |
+| --- | --- |
+| [![双胴船による測量 — 転舵中の船首方位と水深を追跡。](docs/images/projects/usv.webp)](https://traxis.zeadix.com/viewer/?sample=usv&t=13&lang=ja&skin=studio&theme=dark) | [![双胴船による測量 — 左舷と右舷の推力指令を比較。](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/viewer/?sample=usv&lang=ja&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
+| 転舵中の船首方位と水深を追跡。 [船橋](https://traxis.zeadix.com/docs/ja/guide/panels/proM1.html) · [原寸](docs/images/projects/usv.webp) | 左舷と右舷の推力指令を比較。 [操舵と推進](https://traxis.zeadix.com/docs/ja/guide/panels/proM2.html) · [RC 入力](https://traxis.zeadix.com/docs/ja/guide/panels/proC3.html) · [原寸](docs/images/projects/usv-alt.webp) |
+
+| 港内での行き会い | 測量船の浅瀬通過 |
+| --- | --- |
+| [![港内での行き会い — 周辺の船舶との距離を確認。](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/viewer/?sample=harbor-ais&t=15&lang=ja&skin=cloud&theme=light) | [![測量船の浅瀬通過 — ソナーの反射と水深プロファイルを照合。](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/viewer/?sample=shoal&t=15&lang=ja&skin=cloud&theme=dark) |
+| 周辺の船舶との距離を確認。 [AIS 船舶接近](https://traxis.zeadix.com/docs/ja/guide/panels/proM3.html) · [原寸](docs/images/projects/harbor-ais.webp) | ソナーの反射と水深プロファイルを照合。 [ソナー](https://traxis.zeadix.com/docs/ja/guide/panels/proM5.html) · [水深プロファイル](https://traxis.zeadix.com/docs/ja/guide/panels/proM4.html) · [原寸](docs/images/projects/shoal.webp) |
+
+## ローカル開発
+
+> **0.2.0 はプレリリース準備中です。** ソースから実行、パッケージ作成ができます。ローカルビルドでは既定でオンライン更新が無効です。高密度点群と原解像度の映像 9 系統を同時再生すると、負荷によっては目標更新頻度を下回ります。[測定条件](docs/dev-plan.md)
+
+### Web ビューアー
+
+Node.js 22.18 以上と pnpm 10 を使います。ビルド済みの WASM を同梱しているので Rust やバックエンドは不要です。リポジトリのルートから Bash で実行します。開発サーバーは別のターミナルで起動し、`Ctrl+C` で停止します。
+
+```sh
+node --version
+pnpm --version
+pnpm install --frozen-lockfile
+python3 scripts/restore-fixtures.py
+pnpm --dir apps/web dev --port 5183 --strictPort
+```
+
+[ビューアー](http://localhost:5183/?lang=ja) · [マルチカメラ走行](http://localhost:5183/?lang=ja&sample=fusion) · [市街地のLiDAR点群](http://localhost:5183/?lang=ja&sample=lidar) · [映像デコード](http://localhost:5183/?lang=ja&pkg=/samples/drive)
+
+デスクトップ版とブラウザーテストはポート 5183 を使います。非公開の XVP は `apps/web/.dev-samples/my-drive/` に置き、`?pkg=/my-drive` で開きます。開発・プレビューサーバーから読み取れるため、外部公開は避け、`public/` には置かないでください。
+
+### 公式サイトと Cloudflare Pages
+
+[公式サイト単体](http://127.0.0.1:5192/)は `pnpm --dir website dev` で起動します。ビューアー、サンプル、チュートリアルを含むプレビューには次のビルドが必要です。
+
+```sh
+test -d website || git clone https://github.com/zeadix/traxis-website.git website
+pnpm install --frozen-lockfile
+pnpm --dir website build
+pnpm --dir website preview
+```
+
+[ローカルプレビュー](http://127.0.0.1:5194/ja/) · [Pages 設定](https://github.com/zeadix/traxis-website)
+
+言語メニューで手動切り替えと自動選択ができます。言語プレフィックスがない URL では、言語パラメーター、保存した選択、IP アドレスの地域、ブラウザーの優先言語の順で判定し、該当しなければ英語で表示します。
+
+### Rust CLI とライブ中継
+
+安定版 Rust をインストールします。CLI の名前は従来の `xvdata` です。パッケージを確認し、WebSocket ソースに中継エージェントを接続します。
+
+```sh
+cargo run --locked -p xv-cli -- --help
+cargo run --locked -p xv-cli -- inspect apps/web/public/samples/drive
+```
+
+```sh
+cargo run --release --locked -p xvp-agent -- --connect ws://127.0.0.1:9097 --serve 127.0.0.1:9120
+```
+
+### デスクトップ開発
+
+Debian または Ubuntu では先に次の依存パッケージを導入します。他の環境では[デスクトップ版チェックリスト](docs/desktop-release-checklist.md)を参照してください。
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm file jq xvfb
+```
+
+```sh
+cargo install tauri-cli --version "^2" --locked
+(cd apps/desktop && cargo tauri dev)
+```
+
+### Rust 変更後の WASM 再ビルド
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --locked
+
+pnpm --dir apps/web build:wasm
+pnpm --dir apps/web check:wasm
+```
+
+## ビルドとパッケージ作成
+
+依存関係の導入後、目的のコマンドを選びます。`pnpm package` は実行環境で作成可能な対象をまとめてビルドします。[リリースワークフロー](.github/workflows/release.yml)は各 OS 上で動きます。Python wheel には maturin、Windows アーカイブには Git Bash と Python 3 が必要です。
+
+```sh
+pnpm package:desktop
+pnpm package:desktop --bundles deb
+pnpm package:cli
+pnpm package:agent
+pnpm package:web
+pnpm package:sdk
+pnpm package:verify
+pnpm package
+```
+
+デスクトップインストーラーは `target/release/bundle/`、その他のパッケージは `target/packages/` に出力します。`CARGO_TARGET_DIR` で出力先のルートを変更できます。公式サイトは `pnpm --dir website build` で個別に作成します。
+
+### Web 版のビルドとプレビュー
+
+```sh
+pnpm --dir apps/web check:wasm
+pnpm --dir apps/web build
+mkdir -p target/packages
+tar -czf target/packages/xvdata-web.tar.gz -C apps/web/dist .
+pnpm --dir apps/web preview --host 127.0.0.1 --port 5297 --strictPort
+```
+
+[プレビュー](http://127.0.0.1:5297/?pkg=/samples/drive&lang=ja) · [静的配信と HTTP Range](deploy/README.md)
+
+### Docker
+
+```sh
+docker build -f deploy/Dockerfile -t xvdata-web:local .
+docker run --rm -p 127.0.0.1:8082:80 -v "$PWD/deploy/packages:/packages:ro" xvdata-web:local
+```
+
+### CLI アーカイブと動作確認
+
+```sh
+cargo build --release --locked -p xv-cli
+target/release/xvdata --version
+```
+
+```sh
+host=$(rustc -vV | awk '/^host:/ {print $2}')
+version=$(target/release/xvdata --version | awk '{print $2}')
+archive=$(bash packaging/make-cli-archive.sh "$host" target/release/xvdata "$version" "$PWD/target/packages")
+echo "$archive"
+
+smoke=$(mktemp -d)
+tar -xf "$archive" -C "$smoke"
+bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
+```
+
+### デスクトップ版のインストーラーと更新
+
+```sh
+pnpm --dir apps/web build
+(cd apps/desktop && cargo tauri build)
+```
+
+右上のバージョン表示から更新を確認できます。Web 版は `version.json` を確認し、承認後に再読み込みします。デスクトップ版は更新元と公開鍵を設定すると毎日確認し、安定版とベータ版を選択できます。インストール前に署名を検証します。[パッケージ設定](packaging/README.md)
+
+### Linux 端末での収録
+
+解凍した `traxis-agent` ディレクトリで合成データによる動作確認を行い、対象の ROS 環境を読み込みます。2 番目の収録は 10 分または 4 GB ごとに分割します。
+
+```sh
+./traxis-agent record --source synthetic --seconds 5 -o ./sample
+source /opt/ros/humble/setup.bash
+./traxis-agent record --source ros2 --topics /tf,/tf_static,/odom --split-duration 10m --split-size 4GB -o ./captures
+```
+
+ビューアーから操作するには[エージェントガイド](crates/xvp-agent/README.md)に従ってトークン、Origin、ポートを設定し、`manage` を起動してデバイス収録を開きます。ROS 1、ROS 2、Foxglove WebSocket、rosbridge に対応。中断時は `./traxis-agent recover damaged -o recovered.xvp` で書き込み済みの完全なブロックを新規パッケージに復元します。
+
+### 変換、検証、ダウンロード
+
+```sh
+./scripts/mcap-to-xvp.sh drive.mcap output.xvp
+./scripts/batch-convert.sh ./recordings ./converted --jobs 2 --resume --report report.csv
+./scripts/validate.sh output.xvp
+python3 scripts/pull.py http://127.0.0.1:9121 RECORDING_ID downloaded.xvp
+```
+
+### ドキュメントと SDK
+
+```sh
+export XV_CLI="$PWD/target/release/xvdata"
+pnpm --filter @xvdata/docs-site check
+pnpm --filter @xvdata/docs-site build
+pnpm --filter @xvdata/docs-site preview
+```
+
+wheel の作成前に Python 仮想環境を有効にします。最後のコマンドでビューアーと拡張ひな形をローカルにパッケージ化します。
+
+```sh
+python -m pip install 'maturin>=1.5,<2'
+maturin develop --release -m crates/xvdata-py/Cargo.toml
+maturin build --release -m crates/xvdata-py/Cargo.toml -o target/wheels
+```
+
+```sh
+mkdir -p target/packages
+pnpm --dir packages/viewer pack --pack-destination "$PWD/target/packages"
+pnpm --dir packages/create-xvdata-extension pack --pack-destination "$PWD/target/packages"
+```
+
+## テスト
+
+```sh
+pnpm --dir apps/web test:unit
+pnpm --dir apps/web check:i18n
+pnpm --dir apps/web check:tokens
+pnpm --dir apps/web check:contrast
+pnpm --dir apps/web check:inline
+
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --exclude xv-desktop
+cargo test -p xv-desktop
+```
+
+ブラウザーテストの前にポート 5183 で開発サーバーを起動します。CSP の検証前に Web 版をビルドしてください。
+
+```sh
+pnpm --dir apps/web exec playwright install chromium
+pnpm --dir apps/web check:devserver
+pnpm --dir apps/web e2e
+pnpm --dir apps/web e2e:list
+pnpm --dir apps/web exec node e2e/launch.mjs
+pnpm --dir apps/web exec node e2e/telemetry.mjs
+pnpm --dir apps/web exec node e2e/workspace-shell.mjs
+pnpm --dir apps/web exec node e2e/sidebar-docks.mjs
+pnpm --dir apps/web exec node e2e/timeline-transport.mjs
+pnpm --dir apps/web exec node e2e/project-layout.mjs
+pnpm --dir apps/web exec node e2e/launch-directory.mjs
+pnpm --dir apps/web exec node e2e/workbench-modes.mjs
+pnpm --dir apps/web exec node e2e/panel-catalog.mjs
+pnpm --dir apps/web exec node e2e/map.mjs
+pnpm --dir apps/web e2e:all
+
+pnpm --dir apps/web check:csp
+
+XV_CSP_PORT=5289 pnpm --dir apps/web check:csp dist telemetry.mjs
+```
+
+保存済みの 9 系統再生ベンチマークをオフラインで再検証します。既知の未達項目があるため終了コードは 1 です。`failed` 列を確認してください。
+
+```sh
+node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
+```
+
+```sh
+pnpm --dir website build
+pnpm --dir website test
+node apps/web/scripts/capture-portal.mjs --readme --check
+```
+
+## 基本操作
+
+### スタート画面とレイアウト
+
+スタート画面には合成データのプロジェクトが 34 件あります。23 件はブラウザーで必要時に生成し、11 件はパッケージから読み込みます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。言語は設定から変更できます。
+
+ウィンドウをドラッグして分割やタブ化ができます。ワークスペースをタブにまとめられるのは他のワークスペースとだけです。追加と複製はタブ横のボタンから操作します。テンプレートを編集すると個人用のコピーが作られます。レイアウト一覧で JSON を入出力し、`Ctrl+Z` で変更を取り消せます。
+
+`Ctrl+K` でパネル、トピック、フィールドを検索できます。大文字小文字と前後の空白を無視するので、`VhStAtE` で `/vehicle/state` が見つかります。Enter で確定します。独自デバイスはパネル設定でフィールドを割り当て、単位を確認してください。倍率 `3.6` で m/s から km/h に換算できます。座標系名だけでは座標は変換されません。
+
+[基本操作](https://traxis.zeadix.com/docs/ja/guide/basics.html) · [プロジェクト](https://traxis.zeadix.com/docs/ja/guide/projects.html) · [パネル一覧](https://traxis.zeadix.com/ja/panels/)
+
+<details>
+<summary>全 34 プロジェクトのローカルリンク</summary>
+
+| プロジェクト | 確認できる内容 |
+| --- | --- |
+| [市街地での緊急ブレーキ](http://localhost:5183/?sample=aeb&lang=ja) | コックピット · ブレーキ応答 · AEB |
+| [回生ブレーキ](http://localhost:5183/?sample=regen&lang=ja) | 96 セル · 電流 · モーター |
+| [ロボットアームの力制御](http://localhost:5183/?sample=force&lang=ja) | 関節角度 · 手首の力とトルク |
+| [CAN バスのデコード](http://localhost:5183/?sample=can&lang=ja) | 生フレーム · DBC · デコード済み信号 |
+| [全方向移動台車](http://localhost:5183/?sample=omni&lang=ja) | 車輪速度 · 経路 · 姿勢 |
+| [操舵と車線変更](http://localhost:5183/?sample=steering&lang=ja) | 操舵 · 目標値と実測値 · 車輪 |
+| [オートバイの旋回](http://localhost:5183/?sample=motorcycle&lang=ja) | ハンドル · 傾斜角 · 前後輪 |
+| [市街地のLiDAR点群](http://localhost:5183/?sample=lidar&lang=ja) | 10 Hz の模擬走行 · 反射強度と高さで色分け |
+| [マルチカメラ走行](http://localhost:5183/?sample=fusion&lang=ja) | 4方向の同期映像 · 3D点群 · 物体の投影 |
+| [複数映像のデコード](http://localhost:5183/?sample=drive&lang=ja) | 4系統のカラーバー · PointCloud2 · XVP |
+| [6軸ロボットアーム](http://localhost:5183/?sample=arm&lang=ja) | ジョイント · トラッキングエラー · ツールポーズ |
+| [モバイルナビゲーション](http://localhost:5183/?sample=amr&lang=ja) | グリッドマップ · プラン · オドメトリー |
+| [ビジョンガイド型把持](http://localhost:5183/?sample=grasp&lang=ja) | カメラ · グリップパー · エピソード |
+| [ヒューマノイドとデュアルアーム](http://localhost:5183/?sample=humanoid&lang=ja) | ツールパス · ジョイント · バランス |
+| [ROS2 ミックスミックス](http://localhost:5183/?sample=misc-ros2&lang=ja) | レーザースキャン/パス/占領グリッド/ TF: 参照 2D 軌跡と 3D シーンパネル |
+| [ROS2 単一ファイル束](http://localhost:5183/?sample=misc-ros2-bundle&lang=ja) | 同じ混合される ROS 1つのファイルとして2つのサンプル:単一の .xvp file はパッケージ全体です |
+| [ROS マーカー](http://localhost:5183/?sample=markers-ros2&lang=ja) | MarkerArray すべての種類 + 車モデル |
+| [ROS 2 イメージ](http://localhost:5183/?sample=images-ros2&lang=ja) | カラー画像と深度画像のスナップショット |
+| [ROS 1 ポーズとメッセージ](http://localhost:5183/?sample=simple-ros1&lang=ja) | 3D 位置および見出し · ポーズスタンプ · 数字とテキスト |
+| [ROS 2 メッセージ](http://localhost:5183/?sample=simple-ros2&lang=ja) | メッセージ構成 · 生データ |
+| [四足ロボットによる点検](http://localhost:5183/?sample=quadruped&lang=ja) | 接地力 · 歩行タイミング |
+| [車輪脚ロボットの障害物走破](http://localhost:5183/?sample=wheel-leg&lang=ja) | 走行 · 踏み出し · 着地 |
+| [クローラーの登坂](http://localhost:5183/?sample=tracked&lang=ja) | 左右の駆動 · 姿勢 |
+| [六脚歩行](http://localhost:5183/?sample=hexapod&lang=ja) | 支持パターン · 信号欠落 |
+| [双腕ロボットの受け渡し](http://localhost:5183/?sample=bimanual&lang=ja) | ツール姿勢 · 触覚 |
+| [移動マニピュレーション](http://localhost:5183/?sample=mobile-pick&lang=ja) | 台車の動き · ツール誤差 |
+| [四足ロボットの荷重移動](http://localhost:5183/?sample=quad-load&lang=ja) | 左前脚の荷重 · バランス回復 |
+| [二足ロボットの重心移動](http://localhost:5183/?sample=biped&lang=ja) | 支持脚の切り替え · 足裏荷重 |
+| [クアッドコプター測量](http://localhost:5183/?sample=quad-flight&lang=ja) | 飛行計器 · ジンバル |
+| [固定翼機の飛行](http://localhost:5183/?sample=fixed-wing&lang=ja) | 姿勢 · 対気速度 · 高度 |
+| [双胴船による測量](http://localhost:5183/?sample=usv&lang=ja) | 操舵 · 双発推進 |
+| [港内での行き会い](http://localhost:5183/?sample=harbor-ais&lang=ja) | AIS ターゲット · 履歴 |
+| [ドローンの横風補正](http://localhost:5183/?sample=gust-flight&lang=ja) | 突風 · 横方向の偏差 |
+| [測量船の浅瀬通過](http://localhost:5183/?sample=shoal&lang=ja) | マルチビームソナー · 減速 |
+
+</details>
+
+[中国語版の詳細な操作ガイド](README.zh-CN.md#启动页与项目布局)
+
+### カメラと LiDAR
+
+30 秒間の街路シーンは 800 × 450 のカメラ 4 台を 10 Hz で再生します。14 秒地点で歩行者の横断、24 秒地点で対向車を確認できます。カメラウォールの 3D ボタンで投影を切り替えます。幾何学的な投影には遮蔽物の裏側の物体も表示される場合があります。LiDAR サンプルでは `/lidar/points` を高さと反射強度で色分けできます。
+
+レンダリングモニターで実際の更新頻度とフォールバックの理由を確認できます。3D の自動モードは WebGPU、WebGL2、Canvas 2D の順に試します。WebCodecs の表示だけではハードウェアデコードの使用は判断できません。3D パネルごとにテーマ連動または独自配色を選べます。
+
+### ロボットの再生
+
+[モバイルナビゲーション](http://localhost:5183/?lang=ja&sample=amr) · [6軸ロボットアーム](http://localhost:5183/?lang=ja&sample=arm) · [ビジョンガイド型把持](http://localhost:5183/?lang=ja&sample=grasp) · [ヒューマノイドとデュアルアーム](http://localhost:5183/?lang=ja&sample=humanoid)
+
+メッシュ付きのローカル URDF、同梱の `robot.urdf`、モデル記述トピックを読み込めます。TF、順運動学、TF 優先で関節情報を補完する方式から選べます。`/joint_states` だけの場合も対応モデルが必要です。`node tests/synth/check-robots.mjs` で 4 件の合成記録を検証し、開発サーバー起動中に次のテストを実行できます。
+
+```sh
+(cd apps/web
+node e2e/project-layout.mjs
+node e2e/robot-model.mjs
+node e2e/robot-indexed.mjs
+node e2e/robot-preferences.mjs
+node e2e/robot-workspaces.mjs
+)
+```
+
+### 走行データの解析
+
+[解析ワークスペース](http://localhost:5183/?lang=ja&pkg=/samples/drive&desk=engineering&t=15) · [集中表示](http://localhost:5183/?lang=ja&pkg=/samples/drive&desk=focus&t=15)
+
+![15 秒時点の点群、カメラのテスト画像、グラフ](docs/images/workbench.png)
+
+テストパターンで映像の同期を確認します。ダブルクリックで拡大し、タイトルをドラッグして入れ替えます。信号解析で `/vehicle/state` の `speed_kph` が 30 を 2 秒間超える区間を探し、3 番目の結果を選んで 12.4～17.6 秒をループ再生します。
+
+![3 番目の速度イベントとループ範囲](docs/images/review-event.png)
+
+### 手元の記録を開く
+
+MCAP または ROS 1 bag をドロップするか `Ctrl+O`（macOS は `⌘O`）で開きます。処理は端末内で行い、インデックス付き MCAP は分割して読み込みます。インデックスなしで 64 MiB を超えるファイル、または圧縮時か展開後に 64 MiB を超えるブロックを含むファイルは、CLI で新規の出力先に変換してください。
+
+```sh
+cargo build --release -p xv-cli
+target/release/xvdata convert recording.mcap -o out --video --codec avc
+target/release/xvdata validate out
+target/release/xvdata serve out --port 8080
+```
+
+[変換した記録を開く](http://localhost:5183/?lang=ja&pkg=http://127.0.0.1:8080)
+
+単一ファイルには `-o recording.xvp --format bundle` を指定します。ROS 2 DB3 は CLI またはデスクトップ版で変換します。CSV、Parquet、Arrow、BLF、ASC、MF4 は `python3 tools/xvimport.py --help` を参照してください。ライブ接続には rosbridge、Foxglove Bridge、XVP ストリームを使用できます。
+
+MAVLink、PX4 ULog、NMEA 0183/2000、AIS、candump のローカル読み込みは最大 25 万メッセージで、入力とデコード後のデータはそれぞれ 64 MiB までです。併用する DBC ファイルは 2 MiB までです。
+
+### 地図と GPS
+
+地図は `NavSatFix`、`LocationFix`、緯度・経度の組を検出します。手動でフィールドを指定して最大 8 経路を重ねられます。軌跡をクリックするとその時刻に移動します。既定はオフラインのグリッドです。オンライン地図を有効にすると、閲覧範囲がタイル提供元に伝わります。
+
+### 複数カメラのストリーミング
+
+新しいディレクトリにプレビュー用の縮小映像を作成します。変換ツールは記録を 2 回読み込みます。
+
+```sh
+python3 scripts/camera-preview.py recording.mcap drive-web --cli target/release/xvdata --width 640
+target/release/xvdata serve drive-web --port 8081
+```
+
+ビューアーで `http://127.0.0.1:8081` を開きます。配信時には本体と `preview/` を一緒に配置します。映像をダブルクリックして原画を確認できます。ピクセル値とスクリーンショットには表示中の解像度を使います。
+
+### 比較と共有
+
+2 件の記録は開始点、ピーク、手動オフセットで同期できます。2 件目は `B = A − offset` で参照します。共有前に URL、レイアウトの文言、信号フィールドを確認してください。リンクにはメディアと注釈は含まれず、受信者にもデータへのアクセス権が必要です。保存に失敗した注釈は JSON に書き出してください。
+
+### [プラグインストア](https://traxis.zeadix.com/ja/plugins/)
+
+ツール → 拡張機能で API 3 パッケージを導入・更新できます。導入済みの場合は起動時に公式カタログを確認し、オフライン時は同梱版を表示します。クリックすると SHA-256 を照合して更新します。
+
+地図レイヤーで天地图を選び、ブラウザー用の一時キーを入力すると WMTS を利用できます。Google マップ、高徳地図、百度地図は**現在の GPS 位置の静止画を手動で取得**できます。Node.js 22.18 以上でローカルサービスを起動し、対応キーを設定してください。取得時に位置が送信され、課金される場合があります。OSM と NASA はキー不要です。
+
+```sh
+node website/public/map-bridge.mjs
+```
+
+## 拡張機能
+
+ワークスペースが読み込むのは `"engines": ">=3.0.0"` などで API 3 を宣言した `.xvext` パッケージです。ツール → 拡張機能で Signal Lab をインストールし、`lab:wave` で合成メッセージ 301 件を確認できます。`Ctrl+K` で Signal Monitor を検索します。メニューやツールバーボタン、ショートカットには明示的な許可が必要です。
+
+```sh
+node packages/create-xvdata-extension/index.mjs my-lab --template workbench
+node my-lab/pack.mjs
+```
+
+拡張機能の管理画面から `my-lab/dist/` のパッケージをインストールします。埋め込みビューアーの通信には独立した `xvdata.v2` プロトコルを使います。
+
+## ソースコードと貢献
+
+[Rust クレート](crates/)が記録を取り込み、時刻、チャンネル、バイト範囲で XVP を索引化します。[ビューアー](apps/web/)が WASM 経由でデータを読み込み、再生とパネルの同期を制御します。
+
+[CLI](crates/xv-cli/) · [Desktop](apps/desktop/) · [Python](crates/xvdata-py/) · [MCP](crates/xv-mcp/) · [Viewer SDK](packages/viewer/) · [XVP](docs/format-spec.md) · [API](docs-site/reference/extensions.md)
+
+[貢献方法](CONTRIBUTING.md) · [開発計画](docs/dev-plan.md) · [変更履歴](CHANGELOG.md) · [セキュリティ](SECURITY.md)
+
+## ライセンス
+
+[MIT ライセンス](LICENSE)により商用利用、改変、再配布が可能です。ソフトウェアの複製または重要な部分には著作権表示とライセンス本文を残してください。サードパーティー製コンポーネントにはそれぞれのライセンスが適用されます。
+
+[NOTICE](NOTICE) · [Rust](licenses/rust.md) · [Web](licenses/web.md)
+
+[English](README.md)　·　[简体中文](README.zh-CN.md)　·　[Deutsch](README.de.md)　·　**日本語**

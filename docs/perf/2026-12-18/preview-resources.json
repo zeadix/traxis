@@ -1,0 +1,92 @@
+{
+  "chromium": "151.0.7922.34",
+  "results": [
+    {
+      "name": "nine-mixed",
+      "mbps": 100,
+      "latencyMs": 20,
+      "dclMs": 103,
+      "firstMs": 668,
+      "allMs": 922,
+      "bytesAtObservation": 1943583,
+      "stateBytes": 524288,
+      "errors": [],
+      "backend": "webgl2",
+      "gl": {
+        "msaa": "off",
+        "software": "true"
+      },
+      "frameSizes": [
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ],
+        [
+          640,
+          360
+        ]
+      ],
+      "originalCounts": [
+        0,
+        1,
+        0,
+        9,
+        0
+      ],
+      "snapshots": [
+        {
+          "active": 9,
+          "live": 0,
+          "usedSize": 7591980,
+          "backingStorageSize": 2415441
+        },
+        {
+          "active": 9,
+          "live": 0,
+          "usedSize": 7681952,
+          "backingStorageSize": 2415447
+        },
+        {
+          "active": 9,
+          "live": 0,
+          "usedSize": 7733188,
+          "backingStorageSize": 2415441
+        },
+        {
+          "active": 9,
+          "live": 0,
+          "usedSize": 7748576,
+          "backingStorageSize": 2415441
+        }
+      ]
+    }
+  ]
+}

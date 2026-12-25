@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 155" aria-hidden="true">
+<rect width="300" height="155" fill="#e3f2ff"/>
+<path d="M-80 160L160 50 M-20 160L220 50 M40 160L280 50 M100 160L340 50 M160 160L400 50 M220 160L460 50 M-130 50L110 160 M-70 50L170 160 M-10 50L230 160 M50 50L290 160 M110 50L350 160 M170 50L410 160 M230 50L470 160" stroke="#587bae" opacity=".17"/>
+<ellipse cx="144" cy="142" rx="50" ry="7" fill="#657ab8" fill-opacity=".17"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M127 44L99 66L76 49M165 44L187 75L214 55M133 91L122 116L114 139M157 91L169 113L184 137" stroke="#274077" stroke-width="17"/>
+<path d="M126 44L98 66L76 49M165 44L187 75L214 55M133 91L122 116L114 139M157 91L169 113L184 137" stroke="#f9fcff" stroke-width="11"/>
+<path d="M102 140H116M184 138H195" stroke="#354ea3" stroke-width="9"/>
+</g>
+<rect x="130" y="9" width="32" height="27" rx="11" fill="#304678"/>
+<rect x="135" y="18" width="22" height="5" rx="2" fill="#66ffe3"/>
+<path d="M119 44Q146 34 173 44L162 76L159 94H133L130 76Z" fill="#fff" stroke="#6887c7" stroke-width="3"/>
+<path d="M132 53H160L154 66H138Z" fill="#637cef"/>
+<circle cx="99" cy="66" r="6" fill="#556fe5"/>
+<circle cx="187" cy="75" r="6" fill="#556fe5"/>
+<circle cx="122" cy="116" r="6" fill="#556fe5"/>
+<circle cx="169" cy="113" r="6" fill="#556fe5"/>
+<circle cx="76" cy="49" r="6" fill="#556fe5"/>
+<circle cx="214" cy="55" r="6" fill="#556fe5"/>
+</svg>

@@ -1,0 +1,534 @@
+<h1 align="center">
+  <a href="https://traxis.zeadix.com/en/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="apps/web/src/brand/traxis-dark.svg">
+      <img src="apps/web/src/brand/traxis-light.svg" width="244" alt="traxis">
+    </picture>
+  </a>
+</h1>
+
+**English**　·　[简体中文](README.zh-CN.md)　·　[Deutsch](README.de.md)　·　[日本語](README.ja.md)
+
+**One timeline for every sensor.** traxis is an open-source visualization tool for vehicles, robots, aircraft and vessels. Replay cameras, 3D point clouds and control signals together to investigate an event frame by frame.
+
+[Free for commercial use under MIT](LICENSE)　·　Web / Windows / Linux / macOS
+
+## [▶ Try traxis online](https://traxis.zeadix.com/viewer/?sample=fusion&lang=en&t=14)
+
+Start at 14 seconds in the multi-camera drive. Select the pedestrian in the front camera, find the same person in the point cloud, then scrub back to see when the car started slowing down. No installation required.
+
+[Website](https://traxis.zeadix.com/en/)　·　[Open viewer](https://traxis.zeadix.com/viewer/?lang=en)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
+
+[![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&t=14&lang=en&skin=cloud&theme=light)
+
+[Light themes](#light-themes) · [Highlights](#highlights) · [Project gallery](#project-gallery) · [Local development](#local-development) · [Build and packaging](#build-and-packaging) · [Tests](#tests) · [Using traxis](#using-traxis) · [Extensions](#extensions)
+
+## Light themes
+
+Click a screenshot to open the same example, layout and theme in English. The shared screenshots show the Chinese interface.
+
+| Steering and lane changes | Quadruped inspection |
+| --- | --- |
+| [![Steering and lane changes — Cockpit · Compare steering input with front wheel angle.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/viewer/?sample=steering&t=11.95&lang=en&skin=cockpit&theme=light) | [![Quadruped inspection — Paper · Check foot placement against the support polygon.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=en&skin=paper&theme=light&layout=demo:quadruped:1) |
+| Cockpit · Compare steering input with front wheel angle. [Full size](docs/images/projects/steering-light.webp) | Paper · Check foot placement against the support polygon. [Full size](docs/images/projects/quadruped-light.webp) |
+
+| Quadrotor survey | Robot arm force control |
+| --- | --- |
+| [![Quadrotor survey — Cloud · Follow the field of view and altitude on the return flight.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=24&lang=en&skin=cloud&theme=light) | [![Robot arm force control — Studio · Inspect joint motion and force at the tool tip.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=12.48&lang=en&skin=studio&theme=light&layout=demo:force:1) |
+| Cloud · Follow the field of view and altitude on the return flight. [Full size](docs/images/projects/quad-flight-light.webp) | Studio · Inspect joint motion and force at the tool tip. [Full size](docs/images/projects/force-light.webp) |
+
+## Highlights
+
+- **Stream large recordings.** Seek to a timestamp and traxis fetches the indexed XVP chunks and video frames first, then prefetches the next interval over HTTP Range. [Playback measurements](https://traxis.zeadix.com/en/performance/)
+- **Trace an event.** Drop an MCAP file into the viewer. Compare camera overlays, 3D objects and raw messages, then loop an interval on the plot. [Signal analysis](https://traxis.zeadix.com/docs/guide/panels/signals.html)
+- **Arrange your workspace.** Split windows, stack tabs or generate layouts from topics. Share layouts as JSON. Four skins support light and dark modes in five languages. [61 layouts](https://traxis.zeadix.com/en/templates/)
+- **Record remotely.** Control a Linux recorder from the viewer, split recordings and download the results. Convert MCAP files in batches. [Tools](https://traxis.zeadix.com/docs/guide/toolchain.html)
+- **Integrate your tools.** Add panels, windows and menu commands with API v3 or embed the viewer in your own page. [Extension guide](https://traxis.zeadix.com/docs/guide/extend.html)
+
+### Urban LiDAR up close
+
+[![Urban LiDAR point cloud — Street scan colored by return intensity](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&t=3&lang=en&skin=cockpit&theme=dark)
+
+## Project gallery
+
+[Sensors and ROS](#sensors-and-ros) · [Vehicles and energy](#vehicles-and-energy) · [Arms and tactile sensing](#arms-and-tactile-sensing) · [Legged robots and humanoids](#legged-robots-and-humanoids) · [Mobile bases and loads](#mobile-bases-and-loads) · [Aircraft and flight control](#aircraft-and-flight-control) · [Marine navigation and sonar](#marine-navigation-and-sonar)
+
+### Sensors and ROS
+
+| Multi-camera drive | Urban LiDAR point cloud |
+| --- | --- |
+| [![Multi-camera drive — Find the oncoming bus in both the image and the scan.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/viewer/?sample=fusion&lang=en&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![Urban LiDAR point cloud — Color by height and seek to the stop.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/viewer/?sample=lidar&lang=en&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
+| Find the oncoming bus in both the image and the scan. [Image](https://traxis.zeadix.com/docs/guide/panels/image.html) · [Full size](docs/images/projects/fusion-alt.webp) | Color by height and seek to the stop. [3D scene](https://traxis.zeadix.com/docs/guide/panels/scene3d.html) · [Full size](docs/images/projects/lidar-alt.webp) |
+
+| ROS2 mixed | Mobile navigation |
+| --- | --- |
+| [![ROS2 mixed — Trace a laser scan to its source message.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/viewer/?sample=misc-ros2&lang=en&skin=studio&theme=light&panel=topicGraph) | [![Mobile navigation — Compare the planned route with odometry.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/viewer/?sample=amr&lang=en&skin=studio&theme=light&t=8) |
+| Trace a laser scan to its source message. [Topic graph](https://traxis.zeadix.com/docs/guide/panels/topicGraph.html) · [Raw](https://traxis.zeadix.com/docs/guide/panels/raw.html) · [Full size](docs/images/projects/misc-ros2.webp) | Compare the planned route with odometry. [Robot navigation](https://traxis.zeadix.com/docs/guide/panels/navigation.html) · [Full size](docs/images/projects/amr.webp) |
+
+### Vehicles and energy
+
+| Urban emergency braking | Motorcycle cornering |
+| --- | --- |
+| [![Urban emergency braking — When does braking begin as the gap closes?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/viewer/?sample=aeb&t=19.6&lang=en&skin=cockpit&theme=dark) | [![Motorcycle cornering — Compare lean angle and wheel speeds.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/viewer/?sample=motorcycle&t=11.95&lang=en&skin=cloud&theme=light) |
+| When does braking begin as the gap closes? [Driver assistance](https://traxis.zeadix.com/docs/guide/panels/demoAssist.html) · [Full size](docs/images/projects/aeb.webp) | Compare lean angle and wheel speeds. [Cockpit](https://traxis.zeadix.com/docs/guide/panels/demoCockpit.html) · [Vehicle status](https://traxis.zeadix.com/docs/guide/panels/demoWheels.html) · [Full size](docs/images/projects/motorcycle.webp) |
+
+| Regenerative braking | CAN bus decoding |
+| --- | --- |
+| [![Regenerative braking — Check power flow and all 96 cells.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/viewer/?sample=regen&t=19.8&lang=en&skin=paper&theme=light) | [![CAN bus decoding — Match raw bytes to a decoded signal.](docs/images/projects/can.webp)](https://traxis.zeadix.com/viewer/?sample=can&t=19.6&lang=en&skin=studio&theme=dark) |
+| Check power flow and all 96 cells. [Battery power](https://traxis.zeadix.com/docs/guide/panels/demoPower.html) · [Cells](https://traxis.zeadix.com/docs/guide/panels/demoCells.html) · [Full size](docs/images/projects/regen.webp) | Match raw bytes to a decoded signal. [CAN frames](https://traxis.zeadix.com/docs/guide/panels/demoBus.html) · [DBC decoder](https://traxis.zeadix.com/docs/guide/panels/demoDbc.html) · [Full size](docs/images/projects/can.webp) |
+
+### Arms and tactile sensing
+
+| Vision-guided grasp | Six-axis robot arm |
+| --- | --- |
+| [![Vision-guided grasp — Check the wrist camera when the gripper closes.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/viewer/?sample=grasp&lang=en&skin=cloud&theme=light&t=6) | [![Six-axis robot arm — Inspect joint limits and tool pose.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/viewer/?sample=arm&lang=en&skin=cockpit&theme=light&t=7) |
+| Check the wrist camera when the gripper closes. [Camera wall](https://traxis.zeadix.com/docs/guide/panels/wall.html) · [Gripper](https://traxis.zeadix.com/docs/guide/panels/gripper.html) · [Episode](https://traxis.zeadix.com/docs/guide/panels/episode.html) · [Full size](docs/images/projects/grasp.webp) | Inspect joint limits and tool pose. [Joint tracking](https://traxis.zeadix.com/docs/guide/panels/jointplot.html) · [Tool pose](https://traxis.zeadix.com/docs/guide/panels/endpose.html) · [Full size](docs/images/projects/arm.webp) |
+
+| Robot arm force control | Mobile manipulation |
+| --- | --- |
+| [![Robot arm force control — Follow the contact force across six axes.](docs/images/projects/force.webp)](https://traxis.zeadix.com/viewer/?sample=force&t=18.32&lang=en&skin=paper&theme=light) | [![Mobile manipulation — Track the tool as the base moves.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/viewer/?sample=mobile-pick&t=12&lang=en&skin=cloud&theme=light) |
+| Follow the contact force across six axes. [Joint motion](https://traxis.zeadix.com/docs/guide/panels/demoJointCurve.html) · [Full size](docs/images/projects/force.webp) | Track the tool as the base moves. [Mobile manipulation](https://traxis.zeadix.com/docs/guide/panels/proR8.html) · [Full size](docs/images/projects/mobile-pick.webp) |
+
+| Dual-arm handoff | Dual-arm handoff |
+| --- | --- |
+| [![Dual-arm handoff — Inspect pressure at each fingertip.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&lang=en&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![Dual-arm handoff — Compare both hands during the transfer.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/viewer/?sample=bimanual&t=12&lang=en&skin=cockpit&theme=dark) |
+| Inspect pressure at each fingertip. [Hand & touch](https://traxis.zeadix.com/docs/guide/panels/proR7.html) · [Full size](docs/images/projects/bimanual-alt.webp) | Compare both hands during the transfer. [Dual-arm coordination](https://traxis.zeadix.com/docs/guide/panels/proR6.html) · [Full size](docs/images/projects/bimanual.webp) |
+
+### Legged robots and humanoids
+
+| Quadruped inspection | Biped weight transfer |
+| --- | --- |
+| [![Quadruped inspection — Which feet carry the load?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/viewer/?sample=quadruped&t=12.08&lang=en&skin=cloud&theme=dark) | [![Biped weight transfer — Compare forces during single support.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/viewer/?sample=biped&t=12.5&lang=en&skin=studio&theme=light) |
+| Which feet carry the load? [Foot contacts](https://traxis.zeadix.com/docs/guide/panels/proR1.html) · [Full size](docs/images/projects/quadruped.webp) | Compare forces during single support. [Support & balance](https://traxis.zeadix.com/docs/guide/panels/proR4.html) · [Full size](docs/images/projects/biped.webp) |
+
+| Hexapod walk | Humanoid and dual arms |
+| --- | --- |
+| [![Hexapod walk — Watch the middle leg sensor resume reporting.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/viewer/?sample=hexapod&lang=en&skin=paper&theme=light&t=14) | [![Humanoid and dual arms — Compare hand paths and full-body joint states.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/viewer/?sample=humanoid&lang=en&skin=paper&theme=light&t=7) |
+| Watch the middle leg sensor resume reporting. [Actuators](https://traxis.zeadix.com/docs/guide/panels/proC2.html) · [Full size](docs/images/projects/hexapod.webp) | Compare hand paths and full-body joint states. [Tool paths](https://traxis.zeadix.com/docs/guide/panels/toolpath.html) · [Attitude and balance](https://traxis.zeadix.com/docs/guide/panels/robotstate.html) · [Full size](docs/images/projects/humanoid.webp) |
+
+### Mobile bases and loads
+
+| Wheel-legged crossing | Tracked ascent |
+| --- | --- |
+| [![Wheel-legged crossing — Follow each wheel as it clears the obstacle.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/viewer/?sample=wheel-leg&lang=en&skin=studio&theme=light&t=12.08) | [![Tracked ascent — Compare left and right drive loads on the slope.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/viewer/?sample=tracked&lang=en&skin=cockpit&theme=light&t=12.08) |
+| Follow each wheel as it clears the obstacle. [Wheel & leg motion](https://traxis.zeadix.com/docs/guide/panels/proR5.html) · [Full size](docs/images/projects/wheel-leg.webp) | Compare left and right drive loads on the slope. [Actuators](https://traxis.zeadix.com/docs/guide/panels/proC2.html) · [Full size](docs/images/projects/tracked.webp) |
+
+| Omnidirectional base | Quadruped load shift |
+| --- | --- |
+| [![Omnidirectional base — Check heading and speed during lateral motion.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/viewer/?sample=omni&t=11&lang=en&skin=paper&theme=dark) | [![Quadruped load shift — Inspect the extra load on the front left foot.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/viewer/?sample=quad-load&lang=en&skin=cloud&theme=light&t=13) |
+| Check heading and speed during lateral motion. [Base path](https://traxis.zeadix.com/docs/guide/panels/demoPath.html) · [Attitude](https://traxis.zeadix.com/docs/guide/panels/demoImu.html) · [Full size](docs/images/projects/omni.webp) | Inspect the extra load on the front left foot. [Foot contacts](https://traxis.zeadix.com/docs/guide/panels/proR1.html) · [Plot](https://traxis.zeadix.com/docs/guide/panels/plot.html) · [Full size](docs/images/projects/quad-load.webp) |
+
+### Aircraft and flight control
+
+| Quadrotor survey | Quadrotor survey |
+| --- | --- |
+| [![Quadrotor survey — Follow the gimbal through a waypoint turn.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&t=14&lang=en&skin=studio&theme=dark) | [![Quadrotor survey — Compare stick input and motor speeds.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/viewer/?sample=quad-flight&lang=en&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
+| Follow the gimbal through a waypoint turn. [Flight display](https://traxis.zeadix.com/docs/guide/panels/proA1.html) · [Gimbal & FOV](https://traxis.zeadix.com/docs/guide/panels/proA4.html) · [Full size](docs/images/projects/quad-flight.webp) | Compare stick input and motor speeds. [RC inputs](https://traxis.zeadix.com/docs/guide/panels/proC3.html) · [Flight events](https://traxis.zeadix.com/docs/guide/panels/proA3.html) · [Full size](docs/images/projects/quad-flight-alt.webp) |
+
+| Drone crosswind recovery | Fixed-wing mission |
+| --- | --- |
+| [![Drone crosswind recovery — Relate crosswind to drift and roll.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/viewer/?sample=gust-flight&t=15&lang=en&skin=cockpit&theme=light) | [![Fixed-wing mission — Compare altitude and ground track in a turn.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/viewer/?sample=fixed-wing&t=14&lang=en&skin=cloud&theme=light) |
+| Relate crosswind to drift and roll. [Wind](https://traxis.zeadix.com/docs/guide/panels/proC4.html) · [Map](https://traxis.zeadix.com/docs/guide/panels/map.html) · [Full size](docs/images/projects/gust-flight.webp) | Compare altitude and ground track in a turn. [Route & altitude](https://traxis.zeadix.com/docs/guide/panels/proA2.html) · [Full size](docs/images/projects/fixed-wing.webp) |
+
+### Marine navigation and sonar
+
+| Catamaran survey | Catamaran survey |
+| --- | --- |
+| [![Catamaran survey — Follow heading and depth as the boat turns.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/viewer/?sample=usv&t=13&lang=en&skin=studio&theme=dark) | [![Catamaran survey — Compare port and starboard thrust commands.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/viewer/?sample=usv&lang=en&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
+| Follow heading and depth as the boat turns. [Navigation bridge](https://traxis.zeadix.com/docs/guide/panels/proM1.html) · [Full size](docs/images/projects/usv.webp) | Compare port and starboard thrust commands. [Helm & propulsion](https://traxis.zeadix.com/docs/guide/panels/proM2.html) · [RC inputs](https://traxis.zeadix.com/docs/guide/panels/proC3.html) · [Full size](docs/images/projects/usv-alt.webp) |
+
+| Harbor encounters | Survey boat over a shoal |
+| --- | --- |
+| [![Harbor encounters — Check the distance to nearby vessels.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/viewer/?sample=harbor-ais&t=15&lang=en&skin=cloud&theme=light) | [![Survey boat over a shoal — Match sonar echoes to the depth profile.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/viewer/?sample=shoal&t=15&lang=en&skin=cloud&theme=dark) |
+| Check the distance to nearby vessels. [AIS encounters](https://traxis.zeadix.com/docs/guide/panels/proM3.html) · [Full size](docs/images/projects/harbor-ais.webp) | Match sonar echoes to the depth profile. [Sonar](https://traxis.zeadix.com/docs/guide/panels/proM5.html) · [Depth profile](https://traxis.zeadix.com/docs/guide/panels/proM4.html) · [Full size](docs/images/projects/shoal.webp) |
+
+## Local development
+
+> **0.2.0 is in pre-release preparation.** You can run and package it locally. Online updates are off in local builds by default. Nine full-resolution streams with dense point clouds can still miss update targets under load. [Test conditions](docs/dev-plan.md)
+
+### Web viewer
+
+Use Node.js 22.18+ and pnpm 10. The prebuilt WASM modules let you start without Rust or a backend. Run Bash commands from the repository root. Keep the server running in a separate terminal and stop it with `Ctrl+C`.
+
+```sh
+node --version
+pnpm --version
+pnpm install --frozen-lockfile
+python3 scripts/restore-fixtures.py
+pnpm --dir apps/web dev --port 5183 --strictPort
+```
+
+[Viewer](http://localhost:5183/?lang=en) · [Multi-camera drive](http://localhost:5183/?lang=en&sample=fusion) · [Urban LiDAR point cloud](http://localhost:5183/?lang=en&sample=lidar) · [Video decoding](http://localhost:5183/?lang=en&pkg=/samples/drive)
+
+The desktop app and browser tests use port 5183. Keep private XVP directories in `apps/web/.dev-samples/my-drive/` and open `?pkg=/my-drive`. Development and preview serve these files locally. Keep them out of `public/` and never expose the server to the internet.
+
+### Website and Cloudflare Pages
+
+Run `pnpm --dir website dev` for the [website alone](http://127.0.0.1:5192/). To preview the viewer, examples and tutorials together, build first.
+
+```sh
+test -d website || git clone https://github.com/zeadix/traxis-website.git website
+pnpm install --frozen-lockfile
+pnpm --dir website build
+pnpm --dir website preview
+```
+
+[Local preview](http://127.0.0.1:5194/en/) · [Pages configuration](https://github.com/zeadix/traxis-website)
+
+Use the language menu to switch languages or restore automatic selection. On an unprefixed URL, Pages checks the language parameter, your saved preference, the region of your IP address and your browser languages in that order. English is the fallback.
+
+### Rust CLI and live relay
+
+Install stable Rust. The CLI retains the original name `xvdata`. The following example inspects a package and connects a relay to a WebSocket source.
+
+```sh
+cargo run --locked -p xv-cli -- --help
+cargo run --locked -p xv-cli -- inspect apps/web/public/samples/drive
+```
+
+```sh
+cargo run --release --locked -p xvp-agent -- --connect ws://127.0.0.1:9097 --serve 127.0.0.1:9120
+```
+
+### Desktop development
+
+For Debian or Ubuntu, install the native build tools first. On other systems follow the [desktop checklist](docs/desktop-release-checklist.md).
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm file jq xvfb
+```
+
+```sh
+cargo install tauri-cli --version "^2" --locked
+(cd apps/desktop && cargo tauri dev)
+```
+
+### Rebuild WASM after Rust changes
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack --locked
+
+pnpm --dir apps/web build:wasm
+pnpm --dir apps/web check:wasm
+```
+
+## Build and packaging
+
+After installing dependencies, choose a target below. Bare `pnpm package` builds the targets supported by your host. The [release workflow](.github/workflows/release.yml) builds on each OS. Python wheels need maturin. Windows archives require Git Bash and Python 3.
+
+```sh
+pnpm package:desktop
+pnpm package:desktop --bundles deb
+pnpm package:cli
+pnpm package:agent
+pnpm package:web
+pnpm package:sdk
+pnpm package:verify
+pnpm package
+```
+
+Desktop installers go to `target/release/bundle/` and other packaged artifacts to `target/packages/`. Set `CARGO_TARGET_DIR` to change the output root. Build the website separately with `pnpm --dir website build`.
+
+### Web build and preview
+
+```sh
+pnpm --dir apps/web check:wasm
+pnpm --dir apps/web build
+mkdir -p target/packages
+tar -czf target/packages/xvdata-web.tar.gz -C apps/web/dist .
+pnpm --dir apps/web preview --host 127.0.0.1 --port 5297 --strictPort
+```
+
+[Preview](http://127.0.0.1:5297/?pkg=/samples/drive&lang=en) · [Static hosting and HTTP Range](deploy/README.md)
+
+### Docker
+
+```sh
+docker build -f deploy/Dockerfile -t xvdata-web:local .
+docker run --rm -p 127.0.0.1:8082:80 -v "$PWD/deploy/packages:/packages:ro" xvdata-web:local
+```
+
+### CLI archive and smoke test
+
+```sh
+cargo build --release --locked -p xv-cli
+target/release/xvdata --version
+```
+
+```sh
+host=$(rustc -vV | awk '/^host:/ {print $2}')
+version=$(target/release/xvdata --version | awk '{print $2}')
+archive=$(bash packaging/make-cli-archive.sh "$host" target/release/xvdata "$version" "$PWD/target/packages")
+echo "$archive"
+
+smoke=$(mktemp -d)
+tar -xf "$archive" -C "$smoke"
+bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
+```
+
+### Desktop installers and updates
+
+```sh
+pnpm --dir apps/web build
+(cd apps/desktop && cargo tauri build)
+```
+
+Click the version in the top right to check for updates. Web checks `version.json` and asks before reloading. With a feed and public key configured, desktop checks daily, supports stable and beta releases and verifies signatures before installation. See [packaging](packaging/README.md).
+
+### Remote recording on Linux
+
+From the extracted `traxis-agent` directory, test with synthetic data before sourcing the matching ROS environment. The second recording splits at 10 minutes or 4 GB.
+
+```sh
+./traxis-agent record --source synthetic --seconds 5 -o ./sample
+source /opt/ros/humble/setup.bash
+./traxis-agent record --source ros2 --topics /tf,/tf_static,/odom --split-duration 10m --split-size 4GB -o ./captures
+```
+
+For viewer control, configure the token, origin and port in the [agent guide](crates/xvp-agent/README.md), start `manage` and open device recording. Sources include ROS 1, ROS 2, Foxglove WebSocket and rosbridge. After interruption, `./traxis-agent recover damaged -o recovered.xvp` copies complete chunks into a new package.
+
+### Convert, validate and download
+
+```sh
+./scripts/mcap-to-xvp.sh drive.mcap output.xvp
+./scripts/batch-convert.sh ./recordings ./converted --jobs 2 --resume --report report.csv
+./scripts/validate.sh output.xvp
+python3 scripts/pull.py http://127.0.0.1:9121 RECORDING_ID downloaded.xvp
+```
+
+### Documentation and SDKs
+
+```sh
+export XV_CLI="$PWD/target/release/xvdata"
+pnpm --filter @xvdata/docs-site check
+pnpm --filter @xvdata/docs-site build
+pnpm --filter @xvdata/docs-site preview
+```
+
+Activate a Python virtual environment before building the wheel. The final commands pack the viewer and extension scaffold locally.
+
+```sh
+python -m pip install 'maturin>=1.5,<2'
+maturin develop --release -m crates/xvdata-py/Cargo.toml
+maturin build --release -m crates/xvdata-py/Cargo.toml -o target/wheels
+```
+
+```sh
+mkdir -p target/packages
+pnpm --dir packages/viewer pack --pack-destination "$PWD/target/packages"
+pnpm --dir packages/create-xvdata-extension pack --pack-destination "$PWD/target/packages"
+```
+
+## Tests
+
+```sh
+pnpm --dir apps/web test:unit
+pnpm --dir apps/web check:i18n
+pnpm --dir apps/web check:tokens
+pnpm --dir apps/web check:contrast
+pnpm --dir apps/web check:inline
+
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --exclude xv-desktop
+cargo test -p xv-desktop
+```
+
+Run browser tests with the development server on port 5183. Build the viewer before checking CSP.
+
+```sh
+pnpm --dir apps/web exec playwright install chromium
+pnpm --dir apps/web check:devserver
+pnpm --dir apps/web e2e
+pnpm --dir apps/web e2e:list
+pnpm --dir apps/web exec node e2e/launch.mjs
+pnpm --dir apps/web exec node e2e/telemetry.mjs
+pnpm --dir apps/web exec node e2e/workspace-shell.mjs
+pnpm --dir apps/web exec node e2e/sidebar-docks.mjs
+pnpm --dir apps/web exec node e2e/timeline-transport.mjs
+pnpm --dir apps/web exec node e2e/project-layout.mjs
+pnpm --dir apps/web exec node e2e/launch-directory.mjs
+pnpm --dir apps/web exec node e2e/workbench-modes.mjs
+pnpm --dir apps/web exec node e2e/panel-catalog.mjs
+pnpm --dir apps/web exec node e2e/map.mjs
+pnpm --dir apps/web e2e:all
+
+pnpm --dir apps/web check:csp
+
+XV_CSP_PORT=5289 pnpm --dir apps/web check:csp dist telemetry.mjs
+```
+
+This offline check of the recorded nine-stream benchmarks returns 1 for known misses. See the `failed` column.
+
+```sh
+node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
+```
+
+```sh
+pnpm --dir website build
+pnpm --dir website test
+node apps/web/scripts/capture-portal.mjs --readme --check
+```
+
+## Using traxis
+
+### Start page and layouts
+
+The start page lists 34 synthetic projects. The browser generates 23 on demand and loads 11 from packages. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. Change the interface language in Settings.
+
+Drag a window to split it or stack it as a tab. Workspaces can stack only with other workspaces. Use the plus and copy buttons to add one. Editing a template creates a personal copy. Import and export JSON from the layout list. Use `Ctrl+Z` to undo.
+
+Use `Ctrl+K` to find panels, topics and fields. Topic search ignores case and surrounding spaces. `VhStAtE` matches `/vehicle/state`. Confirm with Enter. For custom devices, bind fields in panel settings and verify units. A multiplier of `3.6` converts m/s to km/h. Coordinate labels alone do not transform data.
+
+[Basics](https://traxis.zeadix.com/docs/guide/basics.html) · [Projects](https://traxis.zeadix.com/docs/guide/projects.html) · [Panel reference](https://traxis.zeadix.com/en/panels/)
+
+<details>
+<summary>Local shortcuts for all 34 projects</summary>
+
+| Project | What to inspect |
+| --- | --- |
+| [Urban emergency braking](http://localhost:5183/?sample=aeb&lang=en) | Cockpit · Brake response · AEB |
+| [Regenerative braking](http://localhost:5183/?sample=regen&lang=en) | 96 cells · Current · Motor |
+| [Robot arm force control](http://localhost:5183/?sample=force&lang=en) | Joint angles · Wrist force and torque |
+| [CAN bus decoding](http://localhost:5183/?sample=can&lang=en) | Raw frames · DBC · Decoded signals |
+| [Omnidirectional base](http://localhost:5183/?sample=omni&lang=en) | Wheel speeds · Path · Attitude |
+| [Steering and lane changes](http://localhost:5183/?sample=steering&lang=en) | Steering · Target vs. feedback · Wheels |
+| [Motorcycle cornering](http://localhost:5183/?sample=motorcycle&lang=en) | Handlebars · Lean · Front and rear wheels |
+| [Urban LiDAR point cloud](http://localhost:5183/?sample=lidar&lang=en) | 10 Hz synthetic scan · Intensity or height |
+| [Multi-camera drive](http://localhost:5183/?sample=fusion&lang=en) | Four synced views · 3D point cloud · Object projection |
+| [Multi-stream video decoding](http://localhost:5183/?sample=drive&lang=en) | Four color test patterns · PointCloud2 · XVP |
+| [Six-axis robot arm](http://localhost:5183/?sample=arm&lang=en) | Joints · Tracking error · Tool pose |
+| [Mobile navigation](http://localhost:5183/?sample=amr&lang=en) | Grid map · Plan · Odometry |
+| [Vision-guided grasp](http://localhost:5183/?sample=grasp&lang=en) | Cameras · Gripper · Episode |
+| [Humanoid and dual arms](http://localhost:5183/?sample=humanoid&lang=en) | Tool paths · Joints · Balance |
+| [ROS2 mixed](http://localhost:5183/?sample=misc-ros2&lang=en) | LaserScan / Path / OccupancyGrid / TF: see the 2D trajectory and 3D scene panels |
+| [ROS2 single-file bundle](http://localhost:5183/?sample=misc-ros2-bundle&lang=en) | The same mixed ROS 2 sample as one file: a single .xvp file is a whole package |
+| [ROS markers](http://localhost:5183/?sample=markers-ros2&lang=en) | MarkerArray all types + car model |
+| [ROS 2 images](http://localhost:5183/?sample=images-ros2&lang=en) | Color and depth image snapshots |
+| [ROS 1 poses and messages](http://localhost:5183/?sample=simple-ros1&lang=en) | 3D position and heading · PoseStamped · Numbers and text |
+| [ROS 2 messages](http://localhost:5183/?sample=simple-ros2&lang=en) | Message structure · raw data |
+| [Quadruped inspection](http://localhost:5183/?sample=quadruped&lang=en) | Contact forces · Gait timing |
+| [Wheel-legged crossing](http://localhost:5183/?sample=wheel-leg&lang=en) | Rolling · Stepping · Landing |
+| [Tracked ascent](http://localhost:5183/?sample=tracked&lang=en) | Drive sides · Attitude |
+| [Hexapod walk](http://localhost:5183/?sample=hexapod&lang=en) | Support patterns · Dropout |
+| [Dual-arm handoff](http://localhost:5183/?sample=bimanual&lang=en) | Tool poses · Touch |
+| [Mobile manipulation](http://localhost:5183/?sample=mobile-pick&lang=en) | Base motion · Tool error |
+| [Quadruped load shift](http://localhost:5183/?sample=quad-load&lang=en) | Front-left load · Balance recovery |
+| [Biped weight transfer](http://localhost:5183/?sample=biped&lang=en) | Stance transitions · Foot forces |
+| [Quadrotor survey](http://localhost:5183/?sample=quad-flight&lang=en) | Flight display · Gimbal |
+| [Fixed-wing mission](http://localhost:5183/?sample=fixed-wing&lang=en) | Attitude · Airspeed · Altitude |
+| [Catamaran survey](http://localhost:5183/?sample=usv&lang=en) | Helm · Twin propulsion |
+| [Harbor encounters](http://localhost:5183/?sample=harbor-ais&lang=en) | AIS targets · History |
+| [Drone crosswind recovery](http://localhost:5183/?sample=gust-flight&lang=en) | Wind gust · Cross-track error |
+| [Survey boat over a shoal](http://localhost:5183/?sample=shoal&lang=en) | Multibeam sonar · Speed reduction |
+
+</details>
+
+[Full walkthrough in Chinese](README.zh-CN.md#启动页与项目布局)
+
+### Cameras and LiDAR
+
+The 30-second street scene runs at 10 Hz with four 800 × 450 cameras. Seek to 14 s for the crossing or 24 s for oncoming traffic. Use the 3D control on the camera wall to toggle projections. Geometric overlays can include occluded objects. In the LiDAR example, switch between height and intensity on `/lidar/points`.
+
+The render monitor reports actual refresh rates and fallback reasons. Automatic 3D rendering tries WebGPU, WebGL2 and Canvas 2D in order. WebCodecs alone does not confirm hardware decoding. Each 3D panel can follow the app theme or use custom colors.
+
+### Robot playback
+
+[Mobile navigation](http://localhost:5183/?lang=en&sample=amr) · [Six-axis robot arm](http://localhost:5183/?lang=en&sample=arm) · [Vision-guided grasp](http://localhost:5183/?lang=en&sample=grasp) · [Humanoid and dual arms](http://localhost:5183/?lang=en&sample=humanoid)
+
+Load a local URDF with meshes, a bundled `robot.urdf` or a model description topic. Choose TF, forward kinematics or TF with joint fallback. A recording with only `/joint_states` still needs the matching model. Check the four synthetic recordings with `node tests/synth/check-robots.mjs`. Run these tests with the development server active.
+
+```sh
+(cd apps/web
+node e2e/project-layout.mjs
+node e2e/robot-model.mjs
+node e2e/robot-indexed.mjs
+node e2e/robot-preferences.mjs
+node e2e/robot-workspaces.mjs
+)
+```
+
+### Review a drive
+
+[Engineering workspace](http://localhost:5183/?lang=en&pkg=/samples/drive&desk=engineering&t=15) · [Focus mode](http://localhost:5183/?lang=en&pkg=/samples/drive&desk=focus&t=15)
+
+![Point cloud, camera test patterns and plots at 15 s](docs/images/workbench.png)
+
+The test patterns help check video synchronization. Double-click a camera to enlarge it or drag its title to swap positions. In signal analysis, find intervals where `speed_kph` on `/vehicle/state` exceeds 30 for two seconds. Select the third hit and loop 12.4–17.6 s.
+
+![Third speed event and loop selection](docs/images/review-event.png)
+
+### Open your own recordings
+
+Drop a local MCAP or ROS 1 bag into the viewer or use `Ctrl+O` (macOS `⌘O`). Processing stays on the device. Indexed MCAPs load in sections. Convert unindexed files larger than 64 MiB or files with a chunk larger than 64 MiB before or after decompression using the CLI. Choose a fresh output path.
+
+```sh
+cargo build --release -p xv-cli
+target/release/xvdata convert recording.mcap -o out --video --codec avc
+target/release/xvdata validate out
+target/release/xvdata serve out --port 8080
+```
+
+[Open converted recording](http://localhost:5183/?lang=en&pkg=http://127.0.0.1:8080)
+
+Use `-o recording.xvp --format bundle` for one file. For ROS 2 DB3, use the CLI or desktop converter. See `python3 tools/xvimport.py --help` for CSV, Parquet, Arrow, BLF, ASC and MF4. For live data connect rosbridge, Foxglove Bridge or an XVP stream.
+
+Local MAVLink, PX4 ULog, NMEA 0183/2000, AIS and candump imports accept up to 250,000 messages and 64 MiB each for input and decoded data. A companion DBC file can be up to 2 MiB.
+
+### Maps and GPS
+
+The map detects `NavSatFix`, `LocationFix` and latitude/longitude pairs. Bind fields manually to overlay up to eight tracks. Click a track to seek. The default grid is offline. Online tile providers can see the area you view.
+
+### Multi-camera streaming
+
+Create reduced-width preview tracks in a new directory. The converter reads the recording twice.
+
+```sh
+python3 scripts/camera-preview.py recording.mcap drive-web --cli target/release/xvdata --width 640
+target/release/xvdata serve drive-web --port 8081
+```
+
+Open `http://127.0.0.1:8081` in the viewer. Deploy `preview/` with the main package. Double-click a tile to inspect the original. Pixel readings and snapshots use the displayed resolution.
+
+### Compare and share
+
+Align two recordings by start, peak or manual offset. The second source uses `B = A − offset`. Check source URLs, layout text and signal fields before sharing. Links carry no media or annotations. Recipients need access to the data. Export annotations as JSON if saving fails.
+
+### [Plugin store](https://traxis.zeadix.com/en/plugins/)
+
+Open Tools → Extensions to install or update API 3 packages. The viewer checks the official catalog at startup when plugins are installed and uses its bundled catalog offline. Updates require a click and a matching SHA-256 digest.
+
+In GPS map layers choose Tianditu and enter a temporary browser token for WMTS tiles. Google Maps, AMap and Baidu provide **manual snapshots** at the current GPS fix. Start the local helper with Node.js 22.18+ and configure the corresponding key locally. Requests share the location with the provider and may incur fees. OSM and NASA need no key.
+
+```sh
+node website/public/map-bridge.mjs
+```
+
+## Extensions
+
+Only `.xvext` packages declaring API 3, for example `"engines": ">=3.0.0"`, load in the workspace. Install Signal Lab under Tools → Extensions. Open `lab:wave` to inspect 301 synthetic messages. Search for Signal Monitor with `Ctrl+K`. Menus, toolbar buttons and shortcuts require explicit permission.
+
+```sh
+node packages/create-xvdata-extension/index.mjs my-lab --template workbench
+node my-lab/pack.mjs
+```
+
+Install the package from `my-lab/dist/` in the extension manager. Embedding uses the separate `xvdata.v2` messaging protocol.
+
+## Source and contributions
+
+The [Rust crates](crates/) import recordings and index XVP packages by time, channel and byte range. [The viewer](apps/web/) uses WASM to read the data, schedule playback and synchronize panels.
+
+[CLI](crates/xv-cli/) · [Desktop](apps/desktop/) · [Python](crates/xvdata-py/) · [MCP](crates/xv-mcp/) · [Viewer SDK](packages/viewer/) · [XVP](docs/format-spec.md) · [API](docs-site/reference/extensions.md)
+
+[Contributing](CONTRIBUTING.md) · [Development plan](docs/dev-plan.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+
+## License
+
+The [MIT License](LICENSE) permits commercial use, modification and distribution. Retain the copyright notice and license text in copies or substantial portions of the software. Third-party components retain their respective licenses.
+
+[NOTICE](NOTICE) · [Rust](licenses/rust.md) · [Web](licenses/web.md)
+
+**English**　·　[简体中文](README.zh-CN.md)　·　[Deutsch](README.de.md)　·　[日本語](README.ja.md)

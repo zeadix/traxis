@@ -1,0 +1,47 @@
+# cargo-deny：依赖的许可证、安全公告、来源与重复版本（R3）。
+#   cargo deny check            本地跑；CI 在 Rust 工作流里阻断
+# 许可证名单与 NOTICE 对齐：宽松许可 + MPL-2.0（文件级弱 copyleft，以源码形式分发即可）。
+
+[graph]
+all-features = true
+
+[output]
+feature-depth = 1
+
+# ---- 安全公告 ----
+[advisories]
+version = 2
+yanked = "warn"
+ignore = []
+
+# ---- 项目 crate 使用 MIT，依赖许可按下方名单检查 ----
+[licenses]
+version = 2
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Zlib",
+  "ISC",
+  "Unicode-3.0",
+  "CC0-1.0",
+  "0BSD",
+  "Unlicense",
+  "MPL-2.0",
+  # webpki-roots（`xvdata ext` 取注册表与扩展包时 rustls 用的根证书数据集）：数据集的宽松许可
+  "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.8
+
+# ---- 来源：只收 crates.io 与 git（不接受别的注册中心）----
+[sources]
+unknown-registry = "warn"
+unknown-git = "warn"
+
+# ---- 重复版本：同一个 crate 的多个大版本只会把二进制撑大；先只提醒 ----
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"

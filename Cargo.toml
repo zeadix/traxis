@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/xv-format",
+    "crates/xv-bundle",
+    "crates/xv-playback1",
+    "crates/xv-mcap",
+    "crates/xv-plan",
+    "crates/xv-convert",
+    "crates/xv-cli",
+    "crates/xv-codec-video",
+    "crates/xv-io",
+    "crates/xv-wasm",
+    "apps/desktop/src-tauri",
+    "crates/xv-record",
+    "crates/xv-rosmsg",
+    "crates/xv-query",
+    "crates/xv-convert-wasm",
+    # Python SDK（X3.1）：PyO3 扩展，发布走 maturin（见 crates/xvdata-py/README.md）
+    "crates/xvdata-py",
+    # 边录边看代理（X4.2）：Foxglove WS 客户端 → 滚动 XVP 块 → XVP/1 流式服务
+    "crates/xvp-agent",
+    # MCP 服务（X6.1）：本地包的只读工具面（stdio JSON-RPC）
+    "crates/xv-mcp",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+# X3.5：crates.io 发布的元数据统一在这里；OWNER 占位与文档站一致（发布前替换成真账号）
+repository = "https://github.com/OWNER/xvdata"
+
+[profile.release]
+lto = "thin"

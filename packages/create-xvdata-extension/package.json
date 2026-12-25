@@ -1,0 +1,23 @@
+{
+  "name": "create-xvdata-extension",
+  "version": "0.1.0",
+  "description": "Scaffold a traxis viewer extension (.xvext): npm create xvdata-extension@latest my-ext",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "create-xvdata-extension": "index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "lib",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "xvdata",
+    "extension",
+    "scaffold"
+  ]
+}
