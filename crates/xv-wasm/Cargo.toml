@@ -18,6 +18,6 @@ xv-query = { path = "../xv-query" }
 xv-rosmsg = { path = "../xv-rosmsg", default-features = false }
 
 [dev-dependencies]
-wasm-bindgen-test = "0.2"
+wasm-bindgen-test = "0.3"
 # 同 xv-rosmsg：解码回归需要小数精确往返，仅测试时启用
 serde_json = { version = "1", features = ["float_roundtrip"] }
