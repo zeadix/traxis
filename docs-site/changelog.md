@@ -10,6 +10,26 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-26
+
+### 中文
+
+本版应用内更新已签名。Windows 可能提示未知发布者，macOS 可能因未经 Apple 公证而阻止打开。
+
+- 在 3D 面板的「模型与设备」中预览和替换模型。可选录制自带模型、15 款内置模型、已安装的扩展或本次会话的本地静态 GLB。
+- 为设备绑定 TF 坐标系或位姿话题，也可单独替换场景实体。11 个可选模型资源包提供 12 款造型，安装后可离线使用。布局会保存资源版本、变换与关节映射。
+- 「3D 外观」默认折叠，点击标题可展开。修复暂停或继续向前播放时画面短暂退回旧关键帧的问题。
+
+### English
+
+In-app updates are signed. Windows may show an unknown publisher. macOS may block this build because it is not notarized.
+
+- Preview and replace models in the 3D panel. Choose a recorded model, one of 15 built-in models, an installed extension or a local static GLB for this session.
+- Bind devices to TF frames or pose topics, or replace an individual scene entity. Eleven optional packs add 12 models for offline use. Layouts retain pack versions, transforms and joint mappings.
+- 3D appearance settings start collapsed. Fixed a brief jump to an earlier keyframe when pausing or resuming forward playback.
+
+[Downloads](https://traxis.zeadix.com/en/download/) · [下载](https://traxis.zeadix.com/zh/download/)
+
 ## [0.2.1] - 2026-12-25
 
 ### 中文

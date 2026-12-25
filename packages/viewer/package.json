@@ -1,6 +1,6 @@
 {
  "name": "@xvdata/viewer",
- "version": "0.2.1",
+ "version": "0.2.2",
  "description": "Embed the traxis viewer in any page: a Web Component plus React wrappers (iframe-based, driven by the viewer's postMessage API)",
  "type": "module",
  "main": "./src/index.js",

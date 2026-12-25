@@ -173,7 +173,7 @@
 | 调整界面与分析数据 | [启动页与项目布局](#启动页与项目布局) · [城市点云](#城市激光雷达点云) · [机器人回放](#机器人回放) · [工作台扩展](#工作台扩展) |
 | 构建和贡献 | [构建与打包](#构建与打包) · [测试与检查](#测试与检查) · [代码与数据流](#代码与数据流) · [开发计划](docs/dev-plan.md) · [贡献指南](CONTRIBUTING.md) |
 
-> **当前版本**　0.2.0 正在准备预发布，可从源码运行或在本机打包。默认本地构建关闭在线升级。九路原画与高密度点云同时播放时，更新率仍受机器负载影响。参见[测试条件和已知限制](docs/dev-plan.md)。
+> **[下载最新桌面版](https://traxis.zeadix.com/zh/download/)**　也可从源码运行或在本机打包。默认本地构建关闭在线升级。九路原画与高密度点云同时播放时，更新率仍受机器负载影响。参见[测试条件和已知限制](docs/dev-plan.md)。
 
 ## 本地开发
 
@@ -336,7 +336,7 @@ pnpm --dir apps/web build
 
 检测到新版本后，版本号原位显示「版本更新」。桌面端默认每天检查一次，支持手动检查、稳定版与 Beta 切换、后台预下载和点击升级。客户端校验新版安装包签名，安装前检查本地任务状态。更新源、签名和发布变量见[打包说明](packaging/README.md)。
 
-[官网下载页](https://traxis.zeadix.com/zh/download/)提供安装包和免安装包。Windows 便携 ZIP 解压后运行 `xvdata-desktop.exe`，macOS 便携 ZIP 解压后打开应用，Linux 可执行 AppImage。0.2.0 和 0.2.1 的应用内更新已签名，Windows 可能提示未知发布者，macOS 可能因未经 Apple 公证而阻止打开。历史版本保留在 [GitHub Releases](https://github.com/zeadix/traxis/releases)。
+[官网下载页](https://traxis.zeadix.com/zh/download/)提供安装包和免安装包。Windows 便携 ZIP 解压后运行 `xvdata-desktop.exe`，macOS 便携 ZIP 解压后打开应用，Linux 可执行 AppImage。0.2.0、0.2.1 和 0.2.2 的应用内更新已签名，Windows 可能提示未知发布者，macOS 可能因未经 Apple 公证而阻止打开。历史版本保留在 [GitHub Releases](https://github.com/zeadix/traxis/releases)。
 
 ### 车端录制和远程复盘
 

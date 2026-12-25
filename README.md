@@ -158,7 +158,7 @@ Open **3D → Models and devices**. Try the city braking example, choose **Built
 
 ## Local development
 
-> **0.2.0 is in pre-release preparation.** You can run and package it locally. Online updates are off in local builds by default. Nine full-resolution streams with dense point clouds can still miss update targets under load. [Test conditions](docs/dev-plan.md)
+> **[Download the latest desktop release](https://traxis.zeadix.com/en/download/)** You can run and package it locally. Online updates are off in local builds by default. Nine full-resolution streams with dense point clouds can still miss update targets under load. [Test conditions](docs/dev-plan.md)
 
 ### Web viewer
 

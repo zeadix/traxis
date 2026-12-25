@@ -156,7 +156,7 @@ Weitere Geräte lassen sich an einen TF-Frame oder ein Pose-Topic binden. Ein ei
 
 ## Lokale Entwicklung
 
-> **Version 0.2.0 ist in Vorbereitung.** Lokale Builds und Pakete sind möglich. Online-Updates sind dabei standardmäßig deaktiviert. Bei neun Streams in voller Auflösung und dichten Punktwolken kann die Bildrate unter Last sinken. [Testbedingungen](docs/dev-plan.md)
+> **[Aktuelle Desktop-Version herunterladen](https://traxis.zeadix.com/de/download/)** Lokale Builds und Pakete sind möglich. Online-Updates sind dabei standardmäßig deaktiviert. Bei neun Streams in voller Auflösung und dichten Punktwolken kann die Bildrate unter Last sinken. [Testbedingungen](docs/dev-plan.md)
 
 ### Webviewer
 
