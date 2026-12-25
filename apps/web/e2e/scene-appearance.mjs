@@ -27,6 +27,17 @@ try {
   const preset = at("select[data-scene-preset]");
   const backdrop = at("select[data-scene-backdrop]");
   const strength = at("input[data-scene-gradient]");
+  const heading = at(":scope > summary");
+  const assertClosed = async () => {
+    await heading.waitFor();
+    assert.equal(await drawer.evaluate(el => el.open), false);
+    assert.equal(await mode.isVisible(), false);
+    assert.equal(await at("[data-scene-reset]").isVisible(), false);
+    assert.equal(await page.locator("[data-open-models]").isVisible(), true);
+  };
+  await assertClosed();
+  await heading.press("Enter");
+  await mode.waitFor();
   const checkBodyColor = hex => page.waitForFunction(expected => {
     // The synthetic robot body is the first opaque box. Its retained vertex
     // color changes on the paused frame, without waiting for another message.
@@ -62,6 +73,12 @@ try {
   await strength.fill("41");
   await page.waitForFunction(()=>window.__xvSceneRef?.appearance?.backdrop==="soft" &&
     window.__xvSceneRef.appearance.gradientStrength===.41);
+  await heading.press("Space");
+  await assertClosed();
+  assert.equal(await page.evaluate(()=>window.__xvSceneRef.appearance.gradientStrength),.41);
+  await heading.click();
+  assert.equal(await backdrop.inputValue(),"soft");
+  assert.equal(await strength.inputValue(),"41");
   await backdrop.selectOption("flat");
   assert.equal(await strength.isDisabled(),true);
   assert.equal(await strength.inputValue(),"0");
@@ -206,6 +223,9 @@ try {
   await page.locator(".xv-settings-drawer").getByRole("button", {name: "取消选择"}).click();
   await drawer.waitFor({state:"detached"});
   await page.locator(".xv-panel-kind--scene3d .xv-panel-settings-btn").click();
+  await assertClosed();
+  await checkBodyColor("#075850");
+  await heading.click();
   assert.equal(await mode.inputValue(), "custom");
   await checkBodyColor("#075850");
   await fold("files");

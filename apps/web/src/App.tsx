@@ -1551,8 +1551,9 @@ export function App() {
       }
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTypingTarget(e.target) || !loaded || (loaded.info.url === "mem:blank" && !liveDsRef.current)) return;
-      if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
-        e.preventDefault(); // 防止页面滚动 / 聚焦按钮被空格激活
+      // Focused buttons and disclosure summaries handle Space natively.
+      if (e.key === " " && !(e.target instanceof Element && e.target.matches("button, summary"))) {
+        e.preventDefault();
         togglePlayback();
         return;
       }

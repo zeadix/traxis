@@ -27,6 +27,7 @@ await page.waitForFunction(() => window.__xvSceneRef?.appearance && window.__xvC
 // Select the panel's flat reference through the real settings drawer so the
 // foreground test is independent of both camera pitch and the gradient shader.
 await page.locator(".xv-panel-kind--scene3d .xv-panel-settings-btn").click();
+await page.locator(".xv-scene-style > summary").click();
 const backdrop = page.locator(".xv-scene-style select[data-scene-backdrop]");
 if (await backdrop.inputValue() !== "twilight") throw new Error("Unexpected default 3D background");
 await backdrop.selectOption("flat");

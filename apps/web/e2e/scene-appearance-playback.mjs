@@ -23,6 +23,8 @@ try {
   });
   await page.locator(".xv-panel-kind--scene3d .xv-panel-settings-btn").first().click();
   const drawer = page.locator(".xv-scene-style");
+  const heading = drawer.locator(":scope > summary");
+  await heading.click();
   await drawer.locator("[data-scene-section=files] > summary").click();
   const load = style => drawer.locator("input[type=file]").setInputFiles({
     name:"style.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(style)),
@@ -33,8 +35,14 @@ try {
   await drawer.locator("[data-scene-backdrop]").selectOption("soft");
   await drawer.locator("[data-scene-gradient]").fill("36");
   await page.waitForFunction(()=>window.__xvSceneRef.appearance.gradientStrength===.36);
+  await heading.click();
+  assert.equal(await drawer.locator("[data-scene-gradient]").isVisible(),false);
   assert.equal(await page.evaluate(()=>window.retainedCloud===window.__xvSceneRef.points.vertexData),true);
   assert.deepEqual(await snapshot(),before);
+  assert.equal(await progress.getAttribute("aria-valuenow"),time);
+  await heading.click();
+  assert.equal(await drawer.locator("[data-scene-gradient]").inputValue(),"36");
+  assert.ok(await drawer.locator("[data-scene-export]").isVisible());
   const painted = {
     mode:"dark", contrast:false, topics:{
       "/sensors/lidar/points":{cloud:{mode:"flat",size:6},color:{light:"#ff0000",dark:"#00ff00"}},
@@ -83,6 +91,9 @@ try {
   await page.keyboard.press("Control+c");
   await page.keyboard.press("Control+v");
   await page.locator(".xv-scene[data-scene-theme=light]").nth(1).waitFor();
+  await heading.waitFor();
+  assert.equal(await drawer.evaluate(el=>el.open),false);
+  await heading.click();
   await mode.selectOption("dark");
   await drawer.locator("[data-scene-backdrop]").selectOption("soft");
   const verifySplit = async () => {

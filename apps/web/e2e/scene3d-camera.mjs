@@ -15,7 +15,7 @@ import fs from "node:fs";
 import {basename} from "node:path";
 import { addCanvasHelper } from "./helpers/canvas.mjs";
 
-const BASE = "http://localhost:5183";
+const BASE = process.env.APP_URL ?? "http://localhost:5183";
 fs.mkdirSync(".dev-samples", {recursive:true});
 const TMP = fs.mkdtempSync(".dev-samples/cam-car-");
 const PKG = "/" + basename(TMP);
@@ -55,6 +55,7 @@ try {
   const drawer = page.locator('.xv-settings-drawer[data-editing="scene3d"]');
   // The fixed RGB probe is intentionally about camera motion. Disable dark
   // theme contrast correction for this fixture's navy URDF material.
+  await drawer.locator(".xv-scene-style > summary").click();
   await drawer.locator("select[data-scene-mode]").selectOption("original");
   await page.waitForFunction(() => {
     const cubes = window.__xvScene?.meshes?.cube?.opaque;

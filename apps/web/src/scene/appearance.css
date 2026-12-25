@@ -4,12 +4,15 @@
   font-size: var(--xv-font-size-xs);
   overflow-wrap: anywhere;
 }
+.xv-settings-drawer .xv-scene-style.xv-settings-section { padding-block: 5px; }
 .xv-scene-style > .xv-section-title {
-  margin-bottom: 8px;
+  margin-bottom: 0;
   text-transform: none;
   letter-spacing: normal;
 }
-.xv-scene-style > .xv-section-title .xv-btn { margin-left: auto; }
+.xv-scene-style[open] > .xv-section-title { margin-bottom: 8px; }
+.xv-scene-style .sc-options { flex-wrap: wrap; }
+.xv-scene-style .sc-options .xv-btn { margin-inline-start: auto; }
 .xv-scene-style :is(.sc-scheme, .sc-inline, .sc-actions, .sc-pair label) {
   display: flex;
   align-items: center;
@@ -46,7 +49,7 @@
   outline-offset: 1px;
 }
 .xv-scene-style input[type=checkbox] { margin: 0 2px; }
-.xv-scene-style .sc-inline input { width: 84px; }
+.xv-scene-style .sc-inline input:not([type=checkbox]) { width: 84px; }
 .xv-scene-style .sc-inline select { flex: 1; }
 .xv-scene-style .sc-inline button { flex: none; }
 .xv-scene-style details { border-top: 1px solid var(--xv-border); }
@@ -67,8 +70,8 @@
 .xv-scene-style summary:hover { background: var(--xv-bg-hover); }
 .xv-scene-style summary > span { flex: 1; }
 .xv-scene-style summary > svg { flex: none; color: var(--xv-text-dim); }
-.xv-scene-style details[open] > summary > svg:first-child { color: var(--xv-accent-strong); }
-.xv-scene-style details[open] > summary > .sc-caret { transform: rotate(90deg); }
+:is(.xv-scene-style, .xv-scene-style details)[open] > summary > svg:first-child { color: var(--xv-accent-strong); }
+:is(.xv-scene-style, .xv-scene-style details)[open] > summary > .sc-caret { transform: rotate(90deg); }
 .xv-scene-style details > .sc-stack { padding: 4px 0 10px; }
 .xv-scene-style .sc-rule {
   padding: 8px;
@@ -147,5 +150,5 @@
   .xv-scene-style :is(.sc-row, .sc-pair) { display: flex; flex-wrap: wrap; }
   .xv-scene-style .sc-pair > span { width: 100%; }
   .xv-scene-style .sc-pair small { display: inline; margin-inline-start: 5px; }
-  .xv-scene-style .sc-inline input { width: 68px; }
+  .xv-scene-style .sc-inline input:not([type=checkbox]) { width: 68px; }
 }

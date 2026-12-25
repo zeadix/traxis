@@ -367,13 +367,13 @@ export default function AppearanceSettings({ value, channels, active, change }: 
     roles: optional({ ...style.roles, [key]: patch && optional({ ...style.roles?.[key], ...patch }) }),
   });
   const count = (values?: object) => keys(values).length ? String(keys(values).length) : undefined;
-  return <div className="xv-settings-section xv-scene-style" data-appearance-scheme={scheme}>
-    <div className="xv-section-title">
+  return <details className="xv-settings-section xv-scene-style" data-appearance-scheme={scheme}>
+    <summary className="xv-section-title">
+      <Icon name="sliders" size={14}/>
       <span>{text("title")}</span>
-      <span className="sc-scheme"><Icon name={scheme === "light" ? "sun" : "moon"} size={13}/>{text(scheme)}</span>
-      <Button size="sm" variant="ghost" data-scene-reset="" icon="undo"
-        disabled={!keys(style).length} onClick={() => change({})}>{text("reset")}</Button>
-    </div>
+      <small className="sc-scheme"><Icon name={scheme === "light" ? "sun" : "moon"} size={13}/>{text(scheme)}</small>
+      <Icon name="chevron-right" className="sc-caret" size={12}/>
+    </summary>
     <div className="sc-stack">
       <label className="sc-row">
         <span>{text("mode")}</span>
@@ -398,11 +398,15 @@ export default function AppearanceSettings({ value, channels, active, change }: 
       </label>
       <Strength setting="gradientStrength" value={backdrop === "flat" ? 0 : gradientStrength}
         disabled={backdrop === "flat"} update={update}/>
-      <label className="sc-row">
-        <span>{text("autoContrast")}</span>
-        <input type="checkbox" className="xv-settings-toggle" checked={!original && (style.contrast ?? true)} disabled={original}
-          onChange={e => update({ contrast: e.target.checked })}/>
-      </label>
+      <div className="sc-row sc-options">
+        <label className="sc-inline">
+          <input type="checkbox" className="xv-settings-toggle" checked={!original && (style.contrast ?? true)} disabled={original}
+            onChange={e => update({ contrast: e.target.checked })}/>
+          <span>{text("autoContrast")}</span>
+        </label>
+        <Button size="sm" variant="ghost" data-scene-reset="" icon="undo"
+          disabled={!keys(style).length} onClick={() => change({})}>{text("reset")}</Button>
+      </div>
       {original && <p>{text("originalHint")}</p>}
     </div>
     {!original && <Fold name="lights" icon="sun">
@@ -440,5 +444,5 @@ export default function AppearanceSettings({ value, channels, active, change }: 
       </Fold>
     </>}
     <Fold name="files" icon="folder-open"><Profiles style={style} change={change}/></Fold>
-  </div>;
+  </details>;
 }

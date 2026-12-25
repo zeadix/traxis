@@ -109,7 +109,7 @@ Select the activity icon to see render information at the lower left. Click the 
 
 ### Set the 3D appearance
 
-Open settings in the title bar of a 3D scene and find **3D appearance**. Changes appear immediately in that panel. Duplicate it to compare two styles at the same playback time. Styles are saved with the layout and support undo and redo. Use **Style profiles** to export or import a JSON file. Import replaces the current panel's style and accepts files up to 1 MiB.
+Open settings in the title bar of a 3D scene and expand **3D appearance**. The section starts collapsed. Collapsing it again keeps your changes in effect. Changes appear immediately in that panel. Duplicate it to compare two styles at the same playback time. Styles are saved with the layout and support undo and redo. Use **Style profiles** to export or import a JSON file. Import replaces the current panel's style and accepts files up to 1 MiB.
 
 Under **Backdrop**, Standard defaults to **Twilight horizon** at 82%. Try **Daylight sky** for roads or **Soft glow** for robot joints. Set **Gradient strength** to 0% to hide the gradient, or choose **Solid color** to keep the previous strength for later. You can turn the grid on and off independently. **Auto contrast** adds a light or dark background behind labels. Turn it off or choose **Source colors** to remove that background.
 
