@@ -39,8 +39,9 @@ jobs:
       source: ${{ steps.ver.outputs.source }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5
         with:
-          fetch-depth: 0
+          ref: ${{ inputs.resume_tag && format('refs/tags/{0}', inputs.resume_tag) || github.sha }}
       - name: Validate recovery against an existing draft and an immutable source revision
         if: inputs.resume_tag != ''
         env:
@@ -49,8 +50,9 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft)" = true
-          git merge-base --is-ancestor "refs/tags/$RELEASE_TAG" "$GITHUB_SHA"
-          git checkout --detach "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
+          relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RELEASE_TAG...$GITHUB_SHA" --jq .status)
+          [[ "$relation" == ahead || "$relation" == identical ]]
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -121,6 +123,15 @@ jobs:
           [[ "${{ matrix.target }}" == *windows* ]] && bin="$bin.exe"
           archive=$(bash packaging/make-cli-archive.sh "${{ matrix.target }}" "$bin" "${{ needs.prepare.outputs.version }}" "$PWD/out")
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Use the corrected Bash test harness from the recovery workflow
+        if: inputs.resume_tag != '' && runner.os == 'macOS'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/packaging/smoke-cli.sh?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw+json" > packaging/smoke-cli.sh
+          test -s packaging/smoke-cli.sh
       # 冒烟跑的就是发布包：先解包再跑
       - name: 冒烟（解出来的发布包）
         shell: bash

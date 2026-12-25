@@ -25,7 +25,7 @@ done
 
 # 路径：Windows（Git Bash）下 /tmp 会由 MSYS 自动转成 Windows 路径
 got=$("$BIN" --version 2>&1)
-[ "$got" = "xvdata $VERSION" ] && ok "--version（$got）" || bad "--version：得到「$got」，应为「xvdata $VERSION」"
+[ "$got" = "xvdata $VERSION" ] && ok "--version（${got}）" || bad "--version：得到「${got}」，应为「xvdata ${VERSION}」"
 
 "$BIN" convert "$FIXTURE" -o "$TMP/pkg" > "$TMP/convert.log" 2>&1 && ok "convert → 目录包" || { bad "convert（目录包）"; tail -n 5 "$TMP/convert.log" | sed 's/^/    /'; }
 "$BIN" convert "$FIXTURE" -o "$TMP/b.xvp" --format bundle > "$TMP/convert2.log" 2>&1 && ok "convert → 单文件包" || { bad "convert（单文件包）"; tail -n 5 "$TMP/convert2.log" | sed 's/^/    /'; }

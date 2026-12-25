@@ -42,3 +42,6 @@ test-results/
 /format/golden/
 /format/conformance/gen2/
 /tests/synth/fixtures/
+
+# Independent clean checkouts (original development history stays local)
+/.release-repos/
