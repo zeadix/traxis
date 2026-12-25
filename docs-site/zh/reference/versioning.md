@@ -23,13 +23,13 @@ traxis follows [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html), with the usu
 | patch | fixes | fixes |
 
 The version lives in three places and they always change together:
-[`Cargo.toml`](https://github.com/OWNER/xvdata/blob/main/Cargo.toml) (`workspace.package.version`), [`apps/web/package.json`](https://github.com/OWNER/xvdata/blob/main/apps/web/package.json)
-and [`apps/desktop/src-tauri/tauri.conf.json`](https://github.com/OWNER/xvdata/blob/main/apps/desktop/src-tauri/tauri.conf.json).
+[`Cargo.toml`](https://github.com/zeadix/traxis/blob/main/Cargo.toml) (`workspace.package.version`), [`apps/web/package.json`](https://github.com/zeadix/traxis/blob/main/apps/web/package.json)
+and [`apps/desktop/src-tauri/tauri.conf.json`](https://github.com/zeadix/traxis/blob/main/apps/desktop/src-tauri/tauri.conf.json).
 Each crate's `CRATE_VERSION` and the `generator_version` a converter writes into a package's
 `manifest.json` are taken from that one number.
 `xvdata --version` prints it.
 
-Releases are tagged `vX.Y.Z` and described in [CHANGELOG.md](https://github.com/OWNER/xvdata/blob/main/CHANGELOG.md). There is no fixed
+Releases are tagged `vX.Y.Z` and described in [CHANGELOG.md](https://github.com/zeadix/traxis/blob/main/CHANGELOG.md). There is no fixed
 cadence; a release is cut when the changes on `main` are worth shipping and the nightly jobs have
 been green.
 
@@ -61,11 +61,11 @@ Security fixes to a decoder are not format changes and ship in every supported g
 
 ## What needs an RFC
 
-A change needs an [RFC](https://github.com/OWNER/xvdata/blob/main/rfcs/README.md) before it is implemented when it does any of these:
+A change needs an [RFC](https://github.com/zeadix/traxis/blob/main/rfcs/README.md) before it is implemented when it does any of these:
 
 - adds a format generation or changes a magic string, a header or an encoding;
 - adds a revision (a new optional field, block type or sidecar kind);
-- changes a rule in [format-spec.md](https://github.com/OWNER/xvdata/blob/main/format-spec.md) sections 2–8 (byte order, time base,
+- changes a rule in [format-spec.md](https://github.com/zeadix/traxis/blob/main/format-spec.md) sections 2–8 (byte order, time base,
   determinism, validation rules) or the XVP/1 streaming protocol;
 - changes a public interface: the CLI's commands and exit codes, the sandbox extension
   API, the postMessage API, the documented URL parameters, or the live protocols.
@@ -76,11 +76,11 @@ new panels, new CLI flags that do not change existing behaviour, or documentatio
 A change that needs an RFC also updates the conformance vectors in the same pull request as the
 code. A generation's vectors are append-only: a vector is never edited or removed after a
 release covers it. A bug in a vector is fixed by adding a new one and noting it in the
-[conformance README](https://github.com/OWNER/xvdata/blob/main/format/conformance/README.md).
+[conformance README](https://github.com/zeadix/traxis/blob/main/format/conformance/README.md).
 
 ## Conformance vectors
 
-[`format/conformance/`](https://github.com/OWNER/xvdata/tree/main/format/conformance) holds small, documented packages. Third-party
+[`format/conformance/`](https://github.com/zeadix/traxis/tree/main/format/conformance) holds small, documented packages. Third-party
 implementations use them to check that they read generation 2 correctly; traxis itself runs them
 in its tests and in CI:
 
@@ -95,7 +95,7 @@ Each vector names one of four checks — `index.decode`, `block.decode`, `packag
 the implementation's own. The README in that directory lists every vector and every class.
 
 Byte-exact writer vectors (the files a writer must produce for a fixed input) live in
-[`format/golden/`](https://github.com/OWNER/xvdata/tree/main/format/golden) and are checked by `cargo test --workspace`. They are
+[`format/golden/`](https://github.com/zeadix/traxis/tree/main/format/golden) and are checked by `cargo test --workspace`. They are
 generated, and so are the conformance vectors: if a change makes the generator produce different
 bytes, the reader or writer changed behaviour and the change gets a look before it is committed.
 

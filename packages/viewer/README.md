@@ -1,6 +1,6 @@
 # @xvdata/viewer
 
-把 [traxis](https://github.com/OWNER/xvdata) 查看器嵌进任意页面：一个框架无关的
+把 [traxis](https://github.com/zeadix/traxis) 查看器嵌进任意页面：一个框架无关的
 Web Component `<xvdata-viewer>`，外加 React 封装。实现是 iframe 加载查看器部署点，
 经查看器的 postMessage API v2（文档站 guide/embed）驱动。
 

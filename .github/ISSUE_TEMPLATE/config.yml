@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Usage questions
-    url: https://github.com/OWNER/xvdata/discussions
-    about: Cannot install it, cannot open your own package, not sure how to do something — check the troubleshooting page of the docs site first, then ask here.
+  - name: Traxis tutorials
+    url: https://traxis.zeadix.com/docs/
+    about: Learn how to open recordings and configure panels.

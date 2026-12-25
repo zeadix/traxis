@@ -17,7 +17,7 @@
  "license": "MIT",
  "repository": {
   "type": "git",
-  "url": "https://github.com/OWNER/xvdata",
+  "url": "https://github.com/zeadix/traxis",
   "directory": "packages/viewer"
  },
  "keywords": [

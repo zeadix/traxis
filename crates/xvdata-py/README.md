@@ -1,6 +1,6 @@
 # traxis 的 Python SDK（`xvdata`）
 
-[XVP 录制包](https://github.com/OWNER/xvdata) 的 Python 读取与录制接口（PyO3 扩展，核心是
+[XVP 录制包](https://github.com/zeadix/traxis) 的 Python 读取与录制接口（PyO3 扩展，核心是
 Rust——读数不经过解释器循环）。
 
 ## 安装

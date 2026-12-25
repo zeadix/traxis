@@ -32,12 +32,12 @@ Desktop installers use `traxis-desktop-<platform>-<version>.<extension>`. Existi
 
 ## Signing and distribution
 
-1. Set the permanent bundle identifier and official GitHub repository before first release. Keep package, desktop, web and changelog versions aligned. Run `node packaging/check-version.mjs 0.2.0` with the intended version. Replace the unpublished changelog heading with the release date.
+1. Keep the permanent bundle identifier com.zeadix.traxis and official repository zeadix/traxis. Keep package, desktop, web and changelog versions aligned. Run `node packaging/check-version.mjs 0.2.0` with the intended version. Replace the unpublished changelog heading with the release date.
 2. Create a signing pair once using `cargo tauri signer generate -w <private-path-outside-checkout>`. Back up the private key securely. Set repository variable TRAXIS_UPDATER_PUBLIC_KEY to the encoded public file contents. Store the private file contents and password in TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets. Builds use the repository that runs the release job as TRAXIS_REPOSITORY. Local signed builds can specify the same environment variables or override endpoints with TRAXIS_UPDATE_URL and TRAXIS_BETA_URL, both HTTPS. Keep a stable key across releases.
 3. Provide the Apple secrets APPLE_CERTIFICATE (base64 PKCS#12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID for signing and notarization. Provide WINDOWS_CERTIFICATE (base64 PFX) and WINDOWS_CERTIFICATE_PASSWORD for Authenticode. A tagged release fails if required credentials are missing.
 4. A manual dispatch only builds and tests. Pushing an authorized `vX.Y.Z` tag prepares a draft. Publication requires all jobs, complete updater coverage and verification of every updater signature against the public key. SHA256SUMS includes the release index. The macOS updater consumes the compressed app. Other targets match both CPU and installation format. The web container uses the version tag, plus latest for stable releases.
 5. Set XV_RELEASE_MANUAL_APPROVAL=true to keep a draft after checks. Complete [platform acceptance](../docs/desktop-release-checklist.md) before publishing manually. Manual approval also leaves the web image unpublished. Stable clients use releases/latest/download/latest.json. The automatic prerelease path also copies latest.json to the traxis-beta prerelease. For manual Beta promotion, publish the versioned prerelease first and then replace only latest.json on the separate traxis-beta release.
-6. Configure the [Pages download center](../website/README.md) with the same public repository. No private credentials belong in the website.
+6. Configure the [Pages download center](https://github.com/zeadix/traxis-website) with the same public repository. No private credentials belong in the website.
 
 ## Acceptance commands
 

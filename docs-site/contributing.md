@@ -1,6 +1,6 @@
 # Contributing
 
-traxis is developed in the open and contributions are welcome. The rules of the road are in the repository: [CONTRIBUTING.md](https://github.com/OWNER/xvdata/blob/main/CONTRIBUTING.md) for the workflow and the checks, [SECURITY.md](https://github.com/OWNER/xvdata/blob/main/SECURITY.md) for reporting security problems privately.
+traxis is developed in the open and contributions are welcome. The rules of the road are in the repository: [CONTRIBUTING.md](https://github.com/zeadix/traxis/blob/main/CONTRIBUTING.md) for the workflow and the checks, [SECURITY.md](https://github.com/zeadix/traxis/blob/main/SECURITY.md) for reporting security problems privately.
 
 ## Setting up a development environment
 
@@ -38,8 +38,8 @@ Commits follow `type(scope): summary`, and each one carries a sign-off:
 git commit -s -m "feat(cli): add …"
 ```
 
-The sign-off is the [Developer Certificate of Origin](https://github.com/OWNER/xvdata/blob/main/CONTRIBUTING.md#developer-certificate-of-origin): it certifies that you wrote the change, or have the right to submit it, under the project's MIT License.
+The sign-off is the [Developer Certificate of Origin](https://github.com/zeadix/traxis/blob/main/CONTRIBUTING.md#developer-certificate-of-origin): it certifies that you wrote the change, or have the right to submit it, under the project's MIT License.
 
 ## By participating
 
-You agree to abide by the [Code of Conduct](https://github.com/OWNER/xvdata/blob/main/CODE_OF_CONDUCT.md).
+You agree to abide by the [Code of Conduct](https://github.com/zeadix/traxis/blob/main/CODE_OF_CONDUCT.md).

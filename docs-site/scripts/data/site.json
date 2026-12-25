@@ -2,5 +2,5 @@
   "title": "traxis",
   "tagline": "Convert and replay robotics data",
   "description": "traxis converts and replays robotics data: MCAP, ROS 1 bags and ROS 2 db3 become XVP packages that open over HTTP, seek by keyframe and play in the browser or the desktop app.",
-  "repo": "https://github.com/OWNER/xvdata"
+  "repo": "https://github.com/zeadix/traxis"
 }

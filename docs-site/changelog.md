@@ -10,11 +10,15 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.2.0] - Release candidate (unpublished)
+## [0.2.0] - 2026-12-25
+
+Try the [Web viewer](https://traxis.zeadix.com/viewer/) or see the [download center](https://traxis.zeadix.com/en/download/).
+
+Windows may show an unknown publisher. macOS builds are not notarized and may be blocked. Desktop updates use a separate signature verified inside Traxis.
 
 ### Added
 
-- Signed desktop upgrades for stable and beta releases, a bilingual download center and standalone conversion and transfer scripts.
+- Signed desktop upgrades for stable and beta releases, a multilingual download center and standalone conversion and transfer scripts.
 - Linux device recording with ROS 1, ROS 2 and WebSocket sources, time and size limits, event buffers, journal recovery and authenticated remote controls.
 
 - **XVP format v2** — a recording format for robotics: directory packages and single-file

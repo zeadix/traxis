@@ -20,7 +20,7 @@ hero:
       link: /zh/guide/concepts
     - theme: alt
       text: GitHub
-      link: https://github.com/OWNER/xvdata
+      link: https://github.com/zeadix/traxis
 
 features:
   - title: 经 HTTP 回放

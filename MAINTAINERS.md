@@ -8,9 +8,9 @@ consistently and be proposed by an existing maintainer; see [CONTRIBUTING.md](CO
 
 | Area | Maintainer | Responsibility |
 | --- | --- | --- |
-| overall, format, converter, CLI | @OWNER | architecture, releases, `docs/rfcs/` |
-| web viewer | @OWNER | `apps/web`, wasm artefacts, e2e suite |
-| desktop app | @OWNER | `apps/desktop`, release pipeline |
+| overall, format, converter, CLI | @zeadix | architecture, releases, `docs/rfcs/` |
+| web viewer | @zeadix | `apps/web`, wasm artefacts, e2e suite |
+| desktop app | @zeadix | `apps/desktop`, release pipeline |
 
 ## Release checklist (short form)
 

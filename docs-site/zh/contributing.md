@@ -1,6 +1,6 @@
 # 参与贡献
 
-traxis 在开放状态下开发，欢迎贡献。规矩都在仓库里：工作流程和各项检查看 [CONTRIBUTING.md](https://github.com/OWNER/xvdata/blob/main/CONTRIBUTING.md)，安全问题私下报告看 [SECURITY.md](https://github.com/OWNER/xvdata/blob/main/SECURITY.md)。
+traxis 在开放状态下开发，欢迎贡献。规矩都在仓库里：工作流程和各项检查看 [CONTRIBUTING.md](https://github.com/zeadix/traxis/blob/main/CONTRIBUTING.md)，安全问题私下报告看 [SECURITY.md](https://github.com/zeadix/traxis/blob/main/SECURITY.md)。
 
 ## 搭建开发环境
 
@@ -38,8 +38,8 @@ cd apps/web && pnpm dev      # 查看器跑在 http://localhost:5183
 git commit -s -m "feat(cli): add …"
 ```
 
-sign-off 是[开发者原创声明（DCO）](https://github.com/OWNER/xvdata/blob/main/CONTRIBUTING.md#developer-certificate-of-origin)：它声明这个改动是你写的，或者你有权按项目的 MIT 许可证提交它。
+sign-off 是[开发者原创声明（DCO）](https://github.com/zeadix/traxis/blob/main/CONTRIBUTING.md#developer-certificate-of-origin)：它声明这个改动是你写的，或者你有权按项目的 MIT 许可证提交它。
 
 ## 参与即同意
 
-参与即表示你同意遵守[行为准则](https://github.com/OWNER/xvdata/blob/main/CODE_OF_CONDUCT.md)。
+参与即表示你同意遵守[行为准则](https://github.com/zeadix/traxis/blob/main/CODE_OF_CONDUCT.md)。

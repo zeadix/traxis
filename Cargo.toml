@@ -28,8 +28,8 @@ members = [
 version = "0.2.0"
 edition = "2021"
 license = "MIT"
-# X3.5：crates.io 发布的元数据统一在这里；OWNER 占位与文档站一致（发布前替换成真账号）
-repository = "https://github.com/OWNER/xvdata"
+# 统一的 crates.io 仓库地址。
+repository = "https://github.com/zeadix/traxis"
 
 [profile.release]
 lto = "thin"

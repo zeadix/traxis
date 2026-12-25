@@ -20,7 +20,7 @@ hero:
       link: /guide/concepts
     - theme: alt
       text: GitHub
-      link: https://github.com/OWNER/xvdata
+      link: https://github.com/zeadix/traxis
 
 features:
   - title: Plays over HTTP
