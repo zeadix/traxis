@@ -30,18 +30,19 @@ try {
     window.renderClip=(playing,timeNs)=>root.render(React.createElement(AudioPanel,{
       ds,channel:7,channels:[{id:7,topic:"/audio"}],playing,timeNs,speed:2,onSeek:t=>window.seek=t
     }));
-    window.renderClip(true,0);
+    // Seek backwards so the running 2x clock cannot reach the requested offset on its own.
+    window.renderClip(true,750000000);
   });
   const audio=page.locator(".xv-audio");
-  await audio.locator("svg path").waitFor({state:"attached"});
+  await audio.locator('svg path[d]:not([d=""])').waitFor({state:"attached"});
   assert.deepEqual(await page.evaluate(()=>window.events),[]);
   await audio.locator("button").click();
   await page.waitForFunction(()=>window.events.length>0);
-  await page.evaluate(()=>window.renderClip(true,750000000));
+  await page.evaluate(()=>window.renderClip(true,0));
   await page.waitForFunction(()=>window.events.length>=3);
-  await page.evaluate(()=>window.renderClip(false,750000000));
+  await page.evaluate(()=>window.renderClip(false,0));
   await page.waitForFunction(()=>window.events.length>=4);
-  assert.deepEqual(await page.evaluate(()=>window.events),[["start",0,2],["stop"],["start",.75,2],["stop"]]);
+  assert.deepEqual(await page.evaluate(()=>window.events),[["start",.75,2],["stop"],["start",0,2],["stop"]]);
   assert.deepEqual(errors,[]);
   console.log("OK WAV waveform, default mute, 2x playback, seek, pause");
 } finally {await browser.close();}

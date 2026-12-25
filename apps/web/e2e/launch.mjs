@@ -249,6 +249,9 @@ try {
   console.log("OK manual workspace, confirmed preference, opt-in, source link and English palette");
 
   const recording = readFileSync(new URL("../public/convert-fixture.mcap",import.meta.url));
+  // Keep interception active across both navigations, including the keyboard shortcut.
+  let pickerCount = 0;
+  page.on("filechooser", () => { pickerCount++; });
   async function choose(action) {
     const [picker] = await Promise.all([page.waitForEvent("filechooser"),action()]);
     await picker.setFiles({name:"fixture.mcap",mimeType:"application/octet-stream",buffer:recording});
@@ -259,6 +262,7 @@ try {
   await workspace.waitFor();
   await start();
   await choose(() => page.keyboard.press("Control+o"));
+  assert.equal(pickerCount, 2);
   await workspace.waitFor();
   assert.equal(await launch.count(),0);
   await start();

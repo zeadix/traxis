@@ -5,7 +5,7 @@ const browser=await chromium.launch();
 try{
   const p=await browser.newPage();
   await p.route("https://traxis.zeadix.com/**",r=>r.abort());
-  await p.goto(process.env.APP_URL??"http://127.0.0.1:5183");
+  await p.goto(process.env.APP_URL??"http://localhost:5183");
   const result=await p.evaluate(async()=>{
     const {createFrame}=await import("/src/models/instances.ts");
     const {readBindings}=await import("/src/models/bindings.ts");

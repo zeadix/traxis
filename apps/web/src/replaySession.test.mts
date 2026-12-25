@@ -50,6 +50,20 @@ test("views sharing a track release only their own waits", async () => {
   assert.equal(playbackGate.tick(1),false);
 });
 
+test("resync previews do not rewind a paused or advancing track within the same GOP", () => {
+  const track = new ReplaySession().track(1);
+  const leave = track.join({promote() {}, receive(f) { f.close(); }, error() {}});
+  const frame = {timestamp: 2_266_666, clone() { return this; }, close() {}};
+  assert.equal(track.canPreviewKeyframe(2_000_000, 2_400_000), true);
+  track.publish(frame as unknown as VideoFrame);
+  assert.equal(track.canPreviewKeyframe(2_000_000, 2_400_000), false);
+  assert.equal(track.canPreviewKeyframe(2_000_000, frame.timestamp), false);
+  assert.equal(track.canPreviewKeyframe(3_000_000, 3_200_000), true);
+  assert.equal(track.canPreviewKeyframe(2_000_000, 2_100_000), true);
+  leave();
+  assert.equal(track.canPreviewKeyframe(2_000_000, 2_400_000), true);
+});
+
 test("mirrors join paused, promote once and release the last retained frame", () => {
   const session = new ReplaySession();
   const track = session.track(5);

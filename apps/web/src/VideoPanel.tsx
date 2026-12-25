@@ -556,7 +556,8 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
 
         // 同步执行 configure/reset + 首个关键帧 decode（中间无 await，保证状态单调前进）
         // 先出关键帧时显示门槛先放在关键帧，等它出画再抬到目标帧
-        minOutputPtsRef.current = keyFirst ? keyPtsUs : targetPtsUs;
+        const previewKey = keyFirst && group.canPreviewKeyframe(keyPtsUs, targetPtsUs);
+        minOutputPtsRef.current = previewKey ? keyPtsUs : targetPtsUs;
         catchingUpRef.current = true;
         lastDecodedPtsRef.current = Number.NEGATIVE_INFINITY;
         lastTargetPtsRef.current = targetPtsUs;
@@ -579,7 +580,7 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
         lastFrameRef.current = first;
         needsKeyRef.current = false;
 
-        if (keyFirst) {
+        if (previewKey) {
           // 等关键帧出画。解码器可能压着这一帧等下一个块（输出比喂入晚一帧）：短等没出来就 flush 一下，
           // flush 不影响之后的顺序解码
           for (let i = 0; i < 8 && lastDecodedPtsRef.current < keyPtsUs; i++) await new Promise((r) => setTimeout(r, 4));

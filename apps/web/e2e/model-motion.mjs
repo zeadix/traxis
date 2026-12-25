@@ -2,7 +2,7 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 
-const base=process.env.APP_URL ?? "http://127.0.0.1:5183";
+const base=process.env.APP_URL ?? "http://localhost:5183";
 const browser=await chromium.launch();
 const projects=[
   ["force","arm","robot"],

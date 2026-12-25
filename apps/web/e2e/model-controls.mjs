@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser=await chromium.launch();
-const base=process.env.APP_URL??"http://127.0.0.1:5183";
+const base=process.env.APP_URL??"http://localhost:5183";
 const p=await browser.newPage({viewport:{width:1512,height:950},locale:"en"});
 const errors=[];
 p.on("pageerror",err=>errors.push(err.message));

@@ -56,6 +56,11 @@ export class TrackViews {
   codec?: string;
   /** Borrow the paused frame without replaying a GOP or sharing ownership. */
   currentFrame() { return this.latest?.clone(); }
+  /** A forward resync must not repaint an older keyframe over an already displayed frame. */
+  canPreviewKeyframe(keyUs: number, targetUs: number) {
+    const shown = this.latest?.timestamp;
+    return shown === undefined || shown < keyUs || targetUs < shown;
+  }
   private failure = "";
   join(view: Output) {
     this.views.add(view);
