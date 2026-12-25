@@ -157,9 +157,8 @@ jobs:
     timeout-minutes: 20
     env:
       # 命令行参考出自 `xvdata __commands`；生成器默认用 cargo run，这里直接指到编好的二进制
-      XV_CLI: target/debug/xvdata
-      # Pages 项目页发布在 /<仓库名>/ 下（<用户>.github.io 这种用户页仓库在根下）；PR 上只校验，根路径就行
-      XV_DOCS_BASE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.repository.name != format('{0}.github.io', github.repository_owner) && format('/{0}/', github.event.repository.name) || '/' }}
+      XV_CLI: ${{ github.workspace }}/target/debug/xvdata
+      XV_DOCS_BASE: /docs/
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/restore-fixtures.py

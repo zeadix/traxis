@@ -62,10 +62,11 @@ test('Stable and Beta have complete, format-specific updates for all seven deskt
         if(ext!=='dmg')writeFileSync(join(dir,name+'.sig'),'fixture-'+ext);
       }
     }
+    writeFileSync(join(dir,'traxis-desktop-windows-x86_64-'+version+'.portable.zip'),'portable');
     const result=await manifest(dir,'test/traxis',version,'beta');
     verifyCoverage(result);
     assert.equal(Object.keys(result.platforms).length,12);
-    assert.equal(result.assets.length,15);
+    assert.equal(result.assets.length,16);
     assert.match(result.platforms['linux-aarch64-appimage'].url,/v0\.3\.0-beta\.1\/.*\.AppImage$/);
     delete result.platforms['linux-aarch64-deb'];
     assert.throws(()=>verifyCoverage(result));

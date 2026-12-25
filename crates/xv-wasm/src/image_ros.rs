@@ -286,7 +286,12 @@ pub fn pixels_of<'a>(
                 return Err("Invalid UYVY width".into());
             }
             let mut out = vec![0; w * h * 3];
-            for (src, dst) in tight.chunks_exact(4).zip(out.chunks_exact_mut(6)) {
+            for (src, dst) in tight
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(out.as_chunks_mut::<6>().0)
+            {
                 dst[..3].copy_from_slice(&bgr(src[1], src[0], src[2]));
                 dst[3..].copy_from_slice(&bgr(src[3], src[0], src[2]));
             }
@@ -340,7 +345,9 @@ fn swap_red_blue(buf: &[u8], bpp: usize) -> Vec<u8> {
 
 /// 4 字节像素去掉最后一个分量（alpha），保留前 3 个。
 fn drop_alpha(buf: &[u8]) -> Vec<u8> {
-    buf.chunks_exact(4)
+    buf.as_chunks::<4>()
+        .0
+        .iter()
         .flat_map(|px| [px[0], px[1], px[2]])
         .collect()
 }

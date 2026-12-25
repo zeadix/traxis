@@ -43,38 +43,23 @@
 
 ### GitHub、Cloudflare 与客户端发版改造计划
 
-**计划状态**　已完成只读预检和本地候选清单拆分，尚未迁移历史、上传数据或部署。首次候选版为工作区版本 `0.2.0`，发布前复核标签和变更记录。域名、Pages 项目和两个仓库由项目负责人指定，桶名和 URL 路径为拟定值。
-
-| 资源 | 目标与职责 | 本轮预检 |
-| --- | --- | --- |
-| [软件仓库](https://github.com/zeadix/traxis) | 公开。客户端、Web 工作台、SDK、CLI、Agent、文档、样例生成器、测试代码、数据锁文件和 CI | 空仓库，Actions 已启用 |
-| [官网仓库](https://github.com/zeadix/traxis-website) | 私有。首页、动画、样例中心、下载页、五语文案、Pages Functions 与官网构建检查 | 空仓库，Actions 已启用 |
-| `traxis-site` | Pages 连接官网仓库 `main`。`traxis.zeadix.com` 同时提供官网、完整 Web 工作台、文档及数据接口 | 公开 DNS 尚无解析。Wrangler 未登录，项目和区域内记录待查 |
-| `traxis-samples` | 独立私有 R2 桶。`data/` 放公开演示，`tests/` 放可公开的测试数据。官网提供只读地址，双端共用 | 待建桶、核准数据来源和配置绑定 |
-| `traxis-releases` | 独立私有 R2 桶。分发当前正式版软件，旧版软件归档在 GitHub Releases | 桶待查。两仓均未查到仓库级 Actions 密钥或变量，组织与环境配置待查 |
-
-**上线顺序**　先在隔离目录准备数据清单、无数据源码和本地模拟服务，跑通构建及测试。再预置 R2 基准数据、验证读取，导入两个新仓库。软件 CI 生成首版 Web 资源，官网预览验收后绑定生产域名。双端从正式地址回放通过后再发桌面正式版。首轮 CI 可用只读预览地址引导，避免依赖尚未上线的官网。
+**当前状态**　官网、在线工作台、样例与地图插件服务均已上线。首个正式版为 0.2.0。桌面端使用独立的 Tauri 更新签名，首次发布获准省略 Windows 发布者证书与 Apple 公证。以后版本默认恢复系统证书检查。
 
 #### 1. 首次上传与拆仓
 
-- [ ] **两个仓库都从审核后的文件新建无父提交**。本地 `feat/u1-design-system` 未配置远端，316 个可达提交中仍有已删除的 `apps/web/public/demo-bundle.xvp`（50,443,401 字节，来源未核准，不上传）。删除工作树文件或加入 `.gitignore` 无法清除历史。保留许可证、NOTICE、作者归属和 DCO 签署。只从独立初始化的目录推送，禁止带入旧 `.git`、分支、标签、LFS 对象或合并旧历史。远端非空时先复核差异，禁止覆盖。
-- [ ] 新仓库验收后把日常开发切换到干净克隆。原工作树与暂存改动逐项核对，原仓库隔离且不接发布远端。处置旧本地历史前另行确认，禁止丢失未提交工作。
-- [ ] 本轮按工作树生成五份本地审查清单，每项记录源路径、拟用路径、大小、SHA-256 和待审事项。软件候选 926 个文件，官网 74 个，云端演示 52 个，测试数据 51 个。另有 `apps/web/crates/` 和 `apps/web/packages/` 下 5 个副本暂缓，1 个相同、4 个需人工比对。清单不随源码提交，实施后重新生成，复核授权、日志、截图、联系方式和密钥。
-- [ ] 保持本地 `website/` 入口，作为独立检出的官网仓库。软件仓库排除该目录，更新工作区、锁文件、CI、README 与跨仓链接。官网独立管理依赖锁、忽略规则与品牌资产。替换 Cargo、文档、包元数据和 Issue 模板中的仓库占位符，核实维护者身份。软件仓库原 GitHub Pages 文档发布改为只构建和校验。
-- [ ] 导入前落实第 4 节的数据检查。在两个隔离目录全新安装与构建，分别检查最终文件、提交树与可达对象，依次上传软件 `main` 和官网 `main`，首次导入无需软件标签。重新完整克隆并核对远端 SHA 与全部可达历史。此后在 `main` 上按已通过 CI 的提交发版。
+- [x] [软件仓库](https://github.com/zeadix/traxis)与[官网仓库](https://github.com/zeadix/traxis-website)分别建立无父提交。保留旧工作区用于本地追溯，禁止将旧提交或录制推入两个仓库。用 `python3 scripts/inspect-source.py` 检查暂存对象和可达历史，再执行 `node scripts/check-index.mjs`。
+- [x] 公开样例和测试归档使用独立的 R2 路径。新克隆通过 `python3 scripts/restore-fixtures.py` 取回 103 个按 SHA-256 锁定的文件。安装包、镜像、Web 发布包的构建环境设置 `TRAXIS_DISTRIBUTION=1` 排除录制。测试容器只读挂载合成样例。
 
-**验收**　两仓独立克隆后可按文档恢复测试环境。所有可达提交中 XVP、MCAP 数据均为零。软件仓库无官网私有源码，官网不依赖本机父目录。
+#### 2. Pages 与 R2
 
-#### 2. 开通 Pages 与 R2
-
-- [ ] 先用已授权的 Cloudflare 会话核对账号、`zeadix.com` 所属区域、同名项目、DNS 冲突和现有桶。按 [Pages Git 集成](https://developers.cloudflare.com/pages/get-started/git-integration/) 给 Cloudflare GitHub App 授予官网仓库访问权限。连接私有官网仓库创建 `traxis-site`，生产分支 `main`，根目录为官网仓库根，执行 `pnpm install --frozen-lockfile && pnpm build`，输出 `dist`。锁定与项目一致的 Node 22 和 pnpm 10。预览分支不得修改生产分发数据。
-- [ ] 先验证 Pages 默认地址，再按[自定义域名流程](https://developers.cloudflare.com/pages/configuration/custom-domains/)绑定 `traxis.zeadix.com`。控制台创建时核对自动记录，API 创建时单独核对并添加指向实际 Pages 地址的 CNAME。已有冲突记录停止覆盖。验证 DNS、TLS、中文、英文、示例和下载页，保持根域及其他子域不变。
-- [ ] 按 [Pages Functions 绑定](https://developers.cloudflare.com/pages/functions/bindings/) 分别配置 `TRAXIS_RELEASES` 和 `TRAXIS_SAMPLES`。两桶按职责隔离写入凭据。生产站仅提供只读路由，预览用隔离数据。`_routes.json` 精确匹配 `/downloads/*`、`/updates/*`、样例清单、数据、测试及已知旧路径。保留 `/samples/` 和 `/en/samples/` 静态页面，避免通配路由覆盖首页、文档和 `/viewer/`。移除冲突的 GitHub 更新重定向。
-- [ ] 软件仓库配置 `TRAXIS_UPDATER_PUBLIC_KEY`、Tauri 私钥和密码、Apple 签名与公证、Windows Authenticode。R2 发布步骤单独使用仅限目标桶的凭据，官网重建使用该项目的 `CF_DEPLOY_HOOK_URL`。凭据只进相应的 Actions 环境，禁止进入 `VITE_*`、日志、源码或产物。复用[签名发布说明](../packaging/README.md)，不复用其他项目的桶、密钥或钩子。
+- [x] 官网 main 推送触发 Cloudflare Pages 项目 `traxis-site`。命令 `bash scripts/pages-build.sh` 在隔离目录检出 `scripts/software-revision` 指定的公开软件源码，构建官网、教程及首次上线所需的工作台，输出 dist。
+- [x] `traxis.zeadix.com` 绑定只读 Worker `traxis-edge`。页面来自 Pages，样例来自 `traxis-samples`，插件由 Pages Functions 访问 `traxis-plugins`。正式版下载、更新和在线工作台共用 `traxis-releases/channels/stable.json`。独立的 `traxis-publisher` 只绑定发布桶，不接受任意删除路径。
+- [x] 软件仓库已配置 Tauri 密钥、更新公钥和独立上传令牌。发布由版本标签触发，稳定版逐文件回读校验后切换清单，检查公开入口通过才回收上一份已知清单的对象。保留 GitHub 历史发行。
+- [ ] 取得 Windows Authenticode 与 Apple Developer ID 证书并完成系统验签与公证。系统签名例外仅限仓库变量 `TRAXIS_UNSIGNED_SYSTEM_VERSION` 指定的 0.2.0。升级密钥与其他项目分开保存。
 
 #### 3. 官网 Web 工作台与样例中心
 
-以下均为拟上线地址。官网中英文导航与首屏提供「打开网页版」「浏览样例」「下载客户端」，样例卡片可直接播放、复制链接或下载。
+以下为官网的服务地址约定。官网中英文导航与首屏提供「打开网页版」「浏览样例」「下载客户端」，样例卡片可直接播放、复制链接或下载。
 
 | 官网地址 | 行为 |
 | --- | --- |

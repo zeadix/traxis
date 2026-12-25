@@ -41,8 +41,8 @@ pub fn extend_payload(crc: u32, data: &[u8]) -> u32 {
         rows
     };
     let mut c = !crc;
-    let mut chunks = data.chunks_exact(8);
-    for word in &mut chunks {
+    let (chunks, tail) = data.as_chunks::<8>();
+    for word in chunks {
         let [a, b, d, e] = (c ^ u32::from_le_bytes(word[..4].try_into().unwrap())).to_le_bytes();
         c = TABLES[7][a as usize]
             ^ TABLES[6][b as usize]
@@ -53,7 +53,7 @@ pub fn extend_payload(crc: u32, data: &[u8]) -> u32 {
             ^ TABLES[1][word[6] as usize]
             ^ TABLES[0][word[7] as usize];
     }
-    crc32_extend(!c, chunks.remainder())
+    crc32_extend(!c, tail)
 }
 
 /// 计算 CRC32（等价 zlib crc32(data) / Python zlib.crc32）。

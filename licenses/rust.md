@@ -2,7 +2,7 @@
 
 # Rust dependency licences
 
-Every crate in `Cargo.lock` (555 in total), including the ones only used for building, testing or on
+Every crate in `Cargo.lock` (551 in total), including the ones only used for building, testing or on
 platforms other than the one you are on. The licence is the expression declared in the crate's manifest, which is
 the same declaration `cargo deny` checks against the list in `deny.toml`. The project's own crates are not listed:
 `xv-bundle`, `xv-cli`, `xv-codec-video`, `xv-convert`, `xv-convert-wasm`, `xv-desktop`, `xv-format`, `xv-io`, `xv-mcap`, `xv-mcp`, `xv-plan`, `xv-playback1`, `xv-query`, `xv-record`, `xv-rosmsg`, `xv-wasm`, `xvdata-py`, `xvp-agent`.
@@ -11,24 +11,26 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 
 | Licence (as declared)                               | Crates |
 | --------------------------------------------------- | ------ |
-| MIT OR Apache-2.0                                   | 264    |
-| MIT                                                 | 120    |
-| Apache-2.0 OR MIT                                   | 39     |
+| MIT OR Apache-2.0                                   | 255    |
+| MIT                                                 | 121    |
+| Apache-2.0 OR MIT                                   | 40     |
 | MIT/Apache-2.0                                      | 26     |
 | Unicode-3.0                                         | 18     |
 | Zlib OR Apache-2.0 OR MIT                           | 18     |
 | Unlicense OR MIT                                    | 9      |
+| BSD-3-Clause                                        | 7      |
 | MPL-2.0                                             | 7      |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 5      |
 | Apache-2.0/MIT                                      | 5      |
-| BSD-3-Clause                                        | 5      |
-| Apache-2.0                                          | 4      |
+| Apache-2.0                                          | 3      |
 | Apache-2.0 OR ISC OR MIT                            | 3      |
 | CDLA-Permissive-2.0                                 | 3      |
 | ISC                                                 | 3      |
 | MIT OR Apache-2.0 OR Zlib                           | 3      |
+| Apache-2.0 WITH LLVM-exception                      | 2      |
 | BSD-2-Clause OR Apache-2.0 OR MIT                   | 2      |
 | BSD-3-Clause OR MIT OR Apache-2.0                   | 2      |
+| CC0-1.0 OR MIT-0 OR Apache-2.0                      | 2      |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later              | 2      |
 | MIT OR Zlib OR Apache-2.0                           | 2      |
 | Unlicense/MIT                                       | 2      |
@@ -38,12 +40,10 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | Apache-2.0 / MIT                                    | 1      |
 | Apache-2.0 AND ISC                                  | 1      |
 | Apache-2.0 AND MIT                                  | 1      |
-| Apache-2.0 WITH LLVM-exception                      | 1      |
 | BSD-3-Clause AND BSD-2-Clause                       | 1      |
 | BSD-3-Clause AND MIT                                | 1      |
 | BSD-3-Clause/MIT                                    | 1      |
 | CC0-1.0                                             | 1      |
-| CC0-1.0 OR MIT-0 OR Apache-2.0                      | 1      |
 
 
 ## Crates
@@ -57,7 +57,6 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | alloc-stdlib                     | 0.3.0                         | BSD-3-Clause                                        | https://github.com/dropbox/rust-alloc-no-stdlib                               |
 | android_system_properties        | 0.1.6                         | MIT OR Apache-2.0                                   | https://github.com/nical/android_system_properties                            |
 | anyhow                           | 1.0.104                       | MIT OR Apache-2.0                                   | https://github.com/dtolnay/anyhow                                             |
-| arbitrary                        | 1.5.0                         | MIT OR Apache-2.0                                   | https://github.com/rust-fuzz/arbitrary/                                       |
 | atk                              | 0.18.2                        | MIT                                                 | https://github.com/gtk-rs/gtk3-rs                                             |
 | atk-sys                          | 0.18.2                        | MIT                                                 | https://github.com/gtk-rs/gtk3-rs                                             |
 | atomic-waker                     | 1.1.2                         | Apache-2.0 OR MIT                                   | https://github.com/smol-rs/atomic-waker                                       |
@@ -94,12 +93,14 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | cfg-expr                         | 0.15.8                        | MIT OR Apache-2.0                                   | https://github.com/EmbarkStudios/cfg-expr                                     |
 | cfg-if                           | 0.1.10                        | MIT/Apache-2.0                                      | https://github.com/alexcrichton/cfg-if                                        |
 | cfg-if                           | 1.0.4                         | MIT OR Apache-2.0                                   | https://github.com/rust-lang/cfg-if                                           |
+| cfg_aliases                      | 0.2.2                         | MIT                                                 | https://github.com/katharostech/cfg_aliases                                   |
 | chrono                           | 0.4.45                        | MIT OR Apache-2.0                                   | https://github.com/chronotope/chrono                                          |
 | combine                          | 4.6.8                         | MIT                                                 | https://github.com/Marwes/combine                                             |
 | console_error_panic_hook         | 0.1.7                         | Apache-2.0/MIT                                      | https://github.com/rustwasm/console_error_panic_hook                          |
 | const-oid                        | 0.10.3                        | Apache-2.0 OR MIT                                   | https://github.com/RustCrypto/formats                                         |
 | const-random                     | 0.1.20                        | MIT OR Apache-2.0                                   | https://github.com/tkaitchuck/constrandom                                     |
 | const-random-macro               | 0.1.18                        | MIT OR Apache-2.0                                   | https://github.com/tkaitchuck/constrandom                                     |
+| constant_time_eq                 | 0.6.2                         | CC0-1.0 OR MIT-0 OR Apache-2.0                      | https://codeberg.org/cesarb/constant_time_eq                                  |
 | cookie                           | 0.18.3                        | MIT OR Apache-2.0                                   | https://github.com/SergioBenitez/cookie-rs                                    |
 | core-foundation                  | 0.9.4                         | MIT OR Apache-2.0                                   | https://github.com/servo/core-foundation-rs                                   |
 | core-foundation                  | 0.10.1                        | MIT OR Apache-2.0                                   | https://github.com/servo/core-foundation-rs                                   |
@@ -127,7 +128,6 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | defmt-macros                     | 1.1.1                         | MIT OR Apache-2.0                                   | https://github.com/knurling-rs/defmt                                          |
 | defmt-parser                     | 1.0.0                         | MIT OR Apache-2.0                                   | https://github.com/knurling-rs/defmt                                          |
 | deranged                         | 0.5.8                         | MIT OR Apache-2.0                                   | https://github.com/jhpratt/deranged                                           |
-| derive_arbitrary                 | 1.5.0                         | MIT OR Apache-2.0                                   | https://github.com/rust-fuzz/arbitrary                                        |
 | derive_more                      | 2.1.1                         | MIT                                                 | https://github.com/JelteF/derive_more                                         |
 | derive_more-impl                 | 2.1.1                         | MIT                                                 | https://github.com/JelteF/derive_more                                         |
 | digest                           | 0.10.7                        | MIT OR Apache-2.0                                   | https://github.com/RustCrypto/traits                                          |
@@ -196,7 +196,6 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | gtk3-macros                      | 0.18.2                        | MIT                                                 | https://github.com/gtk-rs/gtk3-rs                                             |
 | half                             | 2.7.1                         | MIT OR Apache-2.0                                   | https://github.com/VoidStarKat/half-rs                                        |
 | hashbrown                        | 0.12.3                        | MIT OR Apache-2.0                                   | https://github.com/rust-lang/hashbrown                                        |
-| hashbrown                        | 0.15.5                        | MIT OR Apache-2.0                                   | https://github.com/rust-lang/hashbrown                                        |
 | hashbrown                        | 0.17.1                        | MIT OR Apache-2.0                                   | https://github.com/rust-lang/hashbrown                                        |
 | hashlink                         | 0.12.2                        | MIT OR Apache-2.0                                   | https://github.com/djc/hashlink                                               |
 | heck                             | 0.4.1                         | MIT OR Apache-2.0                                   | https://github.com/withoutboats/heck                                          |
@@ -227,9 +226,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | idna_adapter                     | 1.2.2                         | Apache-2.0 OR MIT                                   | https://github.com/hsivonen/idna_adapter                                      |
 | indexmap                         | 1.9.3                         | Apache-2.0 OR MIT                                   | https://github.com/bluss/indexmap                                             |
 | indexmap                         | 2.14.1                        | Apache-2.0 OR MIT                                   | https://github.com/indexmap-rs/indexmap                                       |
-| indoc                            | 2.0.8                         | MIT OR Apache-2.0                                   | https://github.com/dtolnay/indoc                                              |
 | infer                            | 0.22.0                        | MIT                                                 | https://github.com/bojand/infer                                               |
-| integer-encoding                 | 3.0.4                         | MIT                                                 | https://github.com/dermesser/integer-encoding-rs                              |
 | ipnet                            | 2.12.1                        | MIT OR Apache-2.0                                   | https://github.com/krisprice/ipnet                                            |
 | itoa                             | 1.0.18                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/itoa                                               |
 | javascriptcore-rs                | 1.1.2                         | MIT                                                 | https://github.com/tauri-apps/javascriptcore-rs                               |
@@ -271,6 +268,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | memoffset                        | 0.9.1                         | MIT                                                 | https://github.com/Gilnaa/memoffset                                           |
 | mime                             | 0.3.17                        | MIT OR Apache-2.0                                   | https://github.com/hyperium/mime                                              |
 | minisign-verify                  | 0.2.5                         | MIT                                                 | https://github.com/jedisct1/rust-minisign-verify                              |
+| minisign-verify                  | 0.3.2                         | MIT                                                 | https://github.com/jedisct1/rust-minisign-verify                              |
 | miniz_oxide                      | 0.8.9                         | MIT OR Zlib OR Apache-2.0                           | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide                 |
 | miniz_oxide                      | 0.9.1                         | MIT OR Zlib OR Apache-2.0                           | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide                 |
 | mio                              | 1.2.2                         | MIT                                                 | https://github.com/tokio-rs/mio                                               |
@@ -279,13 +277,10 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | ndk-context                      | 0.1.1                         | MIT OR Apache-2.0                                   | https://github.com/rust-windowing/android-ndk-rs                              |
 | ndk-sys                          | 0.6.0+11769913                | MIT OR Apache-2.0                                   | https://github.com/rust-mobile/ndk                                            |
 | new_debug_unreachable            | 1.0.6                         | MIT                                                 | https://github.com/mbrubeck/rust-debug-unreachable                            |
-| num                              | 0.4.3                         | MIT OR Apache-2.0                                   | https://github.com/rust-num/num                                               |
-| num-bigint                       | 0.4.8                         | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-bigint                                        |
-| num-complex                      | 0.4.6                         | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-complex                                       |
+| nix                              | 0.32.0                        | MIT                                                 | https://github.com/nix-rust/nix                                               |
+| num-bigint                       | 0.5.1                         | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-bigint                                        |
 | num-conv                         | 0.2.2                         | MIT OR Apache-2.0                                   | https://github.com/jhpratt/num-conv                                           |
 | num-integer                      | 0.1.47                        | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-integer                                       |
-| num-iter                         | 0.1.46                        | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-iter                                          |
-| num-rational                     | 0.4.2                         | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-rational                                      |
 | num-traits                       | 0.2.19                        | MIT OR Apache-2.0                                   | https://github.com/rust-num/num-traits                                        |
 | num_enum                         | 0.7.6                         | BSD-3-Clause OR MIT OR Apache-2.0                   | https://github.com/illicitonion/num_enum                                      |
 | num_enum_derive                  | 0.7.6                         | BSD-3-Clause OR MIT OR Apache-2.0                   | https://github.com/illicitonion/num_enum                                      |
@@ -310,14 +305,12 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | once_cell                        | 1.21.4                        | MIT OR Apache-2.0                                   | https://github.com/matklad/once_cell                                          |
 | openssl-probe                    | 0.2.1                         | MIT OR Apache-2.0                                   | https://github.com/rustls/openssl-probe                                       |
 | option-ext                       | 0.2.0                         | MPL-2.0                                             | https://github.com/soc/option-ext                                             |
-| ordered-float                    | 2.10.1                        | MIT                                                 | https://github.com/reem/rust-ordered-float                                    |
 | osakit                           | 0.3.1                         | MIT OR Apache-2.0                                   | https://github.com/mdevils/rust-osakit                                        |
 | pango                            | 0.18.3                        | MIT                                                 | https://github.com/gtk-rs/gtk-rs-core                                         |
 | pango-sys                        | 0.18.0                        | MIT                                                 | https://github.com/gtk-rs/gtk-rs-core                                         |
 | parking_lot                      | 0.12.5                        | MIT OR Apache-2.0                                   | https://github.com/Amanieu/parking_lot                                        |
 | parking_lot_core                 | 0.9.12                        | MIT OR Apache-2.0                                   | https://github.com/Amanieu/parking_lot                                        |
-| parquet                          | 55.2.0                        | Apache-2.0                                          | https://github.com/apache/arrow-rs                                            |
-| paste                            | 1.0.15                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/paste                                              |
+| parquet                          | 60.2.0                        | Apache-2.0                                          | https://github.com/apache/arrow-rs                                            |
 | percent-encoding                 | 2.3.2                         | MIT OR Apache-2.0                                   | https://github.com/servo/rust-url/                                            |
 | phf                              | 0.13.1                        | MIT                                                 | https://github.com/rust-phf/rust-phf                                          |
 | phf                              | 0.14.0                        | MIT                                                 | https://github.com/rust-phf/rust-phf                                          |
@@ -346,11 +339,11 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | proc-macro-error-attr            | 1.0.4                         | MIT OR Apache-2.0                                   | https://gitlab.com/CreepySkeleton/proc-macro-error                            |
 | proc-macro2                      | 0.4.30                        | MIT/Apache-2.0                                      | https://github.com/alexcrichton/proc-macro2                                   |
 | proc-macro2                      | 1.0.107                       | MIT OR Apache-2.0                                   | https://github.com/dtolnay/proc-macro2                                        |
-| pyo3                             | 0.23.5                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
-| pyo3-build-config                | 0.23.5                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
-| pyo3-ffi                         | 0.23.5                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
-| pyo3-macros                      | 0.23.5                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
-| pyo3-macros-backend              | 0.23.5                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
+| pyo3                             | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
+| pyo3-build-config                | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
+| pyo3-ffi                         | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
+| pyo3-macros                      | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
+| pyo3-macros-backend              | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
 | quick-xml                        | 0.41.0                        | MIT                                                 | https://github.com/tafia/quick-xml                                            |
 | quote                            | 0.6.13                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/quote                                              |
 | quote                            | 1.0.47                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/quote                                              |
@@ -450,6 +443,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | tao-macros                       | 0.1.4                         | MIT OR Apache-2.0                                   | https://github.com/tauri-apps/tao                                             |
 | tar                              | 0.4.46                        | MIT OR Apache-2.0                                   | https://github.com/composefs/tar-rs                                           |
 | target-lexicon                   | 0.12.16                       | Apache-2.0 WITH LLVM-exception                      | https://github.com/bytecodealliance/target-lexicon                            |
+| target-lexicon                   | 0.13.6                        | Apache-2.0 WITH LLVM-exception                      | https://github.com/bytecodealliance/target-lexicon                            |
 | tauri                            | 2.12.7                        | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
 | tauri-build                      | 2.7.6                         | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
 | tauri-codegen                    | 2.7.6                         | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
@@ -457,7 +451,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | tauri-plugin                     | 2.7.4                         | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
 | tauri-plugin-dialog              | 2.8.4                         | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/plugins-workspace                               |
 | tauri-plugin-fs                  | 2.7.1                         | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/plugins-workspace                               |
-| tauri-plugin-updater             | 2.13.2                        | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/plugins-workspace                               |
+| tauri-plugin-updater             | 2.14.1                        | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/plugins-workspace                               |
 | tauri-runtime                    | 2.12.4                        | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
 | tauri-runtime-wry                | 2.12.5                        | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
 | tauri-utils                      | 2.10.4                        | Apache-2.0 OR MIT                                   | https://github.com/tauri-apps/tauri                                           |
@@ -468,7 +462,6 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | thiserror                        | 2.0.20                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/thiserror                                          |
 | thiserror-impl                   | 1.0.69                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/thiserror                                          |
 | thiserror-impl                   | 2.0.20                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/thiserror                                          |
-| thrift                           | 0.17.0                        | Apache-2.0                                          | https://github.com/apache/thrift/tree/master/lib/rs                           |
 | time                             | 0.3.55                        | MIT OR Apache-2.0                                   | https://github.com/time-rs/time                                               |
 | time-core                        | 0.1.9                         | MIT OR Apache-2.0                                   | https://github.com/time-rs/time                                               |
 | time-macros                      | 0.2.32                        | MIT OR Apache-2.0                                   | https://github.com/time-rs/time                                               |
@@ -498,12 +491,12 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | try-lock                         | 0.2.5                         | MIT                                                 | https://github.com/seanmonstar/try-lock                                       |
 | tungstenite                      | 0.24.0                        | MIT OR Apache-2.0                                   | https://github.com/snapview/tungstenite-rs                                    |
 | twox-hash                        | 2.1.4                         | MIT                                                 | https://github.com/shepmaster/twox-hash                                       |
+| typed-path                       | 0.13.0                        | MIT OR Apache-2.0                                   | https://github.com/chipsenkbeil/typed-path                                    |
 | typeid                           | 1.0.3                         | MIT OR Apache-2.0                                   | https://github.com/dtolnay/typeid                                             |
 | typenum                          | 1.20.1                        | MIT OR Apache-2.0                                   | https://github.com/paholg/typenum                                             |
 | unicode-ident                    | 1.0.24                        | (MIT OR Apache-2.0) AND Unicode-3.0                 | https://github.com/dtolnay/unicode-ident                                      |
 | unicode-segmentation             | 1.13.3                        | MIT OR Apache-2.0                                   | https://github.com/unicode-rs/unicode-segmentation                            |
 | unicode-xid                      | 0.1.0                         | MIT/Apache-2.0                                      | https://github.com/unicode-rs/unicode-xid                                     |
-| unindent                         | 0.2.4                         | MIT OR Apache-2.0                                   | https://github.com/dtolnay/indoc                                              |
 | untrusted                        | 0.9.0                         | ISC                                                 | https://github.com/briansmith/untrusted                                       |
 | ureq                             | 2.12.1                        | MIT OR Apache-2.0                                   | https://github.com/algesten/ureq                                              |
 | url                              | 2.5.9                         | MIT OR Apache-2.0                                   | https://github.com/servo/rust-url                                             |
@@ -535,7 +528,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | web_atoms                        | 0.3.0                         | MIT OR Apache-2.0                                   | https://github.com/servo/html5ever                                            |
 | webkit2gtk                       | 2.0.2                         | MIT                                                 | https://github.com/tauri-apps/webkit2gtk-rs                                   |
 | webkit2gtk-sys                   | 2.0.2                         | MIT                                                 | https://github.com/tauri-apps/webkit2gtk-rs                                   |
-| webpki-root-certs                | 1.0.9                         | CDLA-Permissive-2.0                                 | https://github.com/rustls/webpki-roots                                        |
+| webpki-root-certs                | 1.0.12                        | CDLA-Permissive-2.0                                 | https://github.com/rustls/webpki-roots                                        |
 | webpki-roots                     | 0.26.11                       | CDLA-Permissive-2.0                                 | https://github.com/rustls/webpki-roots                                        |
 | webpki-roots                     | 1.0.12                        | CDLA-Permissive-2.0                                 | https://github.com/rustls/webpki-roots                                        |
 | webview2-com                     | 0.39.1                        | MIT                                                 | https://github.com/wravery/webview2-rs                                        |
@@ -596,13 +589,16 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | zerofrom                         | 0.1.8                         | Unicode-3.0                                         | https://github.com/unicode-org/icu4x                                          |
 | zerofrom-derive                  | 0.1.7                         | Unicode-3.0                                         | https://github.com/unicode-org/icu4x                                          |
 | zeroize                          | 1.9.2                         | Apache-2.0 OR MIT                                   | https://github.com/RustCrypto/utils                                           |
+| zeroize_derive                   | 1.5.0                         | Apache-2.0 OR MIT                                   | https://github.com/RustCrypto/utils                                           |
 | zerotrie                         | 0.2.5                         | Unicode-3.0                                         | https://github.com/unicode-org/icu4x                                          |
 | zerovec                          | 0.11.8                        | Unicode-3.0                                         | https://github.com/unicode-org/icu4x                                          |
 | zerovec-derive                   | 0.11.6                        | Unicode-3.0                                         | https://github.com/unicode-org/icu4x                                          |
-| zip                              | 4.6.1                         | MIT                                                 | https://github.com/zip-rs/zip2                                                |
+| zip                              | 9.10.1                        | MIT                                                 | https://github.com/zip-rs/zip2                                                |
 | zlib-rs                          | 0.6.7                         | Zlib                                                | https://github.com/trifectatechfoundation/zlib-rs                             |
 | zmij                             | 1.0.23                        | MIT                                                 | https://github.com/dtolnay/zmij                                               |
 | zstd                             | 0.13.6                        | BSD-3-Clause                                        | https://github.com/gyscos/zstd-rs                                             |
+| zstd                             | 0.14.5                        | BSD-3-Clause                                        | https://github.com/gyscos/zstd-rs                                             |
 | zstd-safe                        | 7.4.2                         | BSD-3-Clause                                        | https://github.com/gyscos/zstd-rs                                             |
+| zstd-safe                        | 8.4.0                         | BSD-3-Clause                                        | https://github.com/gyscos/zstd-rs                                             |
 | zstd-sys                         | 2.2.0+zstd.1.6.0              | BSD-3-Clause AND BSD-2-Clause                       | https://github.com/gyscos/zstd-rs                                             |
 

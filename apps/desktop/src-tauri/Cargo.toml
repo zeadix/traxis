@@ -23,4 +23,4 @@ xv-format = { path = "../../../crates/xv-format" }
 xv-convert = { path = "../../../crates/xv-convert" }
 xv-mcp = { path = "../../../crates/xv-mcp" }
 
-tauri-plugin-updater = "2.13"
+tauri-plugin-updater = "2.14.1"

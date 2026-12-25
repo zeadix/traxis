@@ -1099,8 +1099,7 @@ fn cmd_export(args: &[String]) -> Result<String, CliError> {
                 col.close().map_err(|e| data!("parquet 收列失败：{e}"))?;
                 rg.close().map_err(|e| data!("parquet 收行组失败：{e}"))?;
             }
-            let footer = writer.close().map_err(|e| data!("parquet 收尾失败：{e}"))?;
-            let _ = footer.num_rows;
+            writer.close().map_err(|e| data!("parquet 收尾失败：{e}"))?;
             rows.len()
         }
         "csv" => {
