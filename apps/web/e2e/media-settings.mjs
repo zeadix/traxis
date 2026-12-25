@@ -1,10 +1,8 @@
+import { swiftshader } from "./lib/swiftshader.mjs";
 // Public synthetic drive layout, no Vite imports. Also runs against dist + desktop CSP.
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
-const browser = await chromium.launch({args:[
-  "--enable-unsafe-webgpu", "--use-angle=vulkan", "--use-vulkan=swiftshader",
-  "--enable-features=Vulkan", "--enable-unsafe-swiftshader",
-]});
+const browser = await chromium.launch({args: swiftshader});
 try {
   const page = await browser.newPage({viewport:{width:1600,height:960},locale:"zh-CN"});
   page.setDefaultTimeout(15000);

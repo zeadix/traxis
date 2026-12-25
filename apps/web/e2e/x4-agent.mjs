@@ -75,7 +75,8 @@ await connectMock(page, "xvp", 9121);
 let channelsSeen = false;
 for (let i = 0; i < 20; i++) {
   await page.waitForTimeout(500);
-  channelsSeen = await page.evaluate(() => window.__xvPkg != null && window.__xvLiveDs == null);
+  channelsSeen = await page.evaluate(() => window.__xvPkg != null && window.__xvLiveDs == null &&
+    document.querySelector("[data-panel-key=live] [data-live-state=open]") && window.__xvPkg.channels_json().includes("/mock/json"));
   if (channelsSeen) break;
 }
 check("XVP 流连上：工作台数据源切换（__xvPkg 就位）", channelsSeen);
@@ -125,9 +126,16 @@ await page.evaluate(() => {
     px1 = r.px;
     pxAttempt = r.w + "x";
   }
-  await page.waitForTimeout(2000);
-  px2 = (await plotPixels()).px;
-  check("Plot 出曲线且随实时数据增长", px1 > 50 && Math.abs(px2 - px1) > 0, "像素 " + px1 + " → " + px2 + "（" + pxAttempt + "）");
+  // A growing auto-scaled curve can cover the same pixel count in two different frames.
+  // Require a new message block and a changed, nonempty plot while the socket stays open.
+  const count = await page.evaluate(() => window.__xvPkg.message_count());
+  await page.waitForFunction(n => window.__xvPkg.message_count() > n, count, {timeout:8000});
+  for (let i = 0; i < 16; i++) {
+    await page.waitForTimeout(250);
+    px2 = (await plotPixels()).px;
+    if (px2 > 50 && px2 !== px1) break;
+  }
+  check("Plot 出曲线且随实时数据增长", px1 > 50 && px2 > 50 && px2 !== px1, "像素 " + px1 + " → " + px2 + "（" + pxAttempt + "）");
   check("全程无页面错误", errors.length === 0, errors.slice(0, 2).join(" | "));
 } catch (e) {
   check("用例自身执行出错", false, String(e?.stack ?? e).slice(0, 300));

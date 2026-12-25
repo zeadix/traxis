@@ -1,12 +1,10 @@
+import { swiftshader } from "./lib/swiftshader.mjs";
 /** Synthetic image/video probes. No recording, remote media or running workspace required. */
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
 const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183";
-const browser = await chromium.launch({args:[
-  "--enable-unsafe-webgpu", "--use-angle=vulkan", "--use-vulkan=swiftshader",
-  "--enable-features=Vulkan", "--enable-unsafe-swiftshader",
-]});
+const browser = await chromium.launch({args: swiftshader});
 try {
   const page = await browser.newPage();
   const errors = [];

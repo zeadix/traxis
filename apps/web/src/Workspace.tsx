@@ -736,6 +736,12 @@ export function Workspace({
             typeof fromPkg.inner.tree === "object" && fromPkg.inner.tree?.type === "split" &&
             fromPkg.inner.tree.direction === "column" && fromPkg.inner.tree.children.length === 2) {
           fromPkg.inner.tree.splitPercentages = [41,59];
+          // Reserve plot space for the legend as well as the graph on short screens.
+          const lower = fromPkg.inner.tree.children[1];
+          const charts = typeof lower === "object" && lower.type === "split" ? lower.children[1] : undefined;
+          if (typeof charts === "object" && charts.type === "split" && charts.direction === "column"
+              && charts.children.length === 2 && typeof charts.children[0] === "string"
+              && fromPkg.inner.windows[charts.children[0]]?.type === "plot") charts.splitPercentages = [56,44];
           fromPkg.outerTree = {type:"split", direction:"column", children:[SINGLETON_WORKSPACE,SINGLETON_TIMELINE], splitPercentages:[82,18]};
         }
         seed(fromPkg);

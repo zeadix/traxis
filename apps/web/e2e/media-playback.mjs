@@ -1,13 +1,11 @@
+import { swiftshader } from "./lib/swiftshader.mjs";
 // Exercise the real React consumers with synthetic pixels and a paused track.
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import {panelHost} from "./lib/panel-host.mjs";
 
 const nativeVulkan = process.argv.includes("--native-vulkan");
-const browser = await chromium.launch({args:[
-  "--enable-unsafe-webgpu", "--use-angle=vulkan", nativeVulkan ? "--use-vulkan=native" : "--use-vulkan=swiftshader",
-  "--enable-features=Vulkan", "--enable-unsafe-swiftshader",
-]});
+const browser = await chromium.launch({args: nativeVulkan ? ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--use-vulkan=native", "--enable-features=Vulkan", "--enable-unsafe-swiftshader"] : swiftshader});
 try {
   const page = await browser.newPage();
   const errors = [];
@@ -113,7 +111,9 @@ try {
         const target = document.createElement("canvas");
         target.width = 1; target.height = 2;
         const c = target.getContext("2d");
-        c.drawImage(el,0,0,1,2);
+        // Read the center of each color band without mipmap blending across the seam.
+        c.drawImage(el,640,180,1,1,0,0,1,1);
+        c.drawImage(el,640,540,1,1,0,1,1,1);
         return Array.from(c.getImageData(0,0,1,2).data);
       },
       release() {

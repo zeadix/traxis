@@ -1,12 +1,10 @@
+import { swiftshader } from "./lib/swiftshader.mjs";
 /** Synthetic dense layers, real React + shaders. No recording or device required. */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { panelHost } from "./lib/panel-host.mjs";
 
-const browser = await chromium.launch({args:[
-  "--enable-unsafe-webgpu","--use-angle=vulkan","--use-vulkan=swiftshader",
-  "--enable-features=Vulkan","--enable-unsafe-swiftshader",
-]});
+const browser = await chromium.launch({args: swiftshader});
 try {
   for (const backend of ["webgpu","webgl2","2d"]) {
     const page=await browser.newPage({deviceScaleFactor:2});

@@ -223,7 +223,10 @@ try {
   assert.equal(await page.evaluate(() => window.sawLaunch),false);
   await page.goto(new URL("?sample=arm&rev=unknown&t=2&lang=zh",base).href);
   await page.getByText(/未找到指定示例或版本/).first().waitFor();
-  assert.equal(await workspace.count(),0);
+  await workspace.locator(".xv-blank-workspace").waitFor();
+  assert.equal(await workspace.count(),1);
+  assert.equal(await workspace.locator("[data-panel-type]").count(),0);
+  assert.deepEqual(await page.evaluate(() => window.blankFetches),[]);
   await page.goto(new URL("?pkg=/samples/drive&sample=arm&lang=en",base).href);
   await map.waitFor();
   assert.equal(await page.evaluate(() => window.sawLaunch),false);

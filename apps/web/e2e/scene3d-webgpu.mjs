@@ -1,11 +1,8 @@
+import { swiftshader } from "./lib/swiftshader.mjs";
 /**
  * WebGPU 主路径 e2e（目标环境：Chrome + WebGPU）。
  *
- * 在无 GPU 的 CI/Linux 容器里，Chromium 默认选择 SwiftShader 会让 WebGPU 画布
- * 交换链创建失败（SharedImageBackingFactory 缺 WebgpuSwapChainTexture），
- * device 被连带销毁。用 `--use-angle=vulkan --use-vulkan=swiftshader`
- * 或 `--use-angle=gl` 可让 WebGPU 走软件 Vulkan/GL，画布呈现正常。
- *
+ * 使用 Chromium 随附的软件 Vulkan 适配器进行像素验证。
  * 断言：
  * 1. 3D 面板后端标识 = webgpu（曾因渲染器对象漏了 backend 字段而永远显示 2d）；
  * 2. 画布真实出图（截图解码后非背景像素占比达标、存在网格/坐标轴色）；
@@ -16,17 +13,7 @@ import { chromium } from "playwright";
 const BASE = process.env.APP_URL ?? "http://localhost:5183";
 const PKG = "/samples/drive";
 
-const browser = await chromium.launch({
-  args: [
-    "--enable-unsafe-webgpu",
-    "--no-sandbox",
-    "--use-angle=vulkan",
-    "--use-vulkan=swiftshader",
-    "--enable-unsafe-swiftshader",
-    "--enable-features=Vulkan",
-  ],
-  headless: true,
-});
+const browser = await chromium.launch({args: swiftshader});
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e).slice(0, 140)));
