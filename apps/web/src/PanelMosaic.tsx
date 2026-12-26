@@ -42,7 +42,9 @@ export function PanelMosaic({ fixedHeightIds = [], revealKey = 0, ...props }: Pa
   const outer = fixedHeightIds.length > 0;
   const fitLayout = useCallback((tree: MosaicNode<string>) => {
     const sized = outer ? fitSidebarWidth(tree, host.width) : tree;
-    return fitFixedHeights(sized, Math.max(0, host.height - 6), heights);
+    // The dock fills its host. The fixed tile measurement already includes
+    // its margins and borders, so use the full height for percentage splits.
+    return fitFixedHeights(sized, host.height, heights);
   }, [outer,host.width,host.height,heights]);
   const fitted = useMemo(() => root ? fitLayout(root) : null,[root,fitLayout]);
   const treeKey = JSON.stringify(props.value);

@@ -1,10 +1,10 @@
 //! xvconvert 主流程：两遍流水线（Pass 1 统计 + 规划 -> Pass 2 流式编码 -> 原子发布）。
 //!
-//! - 内存有界：每轨仅当前块驻留（块预算内）；
+//! - 内存有界：每轨一个当前块，最多另有四个并发编码块；
 //! - 无转码路径（M1）：全部轨道 cell + zstd（可带字典）；
 //! - 发布顺序：staging 目录 -> packs（.partial + fsync + rename）
 //!   -> index.bin -> manifest.json -> .build-complete（manifest 最后写）；
-//! - 双外壳：目录包为正主；bundle（zip-store）由 DirPublisher 输出后转换（共享
+//! - 双外壳：目录包为正主；bundle（zip-store）在独立暂存区流式封装（共享
 //!   staging 数据流，避免双倍 IO）。
 
 pub mod rosimport;
@@ -13,11 +13,19 @@ pub use rosimport::{NormalizeStats, RosSourceKind};
 pub use xv_codec_video::encoder::{ffmpeg_program, set_ffmpeg_program};
 
 mod packwriter;
+mod publish;
+pub use publish::{bundle_path_for, write_bundle};
+#[cfg(all(target_os = "linux", feature = "zstd-c"))]
+mod cooperate;
+#[cfg(all(target_os = "linux", feature = "zstd-c"))]
+pub use cooperate::CpuShare;
 mod trackbuilder;
+mod video_pages;
 mod videotrack;
 
 pub use packwriter::{PackFileWriter, PackStore};
-use std::io::Seek;
+use sha2::{Digest, Sha256};
+use std::io::{Read, Seek};
 pub use trackbuilder::{BlockDraft, PathIds, TrackBuilder};
 pub use videotrack::{
     estimate_framerate, is_video_capable, parse_video_frame, video_source, VideoFrame, VideoResult,
@@ -30,7 +38,7 @@ use std::io::Write;
 use std::path::Path;
 use xv_format::types::*;
 use xv_format::{BlockRecord, ChannelRecord, GopRecord, PackageIndex, SchemaRecord, TrackRecord};
-use xv_mcap::{McapMessage, McapSummary, MessageStream};
+use xv_mcap::{McapMessage, McapMessageRef, McapSummary, MessageStream};
 use xv_plan::{plan as plan_tracks, ChannelStats, PlanOptions};
 
 /// 输出外壳。
@@ -141,14 +149,16 @@ impl VideoProfile {
     }
 }
 
+const BALANCED_MIDRATE_LEVEL: i32 = 10;
+
 impl Default for ConvertOptions {
     fn default() -> Self {
         let (video_codec, video_crf, video_preset, video_max_width) =
             VideoProfile::Standard.defaults();
         Self {
             shell: Shell::Dir,
-            zstd_level_state: 19,
-            zstd_level_midrate: 6,
+            zstd_level_state: 9,
+            zstd_level_midrate: BALANCED_MIDRATE_LEVEL,
             dict_min_samples: 64,
             pack_target: 128 * 1024 * 1024,
             force: false,
@@ -171,6 +181,7 @@ pub struct ConvertStats {
     pub pack_count: u64,
     pub track_count: u64,
     pub source_bytes: u64,
+    pub input_message_count: u64,
     pub package_bytes: u64,
     pub start_ns: u64,
     pub end_ns: u64,
@@ -196,9 +207,9 @@ pub fn convert_mcap_bytes_to_shell(
     let stats = run_pipeline(
         ConvertSource::Bytes(mcap),
         std::path::Path::new("/mem"),
-        std::path::Path::new("/mem"),
         opts,
         Some(&store),
+        None,
     )?;
     let mut files = store.take_files();
     files.sort_by(|a, b| a.0.cmp(&b.0));
@@ -210,33 +221,27 @@ pub fn convert_mcap_to_xvp(
     out_dir: &Path,
     opts: &ConvertOptions,
 ) -> xv_format::Result<ConvertStats> {
-    if out_dir.exists() {
-        if !opts.force {
-            // 已完成包（manifest 存在）拒绝覆盖；脏目录先清理
-            if out_dir.join("manifest.json").exists() {
-                return Err(xv_format::FormatError::InconsistentIndex(format!(
-                    "输出目录已有完成的包：{}（--force 覆盖）",
-                    out_dir.display()
-                )));
+    publish::convert(src, out_dir, opts, |staging| {
+        let normalized = if let Some(kind) = rosimport::detect(src) {
+            let (tmp, stats) = rosimport::to_mcap(src, kind)
+                .map_err(|e| xv_format::FormatError::Io(std::io::Error::other(e)))?;
+            if !stats.schemas_without_definition.is_empty() {
+                eprintln!(
+                    "缺少消息定义：{}",
+                    stats.schemas_without_definition.join("，")
+                );
             }
+            Some(tmp)
+        } else {
+            None
+        };
+        let input = normalized.as_deref().unwrap_or(src);
+        let result = run_pipeline(ConvertSource::Path(input), staging, opts, None, Some(src));
+        if let Some(tmp) = normalized {
+            let _ = std::fs::remove_file(tmp);
         }
-        if opts.force {
-            std::fs::remove_dir_all(out_dir).map_err(xv_format::FormatError::Io)?;
-        }
-    }
-    // staging 目录（唯一 UUID 后缀保证并发安全）
-    let staging = out_dir.with_extension("xvp.building");
-    if staging.exists() {
-        std::fs::remove_dir_all(&staging).map_err(xv_format::FormatError::Io)?;
-    }
-    std::fs::create_dir_all(&staging).map_err(xv_format::FormatError::Io)?;
-
-    let result = run_pipeline(ConvertSource::Path(src), out_dir, &staging, opts, None);
-    // 失败清理 staging；成功由 run_pipeline 删除
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(&staging);
-    }
-    result
+        result
+    })
 }
 
 /// Read + Seek 合并（dyn 兼容）
@@ -250,11 +255,11 @@ pub enum ConvertSource<'a> {
 }
 
 impl ConvertSource<'_> {
-    fn reader(&self) -> Box<dyn ReadSeek + '_> {
-        match self {
-            ConvertSource::Path(p) => Box::new(std::fs::File::open(p).expect("源文件可打开")),
+    fn reader(&self) -> std::io::Result<Box<dyn ReadSeek + '_>> {
+        Ok(match self {
+            ConvertSource::Path(p) => Box::new(std::fs::File::open(p)?),
             ConvertSource::Bytes(b) => Box::new(std::io::Cursor::new(*b)),
-        }
+        })
     }
     fn len(&self) -> u64 {
         match self {
@@ -264,20 +269,121 @@ impl ConvertSource<'_> {
     }
 }
 
+/// Full content identity used by desktop and batch conversion caches.
+pub fn source_sha256(path: &Path) -> std::io::Result<String> {
+    digest_reader(std::fs::File::open(path)?)
+}
+pub fn conversion_recipe(opts: &ConvertOptions) -> String {
+    let mut config = opts.clone();
+    config.force = false;
+    format!(
+        "{:x}",
+        Sha256::digest(format!("{}:{config:?}", env!("CARGO_PKG_VERSION")))
+    )
+}
+
+fn digest_reader(mut reader: impl Read) -> std::io::Result<String> {
+    let mut hash = Sha256::new();
+    let mut buf = vec![0; 128 * 1024];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buf[..n]);
+    }
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+pub const MCAP_AUXILIARY: &str = "source-records.bin";
+
+/// Optional companion holds only the original MCAP Attachment and Metadata records.
+/// No attachment names are used as paths. Native conversion copies in bounded chunks.
+fn copy_auxiliary(
+    src: &ConvertSource<'_>,
+    ranges: &[(u64, u64)],
+    dir: &Path,
+    mem: Option<&PackStore>,
+) -> xv_format::Result<Option<String>> {
+    if ranges.is_empty() {
+        return Ok(None);
+    }
+    let mut reader = src.reader()?;
+    let mut bytes = Vec::new();
+    let mut file;
+    let out: &mut dyn Write = if mem.is_some() {
+        &mut bytes
+    } else {
+        file = std::fs::File::create(dir.join(MCAP_AUXILIARY))?;
+        &mut file
+    };
+    let mut hash = Sha256::new();
+    let mut buf = vec![0; 128 * 1024];
+    for &(offset, len) in ranges {
+        reader.seek(std::io::SeekFrom::Start(offset))?;
+        let mut left = len;
+        while left > 0 {
+            let n = left.min(buf.len() as u64) as usize;
+            reader.read_exact(&mut buf[..n])?;
+            out.write_all(&buf[..n])?;
+            hash.update(&buf[..n]);
+            left -= n as u64;
+        }
+    }
+    if let Some(store) = mem {
+        store.push(MCAP_AUXILIARY.into(), bytes);
+    }
+    Ok(Some(format!("{:x}", hash.finalize())))
+}
+
+/// Probe all candidate frames during the statistics pass. If the source changes
+/// shape or encoding, the whole channel remains a normal lossless message track.
+#[derive(Default)]
+struct Preflight {
+    auxiliary: Vec<(u64, u64)>,
+    video: BTreeMap<u16, Option<(u32, u32, &'static str)>>,
+}
+fn frame_signature(
+    kind: VideoSource,
+    encoding: &str,
+    data: &[u8],
+) -> Option<(u32, u32, &'static str)> {
+    match parse_video_frame(kind, encoding, data).ok()? {
+        VideoFrame::Raw(im) => {
+            let fmt = im.ffmpeg_pix_fmt()?;
+            xv_codec_video::encoder::packed_frame(fmt, im.width, im.height, im.step, &im.data)?;
+            Some((im.width, im.height, fmt))
+        }
+        VideoFrame::Image(data) => Some((0, 0, xv_codec_video::sensor_image::image_codec(&data)?)),
+    }
+}
+
 fn run_pipeline(
     src: ConvertSource,
-    out_dir: &Path,
     staging: &Path,
     opts: &ConvertOptions,
     mem_store: Option<&PackStore>,
+    original: Option<&Path>,
 ) -> xv_format::Result<ConvertStats> {
+    let identity = original.map(Path::metadata).transpose()?;
     // ================= Pass 1：统计 =================
-    let summary = xv_mcap::read_summary_from(src.reader(), src.len())?;
+    let summary = xv_mcap::read_summary_from(src.reader()?, src.len())?;
     // Indexed browser windows are already bounded. Move the decoded messages
     // into pass 2 so a window is decompressed only once. Large memory imports
     // fall back to the same streaming pass used for files.
     let mut replay = mem_store.map(|_| Vec::new());
-    let stats = collect_stats(src.reader(), &summary, &mut replay)?;
+    let mut preflight = Preflight::default();
+    let stats = collect_stats(src.reader()?, &summary, &mut replay, opts, &mut preflight)?;
+    let input_count: u64 = stats.values().map(|s| s.message_count).sum();
+    if let Some(st) = &summary.statistics {
+        if input_count != st.message_count {
+            return Err(xv_format::FormatError::InconsistentIndex(format!(
+                "MCAP statistics declare {} messages, scanned {input_count}",
+                st.message_count
+            )));
+        }
+    }
+    let auxiliary_digest = copy_auxiliary(&src, &preflight.auxiliary, staging, mem_store)?;
 
     // ================= 规划 =================
     let plan_opts = PlanOptions {
@@ -286,7 +392,18 @@ fn run_pipeline(
             && opts.jpeg_policy == JpegPolicy::Transcode,
         ..Default::default()
     };
-    let (tracks, channel_map) = plan_tracks(&stats, &plan_opts);
+    let (mut tracks, channel_map) = plan_tracks(&stats, &plan_opts);
+    for track in &mut tracks {
+        if track.kind == TrackKind::Video
+            && track
+                .channel_ids
+                .iter()
+                .any(|id| !matches!(preflight.video.get(id), Some(Some(_))))
+        {
+            eprintln!("轨道 {} 图像不能统一转码，整轨保留原始消息", track.track_id);
+            track.kind = TrackKind::Midrate;
+        }
+    }
     // 进了视频轨的通道不再逐条存消息，只能用视频面板看：推荐面板跟着改成 video。
     // 留着按首条消息算出来的「image」，查看器会照着推荐再给同一路相机建一个空白的图像面板。
     let mut stats = stats;
@@ -300,7 +417,10 @@ fn run_pipeline(
 
     // ================= Pass 2：流式编码 =================
     let mut idx = PackageIndex {
-        source_file_size: src.len(),
+        source_file_size: identity
+            .as_ref()
+            .map(|v| v.len())
+            .unwrap_or_else(|| src.len()),
         ..Default::default()
     };
     for s in &summary.schemas {
@@ -321,34 +441,30 @@ fn run_pipeline(
         });
     }
 
-    // 每轨构建器：压缩器（state=level19 / midrate=level6，组轨可选字典）
+    // One shared set of workers, with a separate compressor per track.
+    #[cfg(not(target_arch = "wasm32"))]
+    let workers = trackbuilder::parallel::Pool::new(if cfg!(feature = "zstd-c") {
+        tracks
+            .iter()
+            .filter(|t| {
+                t.kind != TrackKind::Video
+                    && t.channel_ids.iter().any(|id| {
+                        stats.get(id).is_some_and(|c| {
+                            c.max_message_bytes
+                                >= (MAX_CELL_UNCOMPRESSED - MESSAGE_PREFIX_LENGTH) as u64
+                        })
+                    })
+            })
+            .count()
+    } else {
+        0
+    })?;
     let mut builders: BTreeMap<u32, TrackBuilder> = BTreeMap::new();
     for t in &tracks {
-        let (level, _compression) = match t.kind {
-            TrackKind::State => (opts.zstd_level_state, Compression::Zstd),
-            _ => (opts.zstd_level_midrate, Compression::Zstd),
-        };
-        // F3：块压缩闭包——zstd-c 关闭（wasm32）时 None → 块 Compression::None
-        //（解码侧 ruzstd 纯 Rust 一直可用；zstd 解码不受影响）
-        // Fn 闭包内要多次压缩——bulk::Compressor 不可克隆，改用 Mutex 共享一个上下文
-        //（转换期单线程使用，锁无竞争）
-        let compress: CompressFn;
         #[cfg(feature = "zstd-c")]
-        {
-            let compressor = std::sync::Mutex::new(
-                zstd::bulk::Compressor::new(level)
-                    .map_err(|e| xv_format::FormatError::Io(std::io::Error::other(e)))?,
-            );
-            compress = Some(Box::new(move |data: &[u8]| {
-                let mut c = compressor.lock().ok()?;
-                c.compress(data).ok()
-            }));
-        }
+        let compress = trackbuilder::cell_compressor(t.kind, opts)?;
         #[cfg(not(feature = "zstd-c"))]
-        {
-            let _ = level;
-            compress = None;
-        }
+        let compress = None;
         let bitrate = t
             .channel_ids
             .iter()
@@ -367,33 +483,31 @@ fn run_pipeline(
             compress,
             opts.pack_target,
         );
+        #[cfg(not(target_arch = "wasm32"))]
+        let builder = builder.incremental(&workers);
         builders.insert(t.track_id, builder);
     }
 
     // 视频轨构建器（延迟到首帧消息创建：需要宽高/像素格式）
     // video_tracks: track_id -> VideoTrackBuilder
     let mut video_tracks: BTreeMap<u32, VideoTrackBuilder> = BTreeMap::new();
-    // 视频轨里解不了的消息（像素格式不认识、数据截断）：轨号 → 第一次的错，收尾时报出来
-    let mut video_parse_errors: BTreeMap<u32, String> = BTreeMap::new();
-    // 转码失败/不可转码的回退：继续走 zstd 轨（builder 已为其保留）
-    let mut video_fallback: BTreeMap<u32, TrackBuilder> = BTreeMap::new();
-    let mut video_failed = std::collections::HashSet::new();
 
     // 在路由时顺带采样，避免发布前再次解压整份录制。
     let mut summaries = BTreeMap::new();
     let mut sample = summary_sampler(&summary, &stats);
-    // 路由消息
-    let mut track_stats: BTreeMap<u32, (u64, u64, u64)> = BTreeMap::new(); // (count, first, last)
-    let messages: Box<dyn Iterator<Item = xv_format::Result<McapMessage>> + '_> = match replay {
-        Some(messages) => Box::new(messages.into_iter().map(Ok)),
-        None => Box::new(MessageStream::open_from(std::io::BufReader::new(
-            src.reader(),
-        ))?),
-    };
-    for msg in messages {
-        let msg = msg?;
+    // 路由消息，汇总每轨的消息数和时间范围。
+    let mut track_stats: BTreeMap<u32, (u64, u64, u64)> = BTreeMap::new();
+
+    // For native MCAP, fold the full source hash into the encoding scan.
+    // A normalized ROS import must still hash the original bag/database.
+    let mut source_scan = None;
+    #[cfg(all(target_os = "linux", feature = "zstd-c"))]
+    let mut share = CpuShare::new();
+    let mut route = |msg: McapMessageRef<'_>| -> xv_format::Result<()> {
+        #[cfg(all(target_os = "linux", feature = "zstd-c"))]
+        CpuShare::checkpoint(&mut share);
         sample(&msg, &mut summaries);
-        let McapMessage {
+        let McapMessageRef {
             channel_id,
             sequence,
             log_time_ns,
@@ -406,7 +520,7 @@ fn run_pipeline(
                 .find(|t| t.track_id == track_id)
                 .map(|t| t.kind);
             let is_video_track = kind == Some(TrackKind::Video) && opts.video_enabled;
-            let handled = if is_video_track && !video_failed.contains(&track_id) {
+            if is_video_track {
                 // 视频路径：解出原始图像 / 图片 -> 编码器。
                 // N6：除了 foxglove.RawImage，sensor_msgs/Image 也进视频轨；sensor_msgs/CompressedImage
                 // 只在 --jpeg-policy transcode 时转码（默认原样走 zstd）
@@ -424,87 +538,62 @@ fn run_pipeline(
                         .map(|k| (k, c.message_encoding.clone())),
                     _ => None,
                 };
-                match source {
-                    Some((kind, encoding)) => match parse_video_frame(kind, &encoding, &data)
-                        .inspect_err(|e| {
-                            // 解析失败会悄悄回退 zstd，轨却还标成视频轨：至少说一声（每条轨只说第一次）
-                            video_parse_errors
-                                .entry(track_id)
-                                .or_insert_with(|| e.to_string());
-                        }) {
-                        Ok(frame) => {
-                            if let std::collections::btree_map::Entry::Vacant(e) =
-                                video_tracks.entry(track_id)
-                            {
-                                // 首帧：按统计估计帧率并创建编码器
-                                let st = stats.get(&channel_id);
-                                let fps = st
-                                    .map(|s| {
-                                        estimate_framerate(
-                                            s.message_count,
-                                            s.first_time_ns,
-                                            s.last_time_ns,
-                                        )
-                                    })
-                                    .unwrap_or(10);
-                                let gop_frames =
-                                    (fps as f64 * opts.video_gop_seconds).round().max(1.0) as u32;
-                                let codec = match opts.video_codec.as_str() {
-                                    "avc" | "h264" => Codec::Avc,
-                                    _ => Codec::Hevc,
-                                };
-                                let params = xv_codec_video::encoder::EncodeParams {
-                                    codec,
-                                    crf: opts.video_crf,
-                                    preset: opts.video_preset.clone(),
-                                    gop_frames,
-                                    pix_fmt: "yuv420p".into(),
-                                    max_width: opts.video_max_width,
-                                };
-                                match VideoTrackBuilder::new(track_id, &frame, fps, params) {
-                                    Ok(vb) => {
-                                        e.insert(vb);
-                                    }
-                                    Err(xv_codec_video::encoder::EncoderError::Spawn(msg)) => {
-                                        // ffmpeg 起不来是环境问题，换一条轨还是起不来：直接报错。以前是打一行
-                                        // 警告就回退 zstd，照样算转换成功——桌面版的批量面板看不到 stderr，
-                                        // 勾了「视频转码」的用户拿到的是一包没有视频的包和一个勾
-                                        return Err(xv_format::FormatError::Io(
-                                            std::io::Error::new(std::io::ErrorKind::NotFound, msg),
-                                        ));
-                                    }
-                                    Err(e) => {
-                                        eprintln!("警告：轨道 {track_id} 无法启动视频编码器（{e}），回退 zstd");
-                                        video_failed.insert(track_id);
-                                    }
-                                }
-                            }
-                            if let Some(vb) = video_tracks.get_mut(&track_id) {
-                                match vb.push(&frame, log_time_ns) {
-                                    Ok(true) => Some(()),
-                                    Ok(false) | Err(_) => {
-                                        // 像素格式 / 图片格式和首帧不一致 -> 回退
-                                        None
-                                    }
-                                }
-                            } else {
-                                None
-                            }
+                let (kind, encoding) = source.ok_or_else(|| {
+                    xv_format::FormatError::InconsistentIndex("invalid video source".into())
+                })?;
+                let frame = parse_video_frame(kind, &encoding, data)
+                    .map_err(|err| xv_format::FormatError::InconsistentBlock(err.to_string()))?;
+                if let std::collections::btree_map::Entry::Vacant(e) = video_tracks.entry(track_id)
+                {
+                    // 首帧：按统计估计帧率并创建编码器
+                    let st = stats.get(&channel_id);
+                    let fps = st
+                        .map(|s| {
+                            estimate_framerate(s.message_count, s.first_time_ns, s.last_time_ns)
+                        })
+                        .unwrap_or(10);
+                    let gop_frames = (fps as f64 * opts.video_gop_seconds).round().max(1.0) as u32;
+                    let codec = match opts.video_codec.as_str() {
+                        "avc" | "h264" => Codec::Avc,
+                        _ => Codec::Hevc,
+                    };
+                    let params = xv_codec_video::encoder::EncodeParams {
+                        codec,
+                        crf: opts.video_crf,
+                        preset: opts.video_preset.clone(),
+                        gop_frames,
+                        pix_fmt: "yuv420p".into(),
+                        max_width: opts.video_max_width,
+                    };
+                    match VideoTrackBuilder::new(track_id, &frame, fps, params) {
+                        Ok(vb) => {
+                            e.insert(vb);
                         }
-                        Err(_) => None, // 解析失败 -> 回退
-                    },
-                    None => None,
+                        Err(xv_codec_video::encoder::EncoderError::Spawn(msg)) => {
+                            // ffmpeg 起不来是环境问题，换一条轨还是起不来：直接报错。以前是打一行
+                            // 警告就回退 zstd，照样算转换成功——桌面版的批量面板看不到 stderr，
+                            // 勾了「视频转码」的用户拿到的是一包没有视频的包和一个勾
+                            return Err(xv_format::FormatError::Io(std::io::Error::new(
+                                std::io::ErrorKind::NotFound,
+                                msg,
+                            )));
+                        }
+                        Err(e) => {
+                            return Err(xv_format::FormatError::InconsistentBlock(e.to_string()))
+                        }
+                    }
+                }
+                let vb = video_tracks.get_mut(&track_id).unwrap();
+                if !vb
+                    .push(&frame, log_time_ns)
+                    .map_err(|e| xv_format::FormatError::InconsistentBlock(e.to_string()))?
+                {
+                    return Err(xv_format::FormatError::InconsistentBlock(
+                        "video changed during conversion".into(),
+                    ));
                 }
             } else {
-                None
-            };
-            if handled.is_none() {
-                // zstd 回退路径（含所有非视频轨）
-                let b = video_fallback
-                    .entry(track_id)
-                    .or_insert_with(|| builders.remove(&track_id).expect("回退轨构建器必须存在"));
-                let _ = b;
-                let b = video_fallback.get_mut(&track_id).unwrap();
+                let b = builders.get_mut(&track_id).unwrap();
                 b.push(xv_format::MessageRecord {
                     channel_id,
                     sequence,
@@ -518,12 +607,31 @@ fn run_pipeline(
             e.1 = e.1.min(log_time_ns);
             e.2 = e.2.max(log_time_ns);
         }
-    }
-
-    for (track_id, err) in &video_parse_errors {
-        eprintln!(
-            "警告：轨道 {track_id} 按视频轨规划，但有相机消息解不出来（{err}）；这些消息回退成了 zstd 压缩，没有编进视频"
-        );
+        Ok(())
+    };
+    if let Some(messages) = replay {
+        for m in messages {
+            route(McapMessageRef {
+                channel_id: m.channel_id,
+                sequence: m.sequence,
+                log_time_ns: m.log_time_ns,
+                publish_time_ns: m.publish_time_ns,
+                data: &m.data,
+            })?;
+        }
+    } else {
+        // Borrow from the validated chunk through sampling and cell encoding,
+        // without allocating another owned copy of each camera or point cloud.
+        let input: Box<dyn ReadSeek + '_> = if matches!(&src, ConvertSource::Path(p) if Some(*p) == original)
+        {
+            Box::new(source_scan.insert(publish::HashedSource::new(src.reader()?)))
+        } else {
+            src.reader()?
+        };
+        let mut stream = MessageStream::open_from(input)?;
+        while let Some(m) = stream.next_ref()? {
+            route(m)?;
+        }
     }
 
     // ================= 组装索引 =================
@@ -531,8 +639,10 @@ fn run_pipeline(
     let mut all_packs: Vec<String> = Vec::new();
     let mut stats_out = ConvertStats {
         source_bytes: idx.source_file_size,
+        input_message_count: input_count,
         ..Default::default()
     };
+    let mut pages = (video_tracks.len() > 1).then(video_pages::VideoPages::default);
     for t in &tracks {
         // 视频轨：编码结果 -> 块/GOP/帧表
         if let Some(vb) = video_tracks.remove(&t.track_id) {
@@ -541,7 +651,7 @@ fn run_pipeline(
                 Some(store) => PackFileWriter::new_mem(store.clone(), t.track_id, opts.pack_target),
                 None => PackFileWriter::new(staging, t.track_id, opts.pack_target),
             };
-            let vr = vb.finish_with_pack(pack_writer, opts.pack_target)?;
+            let vr = vb.finish_indexed(pack_writer, pages.as_mut())?;
             if vr.blocks.is_empty() {
                 continue;
             }
@@ -620,9 +730,7 @@ fn run_pipeline(
             continue;
         }
         // zstd 轨（含视频回退轨）
-        let builder = video_fallback
-            .remove(&t.track_id)
-            .or_else(|| builders.remove(&t.track_id));
+        let builder = builders.remove(&t.track_id);
         let Some(builder) = builder else { continue };
         let (block_drafts, packs, count, _first, _last) = builder.finish()?;
         if block_drafts.is_empty() {
@@ -671,6 +779,13 @@ fn run_pipeline(
         stats_out.end_ns = stats_out.end_ns.max(tlast);
         idx.tracks.push(track_rec);
     }
+    if stats_out.message_count != input_count {
+        return Err(xv_format::FormatError::InconsistentIndex(format!(
+            "input {input_count} messages, stored {}",
+            stats_out.message_count
+        )));
+    }
+    stats_out.start_ns = stats.values().map(|s| s.first_time_ns).min().unwrap_or(0);
     idx.start_time_ns = stats_out.start_ns;
     idx.end_time_ns = stats_out.end_ns;
     idx.file_paths = path_ids.paths();
@@ -689,7 +804,40 @@ fn run_pipeline(
                 .len();
         }
     }
-    let manifest = build_manifest(&idx, &stats_out, opts, &stats, &summaries);
+    if mem_store.is_none() {
+        stats_out.package_bytes += preflight.auxiliary.iter().map(|r| r.1).sum::<u64>();
+    }
+    let mut manifest = build_manifest(&idx, &stats_out, opts, &stats, &summaries);
+    if let Some(pages) = pages {
+        manifest.video_pages = pages.finish();
+    }
+    let digest = if let Some(path) = original {
+        let digest = match source_scan {
+            Some(scan) => scan.finish(idx.source_file_size)?,
+            None => source_sha256(path)?,
+        };
+        let info = path.metadata()?;
+        if !identity
+            .as_ref()
+            .is_some_and(|before| publish::same_source(before, &info))
+        {
+            return Err(xv_format::FormatError::InconsistentIndex(
+                "recording changed during conversion".into(),
+            ));
+        }
+        digest
+    } else {
+        digest_reader(src.reader()?)?
+    };
+    manifest.source.fast_hash = digest[..16].to_string();
+    manifest.source.full_sha256 = Some(digest);
+    manifest.source.auxiliary_sha256 = auxiliary_digest;
+    manifest.source.channel_metadata = summary
+        .channels
+        .iter()
+        .filter(|ch| !ch.metadata.is_empty())
+        .map(|ch| (ch.id, ch.metadata.clone()))
+        .collect();
     let manifest_bytes = serde_json_to_string(&manifest);
     if let Some(store) = mem_store {
         // F3 内存壳：虚拟目录收集，零临时文件
@@ -701,26 +849,6 @@ fn run_pipeline(
     std::fs::write(staging.join("index.bin"), &index_bytes).map_err(xv_format::FormatError::Io)?;
     std::fs::write(staging.join("manifest.json"), manifest_bytes.as_bytes())
         .map_err(xv_format::FormatError::Io)?;
-
-    // staging -> out_dir：packs 已在 staging 下按最终相对路径写入，整体 rename
-    std::fs::rename(staging, out_dir).map_err(xv_format::FormatError::Io)?;
-    // .build-complete 标记（rename 后写入；manifest 已最后写）
-    std::fs::write(out_dir.join(".build-complete"), b"ok").map_err(xv_format::FormatError::Io)?;
-
-    // bundle 外壳
-    if opts.shell == Shell::Bundle || opts.shell == Shell::Both {
-        let bundle_path = bundle_path_for(out_dir);
-        if bundle_path.exists() {
-            if !opts.force {
-                return Err(xv_format::FormatError::InconsistentIndex(format!(
-                    "bundle 已存在：{}（--force 覆盖）",
-                    bundle_path.display()
-                )));
-            }
-            std::fs::remove_file(&bundle_path).map_err(xv_format::FormatError::Io)?;
-        }
-        write_bundle(out_dir, &bundle_path)?;
-    }
 
     Ok(stats_out)
 }
@@ -734,12 +862,17 @@ fn build_manifest(
     summaries: &BTreeMap<u16, Vec<PathSummary>>,
 ) -> Manifest {
     Manifest {
+        video_pages: Default::default(),
         format_version: 2,
         generator_version: format!("xvconvert {}", env!("CARGO_PKG_VERSION")),
         source: SourceInfo {
             file_size: stats.source_bytes.to_string(),
             fast_hash: String::new(),
             full_sha256: None,
+            input_message_count: stats.input_message_count,
+            recipe: conversion_recipe(opts),
+            channel_metadata: BTreeMap::new(),
+            auxiliary_sha256: None,
         },
         index: IndexInfo {
             size: (idx.encode().map(|b| b.len()).unwrap_or(0)).to_string(),
@@ -793,6 +926,18 @@ fn serde_json_to_string(m: &Manifest) -> String {
         Some(h) => format!("\"{h}\""),
         None => "null".to_string(),
     });
+    s.push_str(&format!(
+        r#","message_count":"{}""#,
+        m.source.input_message_count
+    ));
+    s.push_str(&format!(r#","recipe":"{}""#, m.source.recipe));
+    if !m.source.channel_metadata.is_empty() {
+        s.push_str(r#","channel_metadata":"#);
+        s.push_str(&serde_json::to_string(&m.source.channel_metadata).unwrap());
+    }
+    if let Some(digest) = &m.source.auxiliary_sha256 {
+        s.push_str(&format!(r#","auxiliary_sha256":"{digest}""#));
+    }
     s.push('}');
     s.push_str(",\"index\":{\"size\":\"");
     s.push_str(&m.index.size);
@@ -818,6 +963,10 @@ fn serde_json_to_string(m: &Manifest) -> String {
     s.push_str(&m.zstd_level_state.to_string());
     s.push_str(",\"zstd_level_midrate\":");
     s.push_str(&m.zstd_level_midrate.to_string());
+    if !m.video_pages.is_empty() {
+        s.push_str(r#","videoPages":"#);
+        s.push_str(&serde_json::to_string(&m.video_pages).unwrap());
+    }
     s.push_str(",\"channels\":[");
     for (i, c) in m.channels.iter().enumerate() {
         if i > 0 {
@@ -873,6 +1022,7 @@ fn json_str(s: &str) -> String {
 
 #[derive(Clone, Debug)]
 struct Manifest {
+    video_pages: video_pages::PageTable,
     format_version: u32,
     generator_version: String,
     source: SourceInfo,
@@ -906,6 +1056,10 @@ struct SourceInfo {
     file_size: String,
     fast_hash: String,
     full_sha256: Option<String>,
+    input_message_count: u64,
+    recipe: String,
+    channel_metadata: BTreeMap<u16, BTreeMap<String, String>>,
+    auxiliary_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -923,15 +1077,37 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
     reader: R,
     summary: &McapSummary,
     replay: &mut Option<Vec<McapMessage>>,
+    opts: &ConvertOptions,
+    preflight: &mut Preflight,
 ) -> xv_format::Result<BTreeMap<u16, ChannelStats>> {
     let mut stats = BTreeMap::new();
     let mut remaining = 16 * 1024 * 1024usize;
     // 消息解成值用（ROS 消息的类型注册表按定义缓存）
     let mut values = MessageValues::default();
-    for m in MessageStream::open_from(std::io::BufReader::new(reader))? {
-        let m = m?;
+    let mut stream = MessageStream::open_from(reader)?;
+    while let Some(m) = stream.next_ref()? {
         let ch = summary.channels.iter().find(|c| c.id == m.channel_id);
         let sch = ch.and_then(|c| summary.schemas.iter().find(|s| s.id == c.schema_id));
+        let chan = ch.ok_or_else(|| {
+            xv_format::FormatError::InconsistentIndex(format!(
+                "unregistered MCAP channel {}",
+                m.channel_id
+            ))
+        })?;
+        if opts.video_enabled {
+            if let Some(kind) = sch
+                .and_then(|s| video_source(&s.name, &chan.message_encoding))
+                .filter(|k| {
+                    *k != VideoSource::CompressedImage || opts.jpeg_policy == JpegPolicy::Transcode
+                })
+            {
+                let signature = frame_signature(kind, &chan.message_encoding, m.data);
+                let first = preflight.video.entry(m.channel_id).or_insert(signature);
+                if *first != signature {
+                    *first = None;
+                }
+            }
+        }
         let e = stats.entry(m.channel_id).or_insert_with(|| ChannelStats {
             channel_id: m.channel_id,
             topic: ch.map(|c| c.topic.clone()).unwrap_or_default(),
@@ -950,9 +1126,9 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
         // 转换期预计算：首条消息采样数值叶子路径（Plot 预填；JSON 直接解析，
         // ROS1/ROS2 消息按定义解码）+ 推荐面板类型 + 场景包围盒（打开包即自动布局）
         if e.message_count == 0 {
-            e.numeric_paths = sample_numeric_paths(&mut values, &e.message_encoding, sch, &m.data);
+            e.numeric_paths = sample_numeric_paths(&mut values, &e.message_encoding, sch, m.data);
             e.recommended_panel =
-                recommend_panel(&e.schema_name, &e.message_encoding, &e.topic, &m.data);
+                recommend_panel(&e.schema_name, &e.message_encoding, &e.topic, m.data);
             // ROS 消息没命中更具体的规则时：解得出数值字段就推荐 Plot。
             // 3D、图像等面板对 ROS 消息的支持另行接入，这里不提前推荐。
             if e.recommended_panel == "raw"
@@ -962,7 +1138,7 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
                 e.recommended_panel = "plot".into();
             }
             if e.recommended_panel == "scene3d" {
-                e.scene_bounds = sample_scene_bounds(&m.data);
+                e.scene_bounds = sample_scene_bounds(m.data);
             }
         }
         e.message_count += 1;
@@ -974,12 +1150,13 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
             // Bound both payload and per-message allocations (including empty messages).
             if messages.len() < 65_536 && m.data.len() <= remaining {
                 remaining -= m.data.len();
-                messages.push(m);
+                messages.push(m.into_owned());
             } else {
                 *replay = None;
             }
         }
     }
+    preflight.auxiliary = stream.auxiliary;
     Ok(stats)
 }
 
@@ -1168,7 +1345,7 @@ pub struct PathSummary {
 fn summary_sampler<'a>(
     summary: &'a McapSummary,
     stats: &'a BTreeMap<u16, ChannelStats>,
-) -> impl FnMut(&McapMessage, &mut BTreeMap<u16, Vec<PathSummary>>) + 'a {
+) -> impl FnMut(&McapMessageRef<'_>, &mut BTreeMap<u16, Vec<PathSummary>>) + 'a {
     // (channel_id, msg_index_in_channel)
     let mut seen: BTreeMap<u16, u64> = BTreeMap::new();
     // 有数值路径的通道都采样（JSON 的与 ROS1/ROS2 消息的）
@@ -1206,7 +1383,7 @@ fn summary_sampler<'a>(
             values.value(
                 &c.message_encoding,
                 schema_of.get(&c.channel_id).copied().flatten(),
-                &m.data,
+                m.data,
             )
         }) else {
             return;
@@ -1316,56 +1493,9 @@ fn sample_numeric_paths(
     out
 }
 
-/// bundle 输出路径：普通目录名 `pkg` -> `pkg.xvp`；目录名已以 `.xvp` 结尾时
-/// （与 bundle 扩展名同名冲突）改用 `pkg.bundle.xvp`。
-fn bundle_path_for(out_dir: &Path) -> std::path::PathBuf {
-    let candidate = out_dir.with_extension("xvp");
-    if candidate == out_dir {
-        out_dir.with_extension("bundle.xvp")
-    } else {
-        candidate
-    }
-}
-
-/// 目录包 -> bundle（读取已发布的包文件写入 zip-store；先在内存里拼好再落盘）。
-/// 条目顺序确定：index.bin -> 各 pack（索引的 file_paths 序）-> manifest.json
-/// -> 包目录里的 sidecar（annotations.json / layout.json / robot.urdf，有哪个带哪个）。
-pub fn write_bundle(pkg_dir: &Path, bundle_path: &Path) -> xv_format::Result<()> {
-    let index_bytes =
-        std::fs::read(pkg_dir.join("index.bin")).map_err(xv_format::FormatError::Io)?;
-    let idx = PackageIndex::decode(&index_bytes)?;
-    let mut w = xv_bundle::BundleWriter::new();
-    // 确定性顺序：index.bin -> dicts（M1 无） -> tracks（file_paths 序） -> manifest.json -> sidecar
-    w.add("index.bin", &index_bytes)?;
-    for path in &idx.file_paths {
-        let data = std::fs::read(pkg_dir.join(path)).map_err(xv_format::FormatError::Io)?;
-        w.add(path, &data)?;
-    }
-    let manifest =
-        std::fs::read(pkg_dir.join("manifest.json")).map_err(xv_format::FormatError::Io)?;
-    w.add("manifest.json", &manifest)?;
-    for name in xv_bundle::SIDECARS {
-        let p = pkg_dir.join(name);
-        if p.is_file() {
-            w.add(
-                name,
-                &std::fs::read(&p).map_err(xv_format::FormatError::Io)?,
-            )?;
-        }
-    }
-    let bytes = w.finish()?;
-    let partial = bundle_path.with_extension("xvp.partial");
-    {
-        let mut f = std::fs::File::create(&partial).map_err(xv_format::FormatError::Io)?;
-        f.write_all(&bytes).map_err(xv_format::FormatError::Io)?;
-        f.sync_all().map_err(xv_format::FormatError::Io)?;
-    }
-    std::fs::rename(&partial, bundle_path).map_err(xv_format::FormatError::Io)?;
-    Ok(())
-}
-
 /// 块压缩闭包（F3）：zstd-c 关闭时（wasm32）是 None，块写成不压缩。
-pub type CompressFn = Option<Box<dyn Fn(&[u8]) -> Option<Vec<u8>> + Send>>;
+type EncodeCell = Box<dyn Fn(&[u8]) -> Option<Vec<u8>> + Send>;
+pub type CompressFn = Option<EncodeCell>;
 
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
 

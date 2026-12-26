@@ -300,6 +300,23 @@ The workbench layout (v2: outer singleton windows + inner panel canvas) can be s
 Priority: `?layout=<base64url|URL>` > localStorage `xv-layout:<pkg>` > `<pkg>/layout.json` > default seed.
 base64url is encoded/decoded as UTF-8 (needed for Chinese titles).
 
+### 6.4 Conversion provenance and additional MCAP records
+
+[RFC 0002](https://github.com/zeadix/traxis/blob/main/docs/rfcs/0002-recording-provenance.md) defines optional information outside the existing index. Readers can still open packages that omit it.
+
+- `source.full_sha256` is the SHA-256 digest of the entire input file in lowercase hexadecimal. `source.message_count` is a decimal string counting input messages independently of the top-level output count. Readers compare `source.recipe` values to distinguish converter versions and options without deriving a recipe themselves.
+- `source.channel_metadata` maps decimal channel IDs to the original string key-value pairs. For additional records, `source.auxiliary_sha256` stores the lowercase hexadecimal SHA-256 digest of `source-records.bin` at the package root. A preview resolves this file relative to its own manifest.
+- The file contains top-level Attachment and Metadata records from the MCAP data section in source order. Each record preserves its opcode, eight-byte little-endian length and original bytes. The file has no magic bytes, index, separators or alignment padding. Never use attachment names as paths. When a digest is present, report an error if the file is missing, truncated or fails verification.
+- Directory packages and bundles contain identical auxiliary bytes. Verifying provenance requires the complete original input and its recorded digest. Restoring individual messages requires the original messages. Tracks containing only transcoded frames cannot restore them.
+
+### 6.5 Optional hints for duplicate video pages
+
+The native converter can write `videoPages` in the manifest as described in [RFC 0003](https://github.com/zeadix/traxis/blob/main/docs/rfcs/0003-shared-video-pages.md). Each track retains all of its video bytes. Directory packages and bundles share the same table format. Readers without these hints or support for them follow the ordinary index.
+
+- Each key is the lowercase hexadecimal SHA-256 digest of a complete page. Its value lists at least two `[relative pack path, page number]` pairs. Pages are 65,536 bytes, numbered from zero within each pack, including within a bundle entry. Only full pages entirely inside a GOP payload qualify. Skip page zero, headers and partial pages. Each location is unique, with at most 4,096 locations per table.
+- Reuse only data already requested from the same recording. Verify page length and digest against the manifest. Keep separate indexes, clocks, headers and decoders for each track. Hints must never open additional resources or bypass integrity checks on the original pack.
+- If the table is invalid, the feature is unavailable or reuse fails, read from the original track. For unread target pages, correctness depends on the publisher's manifest. Before publishing, verify every location with the [conformance checker](https://github.com/zeadix/traxis/blob/main/format/conformance/video_pages.py). Hints add a small amount of manifest data without changing video bitrate.
+
 ## 7. XVP streaming realtime protocol (XVP/1)
 
 In realtime scenarios (direct ROS connection, watching the robot while it records), XVP is transported in **streaming** form: it shares the block format with offline packages (XVBLK002 bytes are exactly identical), but the index uses **append-only deltas** instead of a one-shot snapshot.

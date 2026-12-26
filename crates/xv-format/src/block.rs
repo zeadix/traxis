@@ -194,24 +194,25 @@ pub fn decode_cell_table(bytes: &[u8], block_start_time: u64) -> Result<Vec<Cell
 // ---------------------------------------------------------------- 消息帧
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MessageRecord {
+pub struct MessageRecord<T = Vec<u8>> {
     pub channel_id: u16,
     pub sequence: u32,
     pub log_time_ns: u64,
     pub publish_time_ns: u64,
-    pub data: Vec<u8>,
+    pub data: T,
 }
 
-pub fn encode_message(buf: &mut Vec<u8>, m: &MessageRecord) -> Result<()> {
-    if m.data.len() > u32::MAX as usize {
-        return Err(FormatError::MessageTooLarge(m.data.len()));
+pub fn encode_message(buf: &mut Vec<u8>, m: &MessageRecord<impl AsRef<[u8]>>) -> Result<()> {
+    let data = m.data.as_ref();
+    if data.len() > u32::MAX as usize {
+        return Err(FormatError::MessageTooLarge(data.len()));
     }
     put_u16(buf, m.channel_id);
     put_u32(buf, m.sequence);
     put_u64(buf, m.log_time_ns);
     put_u64(buf, m.publish_time_ns);
-    put_u32(buf, m.data.len() as u32);
-    buf.extend_from_slice(&m.data);
+    put_u32(buf, data.len() as u32);
+    buf.extend_from_slice(data);
     Ok(())
 }
 
@@ -298,12 +299,17 @@ pub struct BlockBuilder {
     secondary: Vec<SecondaryIndexEntry>,
     message_count: u32,
     max_cell_bytes: usize,
-    uncompressed_total: u64,
+    // The converter may commit closed cells before finishing a large block.
+    // Only this prefix contains compressed bytes, with a running CRC over
+    // their original payloads in cell order.
+    sealed: usize,
+    sealed_crc: u32,
 }
 
 struct CellAccum {
     channel_id: u16,
     payload: Vec<u8>,
+    raw_len: usize,
     message_count: u64,
     start_time: u64,
     end_time: u64,
@@ -317,27 +323,30 @@ impl BlockBuilder {
             secondary: Vec::new(),
             message_count: 0,
             max_cell_bytes: MAX_CELL_UNCOMPRESSED,
-            uncompressed_total: 0,
+            sealed: 0,
+            sealed_crc: 0,
         }
     }
 
     /// 追加一条消息（必须按 log_time 升序传入）。
-    pub fn push(&mut self, msg: MessageRecord) -> Result<()> {
-        if msg.data.len() > u32::MAX as usize {
-            return Err(FormatError::MessageTooLarge(msg.data.len()));
+    pub fn push(&mut self, msg: MessageRecord<impl AsRef<[u8]>>) -> Result<()> {
+        let len = msg.data.as_ref().len();
+        if len > u32::MAX as usize {
+            return Err(FormatError::MessageTooLarge(len));
         }
         let need_new = match self.cells.last() {
             Some(c) => {
-                c.channel_id != msg.channel_id
-                    || c.payload.len() + MESSAGE_PREFIX_LENGTH + msg.data.len()
-                        > self.max_cell_bytes
+                self.cells.len() == self.sealed
+                    || c.channel_id != msg.channel_id
+                    || c.payload.len() + MESSAGE_PREFIX_LENGTH + len > self.max_cell_bytes
             }
             None => true,
         };
         if need_new {
             self.cells.push(CellAccum {
                 channel_id: msg.channel_id,
-                payload: Vec::new(),
+                payload: Vec::with_capacity(MESSAGE_PREFIX_LENGTH + len),
+                raw_len: 0,
                 message_count: 0,
                 start_time: msg.log_time_ns,
                 end_time: msg.log_time_ns,
@@ -352,13 +361,38 @@ impl BlockBuilder {
             log_time_ns: msg.log_time_ns,
             cell_id: cell_idx as u64,
             offset_in_cell,
-            message_length: msg.data.len() as u64,
+            message_length: len as u64,
             flags: 0,
         });
         cell.message_count += 1;
         cell.end_time = msg.log_time_ns;
         self.message_count += 1;
-        self.uncompressed_total += (MESSAGE_PREFIX_LENGTH + msg.data.len()) as u64;
+        cell.raw_len = cell.payload.len();
+        Ok(())
+    }
+
+    /// Commit complete cells to Zstd storage without changing the block's
+    /// boundaries. This is opt-in for encoders which always emit Zstd or fail.
+    /// The last partial cell remains writable. After the first commitment,
+    /// finish() must reject compression failures instead of mixing encodings.
+    pub fn compress_closed_cells(
+        &mut self,
+        mut compress: impl FnMut(&[u8]) -> Option<Vec<u8>>,
+    ) -> Result<()> {
+        let count = self.cells.len();
+        for cell in &mut self.cells[self.sealed..] {
+            if self.sealed + 1 == count && cell.raw_len < self.max_cell_bytes {
+                break;
+            }
+            let mut bytes = compress(&cell.payload)
+                .ok_or_else(|| FormatError::InconsistentBlock("cell compression failed".into()))?;
+            self.sealed_crc = crate::crc::extend_payload(self.sealed_crc, &cell.payload);
+            // A bulk compressor can return a vector with a raw-frame-sized
+            // capacity even if only a few KiB are needed.
+            bytes.shrink_to_fit();
+            cell.payload = bytes;
+            self.sealed += 1;
+        }
         Ok(())
     }
 
@@ -386,14 +420,20 @@ impl BlockBuilder {
 
         // 先尝试全部 cell 压缩；任一失败则【全部】按原样存储（契约：块级压缩全有或全无，
         // 否则部分 cell 存压缩字节而块头标 None 会导致读取端解码失败）
-        let mut compressed: Vec<Option<Vec<u8>>> = Vec::with_capacity(self.cells.len());
+        let mut compressed: Vec<Option<Vec<u8>>> =
+            Vec::with_capacity(self.cells.len() - self.sealed);
         let mut all_ok = true;
-        for c in &self.cells {
+        for c in &self.cells[self.sealed..] {
             let z = compress(&c.payload);
             if z.is_none() {
                 all_ok = false;
             }
             compressed.push(z);
+        }
+        if self.sealed > 0 && (!all_ok || intended != Compression::Zstd) {
+            return Err(FormatError::InconsistentBlock(
+                "incomplete compressed block".into(),
+            ));
         }
         let compression = if all_ok { intended } else { Compression::None };
 
@@ -401,11 +441,13 @@ impl BlockBuilder {
         // into the output instead of staging two extra block-sized copies.
         let mut stored_size = 0u64;
         let mut uncompressed_size = 0u64;
-        let mut payload_crc32 = 0;
+        let mut payload_crc32 = self.sealed_crc;
         let mut cell_records: Vec<CellRecord> = Vec::with_capacity(self.cells.len());
         let payload = |i: usize| {
-            if all_ok {
-                compressed[i].as_deref().expect("all cells compressed")
+            if all_ok && i >= self.sealed {
+                compressed[i - self.sealed]
+                    .as_deref()
+                    .expect("all cells compressed")
             } else {
                 self.cells[i].payload.as_slice()
             }
@@ -414,14 +456,16 @@ impl BlockBuilder {
             let stored_bytes = payload(i);
             let payload_offset = stored_size;
             stored_size += stored_bytes.len() as u64;
-            uncompressed_size += c.payload.len() as u64;
-            payload_crc32 = crate::crc::extend_payload(payload_crc32, &c.payload);
+            uncompressed_size += c.raw_len as u64;
+            if i >= self.sealed {
+                payload_crc32 = crate::crc::extend_payload(payload_crc32, &c.payload);
+            }
             cell_records.push(CellRecord {
                 channel_id: c.channel_id,
                 message_count: c.message_count,
                 start_time_ns: c.start_time,
                 duration_ns: c.end_time.saturating_sub(c.start_time),
-                uncompressed_size: c.payload.len() as u64,
+                uncompressed_size: c.raw_len as u64,
                 stored_size: stored_bytes.len() as u64,
                 payload_offset,
             });
@@ -717,6 +761,64 @@ mod tests {
     fn empty_block_rejected() {
         let b = BlockBuilder::new(1);
         assert!(b.finish(Compression::None, |_| None).is_err());
+    }
+
+    #[test]
+    fn early_compression_releases_full_cells_and_preserves_block_bytes() {
+        // Include an exact boundary, a channel switch, repeated large cells,
+        // and partial tail messages which must stay together.
+        let mut incremental = BlockBuilder::new(4);
+        let mut whole = BlockBuilder::new(4);
+        let compress = |data: &[u8]| Some(crc32(data).to_le_bytes().to_vec());
+        for (i, (channel, size)) in [
+            (1, 100),
+            (1, 200),
+            (2, MAX_CELL_UNCOMPRESSED - MESSAGE_PREFIX_LENGTH),
+            (2, MAX_CELL_UNCOMPRESSED + 1),
+            (2, 2 * MAX_CELL_UNCOMPRESSED),
+            (2, 1),
+            (2, 2),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let m = msg(channel, i as u64, size);
+            incremental
+                .push(MessageRecord {
+                    channel_id: m.channel_id,
+                    sequence: m.sequence,
+                    log_time_ns: m.log_time_ns,
+                    publish_time_ns: m.publish_time_ns,
+                    data: &m.data[..],
+                })
+                .unwrap();
+            whole.push(m).unwrap();
+            incremental.compress_closed_cells(compress).unwrap();
+            if (2..=4).contains(&i) {
+                assert_eq!(incremental.sealed, incremental.cells.len());
+                assert!(incremental.cells.iter().all(|c| c.payload.capacity() <= 4));
+            }
+        }
+        assert_eq!(incremental.cells.len(), 5);
+        assert_eq!(incremental.sealed, 4);
+        assert_eq!(
+            incremental.finish(Compression::Zstd, compress).unwrap(),
+            whole.finish(Compression::Zstd, compress).unwrap()
+        );
+    }
+
+    #[test]
+    fn committed_compression_never_falls_back_to_mixed_payloads() {
+        let mut block = BlockBuilder::new(4);
+        block.push(msg(1, 0, MAX_CELL_UNCOMPRESSED)).unwrap();
+        block.compress_closed_cells(|_| Some(vec![1])).unwrap();
+        block.push(msg(1, 1, 13)).unwrap();
+        assert!(block.finish(Compression::Zstd, |_| None).is_err());
+        let mut block = BlockBuilder::new(4);
+        block.push(msg(1, 0, MAX_CELL_UNCOMPRESSED)).unwrap();
+        assert!(block.compress_closed_cells(|_| None).is_err());
+        block.compress_closed_cells(|_| Some(vec![1])).unwrap();
+        assert!(block.finish(Compression::None, |_| None).is_err());
     }
 
     #[test]

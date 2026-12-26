@@ -4,42 +4,18 @@ import json
 import os
 import queue
 import re
-import shutil
 import threading
-import zipfile
+from virtual_bundle import Bundle, identity, read_part
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 NAME = r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}"
 FILES = ("index.bin", "manifest.json", ".build-complete", "tracks/track-000-pack-00000.bin", "recording.json")
-archive_lock = threading.Lock()
 
 
 def complete(path):
     return (path.is_dir() and not path.is_symlink() and not (path/"tracks").is_symlink()
             and all((path/f).is_file() and not (path/f).is_symlink() for f in FILES))
-
-
-def archive(path, reserve):
-    dest = path.with_suffix(".download")
-    with archive_lock:
-        if not dest.exists():
-            tmp = dest.with_suffix(".partial")
-            if shutil.disk_usage(path).free < sum((path/f).stat().st_size for f in FILES)+reserve+65536:
-                raise OSError("insufficient disk reserve")
-            try:
-                with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as z:
-                    for f in FILES:
-                        if f=="manifest.json":
-                            meta = json.loads((path/f).read_bytes())
-                            meta["shell"] = "bundle"
-                            z.writestr(f, json.dumps(meta).encode())
-                        else:
-                            z.write(path/f, f)
-                tmp.replace(dest)
-            finally:
-                tmp.unlink(missing_ok=True)
-    return dest
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -53,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Range")
             self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
-            self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length")
+            self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length, ETag")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
@@ -71,40 +47,42 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-    def stream(self, path):
-        with path.open("rb") as f:
-            size = os.fstat(f.fileno()).st_size
-            first, last = 0, size - 1
-            requested = self.headers.get("Range")
-            if requested:
-                m = re.fullmatch(r"bytes=(\d{0,19})-(\d{0,19})", requested)
-                if not m or not any(m.groups()):
-                    return self.reply(416,{})
-                if m[1]:
-                    first = int(m[1])
-                    if m[2]:
-                        last = min(last, int(m[2]))
-                else:
-                    first = max(0, size-int(m[2]))
-                if first > last:
-                    return self.reply(416,{})
-            self.send_response(206 if requested else 200)
-            if requested:
-                self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
-            self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Content-Length", str(last-first+1))
-            self.send_header("Content-Type", "application/octet-stream")
-            self.end_headers()
-            if self.command == "HEAD":
-                return
-            f.seek(first)
-            left = last-first+1
-            while left:
-                chunk = f.read(min(256*1024, left))
-                if not chunk:
-                    break
+    def stream(self, source):
+        if isinstance(source, Bundle):
+            size, chunks = source.size, source.chunks
+        else:
+            signature = identity(source)
+            size = signature[-1]
+
+            def chunks(start, stop):
+                return read_part(source, signature, start, stop-start)
+
+        first, last = 0, size - 1
+        requested = self.headers.get("Range")
+        if requested:
+            m = re.fullmatch(r"bytes=([0-9]{0,19})-([0-9]{0,19})", requested)
+            if not m or not any(m.groups()):
+                return self.reply(416, {})
+            if m[1]:
+                first = int(m[1])
+                if m[2]:
+                    last = min(last, int(m[2]))
+            else:
+                first = max(0, size-int(m[2]))
+            if first > last:
+                return self.reply(416, {})
+        self.send_response(206 if requested else 200)
+        if requested:
+            self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+        if isinstance(source, Bundle):
+            self.send_header("ETag", source.etag)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(last-first+1))
+        self.send_header("Content-Type", "application/octet-stream")
+        self.end_headers()
+        if self.command != "HEAD":
+            for chunk in chunks(first, last+1):
                 self.wfile.write(chunk)
-                left -= len(chunk)
 
     def control(self, rec):
         if self.path != "/v1/control":
@@ -114,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 65536:
                 raise ValueError()
             obj = json.loads(self.rfile.read(length))
-            if not isinstance(obj, dict) or obj.get("action") not in ("start","stop","trigger","split"):
+            if not isinstance(obj, dict) or obj.get("action") not in ("start","stop","trigger","split","estimate"):
                 raise ValueError()
             topics = obj.get("topics", [])
             if not isinstance(topics, list) or not all(isinstance(t,str) for t in topics):
@@ -125,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
         except ValueError:
             return self.reply(400,{})
-        cmd = {k:v for k,v in obj.items() if k in ("action","topics","duration","size","label")}
+        cmd = {k:v for k,v in obj.items() if k in ("action","topics","duration","size","label","cameras")}
         cmd["reply"] = threading.Event()
         try:
             rec.items.put(cmd, timeout=1)
@@ -133,7 +111,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503,{})
         if not cmd["reply"].wait(15):
             return self.reply(504,{})
-        return self.reply(409, {"error":cmd["error"]}) if "error" in cmd else self.reply(200, rec.status())
+        if "error" in cmd:
+            return self.reply(409, {"error":cmd["error"]})
+        status = rec.status()
+        if "estimate" in cmd:
+            status["estimate"] = cmd["estimate"]
+        return self.reply(200, status)
 
     def dispatch(self):
         auth = self.headers.get("Authorization","").encode()
@@ -166,11 +149,11 @@ class Handler(BaseHTTPRequestHandler):
             if complete(path):
                 if m[2] in FILES:
                     return self.stream(path/m[2])
-                if m[2]=="download" and not path.with_suffix(".download").is_symlink() and not path.with_suffix(".partial").is_symlink():
+                if m[2]=="download":
                     try:
-                        bundle = archive(path, rec.cfg.min_free)
-                    except OSError:
-                        return self.reply(507,{})
+                        bundle = Bundle(path, FILES)
+                    except (OSError, ValueError):
+                        return self.reply(409, {})
                     return self.stream(bundle)
         self.reply(404,{})
 

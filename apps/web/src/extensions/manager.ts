@@ -144,6 +144,8 @@ export interface ExtRegistry {
   schema: 1;
   updated?: string;
   bundled?: boolean;
+  /** Official catalog can explicitly withdraw names, distinct from a partial mirror. */
+  withdrawn?: string[];
   extensions: RegistryEntry[];
 }
 
@@ -814,18 +816,34 @@ export function applyExtThemes(): void {
 // A desktop build may be newer than the production catalog. Bind local models
 // to the bundled URL by object identity, never by an untrusted JSON property.
 const bundledModels = new WeakSet<RegistryEntry>();
+const withdrawalKey="traxis.catalog.withdrawn";
+function validWithdrawals(value:unknown):value is string[] {
+  return Array.isArray(value) && value.every(x=>typeof x==="string" && /^[a-z0-9-]{1,128}$/.test(x));
+}
+let withdrawn=new Set<string>();
+try{
+  const list:unknown=JSON.parse(localStorage.getItem(withdrawalKey)??"[]");
+  if(validWithdrawals(list))withdrawn=new Set(list);
+}catch{/* Storage is optional. */}
+function allowedCatalog(data:ExtRegistry) {
+  return {...data,extensions:data.extensions.filter(e=>!withdrawn.has(e.name))};
+}
 export async function fetchRegistry(url: string): Promise<ExtRegistry> {
   if(url===DEFAULT_REGISTRY_URL){
     try{
       const data=await readRegistry(url);
-      if(!data.extensions.length||data.extensions.some(e=>!validOfficialEntry(e)))throw Error("Invalid catalog");
-      if (!data.extensions.some(e=>e.models)) {
-        const local = await readRegistry(BUNDLED_REGISTRY_URL).catch(()=>null);
-        for (const entry of local?.extensions ?? []) {
-          if (!entry.models || !validOfficialEntry(entry) || data.extensions.some(e=>e.name===entry.name)) continue;
-          bundledModels.add(entry);
-          data.extensions.push(entry);
-        }
+      if((!data.extensions.length&&!data.withdrawn?.length)||data.extensions.some(e=>!validOfficialEntry(e)))throw Error("Invalid catalog");
+      if (data.withdrawn) {
+        withdrawn=new Set(data.withdrawn);
+        try{localStorage.setItem(withdrawalKey,JSON.stringify(data.withdrawn));}catch{/* Session only. */}
+      }
+      data.extensions=data.extensions.filter(e=>!withdrawn.has(e.name));
+      const present=new Set(data.extensions.map(e=>e.name));
+      const local = await readRegistry(BUNDLED_REGISTRY_URL).catch(()=>null);
+      for (const entry of local?.extensions ?? []) {
+        if (!entry.models || !validOfficialEntry(entry) || present.has(entry.name) || withdrawn.has(entry.name)) continue;
+        bundledModels.add(entry);
+        data.extensions.push(entry);
       }
       const changed=JSON.stringify(available)!==JSON.stringify(data.extensions);
       available=data.extensions;
@@ -833,10 +851,11 @@ export async function fetchRegistry(url: string): Promise<ExtRegistry> {
       return data;
     }catch{
       const data=await readRegistry(BUNDLED_REGISTRY_URL);
-      return {...data,bundled:true};
+      return {...allowedCatalog(data),bundled:true};
     }
   }
-  return readRegistry(url);
+  const data=await readRegistry(url);
+  return url===BUNDLED_REGISTRY_URL?allowedCatalog(data):data;
 }
 function validOfficialEntry(e:RegistryEntry){
   return /^[a-z0-9-]+$/.test(e.name)&&typeof e.version==="string"&&/^\d+\.\d+\.\d+$/.test(e.version)
@@ -858,7 +877,8 @@ async function readRegistry(url:string):Promise<ExtRegistry>{
     if (!e.version || !e.sha256 || e.permissions?.length || !Number.isInteger(e.bytes) || e.bytes! <= 0 || e.bytes! > MODEL_PACK_LIMIT ||
         typeof e.license !== "string" || typeof e.author !== "string") throw Error("Invalid model catalog entry");
   }
-  return {schema:1,extensions:data.extensions};
+  if(data.withdrawn!==undefined && !validWithdrawals(data.withdrawn))throw Error("Invalid withdrawn list");
+  return {schema:1,extensions:data.extensions,withdrawn:data.withdrawn};
 }
 
 export async function fetchBytes(url: string, limit=MAX_EXTENSION_BYTES): Promise<Uint8Array> {
@@ -871,6 +891,7 @@ export async function fetchBytes(url: string, limit=MAX_EXTENSION_BYTES): Promis
 /** 从注册表装一个：条目带的 sha256 在这里核对；条目里的相对地址相对于注册表自己 */
 export async function installFromRegistry(registryUrl: string, entry: RegistryEntry, restoreModelVersion=false): Promise<InstalledExt> {
   if (bundledModels.has(entry)) registryUrl=BUNDLED_REGISTRY_URL;
+  if (isOfficial(registryUrl)&&withdrawn.has(entry.name))throw Error("Package withdrawn");
   if(isOfficial(registryUrl)&&!validOfficialEntry(entry))throw Error("Invalid package metadata");
   const bytes = await fetchBytes(new URL(entry.url, registryUrl).href, entry.models ? MODEL_PACK_LIMIT : MAX_EXTENSION_BYTES);
   if (entry.models && entry.bytes !== bytes.length) throw Error("Model package size mismatch");

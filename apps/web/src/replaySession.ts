@@ -16,6 +16,19 @@ export class ReplaySession {
     if (!views) this.tracks.set(id, views = new TrackViews());
     return views;
   }
+  // The loop may start in the middle of a GOP. Only subscriptions on this
+  // frame source count. A preview wall must not wake all original tracks.
+  warmLoop(source: Pick<FrameSource, "warmVideo">, index: () => Record<number, number>) {
+    if (!source.warmVideo) return;
+    let frames: Record<number, number> | undefined;
+    for (const [id, views] of this.tracks) {
+      if (!views.active) continue;
+      frames ??= index();
+      const frame = frames[id];
+      if (Number.isSafeInteger(frame) && frame >= 0)
+        void source.warmVideo(frame).catch(() => { /* retry on demand */ });
+    }
+  }
   private shown = new Set<number>();
   private listeners = new Set<() => void>();
   presented(track: number) {
@@ -52,9 +65,11 @@ interface Output {
 }
 export class TrackViews {
   private views = new Set<Output>();
+  get active() { return this.views.size > 0; }
   private latest?: VideoFrame;
   codec?: string;
   /** Borrow the paused frame without replaying a GOP or sharing ownership. */
+  get displayedPts() { return this.latest?.timestamp; }
   currentFrame() { return this.latest?.clone(); }
   /** A forward resync must not repaint an older keyframe over an already displayed frame. */
   canPreviewKeyframe(keyUs: number, targetUs: number) {
@@ -101,13 +116,40 @@ export class TrackViews {
 export class PacketWindow {
   private first = -1;
   private packets: VideoFramePacket[] = [];
+  private loading?: {first: number; batch: Promise<VideoFramePacket[]>};
+
+  // If the clock advances during a worker round trip, the next request can
+  // still consume the same compressed run. Only its owner may detach bytes.
+  pending(first: number) {
+    return this.loading?.first === first ? this.loading.batch : undefined;
+  }
+
+  start(first: number, read: () => Promise<VideoFramePacket[]>, append = false) {
+    const current = this.pending(first);
+    if (current) return current;
+    const batch = read();
+    this.loading = {first, batch};
+    const finish = () => {
+      if (this.loading?.batch === batch) this.loading = undefined;
+    };
+    // A continuation may arrive before the first playback tick. Append
+    // only to its own contiguous run, under the same byte and packet caps.
+    void batch.then(list => {
+      if (append && this.loading?.batch === batch && first === this.first + this.packets.length)
+        this.fill(this.first, this.packets.concat(list));
+      finish();
+    }, finish);
+    return batch;
+  }
 
   clear() {
+    this.loading = undefined;
     this.first = -1;
     this.packets = [];
   }
 
   fill(first: number, packets: VideoFramePacket[]) {
+    const tail = this.loading;
     this.clear();
     let bytes = 0;
     this.first = first;
@@ -116,6 +158,7 @@ export class PacketWindow {
       if (bytes > 1024 * 1024 || this.packets.length >= 7) break;
       this.packets.push(packet);
     }
+    if (tail?.first === first + this.packets.length && tail.first > first) this.loading = tail;
   }
 
   take(index: number) {

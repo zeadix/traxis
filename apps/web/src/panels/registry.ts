@@ -1027,6 +1027,12 @@ export function renameNamedLayout(pkgUrl: string, oldName: string, newName: stri
 
 // ---------- 布局分发：?layout= URL 参数 / 包内 layout.json ----------
 
+// External layouts cross the same validation boundary as a layout file.
+async function validatedLayout(l:WorkspaceLayoutV2) {
+  const {safeLayout}=await import("../layout/validate");
+  return safeLayout(l) ? l : null;
+}
+
 /** 从 URL 解析 ?layout=（base64url JSON 或远程 URL）；失败返回 null。 */
 export async function layoutFromUrlParam(): Promise<WorkspaceLayoutV2 | null> {
   try {
@@ -1037,12 +1043,12 @@ export async function layoutFromUrlParam(): Promise<WorkspaceLayoutV2 | null> {
       const resp = await fetch(raw);
       if (!resp.ok) return null;
       const l = (await resp.json()) as WorkspaceLayoutV2;
-      return l.version === 2 ? l : null;
+      return await validatedLayout(l);
     }
     // base64url 内联形式
     const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
     const l = JSON.parse(base64ToUtf8(b64)) as WorkspaceLayoutV2;
-    return l.version === 2 ? l : null;
+    return await validatedLayout(l);
   } catch {
     return null;
   }
@@ -1097,9 +1103,9 @@ export function shareUrlFor(layout: WorkspaceLayoutV2, source: string): string {
 export async function layoutFromPackage(baseUrl: string): Promise<WorkspaceLayoutV2 | null> {
   try {
     const bytes = await readSidecar(baseUrl, "layout.json");
-    if (!bytes) return null;
+    if (!bytes || bytes.length>4*1024*1024) return null;
     const l = JSON.parse(new TextDecoder().decode(bytes)) as WorkspaceLayoutV2;
-    return l.version === 2 ? l : null;
+    return await validatedLayout(l);
   } catch {
     return null;
   }

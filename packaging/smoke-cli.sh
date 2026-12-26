@@ -30,7 +30,7 @@ got=$("$BIN" --version 2>&1)
 "$BIN" convert "$FIXTURE" -o "$TMP/pkg" > "$TMP/convert.log" 2>&1 && ok "convert → 目录包" || { bad "convert（目录包）"; tail -n 5 "$TMP/convert.log" | sed 's/^/    /'; }
 "$BIN" convert "$FIXTURE" -o "$TMP/b.xvp" --format bundle > "$TMP/convert2.log" 2>&1 && ok "convert → 单文件包" || { bad "convert（单文件包）"; tail -n 5 "$TMP/convert2.log" | sed 's/^/    /'; }
 "$BIN" validate "$TMP/pkg" > "$TMP/validate.log" 2>&1 && ok "validate（目录包）" || { bad "validate（目录包）"; tail -n 5 "$TMP/validate.log" | sed 's/^/    /'; }
-[ -f "$TMP/b.bundle.xvp" ] && "$BIN" validate "$TMP/b.bundle.xvp" > "$TMP/validate2.log" 2>&1 && ok "validate（单文件包）" || { bad "validate（单文件包）"; tail -n 5 "$TMP/validate2.log" | sed 's/^/    /'; }
+[ ! -e "$TMP/b.bundle.xvp" ] && [ -f "$TMP/b.xvp" ] && "$BIN" validate "$TMP/b.xvp" --source "$FIXTURE" > "$TMP/validate2.log" 2>&1 && ok "validate（单文件包）" || { bad "validate（单文件包）"; tail -n 5 "$TMP/validate2.log" | sed 's/^/    /'; }
 "$BIN" inspect "$TMP/pkg" > "$TMP/inspect.log" 2>&1 && [ -s "$TMP/inspect.log" ] && ok "inspect" || bad "inspect"
 # 夹具里只有通道 1（xv-record 的 write_fixture 生成）
 "$BIN" export "$TMP/pkg" --channel 1 --fmt csv -o "$TMP/out.csv" > "$TMP/export.log" 2>&1 && [ -s "$TMP/out.csv" ] && ok "export（CSV）" || { bad "export（CSV）"; tail -n 5 "$TMP/export.log" | sed 's/^/    /'; }

@@ -31,6 +31,7 @@
     "src/ipcRange.test.mts",
     "src/plotSeed.test.mts",
     "src/replaySession.test.mts",
+    "src/videoPagePool.test.mts",
     "src/wallRaster.test.mts",
     "src/remoteMcap.test.mts",
     "src/frameTiming.test.mts",

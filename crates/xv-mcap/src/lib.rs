@@ -15,7 +15,7 @@
 //! 职责边界：只做读；轨道规划/转码/写 XVP 由 xv-convert 完成。
 
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use xv_format::bytes::Reader;
 use xv_format::error::{FormatError, Result};
@@ -29,6 +29,8 @@ pub const OP_SCHEMA: u8 = 0x03;
 pub const OP_CHANNEL: u8 = 0x04;
 pub const OP_MESSAGE: u8 = 0x05;
 pub const OP_CHUNK: u8 = 0x06;
+pub const OP_ATTACHMENT: u8 = 0x09;
+pub const OP_METADATA: u8 = 0x0C;
 pub const OP_STATISTICS: u8 = 0x0B;
 pub const OP_DATA_END: u8 = 0x0F;
 
@@ -51,6 +53,7 @@ pub struct McapChannel {
     pub schema_id: u16,
     pub topic: String,
     pub message_encoding: String,
+    pub metadata: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,17 +84,53 @@ pub struct McapMessage {
     pub data: Vec<u8>,
 }
 
+/// A message view valid until the reader advances. Use the owned iterator
+/// instead when queuing messages for later processing.
+#[derive(Debug, PartialEq, Eq)]
+pub struct McapMessageRef<'a> {
+    pub channel_id: u16,
+    pub sequence: u32,
+    pub log_time_ns: u64,
+    pub publish_time_ns: u64,
+    pub data: &'a [u8],
+}
+
+impl McapMessageRef<'_> {
+    /// Detach the payload only when it must outlive the current chunk.
+    pub fn into_owned(self) -> McapMessage {
+        McapMessage {
+            channel_id: self.channel_id,
+            sequence: self.sequence,
+            log_time_ns: self.log_time_ns,
+            publish_time_ns: self.publish_time_ns,
+            data: self.data.to_vec(),
+        }
+    }
+}
+
 // ---------------------------------------------------------------- 底层记录读取
 
 fn read_exact(r: &mut impl Read, n: usize) -> Result<Vec<u8>> {
-    let mut buf = vec![0u8; n];
-    r.read_exact(&mut buf)?;
+    // A forged record length must not allocate the whole declared length up front.
+    let mut buf = Vec::new();
+    read_into(r, n, &mut buf)?;
     Ok(buf)
+}
+
+fn read_into(r: &mut impl Read, n: usize, buf: &mut Vec<u8>) -> Result<()> {
+    buf.clear();
+    buf.reserve(n.min(1024 * 1024));
+    r.take(n as u64).read_to_end(buf)?;
+    if buf.len() != n {
+        return Err(FormatError::UnexpectedEof);
+    }
+    Ok(())
 }
 
 /// 读取一条记录头（opcode + length），返回 (opcode, payload_len)。
 fn next_record_head(r: &mut impl Read) -> Result<(u8, u64)> {
-    let head = read_exact(r, 9)?;
+    let mut head = [0u8; 9];
+    r.read_exact(&mut head)?;
     let op = head[0];
     let len = u64::from_le_bytes(head[1..9].try_into().unwrap());
     Ok((op, len))
@@ -117,12 +156,17 @@ fn parse_channel(payload: &[u8]) -> Result<McapChannel> {
     let schema_id = r.u16()?;
     let topic = parse_str(payload, &mut r)?;
     let message_encoding = parse_str(payload, &mut r)?;
-    // 其余为 metadata map（u32 计数 + (str,str)[]），转换器不消费
+    let mut metadata = std::collections::BTreeMap::new();
+    let mut fields = Reader::new(r.len_prefixed_bytes()?);
+    while fields.remaining() > 0 {
+        metadata.insert(fields.str()?, fields.str()?);
+    }
     Ok(McapChannel {
         id,
         schema_id,
         topic,
         message_encoding,
+        metadata,
     })
 }
 
@@ -148,41 +192,61 @@ fn parse_statistics(payload: &[u8]) -> Result<McapStatistics> {
 
 /// Decode and validate one MCAP Chunk payload (without the record header).
 pub fn parse_chunk(payload: &[u8]) -> Result<Vec<u8>> {
-    let mut r = Reader::new(payload);
-    r.u64()?; // start
-    r.u64()?; // end
-    let expected = r.u64()?;
-    let crc = r.u32()?;
-    let compression = parse_str(payload, &mut r)?;
-    let records_length = r.u64()?;
-    let length = usize::try_from(records_length).map_err(|_| FormatError::UnexpectedEof)?;
-    if 40usize
-        .checked_add(compression.len())
-        .and_then(|n| n.checked_add(length))
-        != Some(payload.len())
-    {
-        return Err(FormatError::UnexpectedEof);
-    }
-    if cfg!(target_arch = "wasm32") && expected > 128 * 1024 * 1024 {
-        return Err(FormatError::InconsistentBlock(
-            "chunk exceeds browser limit".into(),
-        ));
-    }
-    let data = decompress_chunk(&compression, &payload[payload.len() - length..], expected)?;
-    if crc != 0 && xv_format::crc::extend_payload(0, &data) != crc {
-        return Err(FormatError::InconsistentBlock(
-            "MCAP chunk CRC mismatch".into(),
-        ));
-    }
-    if data.len() as u64 != expected {
-        return Err(FormatError::InconsistentBlock(
-            "invalid uncompressed size".into(),
-        ));
-    }
+    let mut data = Vec::new();
+    ChunkDecoder::default().parse_into(payload, &mut data)?;
     Ok(data)
 }
 
-fn parse_message(payload: &[u8]) -> Result<McapMessage> {
+// Keep a single decoder per stream. Do not retain unusually large chunks
+// while processing the rest of a recording.
+const REUSE_LIMIT: usize = 4 * 1024 * 1024;
+
+#[derive(Default)]
+struct ChunkDecoder {
+    #[cfg(feature = "zstd-c")]
+    zstd: Option<zstd::bulk::Decompressor<'static>>,
+}
+
+impl ChunkDecoder {
+    fn parse_into(&mut self, payload: &[u8], data: &mut Vec<u8>) -> Result<()> {
+        let mut r = Reader::new(payload);
+        r.u64()?; // start
+        r.u64()?; // end
+        let expected = r.u64()?;
+        let crc = r.u32()?;
+        let compression = std::str::from_utf8(r.len_prefixed_bytes()?)
+            .map_err(|_| FormatError::InconsistentIndex("invalid utf-8 in string".into()))?;
+        let records_length = r.u64()?;
+        if records_length != r.remaining() as u64 {
+            return Err(FormatError::UnexpectedEof);
+        }
+        if cfg!(target_arch = "wasm32") && expected > 128 * 1024 * 1024 {
+            return Err(FormatError::InconsistentBlock(
+                "chunk exceeds browser limit".into(),
+            ));
+        }
+        self.decompress(compression, &payload[r.position()..], expected, data)?;
+        // Native conversion verifies the entire decompressed input on both passes.
+        // Use runtime CPU dispatch there and keep the WASM reader self-contained.
+        #[cfg(not(target_arch = "wasm32"))]
+        let checksum = crc32fast::hash;
+        #[cfg(target_arch = "wasm32")]
+        let checksum = |bytes: &[u8]| xv_format::crc::extend_payload(0, bytes);
+        if crc != 0 && checksum(data) != crc {
+            return Err(FormatError::InconsistentBlock(
+                "MCAP chunk CRC mismatch".into(),
+            ));
+        }
+        if data.len() as u64 != expected {
+            return Err(FormatError::InconsistentBlock(
+                "invalid uncompressed size".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn parse_message(payload: &[u8]) -> Result<McapMessageRef<'_>> {
     if payload.len() < 22 {
         return Err(FormatError::UnexpectedEof);
     }
@@ -191,12 +255,12 @@ fn parse_message(payload: &[u8]) -> Result<McapMessage> {
     let sequence = r.u32()?;
     let log_time_ns = r.u64()?;
     let publish_time_ns = r.u64()?;
-    Ok(McapMessage {
+    Ok(McapMessageRef {
         channel_id,
         sequence,
         log_time_ns,
         publish_time_ns,
-        data: payload[22..].to_vec(),
+        data: &payload[22..],
     })
 }
 
@@ -226,7 +290,10 @@ pub fn read_summary_from<R: Read + Seek>(mut f: R, size: u64) -> Result<McapSumm
         f.seek(SeekFrom::Start(8))?;
         let (op, len) = next_record_head(&mut f)?;
         if op == OP_HEADER {
-            let payload = read_exact(&mut f, len as usize)?;
+            let payload = read_exact(
+                &mut f,
+                usize::try_from(len).map_err(|_| FormatError::UnexpectedEof)?,
+            )?;
             let mut rr = Reader::new(&payload);
             summary.profile = parse_str(&payload, &mut rr)?;
             summary.library = parse_str(&payload, &mut rr)?;
@@ -251,51 +318,99 @@ pub fn read_summary_from<R: Read + Seek>(mut f: R, size: u64) -> Result<McapSumm
     let summary_start = r.u64()?;
     let summary_offset_start = r.u64()?;
 
-    if summary_start != 0 && summary_offset_start > summary_start {
-        // summary 段：[summary_start, summary_offset_start)
+    let footer = size - FOOTER_RECORD_LEN - 8;
+    if summary_start != 0 {
+        let end = if summary_offset_start == 0 {
+            footer
+        } else {
+            summary_offset_start
+        };
+        if !(8..=footer).contains(&summary_start) || !(summary_start..=footer).contains(&end) {
+            return Err(FormatError::InconsistentIndex(
+                "invalid MCAP summary offsets".into(),
+            ));
+        }
         f.seek(SeekFrom::Start(summary_start))?;
-        let mut br = f.take(summary_offset_start - summary_start);
-        walk_records(&mut br, &mut summary, false)?;
-        Ok(summary)
-    } else {
-        // 无 summary：扫描数据段的 Schema/Channel 注册（chunk 内部也可能有注册记录，
-        // 此路径需要解压全部 chunk 才能保证完整注册表--转换器对无 summary 文件
-        // 会先 `mcap recover`）
-        f.seek(SeekFrom::Start(8))?;
-        let mut br = BufReader::new(&mut f);
-        walk_records(&mut br, &mut summary, true)?;
-        Ok(summary)
+        walk_records(&mut (&mut f).take(end - summary_start), &mut summary, false)?;
     }
+    // Statistics and repeated schemas/channels are individually optional in MCAP.
+    let incomplete = summary.statistics.as_ref().is_some_and(|st| {
+        st.channel_count as usize > summary.channels.len()
+            || st.schema_count as usize > summary.schemas.len()
+    });
+    if summary_start == 0
+        || summary.channels.is_empty()
+        || incomplete
+        || summary
+            .channels
+            .iter()
+            .any(|ch| ch.schema_id != 0 && !summary.schemas.iter().any(|s| s.id == ch.schema_id))
+    {
+        summary.channels.clear();
+        summary.schemas.clear();
+        f.seek(SeekFrom::Start(8))?;
+        walk_records(&mut BufReader::new(f).take(footer - 8), &mut summary, true)?;
+    }
+    Ok(summary)
+}
+
+fn register<T: PartialEq>(records: &mut Vec<T>, item: T, id: impl Fn(&T) -> u16) -> Result<()> {
+    if let Some(existing) = records.iter().find(|r| id(r) == id(&item)) {
+        if existing != &item {
+            return Err(FormatError::InconsistentIndex(
+                "conflicting MCAP registration".into(),
+            ));
+        }
+    } else {
+        records.push(item);
+    }
+    Ok(())
 }
 
 /// 走查记录流，收集 Schema/Channel/Statistics/Header。
 /// summary 段不含 Chunk；数据段 fallback 路径需要解压 chunk 内的注册记录。
 fn walk_records(
-    r: &mut impl Read,
+    r: &mut std::io::Take<impl Read>,
     summary: &mut McapSummary,
     decompress_chunks: bool,
 ) -> Result<()> {
-    loop {
-        let (op, len) = match next_record_head(r) {
-            Ok(v) => v,
-            Err(FormatError::Io(_)) => break, // EOF
-            Err(e) => return Err(e),
-        };
-        let payload = read_exact(r, len as usize)?;
+    let mut decoder = ChunkDecoder::default();
+    let mut uncompressed = Vec::new();
+    while r.limit() > 0 {
+        let (op, len) = next_record_head(r)?;
+        if len > r.limit() {
+            return Err(FormatError::UnexpectedEof);
+        }
+        if !matches!(
+            op,
+            OP_HEADER | OP_SCHEMA | OP_CHANNEL | OP_STATISTICS | OP_CHUNK | OP_FOOTER | OP_DATA_END
+        ) {
+            if std::io::copy(&mut r.take(len), &mut std::io::sink())? != len {
+                return Err(FormatError::UnexpectedEof);
+            }
+            continue;
+        }
+        let payload = read_exact(
+            r,
+            usize::try_from(len).map_err(|_| FormatError::UnexpectedEof)?,
+        )?;
         match op {
             OP_HEADER => {
                 let mut rr = Reader::new(&payload);
                 summary.profile = parse_str(&payload, &mut rr)?;
                 summary.library = parse_str(&payload, &mut rr)?;
             }
-            OP_SCHEMA => summary.schemas.push(parse_schema(&payload)?),
-            OP_CHANNEL => summary.channels.push(parse_channel(&payload)?),
+            OP_SCHEMA => register(&mut summary.schemas, parse_schema(&payload)?, |s| s.id)?,
+            OP_CHANNEL => register(&mut summary.channels, parse_channel(&payload)?, |c| c.id)?,
             OP_STATISTICS => {
                 summary.statistics = Some(parse_statistics(&payload)?);
             }
             OP_CHUNK if decompress_chunks => {
-                let uncompressed = parse_chunk(&payload)?;
+                decoder.parse_into(&payload, &mut uncompressed)?;
                 walk_inner(&uncompressed, summary)?;
+                if uncompressed.capacity() > REUSE_LIMIT {
+                    uncompressed = Vec::new();
+                }
             }
             OP_FOOTER | OP_DATA_END => break,
             _ => {}
@@ -304,50 +419,88 @@ fn walk_records(
     Ok(())
 }
 
+fn inner_record<'a>(r: &mut Reader<'a>) -> Result<(u8, &'a [u8])> {
+    let op = r.u8()?;
+    let len = usize::try_from(r.u64()?).map_err(|_| FormatError::UnexpectedEof)?;
+    Ok((op, r.bytes(len)?))
+}
+
 fn walk_inner(records: &[u8], summary: &mut McapSummary) -> Result<()> {
-    let mut pos = 0usize;
-    while pos + 9 <= records.len() {
-        let op = records[pos];
-        let len = u64::from_le_bytes(records[pos + 1..pos + 9].try_into().unwrap()) as usize;
-        let payload_end = (pos + 9).saturating_add(len);
-        if payload_end > records.len() {
-            return Err(FormatError::UnexpectedEof);
-        }
-        let payload = &records[pos + 9..payload_end];
+    let mut r = Reader::new(records);
+    while r.remaining() != 0 {
+        let (op, payload) = inner_record(&mut r)?;
         match op {
-            OP_SCHEMA => summary.schemas.push(parse_schema(payload)?),
-            OP_CHANNEL => summary.channels.push(parse_channel(payload)?),
+            OP_SCHEMA => register(&mut summary.schemas, parse_schema(payload)?, |s| s.id)?,
+            OP_CHANNEL => register(&mut summary.channels, parse_channel(payload)?, |c| c.id)?,
             _ => {}
         }
-        pos = payload_end;
     }
     Ok(())
 }
 
-fn decompress_chunk(compression: &str, records: &[u8], expected: u64) -> Result<Vec<u8>> {
-    // Reserve the expected payload plus the overflow probe for common chunks.
-    // An untrusted size must not force a large allocation before decoding.
-    let capacity = expected.min(4 * 1024 * 1024) as usize + 1;
-    match compression {
-        "" => Ok(records.to_vec()),
-        "zstd" => {
-            let mut out = Vec::with_capacity(capacity);
-            let dec = ruzstd::decoding::StreamingDecoder::new(records)
-                .map_err(|_| FormatError::InconsistentBlock("zstd frame error".into()))?;
-            dec.take(expected.saturating_add(1))
-                .read_to_end(&mut out)
-                .map_err(|_| FormatError::InconsistentBlock("zstd decode error".into()))?;
-            Ok(out)
+impl ChunkDecoder {
+    fn decompress(
+        &mut self,
+        compression: &str,
+        records: &[u8],
+        expected: u64,
+        out: &mut Vec<u8>,
+    ) -> Result<()> {
+        // Reserve the expected payload plus the overflow probe for common chunks.
+        // An untrusted size must not force a large allocation before decoding.
+        out.clear();
+        let capacity = expected.min(REUSE_LIMIT as u64) as usize + 1;
+        match compression {
+            "" => {
+                if records.len() as u64 != expected {
+                    return Err(FormatError::InconsistentBlock(
+                        "invalid uncompressed size".into(),
+                    ));
+                }
+                out.extend_from_slice(records);
+                Ok(())
+            }
+            "zstd" => {
+                // A complete small chunk fits the existing allocation bound. Bulk
+                // decoding avoids a second streaming buffer and repeated copies.
+                // A malformed size, unknown content length or multiple frames must
+                // still go through the bounded stream decoder and overflow probe.
+                #[cfg(feature = "zstd-c")]
+                if expected <= REUSE_LIMIT as u64
+                    && zstd::zstd_safe::get_frame_content_size(records)
+                        .ok()
+                        .flatten()
+                        == Some(expected)
+                    && zstd::zstd_safe::find_frame_compressed_size(records) == Ok(records.len())
+                {
+                    let decoder = self.zstd.get_or_insert_with(Default::default);
+                    out.reserve(expected as usize);
+                    decoder
+                        .decompress_to_buffer(records, out)
+                        .map_err(|_| FormatError::InconsistentBlock("zstd decode error".into()))?;
+                    return Ok(());
+                }
+                out.reserve(capacity);
+                #[cfg(feature = "zstd-c")]
+                let dec = zstd::stream::read::Decoder::with_buffer(records)?;
+                #[cfg(not(feature = "zstd-c"))]
+                let dec = ruzstd::decoding::StreamingDecoder::new(records)
+                    .map_err(|_| FormatError::InconsistentBlock("zstd frame error".into()))?;
+                dec.take(expected.saturating_add(1))
+                    .read_to_end(out)
+                    .map_err(|_| FormatError::InconsistentBlock("zstd decode error".into()))?;
+                Ok(())
+            }
+            "lz4" => {
+                out.reserve(capacity);
+                let dec = lz4_flex::frame::FrameDecoder::new(records);
+                dec.take(expected.saturating_add(1))
+                    .read_to_end(out)
+                    .map_err(|_| FormatError::InconsistentBlock("lz4 decode error".into()))?;
+                Ok(())
+            }
+            other => Err(FormatError::InvalidCompressionCode(other.len() as u8)),
         }
-        "lz4" => {
-            let mut out = Vec::with_capacity(capacity);
-            let dec = lz4_flex::frame::FrameDecoder::new(records);
-            dec.take(expected.saturating_add(1))
-                .read_to_end(&mut out)
-                .map_err(|_| FormatError::InconsistentBlock("lz4 decode error".into()))?;
-            Ok(out)
-        }
-        other => Err(FormatError::InvalidCompressionCode(other.len() as u8)),
     }
 }
 
@@ -360,6 +513,9 @@ pub struct MessageStream<R: Read + Seek = BufReader<File>> {
     eof: bool,
     chunk: Vec<u8>,
     chunk_pos: usize,
+    decoder: ChunkDecoder,
+    /// Offset and total length of each top-level Attachment or Metadata record.
+    pub auxiliary: Vec<(u64, u64)>,
 }
 
 impl MessageStream {
@@ -377,66 +533,90 @@ impl<R: Read + Seek> MessageStream<R> {
         if magic != MCAP_MAGIC {
             return Err(FormatError::InvalidMagic);
         }
-        let mut reader = BufReader::with_capacity(1 << 20, src);
-        reader.seek(SeekFrom::Start(8))?;
+        let reader = BufReader::with_capacity(1 << 20, src);
         Ok(Self {
             reader,
             eof: false,
             chunk: Vec::new(),
             chunk_pos: 0,
+            decoder: ChunkDecoder::default(),
+            auxiliary: Vec::new(),
         })
     }
 
-    fn fill_next_chunk(&mut self) -> Result<bool> {
-        loop {
-            if self.eof {
-                return Ok(false);
-            }
-            let (op, len) = match next_record_head(&mut self.reader) {
-                Ok(v) => v,
-                Err(FormatError::Io(_)) => {
-                    self.eof = true;
-                    return Ok(false);
-                }
-                Err(e) => return Err(e),
-            };
-            let payload = read_exact(&mut self.reader, len as usize)?;
-            match op {
-                OP_CHUNK => {
-                    self.chunk = parse_chunk(&payload)?;
-                    self.chunk_pos = 0;
-                    return Ok(true);
-                }
-                OP_FOOTER | OP_DATA_END => {
-                    self.eof = true;
-                    return Ok(false);
-                }
-                _ => {} // Schema/Channel/MessageIndex 等在顶层出现时跳过
-            }
+    /// Borrow from the current chunk until the next read. The owned iterator
+    /// below shares this exact path, including CRC and length validation.
+    pub fn next_ref(&mut self) -> Result<Option<McapMessageRef<'_>>> {
+        if self.eof {
+            return Ok(None);
         }
+        let message = self
+            .next_payload()
+            .and_then(|range| range.map(|r| parse_message(&self.chunk[r])).transpose());
+        if !matches!(message, Ok(Some(_))) {
+            self.eof = true;
+        }
+        message
     }
 
-    fn next_in_chunk(&mut self) -> Option<Result<McapMessage>> {
-        while self.chunk_pos + 9 <= self.chunk.len() {
-            let op = self.chunk[self.chunk_pos];
-            let len = u64::from_le_bytes(
-                self.chunk[self.chunk_pos + 1..self.chunk_pos + 9]
-                    .try_into()
-                    .unwrap(),
-            ) as usize;
-            let payload_end = (self.chunk_pos + 9).saturating_add(len);
-            if payload_end > self.chunk.len() {
-                self.chunk_pos = self.chunk.len();
-                return Some(Err(FormatError::UnexpectedEof));
+    fn next_payload(&mut self) -> Result<Option<std::ops::Range<usize>>> {
+        loop {
+            while self.chunk_pos < self.chunk.len() {
+                let mut r = Reader::new(&self.chunk[self.chunk_pos..]);
+                let (op, payload) = inner_record(&mut r)?;
+                self.chunk_pos += r.position();
+                if op == OP_MESSAGE {
+                    return Ok(Some(self.chunk_pos - payload.len()..self.chunk_pos));
+                }
             }
-            let payload = &self.chunk[self.chunk_pos + 9..payload_end];
-            self.chunk_pos = payload_end;
-            if op == OP_MESSAGE {
-                return Some(parse_message(payload));
+            if self.chunk.capacity() > REUSE_LIMIT {
+                self.chunk = Vec::new();
+                self.chunk_pos = 0;
             }
-            // chunk 内的 Schema/Channel 注册记录：跳过（注册表来自 summary/前置扫描）
+            let (op, len) = next_record_head(&mut self.reader)?;
+            match op {
+                OP_MESSAGE => {
+                    // Top-level payloads have no chunk envelope. Read directly
+                    // into reusable storage instead of constructing a record.
+                    let len = usize::try_from(len).map_err(|_| FormatError::UnexpectedEof)?;
+                    read_into(&mut self.reader, len, &mut self.chunk)?;
+                    self.chunk_pos = len;
+                    return Ok(Some(0..len));
+                }
+                OP_CHUNK => {
+                    let len = usize::try_from(len).map_err(|_| FormatError::UnexpectedEof)?;
+                    if let Some(payload) = self.reader.buffer().get(..len) {
+                        self.decoder.parse_into(payload, &mut self.chunk)?;
+                        self.reader.consume(len);
+                    } else {
+                        let payload = read_exact(&mut self.reader, len)?;
+                        self.decoder.parse_into(&payload, &mut self.chunk)?;
+                    }
+                    self.chunk_pos = 0;
+                }
+                OP_DATA_END if len == 4 => {
+                    let mut crc = [0; 4];
+                    self.reader.read_exact(&mut crc)?;
+                    return Ok(None);
+                }
+                OP_FOOTER | OP_DATA_END => {
+                    return Err(FormatError::InconsistentBlock(
+                        "invalid or missing DataEnd".into(),
+                    ))
+                }
+                _ => {
+                    if matches!(op, OP_ATTACHMENT | OP_METADATA) {
+                        self.auxiliary.push((
+                            self.reader.stream_position()? - 9,
+                            len.checked_add(9).ok_or(FormatError::UnexpectedEof)?,
+                        ));
+                    }
+                    self.reader.seek_relative(
+                        i64::try_from(len).map_err(|_| FormatError::UnexpectedEof)?,
+                    )?;
+                }
+            }
         }
-        None
     }
 }
 
@@ -444,19 +624,9 @@ impl<R: Read + Seek> Iterator for MessageStream<R> {
     type Item = Result<McapMessage>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        loop {
-            if let Some(msg) = self.next_in_chunk() {
-                return Some(msg);
-            }
-            match self.fill_next_chunk() {
-                Ok(true) => continue,
-                Ok(false) => return None,
-                Err(e) => {
-                    self.eof = true;
-                    return Some(Err(e));
-                }
-            }
-        }
+        self.next_ref()
+            .transpose()
+            .map(|m| m.map(McapMessageRef::into_owned))
     }
 }
 
@@ -465,6 +635,35 @@ pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
 #[cfg(test)]
 mod size_tests {
     use super::*;
+    #[cfg(feature = "zstd-c")]
+    #[test]
+    fn zstd_single_and_concatenated_frames_keep_the_same_length_checks() {
+        let mut decoder = ChunkDecoder::default();
+        let mut decoded = Vec::new();
+        let data: Vec<u8> = (0..65537).map(|i| i as u8).collect();
+        let size = data.len() as u64;
+        let mut coded = zstd::bulk::compress(&data, 3).unwrap();
+        decoder
+            .decompress("zstd", &coded, size, &mut decoded)
+            .unwrap();
+        assert_eq!(decoded, data);
+        decoder.decompress("zstd", &coded, 5, &mut decoded).unwrap();
+        assert_eq!(
+            decoded.len(),
+            6,
+            "one overflow byte must be visible to parse_chunk"
+        );
+        coded.extend(zstd::bulk::compress(&data, 3).unwrap());
+        decoder
+            .decompress("zstd", &coded, 2 * size, &mut decoded)
+            .unwrap();
+        assert_eq!(decoded, data.repeat(2));
+        coded.pop();
+        assert!(decoder
+            .decompress("zstd", &coded, 2 * size, &mut decoded)
+            .is_err());
+    }
+
     #[test]
     fn checks_entire_chunk_including_partial_word() {
         let data: Vec<_> = (0..4099).map(|n| (n * 17) as u8).collect();
@@ -496,5 +695,100 @@ mod size_tests {
         assert!(parse_chunk(&chunk).is_err());
         chunk[32..40].fill(255);
         assert!(parse_chunk(&chunk).is_err());
+    }
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use std::io::Cursor;
+    fn records(bytes: &mut Vec<u8>, op: u8, payload: &[u8]) {
+        bytes.push(op);
+        bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
+        bytes.extend(payload);
+    }
+
+    #[test]
+    fn borrowed_and_owned_reads_share_the_cursor_and_release_large_buffers() {
+        let mut src = MCAP_MAGIC.to_vec();
+        let mut msg = vec![0; 22];
+        msg[0..2].copy_from_slice(&42u16.to_le_bytes());
+        msg[2..6].copy_from_slice(&506u32.to_le_bytes());
+        msg[6..14].copy_from_slice(&u64::MAX.to_le_bytes());
+        msg[14..22].copy_from_slice(&2u64.to_le_bytes());
+        msg.resize(REUSE_LIMIT + 1, 9);
+        records(&mut src, OP_MESSAGE, &msg);
+        let offset = src.len() as u64;
+        records(&mut src, OP_METADATA, &[0; 123]);
+        msg.truncate(23);
+        msg[22] = 7;
+        records(&mut src, OP_MESSAGE, &msg);
+        records(&mut src, OP_MESSAGE, &msg[..22]);
+        records(&mut src, OP_DATA_END, &[0; 4]);
+
+        let mut reader = MessageStream::open_from(Cursor::new(src)).unwrap();
+        let first = reader.next_ref().unwrap().unwrap();
+        assert_eq!(first.channel_id, 42);
+        assert_eq!(first.sequence, 506);
+        assert_eq!(first.log_time_ns, u64::MAX);
+        assert_eq!(first.publish_time_ns, 2);
+        assert_eq!(first.data.len(), REUSE_LIMIT + 1 - 22);
+        assert_eq!(first.data.last(), Some(&9));
+        let second = reader.next().unwrap().unwrap();
+        assert!(reader.chunk.capacity() <= REUSE_LIMIT);
+        assert!(reader.next_ref().unwrap().unwrap().data.is_empty());
+        assert_eq!(second.data, [7]);
+        assert!(reader.next_ref().unwrap().is_none());
+        assert_eq!(reader.auxiliary, [(offset, 132)]);
+    }
+
+    #[test]
+    fn invalid_reused_chunk_never_exposes_stale_messages() {
+        let mut inner = Vec::new();
+        records(&mut inner, OP_MESSAGE, &[0; 23]);
+        let mut chunk = vec![0; 40];
+        chunk[16..24].copy_from_slice(&(inner.len() as u64).to_le_bytes());
+        chunk[24..28].copy_from_slice(&xv_format::crc::crc32(&inner).to_le_bytes());
+        chunk[32..40].copy_from_slice(&(inner.len() as u64).to_le_bytes());
+        chunk.extend(inner);
+        let mut src = MCAP_MAGIC.to_vec();
+        records(&mut src, OP_CHUNK, &chunk);
+        *chunk.last_mut().unwrap() ^= 1;
+        records(&mut src, OP_CHUNK, &chunk);
+        records(&mut src, OP_DATA_END, &[0; 4]);
+        let mut reader = MessageStream::open_from(Cursor::new(src)).unwrap();
+        assert_eq!(reader.next_ref().unwrap().unwrap().data, [0]);
+        assert!(reader.next_ref().is_err());
+        assert!(reader.next().is_none());
+        assert!(reader.next_ref().unwrap().is_none());
+    }
+
+    #[test]
+    fn reads_interleaved_chunks_and_top_level_and_requires_data_end() {
+        let mut src = MCAP_MAGIC.to_vec();
+        let mut msg = vec![0; 22];
+        records(&mut src, OP_MESSAGE, &msg);
+        msg[0] = 1;
+        let mut inner = Vec::new();
+        records(&mut inner, OP_MESSAGE, &msg);
+        let mut chunk = vec![0; 40];
+        chunk[16..24].copy_from_slice(&(inner.len() as u64).to_le_bytes());
+        chunk[32..40].copy_from_slice(&(inner.len() as u64).to_le_bytes());
+        chunk.extend(&inner);
+        records(&mut src, OP_CHUNK, &chunk);
+        msg[0] = 2;
+        records(&mut src, OP_MESSAGE, &msg);
+        let end = src.len();
+        records(&mut src, OP_DATA_END, &[0; 4]);
+        let read = |s: &[u8]| {
+            MessageStream::open_from(Cursor::new(s))
+                .unwrap()
+                .map(|r| r.map(|m| m.channel_id))
+                .collect::<Result<Vec<_>>>()
+        };
+        assert_eq!(read(&src).unwrap(), [0, 1, 2]);
+        assert!(read(&src[..end]).is_err());
+        assert!(read(&src[..end + 3]).is_err());
+        assert!(read(&src[..end + 12]).is_err());
     }
 }

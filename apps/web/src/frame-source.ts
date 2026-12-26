@@ -6,13 +6,15 @@ import { parseS3Url } from "./objectStore/sigv4";
 import { t } from "./i18n";
 import type { XvpPackage } from "./wasm";
 import type { PackageInfo } from "./loader";
-import { ensureFrameBytes, ensureGopForFrame, isSparseEnabled, prefetchGops, setKeyframesOnly, setPrefetchSpeed, sparseBudgetBytes, SPARSE_BUDGET_DEFAULT, type BundleEntry } from "./sparsePack";
-import { cachedBytes } from "./cacheLayer";
+import { registerVideoPool, ensureFrameBytes, ensureGopForFrame, isSparseEnabled, prefetchGops, readBundleEntry, setKeyframesOnly, setPrefetchSpeed, sparseBudgetBytes, SPARSE_BUDGET_DEFAULT, type BundleEntry } from "./sparsePack";
+import { cachedBytes, onStoredRange, recordCachedRange } from "./cacheLayer";
 import { xFetch } from "./xfetch";
 import { isDesktop } from "./tauri-bridge";
 import { playbackGate } from "./playbackGate";
 
 export interface VideoFramePacket {
+  /** Single-use transferable bytes. Never set on cached or coalesced reads. */
+  exclusive?: true;
   bytes: Uint8Array;
   isKey: boolean;
   pts: number;
@@ -27,6 +29,9 @@ export interface FrameSource {
   /** 合并 RPC：一次往返取单帧的 bytes + isKey + pts（把每帧 3 次串行往返缩为 1 次） */
   /** Up to 16 packets from one GOP. A cold wall can request pages only through the target. */
   video_frame_batch?(trackId: number, frameIndex: number, count: number, through?: number): Promise<VideoFramePacket[]>;
+  residentKey?(trackId: number, frameIndex: number): Promise<VideoFramePacket | undefined>;
+  /** Fill one original GOP or a bounded prefix without displacing active playback or cloning its packets. */
+  warmVideo?(frameIndex: number, through?: number): Promise<void>;
   video_frame_packet?(trackId: number, frameIndex: number): Promise<VideoFramePacket>;
   /**
    * N5：只取这一帧自己的字节所在的页（不等整个 GOP）——高倍速只出关键帧、暂停态 seek 先出关键帧。
@@ -116,7 +121,10 @@ const INIT_TIMEOUT_MS = 15_000;
 
 export class WorkerFrameSource implements FrameSource {
   private worker: Worker;
+  private stopCacheHints: () => void;
+  private closed?: Error;
   private videoTrackCount = 4;
+  private videoPages?: unknown;
   private seq = 0;
   private pending = new Map<number, { resolve: (v: Record<string, unknown>) => void; reject: (e: unknown) => void }>();
 
@@ -131,9 +139,19 @@ export class WorkerFrameSource implements FrameSource {
   ) {
     // N4：预取窗口的字节上限按视频轨数均分，随 init 传给 worker
     this.videoTrackCount = info.videoTracks.length;
+    if (sparse) this.videoPages = info.videoPages;
     this.worker = new Worker(new URL("./frameWorkerMain.ts", import.meta.url), { type: "module" });
+    this.stopCacheHints = onStoredRange((url, key) => {
+      if (url === baseUrl || url.startsWith(baseUrl + "/"))
+        this.worker.postMessage({op:"cached_range", url, key});
+    });
     this.worker.onmessage = (e: MessageEvent) => {
-      const data = e.data as { id?: number; ok?: boolean; error?: string; progress?: boolean };
+      const data = e.data as { id?: number; ok?: boolean; error?: string; progress?: boolean;
+        cachedRange?: { url: string; key: string } };
+      if (data.cachedRange) {
+        recordCachedRange(data.cachedRange.url, data.cachedRange.key);
+        return;
+      }
       // 帧数据的进度（没有 id）：转给播放头闸门
       if (data.progress) {
         playbackGate.noteBytes();
@@ -145,21 +163,35 @@ export class WorkerFrameSource implements FrameSource {
       if (data.ok) p.resolve(e.data as Record<string, unknown>);
       else p.reject(new Error(data.error ?? t("worker.error")));
     };
-    this.worker.onerror = (e) => {
-      const err = new Error(t("worker.crash", { message: e.message }));
-      for (const [, p] of this.pending) p.reject(err);
-      this.pending.clear();
-    };
+    this.worker.onerror = (e) => this.shutdown(new Error(t("worker.crash", { message: e.message })));
+    this.worker.onmessageerror = () => this.shutdown(new Error(t("worker.error")));
+  }
+
+  private shutdown(reason: Error): void {
+    if (this.closed) return;
+    this.closed = reason;
+    this.stopCacheHints();
+    this.worker.onmessage = null;
+    this.worker.onerror = null;
+    this.worker.onmessageerror = null;
+    this.worker.terminate();
+    for (const request of this.pending.values()) request.reject(reason);
+    this.pending.clear();
+    this.packets.clear();
   }
 
   /**
    * 装载 wasm 并用索引初始化 worker 内的包实例。
-   * 索引：目录包经主线程缓存取后转交；单文件包由调用方给——它是 bundle 里的一个条目，
-   * 按目录包的规律去取 `<地址>/index.bin` 拿不到（worker 起不来，视频只能回退主线程解码）。
+   * 首次使用主线程转交的索引。再次创建帧源时，单文件包按原有条目、版本读取。
    */
   async ready(indexBytes?: Uint8Array): Promise<void> {
+    if (this.closed) throw this.closed;
     let bytes = indexBytes;
-    if (!bytes) {
+    if (!bytes?.byteLength && this.bundleEntries) {
+      const index = this.bundleEntries.find(e => e.name === "index.bin");
+      if (!index) throw new Error("Missing bundle index.bin");
+      bytes = await readBundleEntry(this.baseUrl, index);
+    } else if (!bytes?.byteLength) {
       const indexResp =
         (await cachedBytes(`${this.baseUrl}/index.bin`)) ?? (await xFetch(`${this.baseUrl}/index.bin`));
       if (!indexResp.ok) throw new Error(t("worker.indexFailed", { status: indexResp.status }));
@@ -177,7 +209,7 @@ export class WorkerFrameSource implements FrameSource {
       await Promise.race([
         this.rpc(
           "init",
-          { baseUrl: this.baseUrl, s3: parseS3Url(this.baseUrl), sparse: this.sparse, sparseBudgetBytes: this.budgetBytes, indexBytes: own, bundleEntries: this.bundleEntries, videoTrackCount: this.videoTrackCount },
+          { baseUrl: this.baseUrl, s3: parseS3Url(this.baseUrl), sparse: this.sparse, sparseBudgetBytes: this.budgetBytes, indexBytes: own, bundleEntries: this.bundleEntries, videoTrackCount: this.videoTrackCount, videoPages:this.videoPages },
           [own.buffer],
         ),
         timeout,
@@ -188,10 +220,16 @@ export class WorkerFrameSource implements FrameSource {
   }
 
   private rpc(op: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []): Promise<Record<string, unknown>> {
+    if (this.closed) return Promise.reject(this.closed);
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as never, reject });
-      this.worker.postMessage({ id, op, ...payload }, transfer);
+      this.pending.set(id, { resolve, reject });
+      try {
+        this.worker.postMessage({ id, op, ...payload }, transfer);
+      } catch (error) {
+        this.pending.delete(id);
+        reject(error);
+      }
     });
   }
 
@@ -199,12 +237,20 @@ export class WorkerFrameSource implements FrameSource {
     const r = await this.rpc("video_frame", { trackId, frameIndex });
     return r.bytes as Uint8Array;
   }
+  async warmVideo(frameIndex: number, through?: number): Promise<void> {
+    await this.rpc("warm_video", {frameIndex, through});
+  }
   async video_frame_batch(trackId: number, frameIndex: number, count: number, through?: number): Promise<VideoFramePacket[]> {
     const r = await this.rpc("video_frame_batch", { trackId, frameIndex, count, through });
     return r.packets as VideoFramePacket[];
   }
+  async residentKey(trackId: number, frameIndex: number) {
+    const r = await this.rpc("video_resident_key", {trackId, frameIndex});
+    return r.packet as VideoFramePacket | undefined;
+  }
   private packets = new Map<string, Promise<VideoFramePacket>>();
   video_frame_packet(trackId: number, frameIndex: number): Promise<VideoFramePacket> {
+    if (this.closed) return Promise.reject(this.closed);
     const key = trackId + "/" + frameIndex;
     const cached = this.packets.get(key);
     if (cached) return cached;
@@ -255,7 +301,7 @@ export class WorkerFrameSource implements FrameSource {
     await this.rpc("sync_pack", { path, bytes }, [bytes.buffer]);
   }
   dispose(): void {
-    this.worker.terminate();
+    this.shutdown(new DOMException("Frame source disposed", "AbortError"));
   }
 }
 
@@ -267,7 +313,7 @@ export async function createFrameSource(
   pkg: XvpPackage,
   baseUrl: string,
   info: PackageInfo,
-  /** 单文件包：索引字节与条目表（见 WorkerFrameSource.ready） */
+  /** 索引字节、单文件包条目表（见 WorkerFrameSource.ready） */
   bundle: { indexBytes?: Uint8Array; bundleEntries?: BundleEntry[] } | undefined,
   /** 这个包按不按块取数：由打开它的地方决定（远程包默认按块取，?sparse=0 关闭；本地源整包） */
   sparse: boolean,
@@ -277,17 +323,27 @@ export async function createFrameSource(
   // G1：桌面端强制主线程——Worker 里没有 window.__TAURI_INTERNALS__，invoke 不可用
   const q = new URLSearchParams(location.search);
   // The directory resolver owns FileSystemHandles on the main thread.
-  const wantWorker = q.get("worker") !== "0" && !isDesktop() && !baseUrl.startsWith("local:") && info.videoTracks.length > 0 && typeof Worker !== "undefined";
+  const wantWorker = !bundle?.bundleEntries?.[0]?.resource?.whole && q.get("worker") !== "0" && !isDesktop() && !baseUrl.startsWith("local:") && info.videoTracks.length > 0 && typeof Worker !== "undefined";
+  // The WASM package already owns the parsed index. Drop the extra bytes even
+  // without a worker, and never leave a detached buffer on a reused package.
+  const indexBytes = bundle?.indexBytes;
+  if (bundle && indexBytes) delete bundle.indexBytes;
   if (wantWorker) {
     let src: WorkerFrameSource | null = null;
     try {
       src = new WorkerFrameSource(baseUrl, info, sparse, sparseBudgetBytes(), bundle?.bundleEntries);
-      await src.ready(bundle?.indexBytes);
+      await src.ready(indexBytes);
       return src;
     } catch (e) {
       src?.dispose(); // 超时的那个可能还活着，别留一个占着内存的
       console.warn("[frame-worker] 回退主线程：", String(e).slice(0, 140));
     }
+  }
+  if (sparse && info.videoPages) {
+    try {
+      const { VideoPagePool } = await import("./videoPagePool");
+      registerVideoPool(pkg,VideoPagePool.create(info.videoPages));
+    } catch { /* An optional optimization cannot prevent ordinary playback. */ }
   }
   return new WasmFrameSource(pkg, baseUrl);
 }

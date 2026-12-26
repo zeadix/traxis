@@ -1,3 +1,5 @@
+import {seekGeneration} from "./playheadStore";
+import {noteMediaContent} from "./gpu/contentFrames";
 import {PluginSurface} from "./extensions/PluginSurface";
 import { PanelStatus } from "./panels/PanelStatus";
 import { TopicSelect } from "./ui/TopicSelect";
@@ -30,6 +32,7 @@ import { ensurePacksForChannels } from "./loader";
 import { isImageChannel } from "./panels/registry";
 
 export interface ImagePanelProps extends ObjectLink {
+  playing?: boolean;
   wallFit?: "cover" | "contain" | "none";
   video?:VideoPanelProps;
   ds: DataSource | null;
@@ -84,7 +87,7 @@ function CompositedImage({image, meta, preference, fit, label, onError}: {
     style={{width:"100%", height:"100%", display:"block", objectFit:fit ?? "contain"}} />;
 }
 
-export function ImagePanel({ wallFit, video, linkedObject, onLinkObject,
+export function ImagePanel({ playing = false, wallFit, video, linkedObject, onLinkObject,
   ds,
   pkgUrl,
   channels,
@@ -158,9 +161,11 @@ export function ImagePanel({ wallFit, video, linkedObject, onLinkObject,
 
   /** 上一次取的是哪个通道的哪一帧（按通道记：换通道后即使时间戳相同也是另一幅图） */
   const videoMessage=ds && (ds.kind==="live" || ds.baseUrl.startsWith("mem:conv/window-")) && channels.find(c=>c.id===channelId && /CompressedVideo$/.test(c.schemaName??""));
-  const lastFrameRef = useRef<{ channelId: number; logTime: number } | null>(null);
+  const visibleRef = useRef<{generation:number; logTime:number}|undefined>(undefined);
+  const lastFrameRef = useRef<{ channelId: number; logTime: number; generation: number; playing: boolean } | null>(null);
   useLayoutEffect(() => {
     lastFrameRef.current = null;
+    visibleRef.current = undefined;
     setDecoded(undefined);
     setMeta(null);
     setDrawing(null);
@@ -174,20 +179,26 @@ export function ImagePanel({ wallFit, video, linkedObject, onLinkObject,
     if (!prepared || channelId==null) return;
     swap.clear();
     const {image,info}=prepared;
-    lastFrameRef.current={channelId,logTime:info.t};
+    lastFrameRef.current={channelId,logTime:info.t,generation:seekGeneration(),playing};
+    visibleRef.current = lastFrameRef.current;
     setDecoded(image);
     setMeta(info);
     setImageSize(old=>old.width===image.naturalWidth && old.height===image.naturalHeight
       ? old : {width:image.naturalWidth,height:image.naturalHeight});
     setError("");
-  },[prepared,channelId,swap,ds?.baseUrl]);
+  },[prepared,channelId,swap,ds?.baseUrl,playing]);
 
   useEffect(() => {
     if (!ds || channelId === null || videoMessage || prepared) return;
+    const generation = seekGeneration();
     const fail = (error: unknown) => {
-      swap.clear();
+      const previous = visibleRef.current;
       lastFrameRef.current = null;
       setError(String(error).replace(/^Error:\s*/, "").trim().slice(0, 120));
+      // Keep the visible frame and its real timestamp on transient sparse misses.
+      if (playing && previous?.generation === generation && previous.logTime <= timeNs) return;
+      swap.clear();
+      visibleRef.current = undefined;
       setDecoded(undefined);
       setMeta(null);
       setDrawing(null);
@@ -195,20 +206,32 @@ export function ImagePanel({ wallFit, video, linkedObject, onLinkObject,
     try {
       const lt = ds.latest_log_time?.(channelId, timeNs) ?? -1;
       const last = lastFrameRef.current;
-      if (last && last.channelId === channelId && lt >= 0 && lt === last.logTime) return;
+      if (last && last.channelId === channelId && lt >= 0 && lt === last.logTime &&
+          last.generation === generation && last.playing === playing) return;
+      if (lt > timeNs) {
+        // The index may clamp to the first *future* sample.
+        swap.clear();
+        lastFrameRef.current = null;
+        visibleRef.current = undefined;
+        setDecoded(undefined);
+        setMeta(null);
+        setDrawing(null);
+        return;
+      }
       const frame = prof("图像解码", () => readImage(ds, channelId, timeNs)); // i18n-ignore：开发者性能诊断
       swap.show(frame, (_url, info, image) => {
+        visibleRef.current = {generation,logTime:info.t};
         setDecoded(image);
         setImageSize(old => old.width === image.naturalWidth && old.height === image.naturalHeight
           ? old : {width: image.naturalWidth, height: image.naturalHeight});
         setMeta(info);
         setError("");
-      }, fail);
-      lastFrameRef.current = { channelId, logTime: lt };
+      }, fail, playing ? {source:ds, tick:timeNs} : undefined);
+      lastFrameRef.current = { channelId, logTime: lt, generation, playing };
     } catch (error) {
       fail(error);
     }
-  }, [dataEpoch, ds, channelId, timeNs, packEpoch, videoMessage, swap, prepared]);
+  }, [dataEpoch, ds, channelId, timeNs, packEpoch, videoMessage, swap, prepared, playing]);
 
   const viewport = useElementSize<HTMLDivElement>();
   const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
@@ -270,7 +293,7 @@ export function ImagePanel({ wallFit, video, linkedObject, onLinkObject,
                     data-media-kind="image" data-media-backend="native" data-media-decoder="native" data-media-codec={meta?.format}
                     src={url} alt={bound?.topic || t("panel.image")} draggable={false}
                     onLoad={({currentTarget: el}) => {
-                      el.dataset.mediaFrames = String(Number(el.dataset.mediaFrames ?? 0) + 1);
+                      el.dataset.mediaFrames = String(Number(el.dataset.mediaFrames ?? 0) + 1); noteMediaContent(el);
                     }}
                     style={{width:"100%", height:"100%", display:"block", objectFit:wallFit ?? "contain"}}
                   />}

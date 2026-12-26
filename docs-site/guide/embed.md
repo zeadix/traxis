@@ -19,7 +19,7 @@ The web viewer is a static page, so it can be framed and driven from another pag
 
 ```
 https://viewer.example/?pkg=https://data.example/ride-42&layout=https://data.example/layouts/review.json&t=12.5
-https://traxis.zeadix.com/viewer/?sample=fusion&panel=wall&layout=demo:fusion:0&t=14&lang=en
+https://traxis.zeadix.com/app/?sample=fusion&panel=wall&layout=demo:fusion:0&t=14&lang=en
 ```
 
 Parameters can be combined. `layout` has the highest priority among layouts; see [Concepts](/guide/concepts#layouts).

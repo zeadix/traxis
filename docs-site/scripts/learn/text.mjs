@@ -2,6 +2,7 @@ export const languages = { zh: "简体中文", en: "English", de: "Deutsch", fr:
 export const prefix = lang => lang === "en" ? "" : lang + "/";
 
 const labels = {
+  website: "官网首页|Traxis home|Traxis-Startseite|Accueil Traxis|公式サイト",
   learn: "教程中心|Tutorials|Lernzentrum|Tutoriels|チュートリアル",
   directory: "按面板查找|Browse by panel|Nach Panel suchen|Parcourir les panneaux|パネル別に探す",
   basics: "第一次回放|Your first replay|Erste Wiedergabe|Première lecture|初めての再生",

@@ -14,7 +14,7 @@ import { setResolver, type XResponse } from "./xfetch";
 import { IPC_CHUNK, parseRangeHeader, readRangeBy, resolveRange } from "./ipcRange";
 
 interface TauriInvoke {
-  (cmd: string, args?: Record<string, unknown>): Promise<unknown>;
+  (cmd: string, args?: Record<string, unknown> | Uint8Array): Promise<unknown>;
 }
 
 interface TauriInternals {
@@ -32,6 +32,14 @@ declare global {
 
 export function isDesktop(): boolean {
   return typeof window !== "undefined" && !!window.__TAURI_INTERNALS__;
+}
+
+export async function saveRecording(name:string,size:number) {
+  if(!await invoke()("recording_save_begin",{name,size}))throw new DOMException("Cancelled","AbortError");
+  return {
+    async write(data:Uint8Array){await invoke()("recording_save_chunk",data);},
+    async finish(commit:boolean){await invoke()("recording_save_finish",{commit});},
+  };
 }
 
 function internals(): TauriInternals {

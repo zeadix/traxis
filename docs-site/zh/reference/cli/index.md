@@ -6,7 +6,7 @@ outline: [2, 3]
 `xvdata` 把录制转成 XVP 包、查看与校验包、导出通道、给网页查看器提供包。它是一个不依赖运行库的可执行文件。
 
 ```sh
-xvdata --version            # xvdata 0.2.2
+xvdata --version            # xvdata 0.2.3
 xvdata --help               # 全部命令
 xvdata <命令> --help        # 某个命令和它的选项
 ```
@@ -25,13 +25,14 @@ source <(xvdata completion bash)  # 或者写进 shell 的补全目录
 | 命令 | 用法 | 说明 |
 | --- | --- | --- |
 | [`xvdata convert`](/zh/reference/cli/convert) | `&lt;in.mcap\|.bag\|.db3&gt; -o &lt;out-dir&gt;` | 把录制转换成 XVP 包 |
+| [`xvdata bundle`](/zh/reference/cli/bundle) | `&lt;pkg-dir&gt; -o &lt;file.xvp&gt;` | 把已有目录包流式封装成单文件 XVP |
 | [`xvdata convert-batch`](/zh/reference/cli/convert-batch) | `&lt;in-dir&gt; -o &lt;out-dir&gt;` | 目录下的录制批量转换 |
 | [`xvdata inspect`](/zh/reference/cli/inspect) | `&lt;pkg-dir\|pkg.xvp&gt;` | 看包的概况 |
 | [`xvdata export`](/zh/reference/cli/export) | `&lt;pkg&gt; --channel N -o &lt;out&gt;` | 导出通道数据 |
-| [`xvdata export-mcap`](/zh/reference/cli/export-mcap) | `&lt;pkg&gt; -o &lt;out.mcap&gt;` | 把包导出成 MCAP |
+| [`xvdata export-mcap`](/zh/reference/cli/export-mcap) | `&lt;pkg-dir\|pkg.xvp&gt; -o &lt;out.mcap&gt;` | 把包导出成 MCAP |
 | [`xvdata mcp`](/zh/reference/cli/mcp) | `` | 起 MCP stdio 服务 |
 | [`xvdata serve`](/zh/reference/cli/serve) | `&lt;dir&gt;` | 起本地 HTTP 服务 |
-| [`xvdata validate`](/zh/reference/cli/validate) | `&lt;pkg-dir\|pkg.xvp&gt;` | 校验包完整性 |
+| [`xvdata validate`](/zh/reference/cli/validate) | `&lt;pkg-dir\|pkg.xvp&gt; [--source recording]` | 校验包完整性 |
 | [`xvdata sidecar`](/zh/reference/cli/sidecar) | `&lt;pkg.xvp&gt; &lt;list\|get\|set\|rm&gt; …` | 单文件包的随包文件 |
 | [`xvdata ext`](/zh/reference/cli/ext) | `&lt;pack\|validate\|list\|install\|remove&gt; …` | 扩展包（.xvext） |
 | [`xvdata precompress`](/zh/reference/cli/precompress) | `&lt;dir&gt;` | 部署前预压缩索引 |

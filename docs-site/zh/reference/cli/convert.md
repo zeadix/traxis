@@ -13,6 +13,7 @@ xvdata convert <in.mcap|.bag|.db3> -o <out-dir>
 | `-o,  --output &lt;out-dir&gt;` | 输出目录（必需） |
 | ` --format &lt;dir \| bundle \| both&gt;` | 目录包、单文件 .xvp，或两者都要（默认 dir） |
 | `--force` | 输出目录已有内容时覆盖 |
+| ` --compression &lt;fast \| balanced \| compact&gt;` | 无损块压缩档位（默认 balanced），不会开启视频转码 |
 | `--video` | 开启视频转码：相机话题编码成 HEVC / H.264 视频轨（需要 ffmpeg） |
 | ` --ffmpeg &lt;ffmpeg路径&gt;` | ffmpeg 可执行文件（默认在 PATH 上找；也可以用环境变量 XV_FFMPEG） |
 | ` --profile &lt;archival \| standard \| bandwidth \| tiny&gt;` | 码率档位（默认 standard）；下面的显式参数优先 |

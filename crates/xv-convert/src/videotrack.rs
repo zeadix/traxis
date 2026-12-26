@@ -168,6 +168,14 @@ impl VideoTrackBuilder {
         pack: PackFileWriter,
         _pack_target: u64,
     ) -> Result<VideoResult, xv_format::FormatError> {
+        self.finish_indexed(pack, None)
+    }
+
+    pub(crate) fn finish_indexed(
+        self,
+        pack: PackFileWriter,
+        mut pages: Option<&mut crate::video_pages::VideoPages>,
+    ) -> Result<VideoResult, xv_format::FormatError> {
         let track_id = self.track_id;
         let (parsed, _) = self
             .encoder
@@ -222,6 +230,13 @@ impl VideoTrackBuilder {
             let (pack_path, pack_offset) = pack
                 .append_block(&block)
                 .map_err(xv_format::FormatError::Io)?;
+            if let Some(index) = &mut pages {
+                index.observe(
+                    &pack_path,
+                    pack_offset + BLOCK_HEADER_LENGTH as u64,
+                    payload,
+                );
+            }
             blocks.push(BlockDraft {
                 pack_path,
                 pack_offset,

@@ -6,6 +6,77 @@ use std::collections::BTreeMap;
 use xv_format::types::*;
 use xv_format::{BlockBuilder, BlockHeader, MessageRecord};
 
+/// Tune large point clouds and cells with many short repeated runs. A
+/// bounded probe checks strides of 1–4 (e.g. packed grayscale, RGB, RGBA).
+#[cfg(feature = "zstd-c")]
+fn use_tuned_profile(kind: TrackKind, data: &[u8]) -> bool {
+    if data.len() <= MAX_CELL_UNCOMPRESSED {
+        return false;
+    }
+    if kind == TrackKind::PointCloud {
+        return true;
+    }
+    const SAMPLES: usize = 64;
+    let step = data.len() / (SAMPLES + 1);
+    let mut hits = 0;
+    for i in 1..=SAMPLES {
+        let span = &data[i * step..][..16];
+        if (1..=4).any(|stride| span[..12] == span[stride..stride + 12]) {
+            hits += 1;
+            if hits >= SAMPLES / 4 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(feature = "zstd-c")]
+pub(super) fn cell_compressor(
+    kind: TrackKind,
+    opts: &crate::ConvertOptions,
+) -> std::io::Result<CompressFn> {
+    use std::sync::Mutex;
+    use zstd::bulk::Compressor;
+    use zstd::zstd_safe::{CParameter, Strategy};
+
+    let level = match kind {
+        TrackKind::State => opts.zstd_level_state,
+        _ => opts.zstd_level_midrate,
+    };
+    let ordinary = Mutex::new(Compressor::new(level)?);
+    // Keep the requested preset for small signals, noisy images, fast and
+    // compact. Each context allocates its match tables only on first use.
+    let tuned = if level == crate::BALANCED_MIDRATE_LEVEL
+        && matches!(kind, TrackKind::PointCloud | TrackKind::Midrate)
+    {
+        let mut c = Compressor::new(level)?;
+        // Limit table growth with frame size. Four-byte matches cover
+        // aligned float fields and repeated pixels. Short chains avoid
+        // chasing distant point candidates, trees handle long image runs.
+        c.set_parameter(CParameter::HashLog(17))?;
+        c.set_parameter(CParameter::ChainLog(16))?;
+        c.set_parameter(CParameter::MinMatch(4))?;
+        if kind == TrackKind::PointCloud {
+            c.set_parameter(CParameter::Strategy(Strategy::ZSTD_lazy2))?;
+            c.set_parameter(CParameter::SearchLog(2))?;
+        } else {
+            c.set_parameter(CParameter::Strategy(Strategy::ZSTD_btlazy2))?;
+            c.set_parameter(CParameter::SearchLog(3))?;
+        }
+        Some(Mutex::new(c))
+    } else {
+        None
+    };
+    Ok(Some(Box::new(move |data| {
+        let compressor = match &tuned {
+            Some(c) if use_tuned_profile(kind, data) => c,
+            _ => &ordinary,
+        };
+        compressor.lock().ok()?.compress(data).ok()
+    })))
+}
+
 /// 尚未映射到全局 file_paths 的块记录（pack 路径暂存字符串）。
 #[derive(Clone, Debug)]
 pub struct BlockDraft {
@@ -34,6 +105,8 @@ pub struct TrackBuilder {
     pack: PackFileWriter,
     /// F3：块压缩闭包（zstd-c 关闭/wasm 时 None = 块 Compression::None）
     compress: CompressFn,
+    #[cfg(not(target_arch = "wasm32"))]
+    stream: Option<parallel::Stream>,
     compression: Compression,
     blocks: Vec<BlockDraft>,
     message_count: u64,
@@ -71,6 +144,8 @@ impl TrackBuilder {
             current_uncompressed: 0,
             pack,
             compress,
+            #[cfg(not(target_arch = "wasm32"))]
+            stream: None,
             compression,
             blocks: Vec::new(),
             message_count: 0,
@@ -79,10 +154,22 @@ impl TrackBuilder {
         }
     }
 
+    /// Only the native lossless encoder guarantees every cell is compressed.
+    /// Public callers with an optional compressor retain block-wide fallback.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn incremental(mut self, pool: &parallel::Pool) -> Self {
+        if self.compress.is_some() {
+            self.stream = Some(pool.stream());
+        }
+        self
+    }
+
     /// 追加一条消息（全局 log_time 序）。
-    pub fn push(&mut self, msg: MessageRecord) -> xv_format::Result<()> {
+    pub fn push(&mut self, msg: MessageRecord<impl AsRef<[u8]>>) -> xv_format::Result<()> {
+        let record_size = (MESSAGE_PREFIX_LENGTH + msg.data.as_ref().len()) as u64;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.drain()?;
         if let Some(b) = &self.current {
-            let record_size = (MESSAGE_PREFIX_LENGTH + msg.data.len()) as u64;
             let time_hit = msg.log_time_ns.saturating_sub(self.current_start) >= self.target_ns;
             let size_hit = self.current_uncompressed >= self.target_bytes;
             let max_hit = self.current_uncompressed + record_size > self.max_bytes;
@@ -95,21 +182,20 @@ impl TrackBuilder {
             self.current_start = msg.log_time_ns;
             self.current_uncompressed = 0;
         }
-        let record_size = (MESSAGE_PREFIX_LENGTH + msg.data.len()) as u64;
         self.current_uncompressed += record_size;
-        self.current
-            .as_mut()
-            .unwrap()
-            .push(xv_format::MessageRecord {
-                channel_id: msg.channel_id,
-                sequence: msg.sequence,
-                log_time_ns: msg.log_time_ns,
-                publish_time_ns: msg.publish_time_ns,
-                data: msg.data,
-            })?;
+        let log_time_ns = msg.log_time_ns;
+        self.current.as_mut().unwrap().push(msg)?;
         self.message_count += 1;
-        self.first_time = self.first_time.min(msg.log_time_ns);
-        self.last_time = self.last_time.max(msg.log_time_ns);
+        self.first_time = self.first_time.min(log_time_ns);
+        self.last_time = self.last_time.max(log_time_ns);
+        // Large raw frames occupy a complete cell on their own. Compress
+        // promptly rather than pinning up to 16 MiB of raw data per track.
+        #[cfg(not(target_arch = "wasm32"))]
+        if record_size >= MAX_CELL_UNCOMPRESSED as u64 {
+            if let Some(stream) = &mut self.stream {
+                stream.submit(&mut self.current, &mut self.compress)?;
+            }
+        }
         Ok(())
     }
 
@@ -118,13 +204,21 @@ impl TrackBuilder {
             Some(b) => b,
             None => return Ok(()),
         };
-        let block = {
-            let compression = self.compression;
-            let compress = self.compress.as_ref();
-            // 无条件压缩：cell 独立压缩是格式契约（规范 §5.3），
-            // 不可压数据的 zstd 帧开销 ~0.1%，远优于触发整块原样回退
-            builder.finish(compression, |data| compress.and_then(|f| f(data)))?
-        };
+        let block = builder.finish(self.compression, |data| {
+            self.compress.as_ref().and_then(|f| f(data))
+        })?;
+        self.append(block)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn drain(&mut self) -> xv_format::Result<()> {
+        if let Some(stream) = &mut self.stream {
+            stream.receive(&mut self.current, &mut self.compress)?;
+        }
+        Ok(())
+    }
+
+    fn append(&mut self, block: Vec<u8>) -> xv_format::Result<()> {
         let header = BlockHeader::decode(&block)?;
         let (pack_path, pack_offset) = self
             .pack
@@ -152,6 +246,8 @@ impl TrackBuilder {
     pub fn finish(
         mut self,
     ) -> xv_format::Result<(Vec<BlockDraft>, Vec<(String, u64)>, u64, u64, u64)> {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.drain()?;
         self.flush_block()?;
         let packs = self.pack.finish().map_err(xv_format::FormatError::Io)?;
         Ok((
@@ -196,5 +292,267 @@ impl PathIds {
 
     pub fn paths(&self) -> Vec<String> {
         self.ids.keys().cloned().collect()
+    }
+}
+
+/// Workers can accept cells from any channel. No input queue: if all are busy,
+/// encode inline instead of accumulating camera frames. Only the owner writes
+/// pack bytes and there is at most one job in flight per track.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) mod parallel {
+    use super::*;
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc, Arc,
+    };
+    use std::thread;
+    static IN_USE: AtomicUsize = AtomicUsize::new(0);
+    struct Permit;
+    impl Drop for Permit {
+        fn drop(&mut self) {
+            IN_USE.fetch_sub(1, Ordering::Release);
+        }
+    }
+    type Work = (BlockBuilder, crate::EncodeCell);
+    type Reply = xv_format::Result<Work>;
+    struct Job {
+        work: Work,
+        reply: mpsc::Sender<Reply>,
+    }
+    impl Job {
+        fn run(self) -> Reply {
+            let (mut block, encode) = self.work;
+            block.compress_closed_cells(&encode)?;
+            Ok((block, encode))
+        }
+    }
+    struct Worker {
+        requests: Option<mpsc::SyncSender<Job>>,
+        join: Option<thread::JoinHandle<()>>,
+        _permit: Permit,
+    }
+
+    pub(crate) struct Pool(Arc<Vec<Worker>>);
+    // Count the input thread too and leave one logical CPU for foreground
+    // playback where possible. Respect CPU affinity and container quotas.
+    fn worker_budget(cpus: usize) -> usize {
+        cpus.saturating_sub(2).min(4)
+    }
+
+    #[test]
+    fn compression_reserves_foreground_capacity() {
+        assert_eq!([1, 2, 3, 4, 6, 32].map(worker_budget), [0, 0, 1, 2, 4, 4]);
+    }
+
+    impl Pool {
+        pub(crate) fn new(tracks: usize) -> xv_format::Result<Self> {
+            let budget = thread::available_parallelism().map_or(0, |v| worker_budget(v.get()));
+            let mut workers = Vec::new();
+            for _ in 0..tracks.min(budget) {
+                if IN_USE
+                    .fetch_update(Ordering::Acquire, Ordering::Relaxed, |n| {
+                        (n < budget).then_some(n + 1)
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+                let permit = Permit;
+                let (requests, input) = mpsc::sync_channel::<Job>(0);
+                let join = thread::Builder::new()
+                    .name("xvp-compress".into())
+                    .spawn(move || {
+                        for job in input {
+                            let reply = job.reply.clone();
+                            let _ = reply.send(job.run());
+                        }
+                    })?;
+                workers.push(Worker {
+                    requests: Some(requests),
+                    join: Some(join),
+                    _permit: permit,
+                });
+            }
+            Ok(Self(Arc::new(workers)))
+        }
+        pub(super) fn stream(&self) -> Stream {
+            Stream {
+                workers: self.0.clone(),
+                pending: None,
+            }
+        }
+    }
+
+    pub(super) struct Stream {
+        workers: Arc<Vec<Worker>>,
+        pending: Option<mpsc::Receiver<Reply>>,
+    }
+    impl Stream {
+        pub(super) fn submit(
+            &mut self,
+            current: &mut Option<BlockBuilder>,
+            compress: &mut CompressFn,
+        ) -> xv_format::Result<()> {
+            if self.workers.is_empty() {
+                return current
+                    .as_mut()
+                    .unwrap()
+                    .compress_closed_cells(compress.as_ref().unwrap());
+            }
+            let (reply, response) = mpsc::channel();
+            let mut job = Job {
+                work: (current.take().unwrap(), compress.take().unwrap()),
+                reply,
+            };
+            for worker in self.workers.iter() {
+                match worker.requests.as_ref().unwrap().try_send(job) {
+                    Ok(()) => {
+                        self.pending = Some(response);
+                        return Ok(());
+                    }
+                    Err(mpsc::TrySendError::Full(returned)) => job = returned,
+                    Err(mpsc::TrySendError::Disconnected(_)) => {
+                        return Err(xv_format::FormatError::InconsistentBlock(
+                            "compressor stopped".into(),
+                        ))
+                    }
+                }
+            }
+            let (block, encode) = job.run()?;
+            *current = Some(block);
+            *compress = Some(encode);
+            Ok(())
+        }
+        pub(super) fn receive(
+            &mut self,
+            current: &mut Option<BlockBuilder>,
+            compress: &mut CompressFn,
+        ) -> xv_format::Result<()> {
+            if let Some(response) = self.pending.take() {
+                let (block, encode) = response.recv().map_err(|_| {
+                    xv_format::FormatError::InconsistentBlock("compressor failed".into())
+                })??;
+                *current = Some(block);
+                *compress = Some(encode);
+            }
+            Ok(())
+        }
+    }
+    impl Drop for Worker {
+        fn drop(&mut self) {
+            drop(self.requests.take());
+            if let Some(handle) = self.join.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+}
+
+#[cfg(all(test, feature = "zstd-c"))]
+mod compression_tests {
+    use super::*;
+    use crate::ConvertOptions;
+
+    #[test]
+    fn repeated_regions_use_independent_lossless_frames() {
+        let raw = [111, 7, 241].repeat(131_072);
+        let varied: Vec<_> = (0..raw.len()).map(|i| (i * 71) as u8).collect();
+        assert!(use_tuned_profile(TrackKind::Midrate, &raw));
+        assert!(!use_tuned_profile(TrackKind::Midrate, &varied));
+        assert!(!use_tuned_profile(TrackKind::Midrate, &[]));
+        assert!(!use_tuned_profile(
+            TrackKind::Midrate,
+            &raw[..MAX_CELL_UNCOMPRESSED]
+        ));
+        assert!(use_tuned_profile(
+            TrackKind::Midrate,
+            &raw[..MAX_CELL_UNCOMPRESSED + 1]
+        ));
+
+        assert!(use_tuned_profile(TrackKind::PointCloud, &varied));
+        assert!(!use_tuned_profile(TrackKind::PointCloud, &raw[..128]));
+
+        let opts = ConvertOptions::default();
+        for kind in [TrackKind::Midrate, TrackKind::PointCloud] {
+            let encode = cell_compressor(kind, &opts).unwrap().unwrap();
+            for input in [&raw[..], &varied, &raw, &raw[..128]] {
+                let frame = encode(input).unwrap();
+                assert_eq!(xv_playback1::zstd_decompress(&frame).unwrap(), input);
+                if !use_tuned_profile(kind, input) {
+                    assert_eq!(
+                        frame,
+                        zstd::bulk::compress(input, opts.zstd_level_midrate).unwrap()
+                    );
+                }
+            }
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn interleaved_frames_with_tails_match_serial_encoding() {
+        use crate::PackStore;
+        fn write(pool: Option<parallel::Pool>) -> crate::packwriter::PackFiles {
+            let store = PackStore::new();
+            let mut tracks: Vec<_> = (0..6)
+                .map(|id| {
+                    let kind = TrackKind::Midrate;
+                    let track = TrackBuilder::new(
+                        PackFileWriter::new_mem(store.clone(), id, 1 << 20),
+                        id,
+                        kind,
+                        500,
+                        4 << 20,
+                        cell_compressor(kind, &ConvertOptions::default()).unwrap(),
+                        1 << 20,
+                    );
+                    match &pool {
+                        Some(pool) => track.incremental(pool),
+                        None => track,
+                    }
+                })
+                .collect();
+            for (i, size) in [7, 100_000, 300_000, 1, 2, 300_000, 0, 200_000]
+                .into_iter()
+                .enumerate()
+            {
+                for (id, track) in tracks.iter_mut().enumerate() {
+                    track
+                        .push(MessageRecord {
+                            channel_id: id as u16,
+                            sequence: i as u32 + 1,
+                            log_time_ns: i as u64 * 100_000_000,
+                            publish_time_ns: i as u64 + 1,
+                            data: vec![(i + id) as u8; size],
+                        })
+                        .unwrap();
+                }
+            }
+            for track in tracks {
+                let (blocks, _, count, _, _) = track.finish().unwrap();
+                assert_eq!((blocks.len(), count), (2, 8));
+            }
+            store.take_files()
+        }
+        let serial = write(None);
+        for workers in [0, 2] {
+            assert_eq!(write(Some(parallel::Pool::new(workers).unwrap())), serial);
+        }
+    }
+
+    #[test]
+    fn explicit_presets_remain_unchanged() {
+        let raw = [58, 182, 111, 255].repeat(65_536);
+        for level in [1, 14] {
+            let opts = ConvertOptions {
+                zstd_level_midrate: level,
+                ..Default::default()
+            };
+            let expected = zstd::bulk::compress(&raw, level).unwrap();
+            for kind in [TrackKind::Midrate, TrackKind::PointCloud] {
+                let encode = cell_compressor(kind, &opts).unwrap().unwrap();
+                assert_eq!(encode(&raw).unwrap(), expected);
+            }
+        }
     }
 }

@@ -13,6 +13,7 @@ xvdata convert-batch <in-dir> -o <out-dir>
 | `-o,  --output &lt;out-dir&gt;` | Output directory (required) |
 | ` --jobs &lt;N&gt;` | Number of parallel jobs (default: the number of CPU cores) |
 | `--force` | Convert again even if already converted |
+| ` --compression &lt;fast \| balanced \| compact&gt;` | Lossless block compression (default `balanced`). This option keeps video transcoding off unless requested. |
 | `--video` | Transcode video: camera topics are encoded into HEVC / H.264 video tracks (needs ffmpeg) |
 | ` --ffmpeg &lt;path&gt;` | The ffmpeg executable (found on `PATH` by default; the `XV_FFMPEG` environment variable works as well) |
 | ` --profile &lt;archival \| standard \| bandwidth \| tiny&gt;` | Rate profile (default `standard`); the explicit options below take precedence |

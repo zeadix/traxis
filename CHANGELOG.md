@@ -7,6 +7,28 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-26
+
+### 中文
+
+应用内更新使用 Tauri 签名。请查看下载页的系统签名状态。未经系统签名或公证时，Windows 可能提示未知发布者，macOS 可能阻止打开。
+
+- 九路相机回放分批读取 H.264 数据，恢复播放时提前解码，改善循环交界处的多路同步。极端负载下仍可能短暂掉帧。
+- XVP 单文件支持按需读取与断点续传。优化 MCAP 转换的内存占用、压缩和来源校验，保留更多录制元数据。
+- 设备录制支持按相机设置图像策略、帧率和容量预算，增加分段、事件上下文及校验信息。
+- 改善密集点云渲染和单文件首开速度。官网可直接打开 34 个示例，五语指南可跳转到对应面板。
+
+### English
+
+In-app updates use Tauri signatures. Check the download page for platform signing status. Windows may report an unknown publisher and macOS may block builds without notarization.
+
+- Staged H.264 reads and decoder warm-up improve nine-camera playback and loop synchronization. Extreme load can still cause brief frame drops.
+- Single-file XVP supports range reads and resumable downloads. MCAP conversion preserves more metadata and improves compression, memory use and source verification.
+- Configure per-camera recording policies, frame rates and storage budgets. Review segmented recordings with event context and validation results.
+- Improved dense point cloud rendering and single-file startup. Open 34 examples in the browser and jump from localized guides to the matching panels.
+
+[Downloads](https://traxis.zeadix.com/en/download/) · [下载](https://traxis.zeadix.com/zh/download/) · [Try online](https://traxis.zeadix.com/app/?lang=en&sample=fusion)
+
 ## [0.2.2] - 2026-12-26
 
 ### 中文

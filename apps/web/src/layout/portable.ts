@@ -14,6 +14,12 @@ function mapPanel(win:PanelInstance,lookup:(id:number,video:boolean)=>number|nul
     const id=settings[key];
     if(typeof id==="number" && id>=0) settings[key]=remap(id);
   }
+  if(win.type==="signals"){
+    for(const key of ["a","b"]){
+      const id=settings[key];
+      if(typeof id==="number" && id>=0) settings[key]=remap(id);
+    }
+  }
   if(Array.isArray(settings.sceneChannels))settings.sceneChannels=settings.sceneChannels.map(remap).filter(v=>v!==null);
   for(const [key,field] of [["series","channelId"],["mapExtra","channel"]]){
     const rows=settings[key];

@@ -95,19 +95,24 @@ pub fn to_mcap(src: &Path, kind: RosSourceKind) -> Result<(PathBuf, NormalizeSta
         .map_err(|e| format!("创建临时 MCAP 失败：{e}"))?;
     let mut stats = NormalizeStats::default();
 
-    match kind {
-        RosSourceKind::Bag => import_bag(src, &mut rec, &mut stats)?,
+    let result = match kind {
+        RosSourceKind::Bag => import_bag(src, &mut rec, &mut stats),
         #[cfg(feature = "ros-native")]
-        RosSourceKind::Db3 => import_db3(src, &mut rec, &mut stats)?,
+        RosSourceKind::Db3 => import_db3(src, &mut rec, &mut stats),
         #[cfg(not(feature = "ros-native"))]
-        RosSourceKind::Db3 => {
-            return Err(
-                "db3 导入需要原生构建（sqlite 为 C 依赖；wasm 用 --no-default-features 时不可用）"
-                    .into(),
-            )
-        }
+        RosSourceKind::Db3 => Err(
+            "db3 导入需要原生构建（sqlite 为 C 依赖；wasm 用 --no-default-features 时不可用）"
+                .into(),
+        ),
+    };
+    if let Err(error) =
+        result.and_then(|_| rec.finish().map_err(|e| format!("写入 MCAP 失败：{e}")))
+    {
+        // An abandoned normalization has no resumable journal. Remove only
+        // this invocation's temporary recorder file, never the input.
+        let _ = std::fs::remove_file(out_path.with_extension("mcap.partial"));
+        return Err(error);
     }
-    rec.finish().map_err(|e| format!("写入 MCAP 失败：{e}"))?;
     Ok((out_path, stats))
 }
 
@@ -389,6 +394,18 @@ mod tests {
         assert_eq!(detect(Path::new("a.mcap")), None);
     }
 
+    #[cfg(not(feature = "ros-native"))]
+    #[test]
+    fn db3_without_sqlite_returns_an_explicit_error() {
+        let source = temp_db3("unsupported");
+        write_db3(&source, true);
+        let before = std::fs::read(&source).unwrap();
+        let err = to_mcap(&source, RosSourceKind::Db3).unwrap_err();
+        assert!(err.contains("sqlite"));
+        assert_eq!(std::fs::read(&source).unwrap(), before);
+        std::fs::remove_file(source).unwrap();
+    }
+
     fn temp_db3(tag: &str) -> PathBuf {
         std::env::temp_dir().join(format!("xv_imp_{tag}_{}.db3", std::process::id()))
     }
@@ -414,6 +431,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "ros-native")]
     #[test]
     fn db3_to_mcap_carries_message_definitions() {
         let src = temp_db3("defs");
@@ -439,6 +457,7 @@ mod tests {
     }
 
     /// R10-5：两万条的 db3 全部转进去、按时间排好——转换逐条读、逐条写，不把整份录制读进内存。
+    #[cfg(feature = "ros-native")]
     #[test]
     fn db3_import_streams_every_message_in_time_order() {
         let src = temp_db3("many");
@@ -467,6 +486,7 @@ mod tests {
         let _ = std::fs::remove_file(&out);
     }
 
+    #[cfg(feature = "ros-native")]
     #[test]
     fn db3_without_definitions_is_reported() {
         let src = temp_db3("nodefs");

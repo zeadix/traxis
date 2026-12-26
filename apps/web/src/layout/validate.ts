@@ -5,7 +5,8 @@ import type { SavedLayout } from "./portable";
 
 // Validate imported files and saved entries before drawing or applying them.
 export function safeLayout(l:SavedLayout) {
-  if(l?.version!==2||!l.inner?.windows||Array.isArray(l.inner.windows))return false;
+  if(l?.version!==2 || !l.inner?.windows || typeof l.inner.windows!=="object" || Array.isArray(l.inner.windows) ||
+     !l.outerWindows || typeof l.outerWindows!=="object" || Array.isArray(l.outerWindows) || !l.outerTree)return false;
   const {tree,windows}=l.inner;
   const seen=new Set<string>();
   function leaf(id:string) {
@@ -23,7 +24,7 @@ export function safeLayout(l:SavedLayout) {
       Array.isArray(node.children)&&node.children.length>0&&node.children.every(c=>check(c,depth+1))&&
       (pct===undefined||Array.isArray(pct)&&pct.length===node.children.length&&pct.every(v=>Number.isFinite(v)&&v>=0));
   }
-  if(l.extraWorkspaces!=null || l.activeWorkspace!=null) {
+  {
     const active=l.activeWorkspace??"workspace";
     const extra=l.extraWorkspaces??{};
     if(typeof extra!=="object"||Array.isArray(extra)||!isWorkspaceId(active)||Object.hasOwn(extra,active))return false;
@@ -53,7 +54,7 @@ export function safeLayout(l:SavedLayout) {
   }
   const sources=l.bindingSources;
   return (tree===null||check(tree,0))&&Object.entries(windows).every(([id,w])=>
-    w?.id===id&&Object.hasOwn(PANEL_LABEL,w.type)&&(w.bindId==null||Number.isInteger(w.bindId))&&
+    w?.id===id&&(w.settings==null||typeof w.settings==="object"&&!Array.isArray(w.settings))&&Object.hasOwn(PANEL_LABEL,w.type)&&(w.bindId==null||Number.isInteger(w.bindId))&&
     (w.title==null||typeof w.title==="string"))&&
     (sources===undefined||Array.isArray(sources)&&sources.every(c=>Number.isInteger(c?.id)&&typeof c.topic==="string"));
 }

@@ -24,6 +24,27 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes("轨道"), { timeout: 120_000 });
   await page.waitForTimeout(1500);
 
+  const shared = await page.evaluate(async () => {
+    const {RangeLoader} = await import("/src/rangeLoader.ts");
+    const ld = new RangeLoader("");
+    let finish;
+    const result = new Promise(resolve => { finish = resolve; });
+    const span = {path:"camera",from:0,to:65535};
+    const attempts = [];
+    const read = tag => ld.readShared({...span,tag}, async active => {
+      await result;
+      if (active()) attempts.push(tag);
+      return new Uint8Array([3]);
+    });
+    const old = read("old"), current = read("current");
+    ld.cancelGroup("old");
+    const cancelled = await Promise.race([old, new Promise(resolve=>setTimeout(()=>resolve("late"),300))]);
+    finish();
+    const value = await current;
+    return cancelled === null && value?.[0] === 3 && attempts.join() === "current";
+  });
+  check("跳转立即取消共享页等待，过期的页校验不会再次触发请求", shared);
+
   // ---- 1+2. 合并与切片正确性 ----
   const merged = await page.evaluate(async (packUrl) => {
     const { RangeLoader } = await import("/src/rangeLoader.ts");

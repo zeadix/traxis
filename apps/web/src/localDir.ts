@@ -71,7 +71,7 @@ export async function dirSourceFromEntry(entry: unknown): Promise<LocalDirSource
       const [from, toInf] = range;
       const to = Math.min(Number.isFinite(toInf) ? toInf + 1 : f.size, f.size);
       const buf = await f.slice(from, to).arrayBuffer();
-      return { ok: true, status: 206, arrayBuffer: async () => buf, length: to - from, contentRange: "" };
+      return { ok: true, status: 206, arrayBuffer: async () => buf, length: to - from, contentRange: `bytes ${from}-${to - 1}/${f.size}` };
     }
     return { ok: true, status: 200, arrayBuffer: async () => f.arrayBuffer(), length: f.size, contentRange: "" };
   };

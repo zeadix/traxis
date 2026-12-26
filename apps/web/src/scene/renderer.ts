@@ -89,12 +89,14 @@ import type { InstanceSet } from "./parse";
 import type { SceneEnvironment } from "./appearance";
 import { createSceneGrid, directionalLight, environmentReach, gridLod } from "./environment";
 import { clipSpace, createBackdropMesh } from "./backdrop.ts";
-import { createLineWidths, createTriangleBatches } from "./renderBatches";
+import { createLineWidths, createTriangleBatches, createVisibleGrid } from "./renderBatches";
 import { hexToRgb01, themeColor } from "../theme";
 import { buildUnitCube, buildUnitSphere, buildUnitCylinder, buildUnitCone } from "./unitMeshes";
 import { buildAtlas, textTriangles } from "./textAtlas";
 
 export interface SceneBuffers {
+  /** Source revision, unchanged by redraws for camera or theme changes. */
+  contentKey?: string;
   appearance?: SceneEnvironment;
   carShadow?: boolean;
   lines: { vertexData: Float32Array; vertexCount: number; transparent: Uint8Array; transparentCount: number; widths?: Float32Array };
@@ -215,6 +217,8 @@ export interface PointDrawStats {
   drawn: number;
   chunks: number;
   visibleChunks: number;
+  /** Original vertex IDs for the last draw. Undefined means no decimation. */
+  indices?: Uint32Array;
 }
 
 /** Compact before upload. Sample across visible points, never skip entire scan
@@ -222,6 +226,7 @@ export interface PointDrawStats {
 export function createPointSelector() {
   let scratch = new Float32Array(0);
   let sizeScratch = new Float32Array(0);
+  let ids = new Uint32Array(0);
   return (points: NonNullable<SceneBuffers["points"]>, mvp: Mat4) => {
     const {vertexCount: total, vertexData, chunks} = points;
     const planes = frustumPlanes(mvp);
@@ -230,20 +235,24 @@ export function createPointSelector() {
       : [{start: 0, count: total}];
     const count = visible.reduce((n,c) => n + c.count, 0);
     const drawn = Math.min(count, Math.max(0, Math.floor(points.budget ?? total)));
-    const stats = {total, drawn, chunks: chunks?.length ?? 0, visibleChunks: chunks?.length ? visible.length : 0};
+    const stats:PointDrawStats = {total, drawn, chunks: chunks?.length ?? 0, visibleChunks: chunks?.length ? visible.length : 0};
     const sizes = points.sizes?.length === total ? points.sizes : undefined;
     if (drawn === total) return {stats, data: vertexData, sizes};
+    if(ids.length<drawn) ids=new Uint32Array(drawn);
+    stats.indices=ids.subarray(0,drawn);
     if (scratch.length < drawn * 7) scratch = new Float32Array(drawn * 7);
     if (sizes && sizeScratch.length < drawn) sizeScratch = new Float32Array(drawn);
     let base = 0, out = 0;
     for (const chunk of visible) {
       if (drawn === count) {
+        for(let i=0;i<chunk.count;i++) ids[base+i]=chunk.start+i;
         scratch.set(vertexData.subarray(chunk.start * 7, (chunk.start + chunk.count) * 7), base * 7);
         if (sizes) sizeScratch.set(sizes.subarray(chunk.start, chunk.start + chunk.count), base);
       } else {
         while (out < drawn) {
           const idx = Math.floor((out + 0.5) * count / drawn) - base;
           if (idx >= chunk.count) break;
+          ids[out]=chunk.start+idx;
           const from = (chunk.start + idx) * 7;
           for (let k = 0; k < 7; k++) scratch[out * 7 + k] = vertexData[from + k];
           if (sizes) sizeScratch[out] = sizes[chunk.start + idx];
@@ -505,6 +514,7 @@ type DeviceLike = TimerDevice & {
   };
   queue: {
     submit(c: unknown[]): void;
+    onSubmittedWorkDone?(): Promise<void>;
     writeBuffer(b: unknown, off: number, data: ArrayBufferView): void;
     writeTexture(
       d: { texture: unknown },
@@ -828,6 +838,7 @@ export async function createSceneRenderer(
       entries: [{binding:0, resource:{buffer:screenUniform}}],
     });
     const buildGrid = createSceneGrid();
+    const visibleGrid = createVisibleGrid();
     const getWidths = createLineWidths();
     const splitTriangles = createTriangleBatches();
     const gridWidthsGB = new GrowBuffer(device, VERTEX_CD);
@@ -976,16 +987,19 @@ export async function createSceneRenderer(
         drawInstances("opaque");
 
         if (scene.showGrid !== false) {
-          const {vertexData, widths, axisStart} = buildGrid(camera, scene.appearance);
+          const {vertexData, widths, axisStart} =
+            visibleGrid(buildGrid(camera, scene.appearance), mvp, uniformData[16], uniformData[17]);
           const grid = gridGB.ensure(vertexData.byteLength);
           grid.write(vertexData);
-          pass.setPipeline(gridPipeline);
-          pass.setBindGroup(0, bindGroup(gridPipeline));
           pass.setVertexBuffer(0, grid.buf);
-          const gridWidths = gridWidthsGB.ensure(widths.byteLength);
-          gridWidths.write(widths);
-          pass.setVertexBuffer(1, gridWidths.buf);
-          pass.draw(6, axisStart / 2);
+          if (axisStart) {
+            pass.setPipeline(gridPipeline);
+            pass.setBindGroup(0, bindGroup(gridPipeline));
+            const gridWidths = gridWidthsGB.ensure(widths.byteLength);
+            gridWidths.write(widths);
+            pass.setVertexBuffer(1, gridWidths.buf);
+            pass.draw(6, axisStart / 2);
+          }
           pass.setPipeline(linePipeline);
           pass.setBindGroup(0, bindGroup(linePipeline));
           pass.draw(vertexData.length / 7 - axisStart, 1, axisStart);
@@ -1062,11 +1076,11 @@ export async function createSceneRenderer(
         pass.end();
         if (timestampWrites) timer?.encode(enc);
         device.queue.submit([enc.finish()]);
-        stats.submitted(start);
-        stats.presented();
+        stats.submitted(start, scene.contentKey, device.queue);
         if (timestampWrites) void timer?.readback();
       },
       destroy() {
+        stats.dispose();
         lifecycle.notify = undefined;
         lifecycle.lost = true;
         ctx.unconfigure?.();

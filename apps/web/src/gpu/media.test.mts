@@ -86,6 +86,49 @@ test("link, upload and context loss fail once after a claimed WebGL canvas and r
   }
 });
 
+test("camera startup yields to frame requests and avoids driver flushes and releases cancelled canvases", async () => {
+  const options = {kind:"video",start:"webgl2",onFailure:assert.fail};
+  const abort = new AbortController(), during = new AbortController();
+  const skipped = fakeGL();
+  const first = createMediaRenderer(skipped.canvas,{...options,signal:abort.signal});
+  const order = [];
+  const cameras = [0,1,2].map(i => fakeGL({
+    flush: assert.fail,
+    linkProgram() { order.push("link" + i); if (i === 2) during.abort(); },
+    getProgramParameter() { order.push("status" + i); return true; },
+  }));
+  const tasks = cameras.map(({canvas},i) =>
+    createMediaRenderer(canvas,{...options,signal:i === 2 ? during.signal : undefined}));
+  await Promise.resolve();
+  abort.abort();
+  assert.deepEqual(order,[]);
+  assert.equal(await first,null);
+  assert.deepEqual(skipped.calls,[]);
+  const views = await Promise.all(tasks);
+  try {
+    assert.deepEqual(order,["link0","status0","link1","status1","link2","status2"]);
+    assert.equal(views[2],null);
+    assert.deepEqual(cameras[2].calls,["webgl2","freeTexture","freeProgram"]);
+    assert.ok(views[0].render(pixels) && views[1].render(pixels));
+  } finally { for (const view of views) view?.destroy(); }
+});
+
+test("closed or unsupported GL timing never probes the driver during startup", () => {
+  let probes = 0;
+  const dataset = {};
+  globalThis.document = {documentElement:{dataset}};
+  try {
+    const clock = glTimer({getExtension(){ probes++; return null; }},assert.fail);
+    assert.equal(clock.start(),false);
+    assert.equal(probes,0);
+    dataset.renderMonitor = "open";
+    assert.equal(clock.start(),false);
+    assert.equal(clock.start(),false);
+    clock.dispose();
+    assert.equal(probes,1);
+  } finally { delete globalThis.document; }
+});
+
 test("multi-camera budget reserves GL contexts and releases slots on teardown", async () => {
   const renderers = await Promise.all(Array.from({length:10},()=>createMediaRenderer(fakeGL().canvas,glOptions)));
   const {canvas,calls} = fakeGL();
@@ -109,7 +152,7 @@ test("WebGPU requests coalesce, optional timing can fail, and bound failures do 
   const device = {
     lost:lost.promise,
     createShaderModule:()=>({}),
-    createRenderPipelineAsync:async()=>({}),
+    createRenderPipelineAsync:async()=>({getBindGroupLayout:()=>({})}),
   };
   navigator.gpu = {
     requestAdapter: async () => {

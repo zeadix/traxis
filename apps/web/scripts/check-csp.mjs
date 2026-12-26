@@ -220,7 +220,12 @@ console.log(`跑 ${suites.length} 套：${suites.join(" ")}\n`);
 const fails = [];
 for (const f of suites) {
   // e2e 里写死了开发服务器的地址：拷一份改指到 CSP 服务上（相对 import 不受影响），跑完就删
-  const r = await runSuiteAgainst(webRoot, path.join(webRoot, "e2e", f), PORT);
+  // The normal seven-minute test timeout would always kill the opt-in
+  // one-hour stability check. Leave setup / final reporting time as well.
+  const hour = f === "stability.mjs" && process.env.XV_STABILITY_MIN === "1";
+  const stream = f === "stability.mjs" && (hour || process.env.XV_STABILITY_LOG === "1");
+  const r = await runSuiteAgainst(webRoot, path.join(webRoot, "e2e", f), PORT,
+    hour ? 65 * 60_000 : undefined, stream ? chunk => process.stdout.write(chunk) : undefined);
   const bad = !r.ok;
   console.log(`${bad ? "FAIL" : "ok  "} ${f}${r.signal ? `（${r.signal}）` : ""}`);
   if (bad) {

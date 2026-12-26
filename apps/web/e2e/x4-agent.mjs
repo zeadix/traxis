@@ -31,12 +31,13 @@ const check = (name, ok, detail = "") => {
 const mock = spawn(process.execPath, ["e2e/mock-foxglove.mjs"], { cwd: process.cwd(), stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 800));
 const recordDir = fs.mkdtempSync(join(tmpdir(),"traxis-agent-e2e-"));
-const agent = spawn(AGENT, ["--connect", "ws://localhost:9097", "--serve", "127.0.0.1:9121", "--record", recordDir, "--max-block-ms", "300"], { stdio: "ignore" });
+const compression = process.env.XV_AGENT_COMPRESSION ?? "none";
+const agent = spawn(AGENT, ["--compression", compression, "--connect", "ws://localhost:9097", "--serve", "127.0.0.1:9121", "--record", recordDir, "--max-block-ms", "300"], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 2000));
 try {
 const protoOk = await new Promise((resolve) => {
   const ws = new WebSocket("ws://127.0.0.1:9121");
-  const ev = { ack: null, deltas: 0, blocks: 0, blockMagic: true };
+  const ev = { ack: null, deltas: 0, blocks: 0, compressed: 0, blockMagic: true };
   ws.on("open", () => {
     const send = (op, obj) => {
       const payload = Buffer.from(JSON.stringify(obj));
@@ -57,12 +58,14 @@ const protoOk = await new Promise((resolve) => {
     else if (op === 17) ev.deltas += 1;
     else if (op === 18) {
       ev.blocks += 1;
+      if (payload[16 + 17] === 1) ev.compressed++;
       if (payload.subarray(16, 24).toString("hex") !== "5856424c4b303032") ev.blockMagic = false; // XVBLK002
     }
   });
   setTimeout(() => {
     ws.close();
-    resolve(ev.ack?.live === true && ev.deltas > 0 && ev.blocks >= 3 && ev.blockMagic);
+    resolve(ev.ack?.live === true && ev.deltas > 0 && ev.blocks >= 3 && ev.blockMagic &&
+      (compression === "zstd" ? ev.compressed > 0 : ev.compressed === 0));
   }, 4000);
 });
 check("协议冒烟：HELLO_ACK / INDEX_DELTA / 带正确魔数的 BLOCK", protoOk);

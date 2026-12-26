@@ -1,0 +1,55 @@
+{
+  "device": "Chromium 151.0.7922.34 ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA-580.173.2.0)",
+  "points": 500000,
+  "source": "synthetic Foxglove PointCloud",
+  "result": {
+    "inputs": [
+      {
+        "bytes": 8000000,
+        "detached": true
+      },
+      {
+        "bytes": 8000000,
+        "detached": true
+      },
+      {
+        "bytes": 8000000,
+        "detached": true
+      },
+      {
+        "bytes": 8000000,
+        "detached": true
+      }
+    ],
+    "vertices": [
+      500000,
+      500000,
+      500000,
+      500000
+    ],
+    "firstZ": [
+      0.8906564116477966,
+      0.3433314561843872,
+      -0.2368175983428955,
+      -0.7978664040565491
+    ],
+    "terminated": 1,
+    "rpcMs": [
+      123.54,
+      89.33,
+      155.13,
+      143.05
+    ],
+    "backend": "webgpu",
+    "software": "false",
+    "updates": "4",
+    "adapters": [
+      {
+        "vendor": "nvidia",
+        "architecture": "lovelace",
+        "description": "",
+        "fallback": false
+      }
+    ]
+  }
+}

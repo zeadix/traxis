@@ -7,6 +7,8 @@
  * 实时数据源没有字节直通的入口，退回 base64。
  */
 import type { XvpPackage } from "./wasm";
+import { seekGeneration } from "./playheadStore.ts";
+import { joinCameraBatch } from "./gpu/cameraBatch.ts";
 
 export interface ImageInfo {
   channel: number;
@@ -39,42 +41,89 @@ export function imageMime(format: string): string {
   return `image/${format === "jpg" ? "jpeg" : format}`;
 }
 
-/** Decode off-screen. Do not change the visible src or frame timestamp
- * while a new Blob is loading. Only the latest request can publish. */
+type Job = {
+  frame: ReturnType<typeof readImage>;
+  ready: (url: string, info: ImageInfo, decoded: HTMLImageElement) => void;
+  failed: (error: unknown) => void;
+  playback?: { source: object; tick: number };
+  generation: number;
+};
+type Active = Job & { image: HTMLImageElement; batch?: ReturnType<typeof joinCameraBatch> };
+
+/** During continuous playback, finish one decode while retaining at most
+ * the latest pending frame. Explicit seeks and manual inspection preempt it. */
 export class ImageSwap {
   private visible?: HTMLImageElement;
-  private loading?: HTMLImageElement;
+  private active?: Active;
+  private queued?: Job;
 
-  show(frame: ReturnType<typeof readImage>, ready: (url: string, info: ImageInfo, decoded: HTMLImageElement) => void,
-       failed: (error: unknown) => void) {
-    const { info, bytes } = frame;
+  show(frame: Job["frame"], ready: Job["ready"], failed: Job["failed"], playback?: Job["playback"]) {
+    const job = {frame, ready, failed, playback, generation: seekGeneration()};
+    const current = this.active;
+    if (playback && current && playback.source === current.playback?.source &&
+        current.generation === job.generation && frame.info.channel === current.frame.info.channel &&
+        frame.info.t >= (this.queued ?? current).frame.info.t) {
+      this.queued = job;
+      return;
+    }
     this.cancelPending();
-    const next = new Image();
-    this.loading = next;
-    next.src = URL.createObjectURL(new Blob([bytes], { type: imageMime(info.format) }));
-    void next.decode().then(() => {
-      if (this.loading !== next) return;
-      this.loading = undefined;
+    this.decode(job);
+  }
+
+  private decode(job: Job) {
+    if (job.generation !== seekGeneration()) return;
+    const { info, bytes } = job.frame;
+    const image = new Image();
+    const playback = job.playback;
+    const active: Active = {
+      ...job, image,
+      batch: playback && joinCameraBatch(playback.source, playback.tick, info.t, job.generation),
+    };
+    this.active = active;
+    image.src = URL.createObjectURL(new Blob([bytes], { type: imageMime(info.format) }));
+    const publish = () => {
+      if (this.active !== active) return;
+      if (job.generation !== seekGeneration()) return this.cancelPending();
       const previous = this.visible;
-      this.visible = next;
-      ready(next.src, info, next);
-      if (previous) URL.revokeObjectURL(previous.src);
-    }, (error) => {
-      if (this.loading !== next) return;
-      this.loading = undefined;
-      URL.revokeObjectURL(next.src);
-      failed(error);
+      this.visible = image;
+      this.active = undefined;
+      const queued = this.takeQueued();
+      try {
+        job.ready(image.src, info, image);
+      } finally {
+        if (previous) URL.revokeObjectURL(previous.src);
+        if (queued && !this.active && this.visible === image) this.decode(queued);
+      }
+    };
+    void image.decode().then(() => {
+      if (this.active !== active) return;
+      if (active.batch) active.batch.ready(publish);
+      else publish();
+    }, error => {
+      if (this.active !== active) return;
+      this.active = undefined;
+      active.batch?.cancel();
+      URL.revokeObjectURL(image.src);
+      const queued = this.takeQueued();
+      if (queued) this.decode(queued);
+      else if (job.generation === seekGeneration()) job.failed(error);
     });
   }
 
-  private cancelPending() {
-    const pending = this.loading;
+  private takeQueued() {
+    const next = this.queued;
+    this.queued = undefined;
+    return next;
+  }
+
+  cancelPending() {
+    this.queued = undefined;
+    const pending = this.active;
     if (!pending) return;
-    this.loading = undefined;
-    // A src assignment can enqueue a fetch for the next microtask. Cancel the
-    // element first so it cannot start reading an already revoked Blob.
-    const url = pending.src;
-    pending.removeAttribute("src");
+    this.active = undefined;
+    pending.batch?.cancel();
+    const url = pending.image.src;
+    pending.image.removeAttribute("src");
     URL.revokeObjectURL(url);
   }
 

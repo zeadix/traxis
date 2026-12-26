@@ -6,7 +6,7 @@ outline: [2, 3]
 `xvdata` converts recordings into XVP packages, inspects and validates them, exports channels and serves packages to the web viewer. It is one executable with no runtime dependencies.
 
 ```sh
-xvdata --version            # xvdata 0.2.2
+xvdata --version            # xvdata 0.2.3
 xvdata --help               # every command
 xvdata <command> --help     # one command, with its options
 ```
@@ -25,13 +25,14 @@ source <(xvdata completion bash)  # or write it into your shell's completion dir
 | Command | Usage | Description |
 | --- | --- | --- |
 | [`xvdata convert`](/reference/cli/convert) | `&lt;in.mcap\|.bag\|.db3&gt; -o &lt;out-dir&gt;` | Convert a recording into an XVP package |
+| [`xvdata bundle`](/reference/cli/bundle) | `&lt;pkg-dir&gt; -o &lt;file.xvp&gt;` | Stream a directory package into a single XVP file |
 | [`xvdata convert-batch`](/reference/cli/convert-batch) | `&lt;in-dir&gt; -o &lt;out-dir&gt;` | Convert every .mcap in a directory |
 | [`xvdata inspect`](/reference/cli/inspect) | `&lt;pkg-dir\|pkg.xvp&gt;` | Show an overview of a package |
 | [`xvdata export`](/reference/cli/export) | `&lt;pkg&gt; --channel N -o &lt;out&gt;` | Export a channel's data |
-| [`xvdata export-mcap`](/reference/cli/export-mcap) | `&lt;pkg&gt; -o &lt;out.mcap&gt;` | Export the package to MCAP |
+| [`xvdata export-mcap`](/reference/cli/export-mcap) | `&lt;pkg-dir\|pkg.xvp&gt; -o &lt;out.mcap&gt;` | Export the package to MCAP |
 | [`xvdata mcp`](/reference/cli/mcp) | `` | Run the MCP stdio server |
 | [`xvdata serve`](/reference/cli/serve) | `&lt;dir&gt;` | Serve packages over HTTP |
-| [`xvdata validate`](/reference/cli/validate) | `&lt;pkg-dir\|pkg.xvp&gt;` | Validate a package |
+| [`xvdata validate`](/reference/cli/validate) | `&lt;pkg-dir\|pkg.xvp&gt; [--source recording]` | Validate a package |
 | [`xvdata sidecar`](/reference/cli/sidecar) | `&lt;pkg.xvp&gt; &lt;list\|get\|set\|rm&gt; …` | Sidecar files of a single-file package |
 | [`xvdata ext`](/reference/cli/ext) | `&lt;pack\|validate\|list\|install\|remove&gt; …` | Extension packages (.xvext) |
 | [`xvdata precompress`](/reference/cli/precompress) | `&lt;dir&gt;` | Precompress indexes before deploying |

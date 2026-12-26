@@ -206,10 +206,13 @@ export function calibrationChannel(c: ChannelLike) {
 // Use the longest shared namespace, excluding transport/type suffixes.
 // A tie is ambiguous. A frame ID is checked again on the actual image.
 export function suggestCalibration(topic: string, channels: ChannelLike[]) {
+  const derived = topic + "/traxis_camera_info";
+  if (channels.some(c => c.topic === derived)) return uniqueTopic(channels,derived);
   const path = (s: string) => s.toLowerCase().split("/").filter(Boolean);
   const image = path(topic);
   let best = 0, match: ChannelLike | undefined;
   for (const c of channels) {
+    if (c.topic.endsWith("/traxis_camera_info")) continue;
     const parts = path(c.topic);
     let n = 0;
     while (n < parts.length-1 && n < image.length-1 && parts[n] === image[n]) n++;

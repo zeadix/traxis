@@ -252,6 +252,10 @@ export function resolveSceneStyle(style: SceneStyle, theme: "light" | "dark", sk
   const topicStyle = (topic?: string) => !original && topic && style.topics && Object.hasOwn(style.topics, topic) ? style.topics[topic] : undefined;
   function forTopic(topic?: string): ScenePaint {
     const scope = topicStyle(topic);
+    // Adjacent occupancy cells often have identical RGBA. Contrast correction
+    // can take eight luminance evaluations. Reuse it only for an exact match
+    // within this profile, after classification, shading and topic overrides.
+    let lastBox: {input: RGBA; corrected: RGBA} | undefined;
     const classifications = new WeakMap<object, {kind?: SceneRole; rule?: PaintOverride}>();
     const axes = original ? undefined : [environment.axisX, environment.axisY, environment.axisZ].map(hex => ({...rgb(hex),a:1}));
     return {topic,axes,paint(role, source, entity) {
@@ -281,7 +285,17 @@ export function resolveSceneStyle(style: SceneStyle, theme: "light" | "dark", sk
         color = {r:Math.min(1,color.r*shade), g:Math.min(1,color.g*shade), b:Math.min(1,color.b*shade), a:source.a};
       }
       if (style.contrast !== false && role !== "point") {
-        color = readable(color, bg, role === "label" || preset === "contrast" ? 4.5 : 2.4);
+        const ratio = role === "label" || preset === "contrast" ? 4.5 : 2.4;
+        if (role === "box") {
+          const prev = lastBox?.input;
+          if (!prev || prev.r !== color.r || prev.g !== color.g || prev.b !== color.b || prev.a !== color.a) {
+            const input = {...color};
+            lastBox = {input, corrected: readable(input, bg, ratio)};
+          }
+          color = lastBox!.corrected;
+        } else {
+          color = readable(color, bg, ratio);
+        }
       }
       return {
         ...color, a: color.a * (override.opacity ?? 1),

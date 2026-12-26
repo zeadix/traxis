@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import { videoSpan } from "./videoSpan.ts";
+import { toBigEndianLengths } from "./codec-config.ts";
+import { residentKey, videoSpan } from "./videoSpan.ts";
 import { readFileSync } from "node:fs";
 import { initSync, XvpPackage } from "./wasm-pkg/xv_wasm.js";
 import {PacketWindow, ReplaySession, visibleLeaves} from "./replaySession.ts";
@@ -35,7 +36,7 @@ test("project center, radial distortion and negative depth", () => {
   assert.equal(projectPoint(c,[0,0,-1]).visible,false);
 });
 
-import {playbackGate} from "./playbackGate.ts";
+import {DecoderDrift, playbackGate} from "./playbackGate.ts";
 test("views sharing a track release only their own waits", async () => {
   const a = Symbol(), b = Symbol();
   playbackGate.reset();
@@ -136,6 +137,48 @@ test("wall packets are bounded, single-use and invalidated on a discontinuity", 
 });
 
 
+test("staged startup packets share a single budget and cannot refill after a seek", async () => {
+  const window = new PacketWindow();
+  const packet = (pts: number, size = 4) => ({ pts, bytes: new Uint8Array(size), isKey: false });
+  window.fill(1, [packet(1), packet(2)]);
+  const tail = Promise.withResolvers<ReturnType<typeof packet>[]>();
+  window.start(3, () => tail.promise, true);
+  window.fill(2, [packet(2)]); // a clock adopted the prefix while the tail was in flight
+  assert.equal(window.pending(3), tail.promise);
+  tail.resolve([packet(3, 600000), packet(4, 600000)]);
+  await tail.promise;
+  assert.equal(window.pending(3), undefined);
+  assert.equal(window.take(2)?.pts, 2);
+  assert.equal(window.take(3)?.pts, 3);
+  assert.equal(window.take(4), undefined);
+  const stale = window.start(4, async () => [packet(4)], true);
+  window.clear();
+  window.fill(3, [packet(30)]);
+  await stale;
+  assert.equal(window.take(3)?.pts, 30);
+  assert.equal(window.take(4), undefined);
+});
+
+test("overlapping clocks share only the current worker request and abandon it on seek", async () => {
+  const window = new PacketWindow();
+  const old = Promise.withResolvers<never[]>();
+  const fresh = Promise.withResolvers<never[]>();
+  assert.equal(window.start(14, () => old.promise), old.promise);
+  assert.equal(window.pending(15), undefined);
+  assert.equal(window.start(14, () => assert.fail("duplicate RPC")), old.promise);
+  window.clear();
+  assert.equal(window.pending(14), undefined);
+  window.start(14, () => fresh.promise);
+  old.resolve([]);
+  await old.promise;
+  assert.equal(window.pending(14), fresh.promise);
+  fresh.resolve([]);
+  await fresh.promise;
+  assert.equal(window.pending(14), undefined);
+  await assert.rejects(window.start(14, async () => { throw Error("expired"); }), /expired/);
+  assert.equal(window.pending(14), undefined);
+});
+
 test("wall range covers decode dependencies, respects GOP bounds and rejects damaged offsets", () => {
   const group = {path:"group", offset:200, length:500};
   const spans = [220, 370, 250, 710];
@@ -146,6 +189,10 @@ test("wall range covers decode dependencies, respects GOP bounds and rejects dam
   };
   const range = videoSpan(index, 0);
   assert.deepEqual(range.through(2), {path:"group", offset:220, length:200});
+  assert.deepEqual(range.batch(3, 8), range.through(2));
+  assert.equal(range.batch(5, 8), undefined); // crosses a GOP
+  assert.equal(range.batch(3, 2), undefined); // past the track
+  assert.throws(() => range.batch(4, 8), RangeError);
   assert.deepEqual(range.through(4), group);
   assert.deepEqual(range.through(500), group);
   assert.throws(() => range.frame(3), RangeError);
@@ -189,4 +236,263 @@ test("partial pages of the public drive decode to exactly the full GOP packet by
     full.free();
     sparse.free();
   }
+});
+
+import { DecodeWindow } from "./decodeWindow.ts";
+
+test("decoder lookahead respects the clock, surface budget and GOP order", () => {
+  const pending = new DecodeWindow();
+  const pixels = 1920*1080;
+  assert.ok(pending.canSubmit(1, 66_666, 0, pixels));
+  pending.submit(1, 66_666, () => {});
+  assert.equal(pending.canSubmit(2, 133_333, 0, pixels*4), false);
+  assert.equal(pending.canSubmit(2, 133_333, 0, 0), false);
+  assert.equal(pending.canSubmit(3, 200_000, 0, pixels), false);
+  assert.equal(pending.canSubmit(2, 66_666, 0, pixels), false);
+  assert.equal(pending.canSubmit(2, 300_000, 0, pixels), false);
+  assert.ok(pending.canSubmit(2, 133_332, 0, pixels));
+  pending.submit(2, 133_332, () => {});
+  assert.equal(pending.canSubmit(3, 200_000, 0, pixels), false);
+  let closed = 0;
+  const surface = (timestamp:number) => ({timestamp,close(){closed++;}} as VideoFrame);
+  assert.equal(pending.retain(surface(0)), false);
+  assert.equal(pending.retain(surface(66_666)), true);
+  assert.equal(pending.retain(surface(2*66_666)), true);
+  const frame = pending.take(2)?.frame;
+  assert.equal(frame?.timestamp, 2*66_666);
+  assert.equal(closed, 1);
+  frame?.close();
+  pending.submit(3, 3*66_666, () => {});
+  assert.equal(pending.take(3)?.frame, undefined);
+  assert.equal(pending.retain(surface(3*66_666)), false);
+  pending.clear();
+  assert.equal(closed, 2);
+});
+
+test("only late outputs allow a third HD surface, within the same time limit", () => {
+  const pending = new DecodeWindow();
+  const room = (i: number) => pending.canSubmit(i, i * 50_000, 0, 1920 * 1080);
+  pending.submit(0, 0, () => {});
+  pending.take(0);
+  pending.submit(1, 50_000, () => {});
+  pending.submit(2, 100_000, () => {});
+  assert.ok(room(3));
+  assert.equal(pending.canSubmit(3, 225_000, 0, 1920 * 1080), false);
+  assert.equal(pending.canSubmit(3, 150_000, 0, 3840 * 2160), false);
+  pending.submit(3, 150_000, () => {});
+  assert.equal(room(4), false);
+  pending.clear();
+  pending.submit(1, 50_000, () => {});
+  pending.submit(2, 100_000, () => {});
+  assert.equal(room(3), false);
+});
+
+test("decoder backlog counts against lookahead until callbacks catch up", () => {
+  const pending = new DecodeWindow();
+  const pixels = 1920 * 1080;
+  const target = 1_000_000;
+  assert.ok(pending.canSubmit(16, 1_066_666, target, pixels, -Infinity));
+  assert.equal(pending.canSubmit(16, 1_066_666, target, pixels, 800_000), false);
+  assert.ok(pending.canSubmit(16, 1_066_666, target, pixels, 866_666));
+  pending.submit(16, 1_066_666, () => {});
+  assert.equal(pending.canSubmit(17, 1_133_333, target, pixels, 866_666), false);
+  assert.ok(pending.canSubmit(17, 1_133_333, target, pixels, 933_333));
+  assert.equal(pending.canSubmit(17, 1_250_000, target, pixels, 1_066_666), false);
+  assert.equal(pending.take(16)?.pts, 1_066_666);
+});
+
+test("failed submission preserves earlier output and a seek clears all future frames", () => {
+  const pending = new DecodeWindow();
+  let closed = 0;
+  pending.submit(7, 700, () => {});
+  assert.throws(() => pending.submit(8,800,() => { throw Error("decode"); }), /decode/);
+  assert.equal(pending.retain({timestamp:800} as VideoFrame), false);
+  assert.ok(pending.retain({timestamp:700,close(){closed++;}} as VideoFrame));
+  assert.equal(pending.take(1), undefined);
+  assert.equal(pending.take(7), undefined);
+  pending.clear();
+  assert.equal(closed, 1);
+});
+
+test("decoder jitter is repaid only after every camera has finished, and never after buffering", () => {
+  const drift = new DecoderDrift();
+  drift.hold(40, true);
+  assert.equal(drift.resume(25, true), 0);
+  assert.equal(drift.resume(80, false), 0);
+  assert.equal(drift.resume(25, false), 1);
+  assert.equal(drift.resume(50, false), 2);
+  for (let i = 0; i < 37; i++) assert.equal(drift.resume(25,false), 1);
+  assert.equal(drift.resume(25, false), 0);
+  drift.hold(40, true);
+  drift.hold(10, false);
+  assert.equal(drift.resume(25, false), 0);
+  drift.hold(245, true);
+  drift.hold(20, true);
+  assert.equal(drift.resume(25, false), 0);
+  drift.hold(100, true);
+  drift.reset();
+  assert.equal(drift.resume(25, false), 0);
+});
+
+test("loop prefetch follows active producers, ignores hidden tracks and leaves misses to playback", async () => {
+  const session = new ReplaySession();
+  const requests: number[] = [];
+  let indexes = 0;
+  const index = () => { indexes++; return { 0: 0, 1: 10, 2: -1, 3: 30 }; };
+  const source = {async warmVideo(i: number) {
+    requests.push(i);
+    if (i === 30) throw new Error("expired");
+  }};
+  const view = {receive() {}, promote() {}, error() {}};
+  session.track(1);
+  session.warmLoop(source, index);
+  assert.equal(indexes, 0);
+  const leave = session.track(0).join(view);
+  const other = session.track(0).join({...view});
+  session.track(2).join(view);
+  const close = session.track(3).join(view);
+  session.warmLoop({}, index);
+  session.warmLoop(source, index);
+  assert.equal(indexes, 1);
+  assert.deepEqual(requests, [0,30]);
+  leave();
+  close();
+  session.warmLoop(source, index);
+  other();
+  session.warmLoop(source, index);
+  assert.deepEqual(requests, [0,30,0]);
+});
+
+test("speculative GOP boundary checks residency, bounds and key status before reading", () => {
+  let reads = 0, missing = true;
+  const index = {
+    frame_first: () => 8, frame_count: () => 6, frame_pts: () => 88_000,
+    gop_first_frame: (i:number) => i < 11 ? 8 : 11,
+    peek_video_keyframe: () => { reads++; return missing ? undefined : Uint8Array.of(1); },
+  };
+  assert.equal(residentKey(index, 1, 11), undefined);
+  missing = false;
+  for (const i of [7,9,12,14]) assert.equal(residentKey(index, 1, i), undefined);
+  assert.equal(reads, 1);
+  assert.deepEqual(residentKey(index, 1, 11), {bytes:Uint8Array.of(1),pts:88_000,isKey:true});
+  assert.equal(reads, 2);
+  assert.deepEqual(residentKey(index, 1, 8), {bytes:Uint8Array.of(1),pts:88_000,isKey:true});
+  assert.equal(reads, 3);
+});
+
+test("packet conversion consumes only single-owner whole buffers", () => {
+  const input = Uint8Array.of(2,0,0,0,74,9,1,0,0,0,8);
+  const expected = Uint8Array.of(0,0,0,2,74,9,0,0,0,1,8);
+  assert.deepEqual(toBigEndianLengths(input), expected);
+  assert.deepEqual(toBigEndianLengths(input), expected);
+  const tail = toBigEndianLengths(input.subarray(6), true);
+  assert.notEqual(tail.buffer, input.buffer);
+  assert.deepEqual(tail, expected.subarray(6));
+  assert.equal(toBigEndianLengths(input, true), input);
+  assert.deepEqual(input, expected);
+  assert.deepEqual(toBigEndianLengths(new Uint8Array()), new Uint8Array());
+  assert.throws(() => toBigEndianLengths(Uint8Array.of(1,0,0)), RangeError);
+  assert.throws(() => toBigEndianLengths(Uint8Array.of(9,0,0,0,8)), RangeError);
+});
+
+test("the next lap shares the surface and time budget without publishing its IDR early", () => {
+  const pending = new DecodeWindow();
+  const pixels = 1920 * 1080;
+  const closed: number[] = [];
+  const output = (timestamp: number) => assert.ok(pending.retain({
+    timestamp, close: () => closed.push(timestamp),
+  } as VideoFrame));
+  pending.submit(89, 5_933_333, () => output(5_933_333));
+  assert.equal(pending.canSubmit(0, 0, 5_866_666, pixels * 4, 5_866_666, 6_000_000), false);
+  assert.equal(pending.canSubmit(0, 0, 5_866_666, pixels, 5_700_000, 6_000_000), false);
+  assert.ok(pending.canSubmit(0, 0, 5_866_666, pixels, 5_866_666, 6_000_000));
+  pending.submit(0, 0, () => output(0), true);
+  const last = pending.take(89);
+  assert.equal(last?.frame?.timestamp, 5_933_333);
+  last?.frame?.close();
+  assert.ok(pending.hasLoopKey);
+  assert.equal(pending.canSubmit(1, 66_667, 0, pixels), false);
+  const first = pending.take(0, true);
+  assert.equal(first?.frame?.timestamp, 0);
+  first?.frame?.close();
+  assert.equal(pending.hasLoopKey, false);
+  pending.submit(0, 0, () => output(0), true);
+  assert.equal(pending.take(0), undefined); // manual seek
+  assert.throws(() => pending.submit(0, 0, () => { output(0); throw Error("reset"); }, true));
+  pending.clear();
+  assert.deepEqual(closed, [5_933_333, 0, 0, 0]);
+});
+
+test("the shared loop deadline is bounded, releases on arrival and ignores disposed views", () => {
+  const slot = new DecodeWindow();
+  const other = new DecodeWindow();
+  const prime = (q: DecodeWindow) => {
+    q.submit(0,0,()=>{},true);
+    playbackGate.watchLoop(q);
+  };
+  playbackGate.reset();
+  assert.equal(playbackGate.deferLoop(800, 16, 1),false);
+  prime(slot);
+  prime(other);
+  assert.equal(playbackGate.deferLoop(900, 16, 1),true);
+  slot.clear();
+  assert.equal(playbackGate.deferLoop(1000, 16, 1),true);
+  assert.equal(playbackGate.deferLoop(1020, 16, 1),false);
+  other.clear();
+  prime(slot);
+  assert.equal(playbackGate.deferLoop(1500, 16, 1),true);
+  slot.retain({timestamp:0,close(){}} as VideoFrame);
+  assert.equal(playbackGate.deferLoop(1516, 16, 1),false);
+  slot.clear();
+  prime(other);
+  playbackGate.clearLoop();
+  assert.equal(playbackGate.deferLoop(1600, 16, 1),false);
+  other.clear();
+  playbackGate.reset();
+});
+
+test("the loop barrier covers a cache probe and a full decoder queue until its IDR arrives", async () => {
+  playbackGate.reset();
+  const pending = new DecodeWindow();
+  const noHit = new DecodeWindow();
+  const onTime = new DecodeWindow();
+  for (const view of [pending,noHit,onTime]) {
+    view.probingLoop = true;
+    playbackGate.watchLoop(view);
+  }
+  assert.equal(playbackGate.deferLoop(100, 16, 1), true);
+  noHit.endProbe();
+  assert.equal(noHit.waitingForLoop, false);
+  let closed = 0;
+  const output = () => ({ timestamp:0, close() { closed++; } }) as VideoFrame;
+  onTime.submit(0, 0, () => onTime.retain(output()), true);
+  onTime.endProbe();
+  assert.equal(onTime.waitingForLoop, false);
+  const room = (last: number) => pending.canSubmit(0, 0, 5_933_333, 1920*1080, last, 5_980_000);
+  assert.equal(room(5_733_333), false);
+  const ready = pending.nextOutput();
+  assert.equal(playbackGate.deferLoop(116, 16, 1),true);
+  assert.equal(pending.retain({timestamp:5_800_000} as VideoFrame),false);
+  await ready;
+  assert.equal(room(5_800_000), true);
+  pending.submit(0, 0, () => {}, true);
+  pending.endProbe();
+  assert.equal(playbackGate.deferLoop(132, 16, 1),true);
+  pending.retain(output());
+  assert.equal(playbackGate.deferLoop(148, 16, 1),false);
+  for (const view of [pending,noHit,onTime]) view.clear();
+  assert.equal(closed,2);
+  playbackGate.reset();
+});
+
+test("a canceled probe frees its decoder waiter and cannot delay a later wrap", async () => {
+  playbackGate.reset();
+  const pending = new DecodeWindow();
+  pending.probingLoop = true;
+  playbackGate.watchLoop(pending);
+  const ready = pending.nextOutput();
+  pending.clear();
+  await ready;
+  assert.equal(playbackGate.deferLoop(100,16,1),false);
+  playbackGate.reset();
 });

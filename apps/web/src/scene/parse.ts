@@ -50,6 +50,39 @@ export interface InstanceSet {
   count: number;
 }
 
+// Track picking offsets per channel, without allocating an ObjectRef for
+// every grid cell each time another layer changes. Keep only the ID arrays.
+export class CubeLinks {
+  private readonly spans: {channel: number; start: number; ids: (string | undefined)[]}[] = [];
+  private count = 0;
+
+  append(channel: number, bucket: InstanceSet) {
+    if (bucket.count && bucket.entityIds) {
+      this.spans.push({channel, start: this.count, ids: bucket.entityIds});
+    }
+    this.count += bucket.count;
+  }
+
+  get(index: number): ObjectRef | undefined {
+    for (const {channel, start, ids} of this.spans) {
+      if (index < start) return;
+      if (index >= start + ids.length) continue;
+      const id = ids[index - start];
+      return id ? {channel, id} : undefined;
+    }
+  }
+
+  indexOf(link: ObjectRef): number {
+    if (!link.id) return -1;
+    for (const {channel, start, ids} of this.spans) {
+      if (channel !== link.channel) continue;
+      const i = ids.indexOf(link.id);
+      if (i >= 0) return start + i;
+    }
+    return -1;
+  }
+}
+
 /** 一类参数化图元的实例（按透明度分桶）。 */
 export interface MeshInstances {
   opaque: InstanceSet;
@@ -220,13 +253,12 @@ const ALPHA_THRESHOLD = 0.999;
 
 type Mat3 = Float32Array; // 9 元素，行主序
 
+const IDENTITY = Float32Array.of(1,0,0, 0,1,0, 0,0,1);
+
 /** 四元数 → 3x3 行主序旋转矩阵。无 orientation 走单位。 */
 function quatToMat3(q: Quat | undefined): Mat3 {
+  if (!q || (q.x === 0 && q.y === 0 && q.z === 0 && q.w === 1)) return IDENTITY;
   const m = new Float32Array(9);
-  if (!q) {
-    m[0] = 1; m[4] = 1; m[8] = 1;
-    return m;
-  }
   const x = q.x, y = q.y, z = q.z, w = q.w;
   const xx = x * x, yy = y * y, zz = z * z;
   const xy = x * y, xz = x * z, yz = y * z;
@@ -283,7 +315,7 @@ function entityXform(
   const fx = resolveFrame(frameId);
   if (!fx) return { m, off };
   return {
-    m: mat3Mul(fx.m, m),
+    m: m === IDENTITY ? fx.m : mat3Mul(fx.m, m),
     off: (() => {
       const p = mat3Vec(fx.m, off);
       return { x: p.x + fx.t[0], y: p.y + fx.t[1], z: p.z + fx.t[2] };
@@ -293,8 +325,8 @@ function entityXform(
 
 // ---------- 推送辅助 ----------
 
-function pushVert(arr: number[], x: number, y: number, z: number, c: Color) {
-  arr.push(x, y, z, c.r, c.g, c.b, c.a);
+function pushVert(arr: number[], x: number, y: number, z: number, c: Color, light=1) {
+  arr.push(x, y, z, c.r*light, c.g*light, c.b*light, c.a);
 }
 // ---------- 边界追踪 ----------
 
@@ -460,25 +492,35 @@ function emitText(
 
 // ---------- 实例输出 ----------
 
-type InstBucket = { opaque: number[]; transparent: number[] };
+type InstanceBuffer = { data: Float32Array; count: number };
+type InstBucket = { opaque: InstanceBuffer; transparent: InstanceBuffer };
 function newInstBucket(): InstBucket {
-  return { opaque: [], transparent: [] };
+  return {
+    opaque: {data:new Float32Array(0), count:0},
+    transparent: {data:new Float32Array(0), count:0},
+  };
 }
 
-/** 追加一条实例记录：mat3 行主序 + 平移 + size + 颜色 + 圆台缩放（INSTANCE_STRIDE float）。 */
+// Grow the packed GPU layout directly. Large grids otherwise create a second,
+// temporary JS array with 21 boxed or double-precision values per cell.
 function pushInstance(b: InstBucket, m: Mat3, off: Vec3, size: Vec3, c: Color, bs: number, ts: number) {
-  const arr = c.a < ALPHA_THRESHOLD ? b.transparent : b.opaque;
-  arr.push(
-    m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8],
-    off.x, off.y, off.z,
-    size.x, size.y, size.z,
-    c.r, c.g, c.b, c.a,
-    bs, ts,
-  );
+  const bucket = c.a < ALPHA_THRESHOLD ? b.transparent : b.opaque;
+  const at = bucket.count++ * INSTANCE_STRIDE;
+  if (at === bucket.data.length) {
+    const grown = new Float32Array(Math.max(at * 2, 4 * INSTANCE_STRIDE));
+    grown.set(bucket.data);
+    bucket.data = grown;
+  }
+  const v = bucket.data;
+  v.set(m, at);
+  v[at+9] = off.x; v[at+10] = off.y; v[at+11] = off.z;
+  v[at+12] = size.x; v[at+13] = size.y; v[at+14] = size.z;
+  v[at+15] = c.r; v[at+16] = c.g; v[at+17] = c.b; v[at+18] = c.a;
+  v[at+19] = bs; v[at+20] = ts;
 }
 
-function instSet(arr: number[]): InstanceSet {
-  return { vertexData: new Float32Array(arr), count: arr.length / INSTANCE_STRIDE };
+function instSet({data, count}: InstanceBuffer): InstanceSet {
+  return { vertexData: data.subarray(0, count * INSTANCE_STRIDE), count };
 }
 
 // ---------- 主解析入口 ----------
@@ -548,7 +590,7 @@ export function parseSceneUpdate(
 
   // One path for model and per-vertex triangles. Stroke a shared indexed edge
   // once so semi-transparent meshes do not acquire darker interior seams.
-  function faces(base: Paint, count: number, indices?: number[] | Uint32Array, colors?: Paint[]) {
+  function faces(base: Paint, count: number, indices?: number[] | Uint32Array, colors?: Paint[], light?:Float32Array) {
     const edges = base.surface === "wire" || base.surface === "outline";
     const seen = edges && indices?.length ? new Set<number>() : undefined;
     const baseStroke = edges ? stroke(base) : base;
@@ -567,9 +609,9 @@ export function parseSceneUpdate(
         trackB(wireBounds,pa); trackB(wireBounds,pb); trackB(wireBounds,pc);
       } else {
         const tFlag = Math.min(ca.a,cb.a,cc.a) < ALPHA_THRESHOLD ? 1 : 0;
-        pushVert(triVerts,pa.x,pa.y,pa.z,ca);
-        pushVert(triVerts,pb.x,pb.y,pb.z,cb);
-        pushVert(triVerts,pc.x,pc.y,pc.z,cc);
+        pushVert(triVerts,pa.x,pa.y,pa.z,ca,light?.[ia]);
+        pushVert(triVerts,pb.x,pb.y,pb.z,cb,light?.[ib]);
+        pushVert(triVerts,pc.x,pc.y,pc.z,cc,light?.[ic]);
         triTrans.push(tFlag,tFlag,tFlag);
       }
       if (edges) {
@@ -583,10 +625,18 @@ export function parseSceneUpdate(
   // 哪些 frame_id 解析不了（不在 TF 树里、断链、没选 TF 通道）：记下来交给界面提示，
   // 否则这些图元悄悄画在原处，用户不知道坐标是错的
   const unresolved = new Map<string, number>();
+  // Each parse uses a single TF snapshot. Reuse the last lookup, but keep
+  // counting each unresolved primitive in the diagnostics.
   const givenResolver = resolveFrame;
+  let lastFrame: string | undefined;
+  let lastTransform: FrameXform | null = null;
   resolveFrame = givenResolver
     ? (id) => {
-        const fx = givenResolver(id);
+        if (lastFrame !== id) {
+          lastFrame = id;
+          lastTransform = givenResolver(id);
+        }
+        const fx = lastTransform;
         if (!fx) unresolved.set(id, (unresolved.get(id) ?? 0) + 1);
         return fx;
       }
@@ -604,13 +654,13 @@ export function parseSceneUpdate(
       (face.a < ALPHA_THRESHOLD ? translucentIds : cubeIds).push(entity.id);
       pushInstance(cubeInst, m, off, s, face, 1, 1);
       meshEdges(lines,"cube",m,off,s,c);
-      // 边界：8 角
-      for (const dx of [-1, 1])
-        for (const dy of [-1, 1])
-          for (const dz of [-1, 1]) {
-            const lx = (dx * s.x) / 2, ly = (dy * s.y) / 2, lz = (dz * s.z) / 2;
-            trackP(transformPoint(m, { x: lx, y: ly, z: lz }, off));
-          }
+      // The half extent on each world axis is the sum of the projected
+      // local half axes. This gives the exact bounds of all eight corners.
+      const x = (Math.abs(m[0]*s.x) + Math.abs(m[1]*s.y) + Math.abs(m[2]*s.z)) / 2;
+      const y = (Math.abs(m[3]*s.x) + Math.abs(m[4]*s.y) + Math.abs(m[5]*s.z)) / 2;
+      const z = (Math.abs(m[6]*s.x) + Math.abs(m[7]*s.y) + Math.abs(m[8]*s.z)) / 2;
+      trackP({x:off.x-x, y:off.y-y, z:off.z-z});
+      trackP({x:off.x+x, y:off.y+y, z:off.z+z});
     }
 
     // ---- spheres（实例：单位球半径 0.5；size = 直径）----
@@ -803,13 +853,33 @@ export function parseSceneUpdate(
         return transformPoint(m, { x: lx, y: ly, z: lz }, off);
       };
       const idx = mesh.indices.length ? mesh.indices : undefined;
-      let face = faces(c,mesh.vertexCount,idx);
+      // Static vertex lighting is shared by all backends. Explicit model colors stay literal.
+      let light:Float32Array|undefined;
+      if(mesh.normals && !model.color && c.surface!=="wire"){
+        light=new Float32Array(mesh.vertexCount);
+        light.fill(1);
+        for(const group of mesh.groups??[]){
+          const rough=group.roughness??1,metal=group.metallic??0;
+          const shine=(1-rough)*(.08+.16*metal);
+          for(let j=group.start;j<group.start+group.count;j++){
+            const id=idx?.[j]??j;
+            const x=mesh.normals[3*id]/sc.x,y=mesh.normals[3*id+1]/sc.y,z=mesh.normals[3*id+2]/sc.z;
+            const b=mesh.zUp?y:-z,d=mesh.zUp?z:y;
+            const len=Math.sqrt(x*x+y*y+z*z);
+            if(!Number.isFinite(len)||len<1e-8)continue;
+            const worldZ=m[6]*x+m[7]*b+m[8]*d;
+            const diffuse=Math.min(1,Math.max(0,(.36*(m[0]*x+m[1]*b+m[2]*d)-.48*(m[3]*x+m[4]*b+m[5]*d)+.8*worldZ)/len));
+            light[id]=Math.min(1,.64+.30*diffuse+shine*diffuse**8);
+          }
+        }
+      }
+      let face = faces(c,mesh.vertexCount,idx,undefined,light);
       let group = 1;
       const n = idx?.length ?? mesh.vertexCount;
       for (let i=0;i+2<n;i+=3) {
         if (!model.color && mesh.groups?.[group]?.start===i) {
           const [r,g,b,a]=mesh.groups[group++].color;
-          face=faces(styleOf(renderStyle,entity,model,"mesh",{r,g,b,a}),mesh.vertexCount,idx);
+          face=faces(styleOf(renderStyle,entity,model,"mesh",{r,g,b,a}),mesh.vertexCount,idx,undefined,light);
         }
         const ia=idx?.[i] ?? i, ib=idx?.[i+1] ?? i+1, ic=idx?.[i+2] ?? i+2;
         if (Math.max(ia,ib,ic)>=mesh.vertexCount) continue;
@@ -916,16 +986,27 @@ export function mergeScenes(list: ParsedScene[]): ParsedScene | null {
   }
 
   const mergeSet = (sets: InstanceSet[]) => {
-    let total = 0;
-    for (const s of sets) total += s.count * INSTANCE_STRIDE;
-    const out = new Float32Array(total);
+    let count = 0;
+    let largest = sets[0];
+    for (const s of sets) {
+      count += s.count;
+      if (s.count > largest.count) largest = s;
+    }
+    // Like the one-scene case, parsed batches are immutable. An unchanged
+    // occupancy grid can be the only translucent contributor for many frames.
+    const hasIds = sets.some(s => s.entityIds);
+    if (largest.count === count && (!hasIds || largest.entityIds)) return largest;
+    const out = new Float32Array(count * INSTANCE_STRIDE);
+    const entityIds = hasIds ? new Array<string | undefined>(count) : undefined;
     let off = 0;
     for (const s of sets) {
-      out.set(s.vertexData, off);
-      off += s.vertexData.length;
+      out.set(s.vertexData, off * INSTANCE_STRIDE);
+      if (entityIds) {
+        for (let i = 0; i < s.count; i++) entityIds[off+i] = s.entityIds?.[i];
+      }
+      off += s.count;
     }
-    const entityIds = sets.some(s => s.entityIds) ? sets.flatMap(s => s.entityIds ?? Array(s.count).fill(undefined)) : undefined;
-    return { entityIds, vertexData: out, count: sets.reduce((acc, s) => acc + s.count, 0) };
+    return {entityIds, vertexData: out, count};
   };
   const mergeMesh = (pick: (s: ParsedScene) => { opaque: { vertexData: Float32Array; count: number }; transparent: { vertexData: Float32Array; count: number } }) => ({
     opaque: mergeSet(valid.map((s) => pick(s).opaque)),

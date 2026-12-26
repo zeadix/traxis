@@ -1,3 +1,4 @@
+import {noteMediaContent} from "./gpu/contentFrames";
 import {PluginSurface} from "./extensions/PluginSurface";
 import {prepareMediaCapture} from "./gpu/video-pipeline";
 import {mediaPreference} from "./gpu/useMediaSurface";
@@ -5,7 +6,7 @@ import {trackCapture} from "./updateTasks";
 import { ensurePacksForChannels } from "./loader";
 import { readImage, ImageSwap } from "./imageFetch";
 import type { DataSource } from "./datasource";
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { VideoPanel } from "./VideoPanel";
 import { ImagePanel } from "./ImagePanel";
 import { createFrameSource, type FrameSource } from "./frame-source";
@@ -21,7 +22,7 @@ import { download, downloadCsv, type ReviewProps } from "./review";
 import { Button } from "./ui/Button";
 import { toast } from "./ui/Toast";
 import { getLocale, subscribeLang, t } from "./i18n";
-import { getPlayheadValue, subscribePlayhead } from "./playheadStore";
+import { getPlayheadValue, subscribePlayhead, seekGeneration } from "./playheadStore";
 type PixelSource = HTMLCanvasElement | HTMLImageElement;
 const width = (el: PixelSource) => (el instanceof HTMLImageElement ? el.naturalWidth : el.width);
 const height = (el: PixelSource) => (el instanceof HTMLImageElement ? el.naturalHeight : el.height);
@@ -94,10 +95,11 @@ function paint(root: HTMLElement, canvas: HTMLCanvasElement) {
 // Thumbnails avoid creating an ImagePanel, ResizeObserver and annotation tree
 // per source. Focused views and live transport retain the full media pipeline.
 const Preview = memo(
-  function Preview({ ds, id, timeNs }: { ds: DataSource; id: number; timeNs?: number }) {
+  function Preview({ ds, id, timeNs, playing }: { ds: DataSource; id: number; timeNs?: number; playing:boolean }) {
     useSyncExternalStore(subscribeLang, getLocale);
     const img = useRef<HTMLImageElement>(null);
     const stampRef = useRef(-1);
+    const generationRef = useRef(-1);
     const [swap] = useState(() => new ImageSwap());
     const [ready, retry] = useState(0);
     useEffect(() => {
@@ -126,10 +128,11 @@ const Preview = memo(
       const draw = (target: number) => {
         try {
           const stamp = ds.latest_log_time?.(id, target) ?? target;
-          if (stamp >= 0 && stamp === stampRef.current) return;
+          const epoch = seekGeneration();
+          if (stamp >= 0 && stamp === stampRef.current && generationRef.current === epoch) return;
           // The shared index clamps early queries to the first frame. Keep
           // the previous image until the new window's first frame is due.
-          if (timeNs === undefined && (stamp < 0 || stamp > target)) {
+          if (stamp < 0 || stamp > target) {
             const previous = stampRef.current;
             if (ds.continuousWindow && previous >= 0 && previous <= target) return;
             return clear();
@@ -140,7 +143,8 @@ const Preview = memo(
             element.dataset.logNs = String(info.t);
             element.dataset.frameId = info.frameId || "";
             element.dataset.ptsUs = String(info.t / 1000);
-          }, clear);
+          }, clear, playing ? {source:ds, tick:target} : undefined);
+          generationRef.current = epoch;
           stampRef.current = stamp;
         } catch {
           if (!ds.block_lazy || ds.latest_log_time?.(id, target) === -1) clear();
@@ -150,22 +154,12 @@ const Preview = memo(
       // index on the display clock, decoding only when the sample changes.
       draw(timeNs ?? getPlayheadValue());
       if (timeNs === undefined) return subscribePlayhead(draw);
-    }, [timeNs, id, ds, ready, swap]);
+    }, [timeNs, id, ds, ready, swap, playing]);
     return <img ref={img} data-media-kind="image" data-media-backend="native" data-media-decoder="native"
-      onLoad={({currentTarget: el}) => { el.dataset.mediaFrames = String(Number(el.dataset.mediaFrames ?? 0) + 1); }}
+      onLoad={({currentTarget: el}) => { el.dataset.mediaFrames = String(Number(el.dataset.mediaFrames ?? 0) + 1); noteMediaContent(el); }}
       alt={t("panel.waitFirstFrame")} draggable={false} />;
   },
-  (old, next) => old.id === next.id && old.ds === next.ds && old.timeNs === next.timeNs,
-);
-const WallVideo = memo(
-  VideoPanel,
-  (a, b) =>
-    a.mediaRenderer === b.mediaRenderer &&
-    a.pkg === b.pkg &&
-    a.trackId === b.trackId &&
-    a.source === b.source &&
-    a.playing === b.playing &&
-    (a.playing === true || a.frameIndex === b.frameIndex),
+  (old, next) => old.id === next.id && old.ds === next.ds && old.timeNs === next.timeNs && old.playing === next.playing,
 );
 import {frameTimeUs,offsetMs,spreadMs} from "./frameTiming";
 function CameraSync({ root, running }: { root: { current: HTMLDivElement | null }; running:{current:boolean} }) {
@@ -283,12 +277,18 @@ export function CameraWall({
   const fit = display.fit === "none" || display.fit === "cover" ? display.fit : "contain";
   const quality = wallQuality(win);
   const openPreview = cameraPreviews.get(pkg);
-  const auto = !!openPreview && isSparseEnabled() && quality !== "original" &&
+  const [warming, setWarming] = useState<FrameSource | null>(null);
+  const keepPreview = warming !== null && warming === source && playing && quality === "original";
+  const auto = !!openPreview && isSparseEnabled() && (quality !== "original" || keepPreview) &&
     list.some(row=>sourceOf(row,wallCatalog)?.track != null);
   const useGrid = auto && list.length > 1;
   const [layer, setLayer] = useState<{ parent: XvpPackage; pkg: XvpPackage; source: FrameSource } | null>(null);
   const [failed, fail] = useState(false);
   const [avcOnly, setAvcOnly] = useState(false);
+  const previewError = useCallback(() => fail(true), []);
+  const originalError = useCallback((reason: string) => {
+    if (/HEVC/i.test(reason)) setAvcOnly(true);
+  }, []);
   useEffect(() => {
     setLayer(null);
     fail(false);
@@ -322,6 +322,25 @@ export function CameraWall({
     };
   }, [auto, openPreview, pkg]);
   const preview = auto && layer?.parent === pkg && !failed ? layer : null;
+  // Keep the preview clock running while the explicitly requested original
+  // reads its first GOP. The actual switch always uses the latest playhead.
+  // Never warm hidden tracks, seek the worker, or wait indefinitely on I/O.
+  const warmIds = keepPreview ? [...new Set(list.map(row => sourceOf(row,wallCatalog)?.track)
+    .filter((id): id is number => id != null))].join(",") : "";
+  useEffect(() => {
+    if (!warming) return;
+    if (!keepPreview || !preview || !warmIds || !warming.warmVideo) {
+      setWarming(null);
+      return;
+    }
+    let current = true;
+    const done = () => { if (current) setWarming(null); };
+    const timeout = setTimeout(done, 1500);
+    const frames = JSON.parse(pkg.seek_video(getPlayheadValue())) as Record<number, number>;
+    const targets = warmIds.split(",").map(id => frames[Number(id)]).filter(i => i >= 0);
+    void Promise.allSettled(targets.map(i => warming.warmVideo!(i))).then(done);
+    return () => { current = false; clearTimeout(timeout); };
+  }, [warming, keepPreview, preview, warmIds, pkg]);
   const {cols,rows,filmstrip,overflow} = wallGrid({...display,grid:plan.grid},list.length,!!focus && list.length>1,primary);
   useEffect(() => {
     const state = new WeakMap<PixelSource, { at: number; n: number; pts: number }>();
@@ -458,10 +477,14 @@ export function CameraWall({
             size="sm"
             active={auto && !failed}
             data-camera-preview=""
-            onClick={() => set("quality", auto ? "original" : "auto")}
+            aria-busy={keepPreview}
+            onClick={() => {
+              setWarming(!keepPreview && preview && playing && source?.warmVideo ? source : null);
+              set("quality", auto && !keepPreview ? "original" : "auto");
+            }}
           >
             {t(failed ? "lab.previewFailed" : "lab.preview")}
-            {avcOnly && !failed ? " · AVC" : ""}
+            {keepPreview ? " · " + t("app.loading") : avcOnly && !failed ? " · AVC" : ""}
           </Button>
         )}
         <Button size="sm" icon="cube" active={projected} aria-pressed={projected} title={t("wall.allProjection")}
@@ -623,13 +646,10 @@ export function CameraWall({
                 {!camera ? <div className="xv-wall-error" role="status">{t("wall.missing")} · {topic}</div>
                 : video && source && video.frameIndex >= 0 ? (
                   low && !preview ? null : (
-                    <WallVideo
+                    <VideoPanel
                       mediaRenderer={display.mediaRenderer}
                       wallSource={source}
-                      onPlaybackError={(reason) => {
-                        if (low) fail(true);
-                        else if (/HEVC/i.test(reason)) setAvcOnly(true);
-                      }}
+                      onPlaybackError={low ? previewError : originalError}
                       key={preview && low ? "preview" : "original"}
                       pkg={preview && low ? preview.pkg : pkg}
                       source={preview && low ? preview.source : source}
@@ -640,9 +660,10 @@ export function CameraWall({
                   )
                 ) : image && !deferHistory ? (
                   mediaPreference(display.mediaRenderer) === "auto" && camera.detected && ds && ds.kind === "xvp" && key !== focus?.id && !/CompressedVideo$/.test(image.schemaName ?? "") ? (
-                    <Preview ds={ds} id={image.id} timeNs={playing && ds.baseUrl.startsWith("mem:conv/window-") ? undefined : timeNs} />
+                    <Preview ds={ds} playing={playing} id={image.id} timeNs={playing && ds.baseUrl.startsWith("mem:conv/window-") ? undefined : timeNs} />
                   ) : (
                     <ImagePanel
+                      playing={playing}
                       wallFit={fit}
                       settings={{mediaRenderer:display.mediaRenderer}}
                       channels={channels}

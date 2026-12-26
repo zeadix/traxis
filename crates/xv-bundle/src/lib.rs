@@ -112,33 +112,100 @@ impl BundleWriter {
     }
 }
 
-/// 写一个本地条目（store）：30 字节头 + 名字 + 数据。`local_header_offset` 是它在 `buf` 里的起点。
-fn write_local_entry(buf: &mut Vec<u8>, name: &str, data: &[u8]) -> Result<WriterEntry> {
+/// Write local headers and payloads directly to the destination. Only the directory,
+/// one I/O buffer, and a single local header need to remain resident.
+pub struct StreamWriter<W> {
+    out: W,
+    entries: Vec<WriterEntry>,
+    names: std::collections::HashSet<String>,
+    buffer: Vec<u8>,
+}
+
+impl<W: std::io::Write + std::io::Seek> StreamWriter<W> {
+    pub fn new(out: W) -> Self {
+        Self {
+            out,
+            entries: Vec::new(),
+            names: std::collections::HashSet::new(),
+            buffer: vec![0; 256 * 1024],
+        }
+    }
+
+    pub fn add(&mut self, name: &str, mut input: impl std::io::Read, size: u64) -> Result<()> {
+        use std::io::SeekFrom;
+        if !self.names.insert(name.to_string()) {
+            return Err(err("duplicate bundle entry"));
+        }
+        let offset = self.out.stream_position()?;
+        let mut header = Vec::new();
+        write_local_header(&mut header, name, size, 0)?;
+        self.out.write_all(&header)?;
+        let mut crc = 0;
+        let mut remaining = size;
+        while remaining != 0 {
+            let count = remaining.min(self.buffer.len() as u64) as usize;
+            input.read_exact(&mut self.buffer[..count])?;
+            crc = xv_format::crc::extend_payload(crc, &self.buffer[..count]);
+            self.out.write_all(&self.buffer[..count])?;
+            remaining -= count as u64;
+        }
+        if input.read(&mut self.buffer[..1])? != 0 {
+            return Err(err("source grew while bundling"));
+        }
+        let end = self.out.stream_position()?;
+        self.out.seek(SeekFrom::Start(offset + 14))?;
+        self.out.write_all(&crc.to_le_bytes())?;
+        self.out.seek(SeekFrom::Start(end))?;
+        self.entries.push(WriterEntry {
+            name: name.to_string(),
+            crc,
+            size,
+            local_header_offset: offset,
+        });
+        Ok(())
+    }
+
+    pub fn finish(mut self) -> Result<W> {
+        let mut tail = Vec::new();
+        write_central_directory(&mut tail, &self.entries, self.out.stream_position()?, false);
+        self.out.write_all(&tail)?;
+        self.out.flush()?;
+        Ok(self.out)
+    }
+}
+
+fn write_local_header(buf: &mut Vec<u8>, name: &str, size: u64, crc: u32) -> Result<()> {
     if name.len() > u16::MAX as usize {
         return Err(err("bundle entry name too long"));
     }
-    if data.len() >= u32::MAX as usize {
-        return Err(err("bundle entry >= 4GiB requires streaming zip64 (M1)"));
+    let big = size >= u32::MAX as u64;
+    put_u32(buf, SIG_LOCAL);
+    put_u16(buf, if big { 45 } else { 20 });
+    put_u16(buf, 0);
+    put_u16(buf, 0);
+    put_u16(buf, 0);
+    put_u16(buf, DOS_DATE_EPOCH);
+    put_u32(buf, crc);
+    put_u32(buf, if big { U32_MAX } else { size as u32 });
+    put_u32(buf, if big { U32_MAX } else { size as u32 });
+    put_u16(buf, name.len() as u16);
+    put_u16(buf, if big { 20 } else { 0 });
+    buf.extend_from_slice(name.as_bytes());
+    if big {
+        put_u16(buf, ZIP64_EXTRA_ID);
+        put_u16(buf, 16);
+        put_u64(buf, size);
+        put_u64(buf, size);
     }
+    Ok(())
+}
+
+fn write_local_entry(buf: &mut Vec<u8>, name: &str, data: &[u8]) -> Result<WriterEntry> {
     let local_header_offset = buf.len() as u64;
     let crc = crc32(data);
     let size = data.len() as u64;
-
-    // 本地文件头（30B + 名字）
-    put_u32(buf, SIG_LOCAL);
-    put_u16(buf, 20); // version needed
-    put_u16(buf, 0); // flags：无数据描述符
-    put_u16(buf, 0); // method：store
-    put_u16(buf, 0); // mod time
-    put_u16(buf, DOS_DATE_EPOCH);
-    put_u32(buf, crc);
-    put_u32(buf, size as u32);
-    put_u32(buf, size as u32);
-    put_u16(buf, name.len() as u16);
-    put_u16(buf, 0); // extra len
-    buf.extend_from_slice(name.as_bytes());
+    write_local_header(buf, name, size, crc)?;
     buf.extend_from_slice(data);
-
     Ok(WriterEntry {
         name: name.to_string(),
         crc,
@@ -162,11 +229,11 @@ fn write_central_directory(
     let cd_size = buf.len() as u64 - cd_start as u64;
 
     let need_zip64 = force_zip64
-        || entries.len() > u16::MAX as usize
+        || entries.len() >= u16::MAX as usize
         || cd_size >= u32::MAX as u64
         || cd_offset >= u32::MAX as u64;
     if need_zip64 {
-        let z64_offset = buf.len() as u64;
+        let z64_offset = cd_offset + cd_size;
         put_u32(buf, SIG_EOCD64);
         put_u64(buf, 44); // 记录长度（不含 sig + 本字段）
         put_u16(buf, VERSION_MADE_BY);
@@ -363,7 +430,7 @@ pub fn parse_central_dir(bytes: &[u8]) -> Result<Vec<BundleEntry>> {
 ///  - 没有：中央目录紧挨在 EOCD 之前。
 ///
 /// 中央目录没完整落进切片时报 `InconsistentIndex("central directory not in tail")`，调用方应加大窗口再取。
-/// 条目的本地文件头不在切片里：数据起点按本写入器的约定算（30 字节头 + 名字，无 extra）。
+/// 条目的本地文件头不在切片里：数据起点按本写入器的约定算（30 字节头 + 名字，大条目另有 20 字节 ZIP64 长度字段）。
 pub fn parse_central_dir_tail(bytes: &[u8]) -> Result<Vec<BundleEntry>> {
     parse_cd(bytes, Layout::Tail)
 }
@@ -398,7 +465,7 @@ fn parse_cd(bytes: &[u8], layout: Layout) -> Result<Vec<BundleEntry>> {
                 // 记录紧挨在定位器之前：12 字节头 + 扩展数据区（本写入器固定 44 字节，更长的按自述长度回退）
                 Layout::Tail => zip64_record_in_tail(bytes, loc)?,
             };
-            if z64 + 56 > eocd_pos || u32_at(bytes, z64)? != SIG_EOCD64 {
+            if z64.saturating_add(56) > eocd_pos || u32_at(bytes, z64)? != SIG_EOCD64 {
                 return Err(err("invalid zip64 EOCD"));
             }
             entries = u64_at(bytes, z64 + 32)?;
@@ -532,9 +599,9 @@ fn parse_central_entry(bytes: &[u8], pos: &mut usize, layout: Layout) -> Result<
         resolve_zip64(&extra, uncomp_field, comp_field, offset_field)?;
     let data_offset = match layout {
         Layout::Whole => resolve_data_offset(bytes, local_header_offset, name_len)?,
-        // 本地文件头不在尾部切片里：按本写入器的约定算（30 字节头 + 名字，无 extra）
+        // 本地文件头不在尾部切片里：按本写入器的约定算（30 字节头 + 名字，大条目另有 20 字节 ZIP64 长度字段）
         Layout::Tail => local_header_offset
-            .checked_add(30 + name_len as u64)
+            .checked_add(30 + name_len as u64 + if size >= U32_MAX as u64 { 20 } else { 0 })
             .ok_or_else(|| err("entry data offset overflow"))?,
     };
     *pos += r.position();
@@ -586,7 +653,7 @@ fn resolve_zip64(extra: &[u8], uncomp: u32, comp: u32, offset: u32) -> Result<(u
 /// 读取本地文件头以确定条目数据起始偏移（并校验签名/方法/名长一致性）。
 fn resolve_data_offset(bytes: &[u8], local_offset: u64, expected_name_len: usize) -> Result<u64> {
     let lo = local_offset as usize;
-    if lo + 30 > bytes.len() {
+    if lo.saturating_add(30) > bytes.len() {
         return Err(FormatError::UnexpectedEof);
     }
     if u32_at(bytes, lo)? != SIG_LOCAL {
@@ -801,3 +868,54 @@ pub fn patch_bundle_file(
 }
 
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    #[test]
+    fn tail_uses_absolute_zip64_locator_and_large_local_extra() {
+        let size = u32::MAX as u64;
+        let name = "tracks/a";
+        let mut header = Vec::new();
+        write_local_header(&mut header, name, size, 123).unwrap();
+        assert_eq!(header.len(), 30 + name.len() + 20);
+        let cd_offset = header.len() as u64 + size;
+        let mut tail = Vec::new();
+        write_central_directory(
+            &mut tail,
+            &[WriterEntry {
+                name: name.into(),
+                size,
+                crc: 123,
+                local_header_offset: 0,
+            }],
+            cd_offset,
+            false,
+        );
+        let entry = parse_central_dir_tail(&tail).unwrap().pop().unwrap();
+        assert_eq!(entry.size, size);
+        assert_eq!(entry.data_offset, header.len() as u64);
+    }
+    #[test]
+    fn streaming_matches_memory_and_rejects_length_drift() {
+        let data = vec![2; 512 * 1024 + 3];
+        let name = "tracks/data.bin";
+        let mut native = StreamWriter::new(std::io::Cursor::new(vec![]));
+        native
+            .add(name, data.as_slice(), data.len() as u64)
+            .unwrap();
+        assert!(native
+            .add(name, data.as_slice(), data.len() as u64)
+            .is_err());
+        let mut memory = BundleWriter::new();
+        memory.add(name, &data).unwrap();
+        assert_eq!(
+            native.finish().unwrap().into_inner(),
+            memory.finish().unwrap()
+        );
+        for len in [1, 4] {
+            let mut invalid = StreamWriter::new(std::io::Cursor::new(vec![]));
+            assert!(invalid.add(name, &b"abc"[..], len).is_err());
+        }
+    }
+}

@@ -73,6 +73,21 @@ fn main() -> ExitCode {
 fn run(name: &str, args: &[String]) -> Result<String, CliError> {
     match name {
         "convert" => cmd_convert(args),
+        "bundle" => {
+            let [src, flag, dest] = args else {
+                return Err(CliError::usage("bundle <pkg-dir> -o <file.xvp>"));
+            };
+            if !matches!(flag.as_str(), "-o" | "--output") {
+                return Err(CliError::usage("缺少 -o 输出路径"));
+            }
+            let src = Path::new(src);
+            let verified = validate::validate_dir(src)?;
+            if !verified.errors.is_empty() || verified.crc_checked != verified.blocks {
+                return Err(data!("源包校验失败：{:?}", verified.errors));
+            }
+            xv_convert::write_bundle(src, Path::new(dest)).map_err(|e| data!("封装失败：{e}"))?;
+            Ok(format!("已封装：{dest}"))
+        }
         "convert-batch" => cmd_convert_batch(args),
         "inspect" => cmd_inspect(args),
         "export" => cmd_export(args),
@@ -292,15 +307,16 @@ fn cmd_validate(args: &[String]) -> Result<String, CliError> {
     let path = args
         .first()
         .ok_or_else(|| CliError::usage("缺包路径（目录或 .xvp bundle）"))?;
-    let is_bundle = path.ends_with(".xvp")
-        && std::fs::metadata(path)
-            .map(|m| m.is_file())
-            .unwrap_or(false);
-    let report = if is_bundle {
-        validate::validate_bundle(&std::fs::read(path).map_err(|e| e.to_string())?)?
-    } else {
-        validate::validate_dir(std::path::Path::new(path))?
+    let source = match &args[1..] {
+        [] => None,
+        [flag, value] if flag == "--source" => Some(Path::new(value)),
+        _ => {
+            return Err(CliError::usage(
+                "validate <pkg-dir|pkg.xvp> [--source recording]",
+            ))
+        }
     };
+    let report = validate::validate_path(Path::new(path), source)?;
     for w in &report.warnings {
         println!("WARN {w}");
     }
@@ -341,6 +357,8 @@ fn is_recording_file(path: &std::path::Path) -> bool {
 /// 用来去掉档位自带的上限）。
 #[derive(Default)]
 struct VideoArgs {
+    // Lossless block compression is independent of optional camera transcoding.
+    compression: Option<i32>,
     enabled: bool,
     profile: xv_convert::VideoProfile,
     codec: Option<String>,
@@ -356,6 +374,7 @@ impl VideoArgs {
         matches!(
             flag,
             "--video"
+                | "--compression"
                 | "--profile"
                 | "--codec"
                 | "--video-codec"
@@ -380,6 +399,14 @@ impl VideoArgs {
             "--video" => self.enabled = true,
             // 安装包不捆绑 ffmpeg：路径由用户给（环境变量 XV_FFMPEG 也行），编码器统一从那一个入口取
             "--ffmpeg" => xv_convert::set_ffmpeg_program(value("--ffmpeg")?),
+            "--compression" => {
+                self.compression = match value("--compression")?.as_str() {
+                    "fast" => Some(1),
+                    "balanced" => None,
+                    "compact" => Some(14),
+                    _ => return Err("--compression 取值 fast|balanced|compact".into()),
+                };
+            }
             "--profile" => {
                 self.profile = xv_convert::VideoProfile::parse(&value("--profile")?)
                     .ok_or("--profile 取值 archival|standard|bandwidth|tiny")?;
@@ -437,7 +464,7 @@ impl VideoArgs {
     /// 档位默认值 + 显式覆盖 → ConvertOptions 的视频部分。
     fn options(&self) -> xv_convert::ConvertOptions {
         let (codec, crf, preset, _) = self.profile.defaults();
-        xv_convert::ConvertOptions {
+        let mut opts = xv_convert::ConvertOptions {
             video_enabled: self.enabled,
             video_codec: self.codec.as_deref().unwrap_or(codec).into(),
             video_crf: self.crf.unwrap_or(crf),
@@ -446,7 +473,12 @@ impl VideoArgs {
             video_gop_seconds: self.gop_seconds.unwrap_or(2.0),
             jpeg_policy: self.jpeg_policy.unwrap_or_default(),
             ..Default::default()
+        };
+        if let Some(level) = self.compression {
+            opts.zstd_level_state = level;
+            opts.zstd_level_midrate = level;
         }
+        opts
     }
 
     /// 摘要里的一行：档位与实际生效的参数。
@@ -534,6 +566,15 @@ fn cmd_convert_batch(args: &[String]) -> Result<String, CliError> {
         })
         .collect();
 
+    let mut outputs = std::collections::HashSet::new();
+    for (_, out) in &tasks {
+        if !outputs.insert(out.to_string_lossy().to_lowercase()) {
+            return Err(data!(
+                "多个输入文件会写入同一路径，请分别转换：{}",
+                out.display()
+            ));
+        }
+    }
     let opts_template = xv_convert::ConvertOptions {
         force,
         ..video.options()
@@ -563,6 +604,22 @@ fn cmd_convert_batch(args: &[String]) -> Result<String, CliError> {
                     let opts = opts_template.clone();
                     scope.spawn(move || {
                         if !opts.force && out.join("manifest.json").exists() {
+                            let manifest = std::fs::File::open(out.join("manifest.json"))
+                                .map_err(|e| e.to_string())?;
+                            let manifest: serde_json::Value =
+                                serde_json::from_reader(manifest).map_err(|e| e.to_string())?;
+                            if !out.join(".build-complete").is_file()
+                                || !out.join("index.bin").is_file()
+                                || manifest["source"]["recipe"]
+                                    != xv_convert::conversion_recipe(&opts)
+                                || manifest["source"]["full_sha256"]
+                                    != xv_convert::source_sha256(&src).map_err(|e| e.to_string())?
+                            {
+                                return Err(format!(
+                                    "已有包不完整、源文件或选项不一致，请换输出目录：{}",
+                                    out.display()
+                                ));
+                            }
                             println!("跳过（已完成）：{}", out.display());
                             return Ok(());
                         }
@@ -584,8 +641,10 @@ fn cmd_convert_batch(args: &[String]) -> Result<String, CliError> {
                 })
                 .collect();
             for h in handles {
-                if let Ok(Err(msg)) = h.join() {
-                    failures.push(msg);
+                match h.join() {
+                    Ok(Ok(())) => {}
+                    Ok(Err(msg)) => failures.push(msg),
+                    Err(_) => failures.push("转换线程异常退出".into()),
                 }
             }
         }
@@ -653,42 +712,13 @@ fn cmd_convert(args: &[String]) -> Result<String, CliError> {
     if !src_path.exists() {
         return Err(data!("输入文件不存在：{input}"));
     }
-    // P1b：ROS1 .bag / ROS2 .db3 先归一化为临时 MCAP，再走标准管线
-    let mut _tmp_mcap: Option<std::path::PathBuf> = None;
-    let src: &Path = match xv_convert::rosimport::detect(&src_path) {
-        Some(kind) => {
-            println!(
-                "检测到 ROS {} 数据源，归一化为 MCAP…",
-                match kind {
-                    xv_convert::rosimport::RosSourceKind::Bag => "1 .bag",
-                    xv_convert::rosimport::RosSourceKind::Db3 => "2 .db3",
-                }
-            );
-            let (tmp, st) = xv_convert::rosimport::to_mcap(&src_path, kind)?;
-            println!("归一化完成：{} 个 topic，{} 条消息", st.topics, st.messages);
-            if !st.schemas_without_definition.is_empty() {
-                println!(
-                    "警告：数据源里找不到下列消息类型的定义，转换后这些通道无法解码（需要带 message_definitions 的录制）：{}",
-                    st.schemas_without_definition.join("，")
-                );
-            }
-            _tmp_mcap = Some(tmp.clone());
-            // 泄漏到静态以便生命周期（转换结束后清理）
-            Box::leak(tmp.into_boxed_path())
-        }
-        None => src_path.as_path(),
-    };
-
     let opts = ConvertOptions {
         shell,
         force,
         ..video.options()
     };
     let t0 = std::time::Instant::now();
-    let result = convert_mcap_to_xvp(src, Path::new(&output), &opts);
-    if let Some(tmp) = _tmp_mcap.take() {
-        let _ = std::fs::remove_file(tmp);
-    }
+    let result = convert_mcap_to_xvp(&src_path, Path::new(&output), &opts);
     let stats = result.map_err(|e| format!("转换失败：{e}"))?;
     let secs = t0.elapsed().as_secs_f64();
     let src_mb = stats.source_bytes as f64 / 1e6;
@@ -716,9 +746,9 @@ fn cmd_convert(args: &[String]) -> Result<String, CliError> {
     Ok(format!(
         "转换完成（{secs:.1}s）：{} -> {} \n  消息 {}/{}，轨道 {}，块 {}，pack {}\n  体积 {src_mb:.1}MB -> {pkg_mb:.1}MB（{ratio:.1}x）{video_note}",
         input,
-        output,
+        if shell==Shell::Bundle{xv_convert::bundle_path_for(Path::new(&output),shell).display().to_string()}else{output},
         stats.message_count,
-        stats.message_count,
+        stats.input_message_count,
         stats.track_count,
         stats.block_count,
         stats.pack_count,
@@ -744,34 +774,17 @@ fn cmd_inspect(args: &[String]) -> Result<String, CliError> {
     let pkg = pkg.ok_or_else(|| CliError::usage("缺少包路径"))?;
     let path = Path::new(&pkg);
 
-    // 目录包或 bundle 自动识别（内容探测：index.bin 文件 / zip magic）
-    let index_bytes = if path.is_dir() {
-        std::fs::read(path.join("index.bin")).map_err(|e| format!("读取 index.bin 失败：{e}"))?
-    } else if path.is_file() {
-        let bytes =
-            std::fs::read(path).map_err(|e| format!("读取 {} 失败：{e}", path.display()))?;
-        if !bytes.starts_with(b"PK\x03\x04") {
-            return Err(data!("不是 XVP 目录包或 bundle 文件"));
+    let package = xv_cli::package::Package::open(path)?;
+    if verify {
+        let report = validate::validate_path(path, None)?;
+        if !report.errors.is_empty() {
+            return Err(data!("校验失败：{:?}", report.errors));
         }
-        let reader =
-            xv_bundle::BundleReader::parse(&bytes).map_err(|e| format!("bundle 解析失败：{e}"))?;
-        if verify {
-            let n = reader
-                .verify_all()
-                .map_err(|e| format!("bundle 条目校验失败：{e}"))?;
-            println!("bundle 条目 CRC 全部通过（{n} 条）");
+        if !json {
+            println!("CRC 校验通过（{} 块）", report.crc_checked);
         }
-        reader
-            .entry_data("index.bin")
-            .map_err(|e| format!("bundle 内无 index.bin：{e}"))?
-            .to_vec()
-    } else {
-        return Err(data!("路径不存在：{pkg}"));
-    };
-
-    let idx =
-        xv_format::PackageIndex::decode(&index_bytes).map_err(|e| format!("索引解码失败：{e}"))?;
-
+    }
+    let idx = package.index("")?;
     if json {
         // 极简 JSON 输出（与 manifest 字段对齐）
         let mut s = String::from("{");
@@ -785,27 +798,6 @@ fn cmd_inspect(args: &[String]) -> Result<String, CliError> {
         s.push_str(&format!("\"end_ns\":\"{}\"", idx.end_time_ns));
         s.push('}');
         return Ok(s);
-    }
-
-    if verify && path.is_dir() {
-        let mut bad = 0u64;
-        for b in &idx.blocks {
-            let p = idx.file_paths[b.pack_path_id as usize].clone();
-            let pack = std::fs::read(path.join(&p)).map_err(|e| format!("读取 {p} 失败：{e}"))?;
-            let start = b.pack_offset as usize;
-            let end = start + b.block_length as usize;
-            let ok = pack
-                .get(start..end)
-                .map(|bytes| xv_format::BlockHeader::decode(bytes).is_ok())
-                .unwrap_or(false);
-            if !ok {
-                bad += 1;
-            }
-        }
-        if bad > 0 {
-            return Err(data!("块头校验失败：{bad}/{} 块", idx.blocks.len()));
-        }
-        println!("块头 CRC 全部通过（{} 块）", idx.blocks.len());
     }
 
     let mut out = format!(
@@ -843,25 +835,6 @@ fn cmd_inspect(args: &[String]) -> Result<String, CliError> {
         ));
     }
     Ok(out)
-}
-
-/// 包内 pack 字节解析（xv_query::PackBytes 实现）。
-struct CliPacks {
-    root: std::path::PathBuf,
-    cache: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
-}
-
-impl xv_query::PackBytes for CliPacks {
-    fn pack_bytes(&self, pack_path: &str) -> std::result::Result<Vec<u8>, String> {
-        let mut cache = self.cache.lock().unwrap();
-        if let Some(b) = cache.get(pack_path) {
-            return Ok(b.clone());
-        }
-        let bytes = std::fs::read(self.root.join(pack_path))
-            .map_err(|e| format!("读取 {pack_path} 失败：{e}"))?;
-        cache.insert(pack_path.to_string(), bytes.clone());
-        Ok(bytes)
-    }
 }
 
 fn cmd_export(args: &[String]) -> Result<String, CliError> {
@@ -936,10 +909,7 @@ fn cmd_export(args: &[String]) -> Result<String, CliError> {
     }
     let pkg_path = pkg.ok_or_else(|| CliError::usage("缺少包路径"))?;
     let out_path = output.ok_or_else(|| CliError::usage("缺少 -o 输出路径"))?;
-    let root = Path::new(&pkg_path);
-    if !root.join("index.bin").is_file() {
-        return Err(data!("不是 XVP 目录包：{pkg_path}"));
-    }
+    let package = xv_cli::package::Package::open(Path::new(&pkg_path))?;
 
     // 过滤表达式预解析（提前失败）
     let filter_expr = if filter.is_empty() {
@@ -951,18 +921,23 @@ fn cmd_export(args: &[String]) -> Result<String, CliError> {
         )
     };
 
-    let index_bytes = std::fs::read(root.join("index.bin")).map_err(|e| e.to_string())?;
-    let index = xv_format::PackageIndex::decode(&index_bytes).map_err(|e| e.to_string())?;
+    let index = package.index("")?;
     let channel_id = channel_id.ok_or_else(|| CliError::usage("缺少 --channel"))?;
     let Some((channel, schema_name)) = xv_query::channel_schema(&index, channel_id) else {
         return Err(data!("通道 {channel_id} 不存在"));
     };
     let topic = channel.topic.clone();
-    let packs = CliPacks {
-        root: root.to_path_buf(),
-        cache: std::sync::Mutex::new(std::collections::HashMap::new()),
-    };
-
+    let track = index
+        .tracks
+        .iter()
+        .find(|t| t.track_id == channel.track_id)
+        .ok_or_else(|| data!("通道未入轨"))?;
+    if matches!(
+        track.kind,
+        xv_format::TrackKind::Video | xv_format::TrackKind::Image
+    ) {
+        return Err(data!("视频轨请通过解码器读取"));
+    }
     let is_json = channel.message_encoding.eq_ignore_ascii_case("json");
     let path_is_size = path == "__size";
     if !path_is_size && !is_json {
@@ -976,32 +951,56 @@ fn cmd_export(args: &[String]) -> Result<String, CliError> {
     let mut rows: Vec<(u64, f64, usize, Vec<u8>)> = Vec::new();
     let mut count_scanned = 0u64;
     let mut count_passed = 0u64;
-    xv_query::channel_messages(&index, &packs, channel_id, t0, t1, |t, data| {
-        count_scanned += 1;
-        let json_msg = if is_json {
-            serde_json::from_slice::<serde_json::Value>(data).ok()
-        } else {
-            None
-        };
-        if let Some(expr) = &filter_expr {
-            let pass = xv_query::eval(expr, json_msg.as_ref(), data.len()).truthy();
-            if !pass {
-                return Ok(true);
-            }
-        }
-        let value = if path_is_size {
-            Some(data.len() as f64)
-        } else {
-            xv_query::json_path_value(data, &path)
-        };
-        if let Some(v) = value {
-            count_passed += 1;
-            rows.push((t, v, data.len(), data.to_vec()));
-        }
-        Ok(true)
-    })
-    .map_err(|e| format!("遍历失败：{e}"))?;
+    for block in index
+        .blocks
+        .iter()
+        .filter(|b| b.track_id == channel.track_id && b.end_time_ns >= t0 && b.start_time_ns <= t1)
+    {
+        let pack = index
+            .file_paths
+            .get(block.pack_path_id as usize)
+            .ok_or_else(|| data!("数据块路径越界"))?;
+        let bytes = package.read(pack, Some((block.pack_offset, block.block_length)))?;
+        xv_query::walk::visit_block(
+            &bytes,
+            |id| id == channel_id,
+            t0,
+            t1,
+            |m| {
+                let t = m.log_time_ns;
+                let data = &m.data;
 
+                count_scanned += 1;
+                let json_msg = if is_json {
+                    serde_json::from_slice::<serde_json::Value>(data).ok()
+                } else {
+                    None
+                };
+                if let Some(expr) = &filter_expr {
+                    let pass = xv_query::eval(expr, json_msg.as_ref(), data.len()).truthy();
+                    if !pass {
+                        return Ok(true);
+                    }
+                }
+                let value = if path_is_size {
+                    Some(data.len() as f64)
+                } else {
+                    xv_query::json_path_value(data, &path)
+                };
+                if let Some(v) = value {
+                    count_passed += 1;
+                    rows.push((
+                        t,
+                        v,
+                        data.len(),
+                        if fmt == "jsonl" { m.data } else { Vec::new() },
+                    ));
+                }
+                Ok(true)
+            },
+        )
+        .map_err(|e| format!("遍历失败：{e}"))?;
+    }
     // 写出
     let _t0_str = t0.to_string();
     let _t1_str = if t1 == u64::MAX {
@@ -1213,12 +1212,8 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
     }
     let pkg_path = pkg.ok_or_else(|| CliError::usage("缺少包路径"))?;
     let out_path = output.ok_or_else(|| CliError::usage("缺少 -o 输出路径"))?;
-    let root = Path::new(&pkg_path);
-    if !root.join("index.bin").is_file() {
-        return Err(data!("不是 XVP 目录包：{pkg_path}"));
-    }
-    let index_bytes = std::fs::read(root.join("index.bin")).map_err(|e| e.to_string())?;
-    let index = xv_format::PackageIndex::decode(&index_bytes).map_err(|e| e.to_string())?;
+    let package = xv_cli::package::Package::open(Path::new(&pkg_path))?;
+    let index = package.index("")?;
     // 视频轨不导出（原始帧编码不是 ROS/JSON 消息，别处的工具链读不了）
     let video_channels: std::collections::HashSet<u16> = index
         .tracks
@@ -1258,6 +1253,15 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
         xv_record::RecordOptions::default(),
     )
     .map_err(|e| format!("写不出 {out_path}：{e}"))?;
+    let manifest = package.manifest("")?;
+    let source = &manifest["source"];
+    // Do not include global attachments in a filtered clip.
+    if topics.is_none() && t0 == 0 && t1 == u64::MAX {
+        if let Some(digest) = source["auxiliary_sha256"].as_str() {
+            rec.copy_auxiliary(std::io::BufReader::new(package.auxiliary("", digest)?))
+                .map_err(|e| data!("附件导出失败：{e}"))?;
+        }
+    }
     let mut total_messages = 0u64;
     let mut schemas = std::collections::HashSet::new();
     for ch in &selected {
@@ -1275,44 +1279,34 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
             )
             .map_err(|e| format!("写 schema 失败：{e}"))?;
         }
-        rec.add_channel(xv_record::RecordingChannel {
-            id: ch.channel_id,
-            schema_id: ch.schema_id,
-            topic: ch.topic.clone(),
-            message_encoding: ch.message_encoding.clone(),
-            track_id: ch.track_id,
-        })
+        let metadata = source["channel_metadata"]
+            .get(ch.channel_id.to_string())
+            .cloned()
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(|e| data!("通道元数据解析失败：{e}"))?
+            .unwrap_or_default();
+        rec.add_channel_with_metadata(
+            xv_record::RecordingChannel {
+                id: ch.channel_id,
+                schema_id: ch.schema_id,
+                topic: ch.topic.clone(),
+                message_encoding: ch.message_encoding.clone(),
+                track_id: ch.track_id,
+            },
+            &metadata,
+        )
         .map_err(|e| format!("写通道失败：{e}"))?;
     }
     // 块内按通道分组，多个轨道还可在时间上重叠。只保留尚未越过下一块起点的
     // 消息。相同时间戳沿用原块和 cell 顺序，保留原序列号与两个时钟。
-    let root = root.canonicalize().map_err(|e| data!("包路径无效：{e}"))?;
     let mut pending = std::collections::BTreeMap::<u64, Vec<xv_format::MessageRecord>>::new();
     for (i, block) in blocks.iter().enumerate() {
-        use std::io::{Seek, SeekFrom};
         let path = index
             .file_paths
             .get(block.pack_path_id as usize)
             .ok_or_else(|| data!("数据块路径越界"))?;
-        let file = root
-            .join(path)
-            .canonicalize()
-            .map_err(|e| data!("打开 {path} 失败：{e}"))?;
-        if !file.starts_with(&root) {
-            return Err(data!("数据块路径超出包目录"));
-        }
-        let mut input = std::fs::File::open(file).map_err(|e| data!("读取 {path} 失败：{e}"))?;
-        input
-            .seek(SeekFrom::Start(block.pack_offset))
-            .map_err(|e| data!("定位 {path} 失败：{e}"))?;
-        let mut bytes = Vec::new();
-        input
-            .take(block.block_length)
-            .read_to_end(&mut bytes)
-            .map_err(|e| data!("读取 {path} 失败：{e}"))?;
-        if bytes.len() as u64 != block.block_length {
-            return Err(data!("{path} 中数据块不完整"));
-        }
+        let bytes = package.read(path, Some((block.pack_offset, block.block_length)))?;
         xv_query::walk::visit_block(
             &bytes,
             |id| ids.contains(&id),
@@ -1973,6 +1967,22 @@ mod video_args_tests {
             i += v.take(&owned, i)?;
         }
         Ok(v)
+    }
+
+    #[test]
+    fn lossless_compression_is_orthogonal_to_video() {
+        let defaults = parse(&[]).unwrap().options();
+        for (mode, a, b) in [("fast", 1, 1), ("balanced", 9, 10), ("compact", 14, 14)] {
+            let opts = parse(&["--compression", mode]).unwrap().options();
+            assert!(!opts.video_enabled);
+            assert_eq!((opts.zstd_level_state, opts.zstd_level_midrate), (a, b));
+            assert_eq!(
+                xv_convert::conversion_recipe(&defaults) == xv_convert::conversion_recipe(&opts),
+                mode == "balanced"
+            );
+        }
+        assert!(parse(&["--compression", "unknown"]).is_err());
+        assert!(parse(&["--compression"]).is_err());
     }
 
     /// 档位给出默认参数；显式给的以显式值为准，`--max-width 0` 去掉档位自带的上限。

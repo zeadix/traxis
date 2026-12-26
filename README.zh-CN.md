@@ -23,7 +23,7 @@
 
 从启动页打开「多相机行车」，拖到第 14 秒，点击前视相机里的行人框，在点云里查看同一目标。
 
-**[官网首页](https://traxis.zeadix.com/zh/)**　·　[全部示例](https://traxis.zeadix.com/zh/examples/)　·　[下载客户端](https://traxis.zeadix.com/zh/download/)　·　[使用教程](https://traxis.zeadix.com/docs/zh/guide/learn.html)　·　[English docs](https://traxis.zeadix.com/docs/guide/learn.html)
+**[官网首页](https://traxis.zeadix.com/zh/)**　·　[在线体验](https://traxis.zeadix.com/app/?lang=zh&sample=fusion)　·　[全部示例](https://traxis.zeadix.com/zh/examples/)　·　[下载客户端](https://traxis.zeadix.com/zh/download/)　·　[使用教程](https://traxis.zeadix.com/docs/zh/guide/learn.html)　·　[English docs](https://traxis.zeadix.com/docs/guide/learn.html)
 
 [![多相机行车工作台，左侧为布局列表和 3D 街景点云，右侧为四路相机投影和车速曲线，时间轴停在第 14 秒](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/zh/examples/#example-fusion)
 
@@ -348,11 +348,23 @@ source /opt/ros/humble/setup.bash
 ./traxis-agent record --source ros2 --topics /tf,/tf_static,/odom --split-duration 10m --split-size 4GB -o ./captures
 ```
 
+在 `record` 或 `manage` 后加 `--compression zstd` 可无损压缩录制的消息块，默认 `none`。启用前请在设备上检查 CPU 余量和队列深度。该选项不改变视频编码。
+
+默认按话题原样录制。在**设备与录制 → 相机策略**中可逐路选择 JPEG、H.264 或 HEVC，设置分辨率和帧率上限，或同时保留原始消息与派生图像。转码需要在设备端安装 FFmpeg。事件按原始消息保存，实际预录时长受缓存限制。
+
+在线播放暂停在视频关键帧时，只读取该帧所需的页。原生转换器新生成的 XVP 还支持在多路转发相同视频时复用校验过的重复页。节省量取决于重复内容，码率及各路独立轨道保持不变。
+
+无损转换可选 `--compression fast`、`balanced`（默认）或 `compact`。加上 `--format bundle` 可输出支持 HTTP 按范围读取的独立文件。
+
 若要从工作台控制，改用 `manage`，按[车端说明](crates/xvp-agent/README.md)设置令牌、Origin 和端口，再打开顶栏「设备录制」。支持 ROS 1、ROS 2、Foxglove WebSocket、rosbridge。正常结束后可直接打开生成的 XVP 目录。异常中断使用 `./traxis-agent recover 损坏目录 -o 全新目录.xvp`，只恢复已完整写入的块。
 
 ### 独立转换工具
 
 解压 CLI 分发包并进入目录，使用 Python 3 调用脚本。Shell 和 PowerShell 入口接受相同参数，脚本会自动定位同包的 `xvdata`。从源码运行时设置 `TRAXIS_CLI` 为已构建 CLI 的绝对路径。
+
+当进程只能使用 1 或 2 个逻辑 CPU 时，两个脚本会自动降低转换和校验的优先级，默认一次处理一个文件，为播放留出更多 CPU 时间。转换可能耗时更长。若系统拒绝自动调整优先级，脚本会发出警告，仍按单文件并发执行。可用 CPU 超过 2 个或无法确定数量时，脚本保留当前优先级，默认最多同时处理两个文件。
+
+可用 `--background` 强制降低优先级，或用 `--foreground` 保留当前优先级，两者互斥。显式指定 `--jobs` 可覆盖任一模式下的默认并发文件数。输出质量和校验要求不变。
 
 ```sh
 ./scripts/mcap-to-xvp.sh drive.mcap output.xvp
@@ -361,7 +373,7 @@ source /opt/ros/humble/setup.bash
 python3 scripts/pull.py http://127.0.0.1:9121 RECORDING_ID downloaded.xvp
 ```
 
-Windows 可使用 `./scripts/mcap-to-xvp.ps1 drive.mcap output.xvp`、`./scripts/batch-convert.ps1` 和 `./scripts/validate.ps1`。默认输出单文件，`--format dir` 输出目录。默认 archive 保留原始消息，`--preset online` 或 `--preset share` 需要 ffmpeg。目录监视用 `--watch 10`，仅处理连续两次扫描大小与修改时间相同的新文件。请在录制结束后移入监视目录。`--resume` 校验后跳过已有输出，不比较源文件内容。输出目录应与源目录分开。设备续传使用环境变量 TRAXIS_READ_TOKEN 和历史记录 ID，校验成功后才将临时数据发布到目标文件。
+Windows 可使用 `./scripts/mcap-to-xvp.ps1 drive.mcap output.xvp`、`./scripts/batch-convert.ps1` 和 `./scripts/validate.ps1`。默认输出单文件，`--format dir` 输出目录。默认 archive 保留原始消息，`--preset online` 或 `--preset share` 需要 ffmpeg。目录监视用 `--watch 10`，仅处理连续两次扫描大小与修改时间相同的新文件。请在录制结束后移入监视目录。`--resume` 会校验已有输出和源文件摘要，匹配后才跳过。输出目录应与源目录分开。设备续传使用环境变量 TRAXIS_READ_TOKEN 和历史记录 ID，校验成功后才将临时数据发布到目标文件。
 
 ### 文档站与 SDK
 
@@ -665,6 +677,8 @@ node e2e/robot-workspaces.mjs
 ```sh
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
+target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
+target/release/xvdata validate original.xvp --source recording.mcap
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```

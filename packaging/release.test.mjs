@@ -4,7 +4,8 @@ import {cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {manifest,verifyCoverage} from './manifest.mjs';
+import {manifest,verifyCoverage,verifyPublished} from './manifest.mjs';
+import {promote} from './promote.mjs';
 
 test('Package managers declare MIT and WinGet points at the matching release license',()=>{
   const dir=mkdtempSync(join(tmpdir(),'traxis-managers-'));
@@ -88,4 +89,76 @@ test('Release only accepts desktop files and never publishes a separate web arch
     assert.match(workflow,/verify-update -- dist/);
     assert.match(workflow,/pattern: xvdata-desktop-\*/);
   } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('A failed promotion resumes with identical bytes, no second activation, and no early pruning',async()=>{
+  const repo='test/traxis',version='1.2.3',tag='v'+version;
+  const dir=mkdtempSync(join(tmpdir(),'traxis-recovery-'));
+  try {
+    const matrix=JSON.parse(readFileSync(new URL('targets.json',import.meta.url),'utf8')).desktop;
+    for(const {platform,formats} of matrix){
+      const prefix='traxis-desktop-'+platform+'-'+version+'.';
+      if(!platform.startsWith('linux'))writeFileSync(join(dir,prefix+'portable.zip'),'portable');
+      for(const fmt of formats.split(',')){
+        const name=prefix+({appimage:'AppImage',app:'app.tar.gz',nsis:'exe'}[fmt]??fmt);
+        writeFileSync(join(dir,name),name);
+        if(fmt!=='dmg')writeFileSync(join(dir,name+'.sig'),'sig-'+name);
+      }
+    }
+    const source={...await manifest(dir,repo,version,'notes'),systemSigned:false};
+    const writeIndex=data=>writeFileSync(join(dir,'latest.json'),JSON.stringify(data));
+    writeIndex(source);
+    await verifyPublished(dir,repo,version);
+    const swapped=structuredClone(source);
+    swapped.platforms['linux-aarch64-deb']=swapped.platforms['linux-x86_64-deb'];
+    writeIndex(swapped);
+    await assert.rejects(verifyPublished(dir,repo,version),/Update mappings/);
+    writeIndex({...source,assets:source.assets.slice(1)});
+    await assert.rejects(verifyPublished(dir,repo,version),/asset list/);
+    writeIndex(source);
+
+    const gateway='https://traxis-publisher.test.workers.dev';
+    const storage=new Map();
+    let current={version:'1.0.0'},interrupted=true,activations=0,pruned=0,puts=0;
+    const fetch=async(url,{method,body,headers})=>{
+      const path=new URL(url).pathname;
+      if(url.startsWith(gateway)){
+        assert.equal(headers.Authorization,'Bearer fixture');
+        if(path==='/activate'){
+          activations++;
+          const {files,...feed}=JSON.parse(body);
+          assert.equal(Object.keys(files).length,storage.size);
+          current=feed;
+        }else if(path==='/prune'){
+          pruned++;
+        }else if(method==='PUT'){
+          puts++;
+          if(storage.has(path))assert.deepEqual(storage.get(path),body);
+          storage.set(path,body);
+        }else{
+          return new Response(storage.get(path));
+        }
+        return new Response(null,{status:204});
+      }
+      assert.equal(headers?.Authorization,undefined);
+      if(path==='/downloads/latest.json')return Response.json(current);
+      if(path==='/updates/latest.json')return Response.json(interrupted?{...current,platforms:{}}:current);
+      const asset=current.assets.find(a=>a.url===url);
+      assert.equal(method,'HEAD');
+      return new Response(null,{headers:{'Content-Length':String(asset.bytes),'ETag':'"'+asset.sha256+'"'}});
+    };
+    const attempt=()=>promote({tag,gateway,token:'fixture',dir,fetch});
+    await assert.rejects(attempt(),/Unexpected public release feed/);
+    assert.equal(activations,1);
+    assert.equal(pruned,0);
+    interrupted=false;
+    await attempt();
+    assert.equal(activations,1);
+    assert.equal(pruned,1);
+    current={version:'1.3.0'};
+    const before=puts;
+    await assert.rejects(attempt(),/older version/);
+    assert.equal(puts,before);
+    assert.equal(pruned,1);
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });

@@ -771,6 +771,7 @@ export const STRINGS = {
     "app.sampleMarkers": "ROS 标记",
     "app.sampleMarkersDesc": "MarkerArray 全类型 + 车模",
     "app.loading": "加载中...",
+    "app.toolFailed": "暂时无法打开此工具。",
 
     // ---- 取数失败的引导（W2，netError.ts）：原因 + 建议 + 重试 ----
     "neterr.retry": "重试",
@@ -2622,6 +2623,7 @@ export const STRINGS = {
     "app.sampleMarkers": "ROS markers",
     "app.sampleMarkersDesc": "MarkerArray all types + car model",
     "app.loading": "Loading...",
+    "app.toolFailed": "This tool could not be opened.",
 
     // ---- Fetch failure guidance (W2, netError.ts): reason + suggestion + retry ----
     "neterr.retry": "Retry",

@@ -27,6 +27,23 @@ Without the CLI: read [`expect.json`](expect.json). Each vector lists its `ident
 and CRC32 of every file), so you can confirm you have the right bytes, then `check`, and the
 expected outcome.
 
+## Generated MCAP round trips
+
+Run `python3 format/conformance/roundtrip.py /path/to/xvdata` with Python mcap and FFmpeg with AVC support. This generator uses a temporary directory. It exercises chunked and unchunked input (10 messages each), metadata and an attachment (5), and a mixed-resolution track (12). Both directory and single-file exports must preserve the full message multiset. Truncating or removing a declared companion must fail validation. This supplements the existing binary vectors without checking in recordings.
+
+## Generated video page hints
+
+Run from the repository root with the native release CLI, the synthetic drive generator dependencies and FFmpeg. Use a new temporary directory for every run. This scene repeats camera content across topics. Both containers must have the same groups and all referenced pages must match their SHA-256 digest. Omit `--require-duplicates` when checking an older package or independent cameras that have no shared pages.
+
+```sh
+out=$(mktemp -d)
+python3 -B tests/synth/gen_drive.py "$out/input.mcap" --seconds 14 --cameras 9 --size 1920x1080
+target/release/xvdata convert "$out/input.mcap" -o "$out/video" --video --codec avc --max-width 0
+target/release/xvdata bundle "$out/video" -o "$out/video.xvp"
+python3 -B format/conformance/video_pages.py "$out/video" --require-duplicates
+python3 -B format/conformance/video_pages.py "$out/video.xvp" --require-duplicates
+```
+
 ## Layout
 
 ```

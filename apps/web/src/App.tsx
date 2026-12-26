@@ -1,3 +1,4 @@
+import { lazyTool } from "./ui/lazyTool";
 import {McapNavigation, mcapReadLabel} from "./McapNavigation";
 /**
  * traxis Web 播放器（M3 版）：
@@ -13,7 +14,6 @@ import { demoId, initialSeconds } from "./telemetry/projects";
 import type { LaunchTarget } from "./start/types";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { stepFrames } from "./timeline/step";
-import { QuickStart } from "./QuickStart";
 import { Button } from "./ui/Button";
 import { Brand } from "./ui/Brand";
 import { Icon } from "./ui/Icon";
@@ -58,7 +58,7 @@ import { openS3Session } from "./objectStore/sigv4";
 import { supportsLocalDir, pickLocalDir, dirSourceFromEntry, type LocalDirSource } from "./localDir";
 import { installPerfWatch, profRing, replayTiming } from "./perf";
 import { LiveDataSource } from "./liveDataSource";
-import { ExtDataSource } from "./extensions/extDataSource";
+import type { ExtDataSource } from "./extensions/extDataSource";
 import { protocolLog, selectLog } from "./pro/formats/extensions";
 import { broadcastToSandboxes,deniedOf, setExtHostBindings, type ExtHostBindings } from "./extensions/host";
 import {
@@ -81,9 +81,10 @@ import {
 } from "./extensions/manager";
 import type { McapWindow, McapPosition, ReadProgress } from "./remoteMcap";
 import { prepareMcapWindow, McapPrefetch, releaseMcapWorkers, installMemSourceResolver, type PendingWindow } from "./convertClient";
-import { Workspace } from "./Workspace";
+import { Workspace, type VideoEntry } from "./Workspace";
 import { createFrameSource, type FrameSource } from "./frame-source";
 import { setRangeProgressHook } from "./rangeLoader";
+import { sessionFor } from "./replaySession";
 import { playbackGate, type GateSnapshot } from "./playbackGate";
 import { currentNetFault, errorText, probeRangeSupport, requestRetryAll, subscribeNetFault, type NetFault } from "./netError";
 import { netErrorPresentation } from "./netErrorText";
@@ -125,6 +126,7 @@ function pushRecent(url: string, file?: File): void {
   }
 }
 
+const QuickStart = lazyTool("QuickStart", async () => (await import("./QuickStart")).QuickStart, props => props.onClose());
 const DeviceCenter=lazy(()=>import("./DeviceCenter"));
 const VersionCenter=lazy(()=>import("./VersionCenter"));
 /**
@@ -145,6 +147,22 @@ interface Channel {
   recommendedPanel?: string;
   /** json 通道的数值字段路径（转换期预计算；旧 manifest 无此字段） */
   paths?: string[];
+}
+
+// Slow decoders can change the pending camera list several times within
+// one frame. Keep that subscription local so it never redraws Workspace.
+function GateStatus({videoEntries}: {videoEntries: VideoEntry[]}) {
+  const [gate, setGate] = useState<GateSnapshot | null>(null);
+  useEffect(() => playbackGate.subscribe(setGate), []);
+  if (gate?.holding) {
+    return <span className="xv-statusbar__buffer" role="status">
+      {t("status.buffering")}{" "}
+      <b>{gate.waiting.map(id => videoEntries.find(v => v.trackId === id)?.label ?? id).join(" / ")}</b>
+    </span>;
+  }
+  return gate?.slow ? <span className="xv-statusbar__slow" role="status">
+    {t("status.slowNetwork")}
+  </span> : null;
 }
 
 const LaunchPage = lazy(() => import("./start/LaunchPage"));
@@ -228,12 +246,19 @@ export function App() {
    * 不会因为数据还在路上而失败。等待期间若有更新的发布，这次作废；超时的：播放中照常发布（除非已有
    * 更新的发布落地，保证画面不冻结），暂停时只发最新的一次。waitMs = 0：立即发布，并作废还在等待的旧发布。
    */
-  const publishTime = useCallback((t: number, waitMs = dataSourceRef.current?.preparedImage ? 2500 : 120) => {
+  const publishTime = useCallback((
+    t: number, waitMs = dataSourceRef.current?.preparedImage ? 2500 : 120,
+    syncVideo?: (time: number) => void,
+  ) => {
     const seq = ++publishSeq.current;
     const prewarm = waitMs > 0 ? dataSourceRef.current?.prewarm : undefined;
-    if (!prewarm) {
+    const commit = () => {
       publishedSeq.current = seq;
+      syncVideo?.(t);
       setPlayheadNs(t);
+    };
+    if (!prewarm) {
+      commit();
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -246,8 +271,7 @@ export function App() {
       //       暂停时没有连续提交，只发最新的一次——拖动时间轴时旧时刻不会把游标拽回去。
       // 正常等到：仍是最新的一次才发布
       if (forced ? publishedSeq.current < seq && (playingRef.current || seq === publishSeq.current) : seq === publishSeq.current) {
-        publishedSeq.current = seq;
-        setPlayheadNs(t);
+        commit();
       }
     };
     timer = setTimeout(() => go(true), waitMs);
@@ -630,7 +654,7 @@ export function App() {
       const extEntry = position?null:file?fileSource(file):await resolveExtDataSource(requested);
       if (controller.signal.aborted) return;
       if (extEntry) {
-        const mod = await loadXvModule();
+        const [mod, { ExtDataSource }] = await Promise.all([loadXvModule(), import("./extensions/extDataSource")]);
         if(controller.signal.aborted||openSeq!==openSeqRef.current)return;
         const ds = new ExtDataSource(requested);
         const empty = mod.XvpPackage.new_live?.();
@@ -702,8 +726,8 @@ export function App() {
     /** 桌面上打开的是什么：单文件包走 E5 的条目读，其余走目录包 */
     let desktopKind: DesktopPathKind | null = null;
     try {
-      if (isDesktop() && !/^https?:/i.test(url) && !bundledSample(url)) {
-        // R5：桌面先问这个路径是什么。录制先原生抽成目录包（放在录制旁边，转过就直接用）。
+      if (isDesktop() && !/^(?:https?|s3):/i.test(url) && !bundledSample(url)) {
+        // R5：桌面先问这个路径是什么。录制先原生抽成按源内容和转换设置隔离的缓存包。
         // 转出来的目录包由 pkgUrl 那个 effect 去开——这里不接着往下走，免得同一个包加载两遍；
         // 状态里已经是它了（没有 effect 会来接手）才自己往下开
         const probe = await desktopProbePath(url);
@@ -763,18 +787,22 @@ export function App() {
       } else {
         setResolver(null);
       }
-      const mod = await loadXvModule();
-      // E5：.xvp 单文件 bundle（ZIP/store）
-      // .xvp 可能是单文件 bundle（EOCD 探测命中）也可能是目录包——按探测结果回退；
-      // 桌面上壳已经分过类，照着走
-      const lp =
-        desktopKind === "bundle" || (desktopKind === null && !url.startsWith("local:") && fetchUrl.endsWith(".xvp"))
-          ? await openXvpBundle(fetchUrl, mod.XvpPackage, (b) => mod.bundle_dir(b))
-          : null;
       controller.signal.throwIfAborted();
-      const loadedPkg = converted
-        ? converted.open(mod.XvpPackage)
-        : lp ?? (await openXvpDirPackage(fetchUrl, mod.XvpPackage));
+      const module = loadXvModule();
+      // A .xvp URL may name a directory. Probe only those URLs before
+      // fetching directory metadata, never issue both forms in parallel.
+      const probeBundle = desktopKind === "bundle" ||
+        (desktopKind === null && !url.startsWith("local:") && fetchUrl.endsWith(".xvp"));
+      let loadedPkg: LoadedPackage;
+      if (converted || probeBundle) {
+        const mod = await module;
+        controller.signal.throwIfAborted();
+        loadedPkg = converted ? converted.open(mod.XvpPackage) :
+          await openXvpBundle(fetchUrl, mod.XvpPackage, mod.bundle_dir) ??
+          await openXvpDirPackage(fetchUrl, mod.XvpPackage, controller.signal);
+      } else {
+        loadedPkg = await openXvpDirPackage(fetchUrl, module.then(m => m.XvpPackage), controller.signal);
+      }
       if(controller.signal.aborted)return;
       // UI, annotations, keyboard navigation and embed APIs share the file
       // clock. The WASM package itself still covers just the resident data.
@@ -950,7 +978,8 @@ export function App() {
       // W2：服务器不认字节区间时按块取数只能退回整包下载——状态栏提示怎么办。探针不走缓存、
       // 读不到（本地源、桌面端）就当没事
       if (!remote && /^https?:/.test(url)) {
-        void probeRangeSupport(loadedPkg.bundleEntries ? url : `${url}/index.bin`).then((ok) => {
+        if (loadedPkg.rangeSupported !== undefined) setRangeUnsupported(!loadedPkg.rangeSupported);
+        else void probeRangeSupport(loadedPkg.bundleEntries ? url : `${url}/index.bin`).then((ok) => {
           if (openSeq === openSeqRef.current) setRangeUnsupported(ok === false);
         });
       }
@@ -1284,12 +1313,10 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [loaded]);
 
-  // N3 / W1：播放头闸门的状态（缓冲中：在等哪几路相机的数据）。主线程取数（没有帧 worker 时）
-  // 的进度直接报给闸门；worker 里的进度由帧源转报
-  const [gate, setGate] = useState<GateSnapshot | null>(null);
+  // 主线程取数的进度直接报给闸门，worker 里的进度由帧源转报。
   useEffect(() => {
     setRangeProgressHook(() => playbackGate.noteBytes());
-    return playbackGate.subscribe(setGate);
+    return () => setRangeProgressHook(null);
   }, []);
 
   // N5：倍速高于 4× 时视频面板只取关键帧（预取也只预取关键帧）；暂停时逐帧精确定位。
@@ -1320,6 +1347,17 @@ export function App() {
     let slowTicks = 0;
     let lastSlow = last;
     let constrained = false;
+    let primedStart: number | undefined;
+    // Publish the video hits in the same React batch as the accepted playhead.
+    // A late prewarm must never access a package after this clock was stopped.
+    let active = true;
+    const syncVideo = (time: number) => {
+      if (!active || !playingRef.current || !loaded.info.videoTracks.length) return;
+      const raw = loaded.pkg.seek_video(time);
+      if (raw === lastHitsRef.current) return;
+      lastHitsRef.current = raw;
+      setFrameState(JSON.parse(raw) as Record<number, number>);
+    };
     setReduced(false);
     const tick = (now: number) => {
       let dtMs = now - last;
@@ -1327,6 +1365,7 @@ export function App() {
       // 播放中被 seek：立即从新位置续播（否则闭包里的 cur 会把游标拽回原处）
       if (seekRef.current !== null) {
         cur = seekRef.current;
+        playbackGate.clearLoop();
         seekRef.current = null;
         dtMs = 0;
       }
@@ -1334,6 +1373,7 @@ export function App() {
       // 播放中拖动时播放头停在目标点，直到目标帧出画；倍速高于 4× 不介入（时间轴不漂移）
       const elapsed = playbackGate.elapsed(speedRef.current, now - dtMs, now);
       if (elapsed < dtMs) replayTiming?.("gate", dtMs - elapsed);
+      else if (elapsed > dtMs && dtMs > 0) replayTiming?.("decoderRecovery", elapsed - dtMs);
       // For synchronized local exposures, keep a slow decode from being
       // superseded on every tick. A seek still takes precedence immediately.
       const grouped = period && dataSourceRef.current?.preparedImage && speedRef.current <= 1;
@@ -1347,12 +1387,31 @@ export function App() {
       // during an A/B loop, keep advancing until the global B time.
       const more = windowInfo && windowInfo.next < windowInfo.total && windowInfo.nextNs <= loopB;
       const boundary = more ? windowInfo.nextNs : loopB;
+      // A quality switch midway through a loop can leave the original's
+      // first GOP cold. Read it once near the boundary, without seeking or
+      // advancing the clock. The worker enforces its per-track byte budget.
+      const source = frameSourceRef.current;
+      if (loopRef.current && !windowInfo && source?.warmVideo && speedRef.current <= 1 &&
+          loopB - loopA > 2e9 && cur >= loopB - 2e9 && cur < loopB) {
+        if (primedStart !== loopA) {
+          primedStart = loopA;
+          sessionFor(source).warmLoop(source, () => JSON.parse(loaded.pkg.seek_video(loopA)));
+        }
+      } else primedStart = undefined;
       const next = windowInfo && more ? windowInfo.next :
         windowInfo && loopRef.current && loopA === start && windowInfo.first > 0 ? 0 : null;
       const nearEnd = boundary - cur <= Math.min(4, 2 * speedRef.current) * 1e9;
       if (!nearEnd || next === null) lookahead.clear();
       else if (cur < boundary) lookahead.prime(recording.current?.key === pkgUrl ? recording.current.file : pkgUrl, next, loopB);
-      if (cur >= boundary) {
+      if (cur >= boundary && !windowInfo && loopRef.current && speedRef.current <= 1 &&
+          playbackGate.deferLoop(now, elapsed, speedRef.current)) {
+        replayTiming?.("gate", elapsed);
+        cur = curRef.current;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      const wrapped = cur >= boundary;
+      if (wrapped) {
         if (next !== null) {
           void openPackage(pkgUrl, { index: next }, lookahead.take(next),
             more ? { ns: Math.min(cur, loopB), at: now } : undefined);
@@ -1371,7 +1430,9 @@ export function App() {
       }
       curRef.current = cur;
       // 平滑路径：时间轴游标/时间标签直接读 store（60fps，不触发 React 渲染）
-      setPlayheadValue(cur);
+      const loop = !windowInfo && loopRef.current && speedRef.current <= 1 && loopB - loopA > 2e9 &&
+        (wrapped || cur >= loopB - 500e6) ? {startNs:loopA, endNs:loopB, wrapped} : undefined;
+      setPlayheadValue(cur, false, loop);
       if (dtMs > 50) {
         slowTicks = now - lastSlow > 750 ? 1 : slowTicks + 1;
         lastSlow = now;
@@ -1390,12 +1451,13 @@ export function App() {
       if (sample !== undefined ? sample !== lastSample : now - lastCommit >= (constrained ? 200 : 100)) {
         lastSample = sample ?? -1;
         lastCommit = now;
-        publishTime(cur,grouped ? undefined : 120);
+        publishTime(cur, grouped ? undefined : 120, syncVideo);
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => {
+      active = false;
       cancelAnimationFrame(raf);
     };
     // 注意：cur 从 playheadNs 起步（暂停点续播）
@@ -1418,7 +1480,7 @@ export function App() {
         const time=Math.min(latest,Math.max(latest-30e9,t));
         ds.freeze(time);
         setPlaying(false);
-        setPlayheadValue(time);
+        setPlayheadValue(time, true);
         publishTime(time,0);
         return;
       }
@@ -1435,7 +1497,7 @@ export function App() {
       // 通知播放循环从新位置续播 + 游标立即跟上
       seekRef.current = t;
       curRef.current = t;
-      setPlayheadValue(t);
+      setPlayheadValue(t, true);
       publishTime(t);
       const hitsRaw = loaded.pkg.seek_video(t);
       lastHitsRef.current = hitsRaw;
@@ -1899,18 +1961,6 @@ export function App() {
     };
   }, []);
 
-  // 播放中持续更新视频帧。
-  // playhead 按 rAF 推进（60fps），但视频只有 ~10fps：每帧都 setState 会让
-  // 整棵面板树重渲染 60 次/秒，还会触发 React 的嵌套被动更新告警。
-  // 这里只在「解码帧号真的变了」时提交，播放期重渲染降到视频帧率。
-  useEffect(() => {
-    if (!playing || !loaded || dataSource?.kind==="live") return;
-    const raw = loaded.pkg.seek_video(playheadNs);
-    if (raw === lastHitsRef.current) return;
-    lastHitsRef.current = raw;
-    setFrameState(JSON.parse(raw) as { [k: string]: number });
-  }, [playheadNs, playing, loaded, dataSource?.kind]);
-
   const isLive = !!dataSource && (dataSource as { kind?: string }).kind === "live";
   useEffect(()=>{
     const ds=liveDsRef.current;
@@ -2064,8 +2114,10 @@ export function App() {
       </header>
 
 
-      {guideOpen && <QuickStart desktop={isDesktop()} onClose={() => setGuideOpen(false)}
-        onOpen={url => { setGuideOpen(false); launchUrl(url); }} />}
+      {guideOpen && <Suspense fallback={null}>
+        <QuickStart desktop={isDesktop()} onClose={() => setGuideOpen(false)}
+          onOpen={url => { setGuideOpen(false); launchUrl(url); }} />
+      </Suspense>}
       {!launch.page && error && (
         <NetErrorBox message={error} urlHint={currentFile ? undefined : pkgUrl}
           onRetry={retryRef.current ?? undefined} />
@@ -2159,17 +2211,7 @@ export function App() {
               <span className="xv-statusbar__stat">{t("stats.videoTracks")} <b>{loaded.info.videoTracks.length}</b></span>
               </>}
               {playing && !isLive && reduced && <span className="xv-statusbar__slow">{t("player.reduced")}</span>}
-              {gate?.holding && (
-                <span className="xv-statusbar__buffer" role="status">
-                  {t("status.buffering")}{" "}
-                  <b>{gate.waiting.map((id) => videoEntries.find((v) => v.trackId === id)?.label ?? id).join(" / ")}</b>
-                </span>
-              )}
-              {gate && !gate.holding && gate.slow && (
-                <span className="xv-statusbar__slow" role="status">
-                  {t("status.slowNetwork")}
-                </span>
-              )}
+              <GateStatus videoEntries={videoEntries}/>
               {netFault && (
                 <span className="xv-statusbar__netfail" role="status" data-netfail="1">
                   {t("neterr.statusBar", { reason: netErrorPresentation(netFault.message).reason })}

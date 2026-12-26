@@ -1,5 +1,5 @@
 /**
- * XVP 包加载器：URL -> manifest -> index.bin -> XvpPackage（内存字节注入）。
+ * XVP 包加载器：URL -> manifest + index.bin -> XvpPackage（内存字节注入）。
  *
  * 打开语义：两次小请求完成全部元数据加载，
  * pack 按需加载（video GOP 预取在播放器组件中驱动）。
@@ -7,7 +7,8 @@
 import { xFetch } from "./xfetch";
 import { cachedBytes } from "./cacheLayer";
 import { httpError } from "./netError";
-import { ensureDeclared, ensureRanges, readPackBytes, registerBundleEntries, type BundleEntry, type Fault } from "./sparsePack";
+import { TAIL_LIMIT } from "./rangeResponse";
+import { readBundleEntry, type BundleResource, ensureDeclared, ensureRanges, readPackBytes, registerBundleEntries, type BundleEntry, type Fault } from "./sparsePack";
 
 export type { BundleEntry } from "./sparsePack";
 import type { XvpPackage } from "./wasm";
@@ -19,6 +20,7 @@ export interface PackageInfo {
   messageCount: number;
   startNs: number;
   endNs: number;
+  videoPages?: unknown;
   videoTracks: { id: number; frames: number; bitrate: number }[];
 }
 
@@ -26,13 +28,20 @@ export interface LoadedPackage {
   pkg: XvpPackage;
   info: PackageInfo;
   packPaths: string[];
-  /** 单文件包才有：索引字节与条目表——帧 worker 初始化要用（它按目录包的规律取不到 index.bin） */
+  /** Opening already read the index. Transfer it to the frame worker once. */
   indexBytes?: Uint8Array;
+  /** Only single-file packages have an entry table. */
   bundleEntries?: BundleEntry[];
+  /** Set when a network response to a suffix request already tested Range. */
+  rangeSupported?: boolean;
 }
 
-async function fetchBytes(url: string): Promise<Uint8Array> {
-  const resp = (await cachedBytes(url)) ?? (await xFetch(url));
+async function fetchBytes(url: string, signal?: AbortSignal): Promise<Uint8Array> {
+  signal?.throwIfAborted();
+  const init = {signal};
+  const cached = await cachedBytes(url, init);
+  signal?.throwIfAborted();
+  const resp = cached ?? await xFetch(url, init);
   if (!resp.ok) {
     // `HTTP <状态码>：<url>`：netError.ts 按这个写法给出原因与建议
     throw httpError(resp.status, url);
@@ -40,58 +49,104 @@ async function fetchBytes(url: string): Promise<Uint8Array> {
   return new Uint8Array(await resp.arrayBuffer());
 }
 
-// Only directory packages may advertise a fixed, package-relative preview.
+// Preview paths are fixed relative to the directory or the bundle root.
 // Never follow a URL supplied by an untrusted recording.
 export const cameraPreviews = new WeakMap<XvpPackage, () => Promise<LoadedPackage>>();
-/** 打开远程目录包：`/path/to/pkg`（目录名，不带尾斜杠）。 */
+type PackageFactory = new (indexBytes: Uint8Array) => XvpPackage;
+
+/** Read both mandatory files while the shared WASM module initializes.
+ * On failure discard the sibling request without cancelling the module or
+ * aborting the caller's controller (the caller still needs the error). */
 export async function openXvpDirPackage(
   baseUrl: string,
-  pkgFactory: new (indexBytes: Uint8Array) => XvpPackage,
+  factory: PackageFactory | Promise<PackageFactory>,
+  signal?: AbortSignal,
 ): Promise<LoadedPackage> {
-  // manifest 存在性检查 + 注入到 pkg（提供 schemaName 等扩展字段）。
-  // 取不到时报出状态码与地址（404 = 这个路径下没有包目录），netError.ts 据此翻译
-  const manifestBytes = await fetchBytes(`${baseUrl}/manifest.json`);
-  const indexBytes = await fetchBytes(`${baseUrl}/index.bin`);
+  const reads = new AbortController();
+  const cancel = () => reads.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, {once:true});
+  const [pkgFactory, manifestBytes, indexBytes] = await Promise.all([
+    factory,
+    fetchBytes(`${baseUrl}/manifest.json`, reads.signal),
+    fetchBytes(`${baseUrl}/index.bin`, reads.signal),
+  ]).catch(error => {
+    reads.abort();
+    throw error;
+  }).finally(() => signal?.removeEventListener("abort", cancel));
+  // A local resolver or CacheStorage may complete after cancellation.
+  signal?.throwIfAborted();
   const pkg = new pkgFactory(indexBytes);
   if (typeof (pkg as unknown as { load_manifest?: (b: Uint8Array) => void }).load_manifest === "function") {
     (pkg as unknown as { load_manifest: (b: Uint8Array) => void }).load_manifest(manifestBytes);
   }
-  const loaded = buildLoadedPackage(pkg, baseUrl);
-  let tag;
-  try { tag = JSON.parse(new TextDecoder().decode(manifestBytes))?.cameraPreview; } catch { /* optional */ }
-  if (typeof tag?.id === "string" && /^[a-f0-9]{32}$/.test(tag.id)) {
-    const id = tag.id;
-    cameraPreviews.set(pkg, async () => {
-      const url = baseUrl + "/preview";
-      const meta = JSON.parse(new TextDecoder().decode(await fetchBytes(url + "/manifest.json")));
-      if (meta.previewOf?.id !== id) throw new Error("Preview identity mismatch");
-      const index = await fetchBytes(url + "/index.bin");
-      const other = new pkgFactory(index);
-      const preview = buildLoadedPackage(other, url);
-      if (preview.info.startNs !== loaded.info.startNs || preview.info.endNs !== loaded.info.endNs ||
-          preview.info.videoTracks.length !== loaded.info.videoTracks.length ||
-          loaded.info.videoTracks.some(({id, frames}) => {
-            const first = pkg.frame_first(id);
-            const last = first + frames - 1;
-            return !frames || other.frame_first(id) !== first || other.frame_count(id) !== frames ||
-              other.frame_pts(first) !== pkg.frame_pts(first) || other.frame_pts(last) !== pkg.frame_pts(last);
-          })) throw new Error("Preview timeline mismatch");
-      return { ...preview, indexBytes: index };
-    });
-  }
+  const loaded = { ...buildLoadedPackage(pkg, baseUrl), indexBytes };
+  registerPreview(loaded, manifestBytes, pkgFactory);
   return loaded;
 }
 
-/**
- * 单文件包：读出一个条目。给了 whole（尾部探测回了 200——服务器不支持 Range，手里已经是
- * 整个文件）就直接从里面切，不再发注定被无视的区间请求。
- */
-async function readEntry(url: string, entry: BundleEntry, whole: Uint8Array | null): Promise<Uint8Array> {
-  if (whole) return whole.slice(entry.offset, entry.offset + entry.len);
-  const init = { headers: { Range: `bytes=${entry.offset}-${entry.offset + entry.len - 1}` } };
-  const resp = (await cachedBytes(url, init)) ?? (await xFetch(url, init));
-  if (!resp.ok) throw httpError(resp.status, `${url}#${entry.name}`);
-  return new Uint8Array(await resp.arrayBuffer());
+/** Use exactly one resource for a bundle, even if a manifest advertises
+ * arbitrary alternative URLs. The worker receives only the child table. */
+function registerPreview(
+  loaded: LoadedPackage,
+  manifestBytes: Uint8Array,
+  pkgFactory: new (indexBytes: Uint8Array) => XvpPackage,
+  tail?: Uint8Array,
+) {
+  let tag;
+  try {
+    const meta = JSON.parse(new TextDecoder().decode(manifestBytes));
+    if (meta?.videoPages) loaded.info.videoPages = meta.videoPages;
+    tag = meta?.cameraPreview;
+  } catch { return; }
+  if (typeof tag?.id !== "string" || !/^[a-f0-9]{32}$/.test(tag.id)) return;
+  const id = tag.id;
+  const {pkg, bundleEntries, info} = loaded;
+  cameraPreviews.set(pkg, async () => {
+    const entries = bundleEntries?.filter(e => e.name.startsWith("preview/"))
+      .map(e => ({...e, name: e.name.slice("preview/".length)}));
+    const url = entries ? info.url : info.url + "/preview";
+    const read = (name: string) => {
+      if (!entries) return fetchBytes(url + "/" + name);
+      const entry = entries.find(e => e.name === name);
+      if (!entry) throw new Error("Missing embedded preview entry");
+      return readMetadata(url, entry, tail);
+    };
+    const manifest = await read("manifest.json");
+    const meta = JSON.parse(new TextDecoder().decode(manifest));
+    if (meta.previewOf?.id !== id) throw new Error("Preview identity mismatch");
+    const index = await read("index.bin");
+    const other = new pkgFactory(index);
+    other.load_manifest?.(manifest);
+    const preview = buildLoadedPackage(other, url);
+    if (meta.videoPages) preview.info.videoPages = meta.videoPages;
+    if (preview.info.startNs !== info.startNs || preview.info.endNs !== info.endNs ||
+        preview.info.videoTracks.length !== info.videoTracks.length ||
+        info.videoTracks.some(({id, frames}) => {
+          const first = pkg.frame_first(id);
+          const last = first + frames - 1;
+          return !frames || other.frame_first(id) !== first || other.frame_count(id) !== frames ||
+            other.frame_pts(first) !== pkg.frame_pts(first) || other.frame_pts(last) !== pkg.frame_pts(last);
+        })) throw new Error("Preview timeline mismatch");
+    if (entries) {
+      const names = new Set(entries.map(entry => entry.name));
+      if (preview.packPaths.some(path => !names.has(path))) throw new Error("Incomplete embedded camera tracks");
+      registerBundleEntries(other, url, entries, false);
+    }
+    return {...preview, indexBytes:index, bundleEntries:entries};
+  });
+}
+
+// The ZIP directory probe often includes the final manifest in full.
+// Only reuse complete, validated intervals from this specific open. Never
+// transfer the shared tail to the worker or retain a multi-MiB directory.
+async function readMetadata(url: string, entry: BundleEntry, tail?: Uint8Array) {
+  const total = entry.resource?.version.total;
+  if (tail && total !== undefined) {
+    const start = entry.offset - (total - tail.length);
+    if (start >= 0 && start + entry.len <= tail.length) return tail.slice(start, start + entry.len);
+  }
+  return readBundleEntry(url, entry);
 }
 
 /**
@@ -106,17 +161,21 @@ export async function openXvpBundle(
   // 尾部窗口从 64KiB 起，中央目录没完整落在窗口里就 ×4，最多 8MiB
   let windowSize = 64 * 1024;
   let entries: BundleEntry[] | null = null;
+  let tail: Uint8Array | undefined;
+  let rangeSupported: boolean | undefined;
   /** 尾部探测回了 200（服务器不支持 Range）：手里已经是整个文件 */
-  let whole: Uint8Array | null = null;
-  for (let attempt = 0; attempt < 8 && entries === null; attempt++) {
-    const resp = (await cachedBytes(url, { headers: { Range: `bytes=-${windowSize}` } })) ?? (await xFetch(url, { headers: { Range: `bytes=-${windowSize}` } }));
+  const resource: BundleResource = {version:{}};
+  for (let attempt = 0; entries === null; attempt++) {
+    const init = { headers: { Range: `bytes=-${windowSize}` }, version: resource.version };
+    const resp = (await cachedBytes(url, init)) ?? (await xFetch(url, init));
     if (!resp.ok) {
       // 首次探测就 404：URL 存在性存疑（目录包恰好叫 .xvp）→ 返回 null 让调用方回退目录加载
       if (attempt === 0 && resp.status === 404) return null;
       throw httpError(resp.status, url);
     }
     const body = new Uint8Array(await resp.arrayBuffer());
-    if (resp.status === 200) whole = body;
+    if (resp.networkBytes !== 0) rangeSupported = resp.status === 206;
+    if (resp.status === 200) resource.whole = body;
     // EOCD 签名 PK\x05\x06 必须在尾部（注释通常为空；找不到就不是 bundle）
     const sig = [0x50, 0x4b, 0x05, 0x06];
     let hasEocd = false;
@@ -129,25 +188,37 @@ export async function openXvpBundle(
     if (!hasEocd) return null;
     try {
       entries = JSON.parse(wasmBundleDir!(body)) as BundleEntry[];
+      if (resp.status === 206 && body.length <= 64 * 1024) tail = body;
     } catch (e) {
       // 中央目录没完整落在窗口里（pack 多的大包）：加大窗口再取。别的错误（文件损坏）原样抛出
       if (!/not in tail/.test(String(e))) throw e;
-      windowSize *= 4;
+      if (resource.whole || windowSize >= TAIL_LIMIT || body.length === resource.version.total) throw e;
+      windowSize = Math.min(TAIL_LIMIT, windowSize * 4);
     }
   }
   if (!entries || entries.length === 0) throw new Error(`bundle 中央目录解析失败：${url}（窗口 ${windowSize}）`);
+  const names = new Set<string>();
+  for (const entry of entries) {
+    if (names.has(entry.name) || !Number.isSafeInteger(entry.offset) || entry.offset < 0 ||
+        !Number.isSafeInteger(entry.len) || entry.len < 0 || entry.offset + entry.len > (resource.version.total ?? 0)) {
+      throw new Error("Invalid bundle directory");
+    }
+    names.add(entry.name);
+    entry.resource = resource;
+  }
   const indexEntry = entries.find((e) => e.name === "index.bin");
   if (!indexEntry) throw new Error("bundle 里没有 index.bin");
-  const indexBytes = await readEntry(url, indexEntry, whole);
-  const pkg = new pkgFactory(indexBytes);
   const manifestEntry = entries.find((e) => e.name === "manifest.json");
-  if (manifestEntry) {
-    (
-      pkg as unknown as { load_manifest?: (b: Uint8Array) => void }
-    ).load_manifest?.(await readEntry(url, manifestEntry, whole));
-  }
+  const [indexBytes, manifest] = await Promise.all([
+    readMetadata(url, indexEntry, tail),
+    manifestEntry && readMetadata(url, manifestEntry, tail),
+  ]);
+  const pkg = new pkgFactory(indexBytes);
+  if (manifest) pkg.load_manifest?.(manifest);
   registerBundleEntries(pkg, url, entries);
-  return { ...buildLoadedPackage(pkg, url), indexBytes, bundleEntries: entries };
+  const loaded = { ...buildLoadedPackage(pkg, url), indexBytes, bundleEntries: entries, rangeSupported };
+  if (manifest) registerPreview(loaded, manifest, pkgFactory, tail);
+  return loaded;
 }
 
 /** 由包实例组装 LoadedPackage（远程与本地目录共用）。 */

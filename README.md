@@ -23,7 +23,7 @@
 
 In the desktop app, open the multi-camera drive, seek to 14 seconds and select the pedestrian in the front camera to locate the same person in the point cloud.
 
-[Website](https://traxis.zeadix.com/en/)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
+[Website](https://traxis.zeadix.com/en/)　·　[Try in your browser](https://traxis.zeadix.com/app/?lang=en&sample=fusion)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
 
 [![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/en/examples/#example-fusion)
 
@@ -295,9 +295,21 @@ source /opt/ros/humble/setup.bash
 ./traxis-agent record --source ros2 --topics /tf,/tf_static,/odom --split-duration 10m --split-size 4GB -o ./captures
 ```
 
+For lossless compression of recorded message blocks, add `--compression zstd` to `record` or `manage`. The default is `none`. Test CPU headroom and queue depth on the device before enabling compression. This option leaves video encoding unchanged.
+
+Camera topics keep their original messages by default. In **Device recording → Camera policies**, opt into JPEG, H.264 or HEVC per topic, cap dimensions and frame rate, or retain both the source and a smaller copy. Transcoding uses FFmpeg on the device. Events always capture originals within the available memory window.
+
+HTTP playback requests just the keyframe pages when paused at a video keyframe. New native XVP conversions can also share verified identical video pages across relayed camera topics. Savings depend on duplicate content. The encoded bitrate and independent tracks are preserved.
+
+For lossless MCAP conversion, select `--compression fast`, `balanced` (default) or `compact`. Use `--format bundle` for a single file that supports HTTP range requests.
+
 For viewer control, configure the token, origin and port in the [agent guide](crates/xvp-agent/README.md), start `manage` and open device recording. Sources include ROS 1, ROS 2, Foxglove WebSocket and rosbridge. After interruption, `./traxis-agent recover damaged -o recovered.xvp` copies complete chunks into a new package.
 
 ### Convert, validate and download
+
+With one or two logical CPUs available to the process, both scripts automatically lower the priority of conversion and validation and process one file at a time. This leaves more CPU time for playback, though conversion can take longer. If the system denies the automatic priority change, the scripts warn and keep the single-file limit. With more CPUs or an unknown count, they keep the current priority and process up to two files at once.
+
+Use `--background` to request lower priority on any machine or `--foreground` to keep the current priority. Choose one. An explicit `--jobs` overrides the file limit in either mode. Output quality and validation stay the same.
 
 ```sh
 ./scripts/mcap-to-xvp.sh drive.mcap output.xvp
@@ -475,6 +487,8 @@ Drop a local MCAP or ROS 1 bag into the viewer or use `Ctrl+O` (macOS `⌘O`). P
 ```sh
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
+target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
+target/release/xvdata validate original.xvp --source recording.mcap
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```

@@ -37,6 +37,17 @@ export function softwareAdapter(name?: string, fallback?: boolean) {
   return undefined;
 }
 
+/** Software GPU uploads and readbacks duplicate work for decoded images
+ * and standalone video frames. Keep the wall's grouped render path, and
+ * never override a requested backend or infer software from an unknown GPU. */
+export function softwareFallback(
+  kind: MediaOptions["kind"], preference: MediaBackend | "auto" | "2d", software?: boolean, wall?: object,
+) {
+  if (preference !== "auto" || !software) return;
+  if (kind === "image") return "softwareImage";
+  if (!wall) return "software";
+}
+
 export function samplingEnabled() {
   return typeof document !== "undefined" && document.documentElement.dataset.renderMonitor === "open";
 }

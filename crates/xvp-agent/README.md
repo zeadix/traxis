@@ -11,10 +11,12 @@ traxis-agent record --source ros2 --topics /tf,/tf_static,/odom \
   --split-duration 10m --split-size 4GB --min-free 512MB -o ./captures
 ```
 
+`traxis-agent record`、`traxis-agent manage` 和原生 `xvp-agent` 均可加 `--compression zstd`。默认 `--compression none`。启用时写入器复用 Zstandard 级别 1 的压缩器，按消息块独立处理。压缩后没有节省空间的块仍按原始字节保存，恢复命令自动识别两种块。这个选项不转码视频轨，也不更改图像分辨率或采集频率。建议用相同话题试录，比较磁盘用量、进程 CPU、队列峰值和丢弃计数后再决定是否启用。`xvdata convert` 的 `fast`、`balanced`、`compact` 仅用于离线转换。
+
 - ROS 2 使用 rclpy 的原始 CDR 订阅，`--qos auto` 对静态 TF 使用 reliable 和 transient local，对其他话题用 best effort。可设置 `--qos reliable` 或 `--qos best-effort` 以及 `--depth 50`。ROS 1 使用 rospy.AnyMsg，先加载对应的 setup.bash 并设置 ROS_MASTER_URI，再指定 `--source ros1`。
 - 也可选 `--source foxglove --connect ws://127.0.0.1:8765` 或 `--source rosbridge --connect ws://127.0.0.1:9090`。需要 Python 包 `websockets>=12`，rosbridge 端需 rosapi。连接断开时自动重订阅。rosbridge 记录桥接 JSON，Foxglove 保留上游编码。
 - `--all` 或省略话题时订阅全部。原生 ROS 和 rosbridge 以系统纳秒时间记录，Foxglove 使用桥接帧时间。缺少发布时间时用记录时间代替，适配器按话题计数生成序号。来源和策略写入 recording.json，原始载荷中的时间戳不变。
-- `--pre 30s --post 30s --buffer-bytes 128MB` 控制事件前后窗口与预录字节上限。用 `--trigger-topic /emergency` 按消息到达触发，JSON 话题可加 `--trigger-field state --trigger-value '"stop"'`。连续录制会另存事件。缓存不足、启动不久或提前停止会缩短窗口。分段按近似字节数及到达时间决定，单条大消息不拆分，时间回退会换段。队列超限或磁盘触及保留空间时停止并报错，不自动清理旧录制。
+- `--pre 30s --post 30s --buffer-bytes 128MB` 控制事件前后窗口与预录字节上限。用 `--trigger-topic /emergency` 按消息到达触发，JSON 话题可加 `--trigger-field state --trigger-value '"stop"'`。连续录制会另存事件。缓存不足、启动不久或提前停止会缩短窗口。分段按近似字节数及到达时间决定，单条大消息不拆分。默认按原始记录时间在 20 ms 内重排，可用 `--reorder-ms 0..1000` 调整。超出窗口且无法按顺序追加的回拨会换段。每段首帧前复用已选择的 tf_static、camera_info 和 robot_description 话题最新可用消息，原始时间与附加快照单独记入 recording.json。队列超限或磁盘触及保留空间时停止并报错，不自动清理旧录制。
 - 用 Ctrl+C 或 SIGTERM 正常结束。每段为独立的 XVP 目录包。异常中断后执行 `traxis-agent recover ./captures/原录制.xvp -o ./recovered.xvp`，只向新目录复制日志中完整、CRC 正确的块。用 `xvdata validate ./recovered.xvp` 复核。未刷盘的尾部无法恢复。
 
 ## 设备与录制
@@ -28,12 +30,50 @@ traxis-agent manage --source ros2 --listen 127.0.0.1:9121 \
 
 管理令牌使用独立的随机字符串，至少 24 个字符。可用 `TRAXIS_READ_TOKEN` 设置不同的只读令牌。按工作台实际 Origin 重复传 `--origin`，例如 `http://127.0.0.1:5183`、`tauri://localhost` 或 `http://tauri.localhost`。跨机器使用 SSH 端口转发或 HTTPS 反向代理，不要暴露裸端口。可选 XVP/1 预览只绑定本机，浏览器检查来源，非浏览器连接须在可信主机内使用。分段后需要重新连接预览。
 
-工作台顶栏打开「设备与录制」，连接 `http://127.0.0.1:9121`。可搜索、选择话题、开始、停止、手动分段、保存事件、回放和下载。设备页选择限制落盘范围，订阅范围由启动时的 `--topics` 决定。断开不会停录。历史只显示已封包的托管录制。下载时在采集目录按需缓存一份 .download 文件，请留足空间。大文件建议用 CLI 包的 `scripts/pull.py` 续传。
+工作台顶栏打开「设备与录制」，连接 `http://127.0.0.1:9121`。可搜索、选择话题、开始、停止、手动分段、保存事件、回放和下载。设备页选择在入队前过滤，订阅范围由启动时的 `--topics` 决定。status 区分收到、过滤、选中、丢弃和已确认持久化的常规录制条数。事件副本与静态快照不计入 committed。remainingSeconds 优先基于近 15 秒的实际写入速率 writeRate 估算，在测量不足时使用策略估算，未知时返回 null。计算已扣除 minFree，额外备份空间需另行预留。断开不会停录。历史只显示已封包的托管录制。首次下载按块读取各文件并计算 CRC，使用目录映射生成支持 Range 的单文件视图。后续请求可复用同一版本的校验摘要，设备端不再额外写入一份整包。下载按 ETag、总长度和起始偏移确认版本。桌面端流式写入同目录临时文件，完成后以硬链接发布，选择支持硬链接的卷和全新的 .xvp 文件名。浏览器缺少流式文件 API 时限制在 128 MiB 以内。应用内中断最多自动续传两次。跨进程续传可使用 CLI 包的 `scripts/pull.py`，保留同名分片及版本记录，版本已变化时请另选新路径。
 
 带 Bearer 令牌的 HTTP API 提供 GET /v1/status、GET /v1/history、POST /v1/control 和 GET 或 HEAD /v1/files/{id}/download。控制请求 JSON 的 action 可取 start、stop、split、trigger。start 可带 topics 数组、duration 秒数与 size 字节数。历史包支持按字节范围读取。
+
+空闲时发送 trigger 可用 topics 选择独立事件的范围。选中的话题同时约束事件前窗、静态快照和事后采样。选中内容没有缓存时返回错误，不自动录入其他话题。连续录制期间，事件范围不能超出已选话题。空列表在空闲时表示所有订阅话题，录制时沿用当前范围。重复触发只能延长当前事件，不可改变选择。status 中的 selectedTopics 和 eventTopics 分别列出当前采集和事件范围。recording.json 中记录选择范围、静态快照、实际前后窗、触发次数和结束原因。
+
+## 相机录制策略
+
+默认保留收到的消息，不修改相机参数，也不需要 FFmpeg。上游已有符合要求的压缩话题时可直接选择它。需要从原始像素缩放或编码时，在采集设备安装 FFmpeg，重新编码 JPEG 来源额外需要 Python Pillow。ROS 1、ROS 2 的 Image 与 CompressedImage，以及 Foxglove protobuf 的 RawImage、CompressedImage 可按话题配置。RGB、BGR、RGBA、BGRA、常见 YUV 和 JPEG 支持处理。深度、掩码、热成像、未识别格式保留原始数据。单色或其他定量测量数据请保持原始模式，按话题名称识别用途存在局限。
+
+在设备中心检查当前编码器，或用 `traxis-agent record --source ros2 --camera-policy cameras.json -o ./captures`。策略文件是以话题为键的 JSON 对象。管理 API 的 start、estimate 均可带同结构的 cameras 对象。未指定话题保持原样。
+
+```json
+{
+  "/front/image_raw": {"codec":"h264","width":1280,"height":720,"fps":15,"bitrate":2000,"gop":1,"encoder":"auto"},
+  "/left/image_raw": {"codec":"jpeg","quality":88,"width":960,"keepOriginal":true},
+  "/rear/image_raw": {"codec":"hevc","encoder":"libx265","crf":24}
+}
+```
+
+- codec 取 raw、jpeg、h264、hevc。raw 忽略压缩设置，拒绝降帧或改尺寸。width、height 是按比例缩小的偶数输出边界，0 表示无限制。fps 是按原始记录时间选帧的上限，0 表示保留全部。JPEG 的 quality 为 1–100。视频 bitrate 单位 kbps，默认 4000。软件视频编码也可选 crf 0–51，与 bitrate 互斥。gop 以秒指定目标关键帧间隔，按编码器启动时估计的输入帧率及上限折算，索引记录实际帧时间。
+- 每路相机使用独立的长驻 FFmpeg 进程和串行任务队列。auto 优先采用本机实际通过低延时试编码的硬件后端，再选择软件。小图探测不能保证设备原始尺寸、多路并发或长时运行可用。编码失败时报告故障，避免把无法确认的输出标为成功。分辨率或编码变化触发换段。视频分 GOP 持久化，只承诺已提交数据可恢复。分段尺寸和容量为估值，未封口 GOP 与在途任务可能使文件超出目标。
+- 处理后使用原话题名。keepOriginal 额外保留原消息，此时派生图像或视频使用原话题加 `/traxis`。转码不是无损归档。视频帧表使用记录时刻，不能从中还原原始消息头、序号和发布时间。事件另存原始数据，未压缩的原始图像仍消耗通信和预录内存。bufferSeconds 是现有预录覆盖时长，实际事件范围在 recording.json 中记录。队列达到容量限制会停止并报告错误。
+- 同时选择标定话题时保留原始标定。ROS CameraInfo 和支持的 Foxglove CameraCalibration 必须与图像 frame_id、尺寸唯一匹配。无裁剪或分箱的标定可派生到输出话题加 `/traxis_camera_info`，同步缩放 K、P，保留 D、R。缺失、含糊或无法解析时不猜测外参和标定。
+- status 的 encoders 是本机探测结果，cameraPolicies 为当前应用策略。topics 中 encoded、skipped、dropped 分别是编码帧数、主动限帧数和异常丢失数。encoderQueued 表示编码队列当前占用字节，encoderWaits 为因预算等待的次数。图像输入速率与编码输出速率需区分。JPEG 和 CRF 在未测试前无法准确估算体积。
 
 ## 部署和验证
 
 DEB 提供 traxis-agent.service，默认不启动。配置仅管理员可读的 `/etc/traxis-agent.env`，设置 ROS_DISTRO、TRAXIS_ORIGIN 和 TRAXIS_AGENT_TOKEN。服务使用动态用户，输出目录为 `/var/lib/traxis`。Docker 构建在源码根目录执行 `docker build -f packaging/agent.Dockerfile -t traxis-agent:local <包含解包后traxis-agent目录的路径>`，挂载 /data 并按照车端 DDS 配置选择网络。原生采集与容器需要单独验证设备权限和 ROS 发现。
 
 兼容入口 `xvp-agent --connect ws://127.0.0.1:8765 --record ./new.xvp --serve 127.0.0.1:9120` 直接连接 Foxglove，不含管理端和分段。XVP/1 以增量索引日志和磁盘块提供回放。长期录制优先使用带分段的 traxis-agent。
+
+## 合成录制验收
+
+在 Linux 软件仓库根目录执行。请预先安装 FFmpeg，确认测试卷有足够空间。脚本按实际时间生成独立的 ROS 1 图像消息和状态消息，不接入真实车辆。默认使用四路 1280×720、15 Hz、每路 H.264 目标码率 2 Mbps。指定 --encoder 可强制某个已通过低延时探测的编码器，--max-width 可测试缩放。
+
+```bash
+cargo build --release --locked -p xv-cli -p xvp-agent
+export TRAXIS_WRITER="$PWD/target/release/xvp-agent"
+export TRAXIS_CLI="$PWD/target/release/xvdata"
+python3 tests/ros/test-agent-recorder.py
+python3 tests/ros/soak-camera-recorder.py --duration 10s --split 3s
+python3 tests/ros/soak-camera-recorder.py --duration 2h --split 60s --scratch /var/tmp
+python3 tests/ros/soak-camera-recorder.py --duration 8h --split 60s --scratch /var/tmp
+```
+
+测试完整走过合成数据源、摄取队列、编码、分段写盘与 CLI 校验。每段核对块 CRC，总消息量和各路实际编码数须与输入一致。临时文件只在指定的仓库外卷创建，测试结束自动清理。8 小时默认视频目标约 28.8 GB，另需预留码率波动、索引和系统磁盘余量。原图模式需要更大空间。标准错误按间隔输出占用与队列，标准输出给出汇总 JSON。进程树 RSS 含重复的共享页。CPU 包括测试图生成。各路复用相同测试图，输入调度延迟不等同于上屏延迟。该测试不验证 DDS、驱动、真实负载或硬件掉电。

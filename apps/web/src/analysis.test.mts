@@ -51,7 +51,7 @@ import { projectBox, projectPoint } from "./scene/camera.ts";
 import { diagnostics } from "./ros/diagnostic.ts";
 import { encodePublication } from "./ros/cdrControl.ts";
 import { TopicGraph } from "./ros/topicGraph.ts";
-import { hevcCodecString, buildHvcC } from "./codec-config.ts";
+import { videoConfig } from "./codec-config.ts";
 import { annexB } from "./ros/liveMedia.ts";
 
 test("Alignment respects gaps, nearest ties, tolerance and boundaries", () => {
@@ -255,12 +255,22 @@ test("Annex B and hvcC agree with x265 Main and Main10, including emulation prev
     assert.ok(packet.key);
     const extra = Uint8Array.of(sps.length, 0, 0, 0, ...sps);
     assert.equal(packet.codec, "hev1." + profile + "." + compat + ".L30.90");
-    assert.equal(packet.codec, hevcCodecString(extra));
-    const desc = buildHvcC(extra);
+    const {codec, description:desc} = videoConfig(extra);
+    assert.equal(packet.codec, codec);
     assert.deepEqual(
       [desc[1], desc[12], desc[16] & 3, desc[17] & 7, desc[18] & 7, desc[21]],
       [profile, 30, 1, depth, depth, 15],
     );
-    assert.throws(() => hevcCodecString(extra.subarray(0, 8)));
+    assert.throws(() => videoConfig(extra.subarray(0, 8)));
   }
+});
+
+test("AVC configuration has exact parameter lengths and no phantom PPS or trailing bytes", () => {
+  const input = Uint8Array.of(4,0,0,0, 0x67,0x42,0,0x1e, 2,0,0,0, 0x68,0x12);
+  const {codec,description} = videoConfig(input);
+  assert.equal(codec,"avc1.42001E");
+  const header = [1,0x42,0,0x1e,0xff,0xe1,0,4,0x67,0x42,0,0x1e];
+  assert.deepEqual([...description],[...header,1,0,2,0x68,0x12]);
+  assert.deepEqual([...videoConfig(input.subarray(0,8)).description],[...header,0]);
+  assert.throws(()=>videoConfig(new Uint8Array()));
 });

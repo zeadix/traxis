@@ -157,7 +157,15 @@ fn end_to_end_dir_and_bundle() {
             assert!(header.stored_size < header.uncompressed_size);
         }
     }
-    assert!(found_compressed, "zstd 压缩必须至少在一个轨道生效");
+    if cfg!(feature = "zstd-c") {
+        assert!(found_compressed, "zstd 压缩必须至少在一个轨道生效");
+    } else {
+        assert!(!found_compressed);
+        assert!(idx
+            .blocks
+            .iter()
+            .all(|b| b.compression == xv_format::Compression::None));
+    }
 
     // ---- 逐消息字节守恒：经 BundleResolver 全量解码 ----
     let bundle_bytes = std::fs::read(&bundle).unwrap();
@@ -258,22 +266,20 @@ fn bundle_shell_only() {
     };
     let stats = convert_mcap_to_xvp(&src, &out, &opts).unwrap();
     assert_eq!(stats.message_count, 600);
-    // 目录包照常存在（bundle 由目录流写出）
-    assert!(out.join("index.bin").exists());
+    assert!(!out.exists());
     let bundle = dir.join("pkg.xvp");
     assert!(bundle.exists());
     let bundle_bytes = std::fs::read(&bundle).unwrap();
     let reader = xv_bundle::BundleReader::parse(&bundle_bytes).unwrap();
     assert_eq!(
         reader.verify_all().unwrap(),
-        idx_entries(&out) + 1 /* manifest */
+        PackageIndex::decode(reader.entry_data("index.bin").unwrap())
+            .unwrap()
+            .file_paths
+            .len()
+            + 2
     );
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-fn idx_entries(pkg: &std::path::Path) -> usize {
-    let idx = PackageIndex::decode(&std::fs::read(pkg.join("index.bin")).unwrap()).unwrap();
-    idx.file_paths.len() + 1 // + index.bin
 }
 
 /// ROS1 / ROS2 消息通道也要有数值路径、摘要与推荐面板——Plot 才能画标准 ROS 消息。
@@ -649,4 +655,52 @@ fn mem_shell_matches_file_pipeline() {
     assert_eq!(stats_file.message_count, stats_mem.message_count);
     assert_eq!(stats_file.block_count, stats_mem.block_count);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn embed_only_the_associated_preview_and_never_replace_a_source() {
+    let dir = temp_dir("preview-shell");
+    let src = build_source(&dir);
+    let dest = dir.join("root");
+    let preview = dest.join("preview");
+    let bundle = dir.join("root.xvp");
+    for (folder, key) in [(&dest, "cameraPreview"), (&preview, "previewOf")] {
+        convert_mcap_to_xvp(&src, folder, &ConvertOptions::default()).unwrap();
+        let path = folder.join("manifest.json");
+        let mut m: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        m[key] = serde_json::json!({"id":"0".repeat(32)});
+        std::fs::write(path, serde_json::to_vec(&m).unwrap()).unwrap();
+    }
+    xv_convert::write_bundle(&dest, &bundle).unwrap();
+    let contents = std::fs::read(&bundle).unwrap();
+    let reader = xv_bundle::BundleReader::parse(&contents).unwrap();
+    reader.verify_all().unwrap();
+    assert!(reader.entry("preview/index.bin").is_some());
+    assert!(reader.entry("preview/manifest.json").is_some());
+    assert!(reader
+        .entries()
+        .iter()
+        .any(|e| e.name.starts_with("preview/tracks/")));
+    let path = preview.join("manifest.json");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace(&"0".repeat(32), &"1".repeat(32));
+    std::fs::write(path, text).unwrap();
+    let invalid = dir.join("invalid.xvp");
+    assert!(xv_convert::write_bundle(&dest, &invalid).is_err());
+    assert!(!invalid.exists());
+    let prior = std::fs::read(&bundle).unwrap();
+    let broken = dir.join("broken.mcap");
+    std::fs::write(&broken, b"truncated").unwrap();
+    let opts = ConvertOptions {
+        force: true,
+        shell: Shell::Bundle,
+        ..Default::default()
+    };
+    assert!(convert_mcap_to_xvp(&broken, &bundle, &opts).is_err());
+    assert_eq!(std::fs::read(&bundle).unwrap(), prior);
+    assert!(convert_mcap_to_xvp(&bundle, &bundle, &opts).is_err());
+    assert_eq!(std::fs::read(&bundle).unwrap(), prior);
+    std::fs::remove_dir_all(dir).unwrap();
 }

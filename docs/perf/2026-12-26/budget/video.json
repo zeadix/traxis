@@ -1,0 +1,20 @@
+{
+  "groups": 100,
+  "pages": 300,
+  "potentialSavingsBytes": 13107200,
+  "videoBytes": 21856748,
+  "packSHA256": {
+    "track-000-pack-00000.bin": "677684d96a8727077bcfceaa48b10fa8e17422a3c9e0012fd9833f9f4402e8b9",
+    "track-001-pack-00000.bin": "64298f7291d0d93ad3aa8cfd83959ced40dfb929909b9493c53f3d0407002428",
+    "track-002-pack-00000.bin": "b1d8eb08a39b19b68d8a09b6dd2b3fc2235f8bd900989735a023bc1105621ede",
+    "track-003-pack-00000.bin": "535314733e1549295c5bdfa0740bcc506ce00787a3dbb46ea39ce271e9b797f4",
+    "track-004-pack-00000.bin": "c25a0a099d4a1ab0129aa3fd404bae2482f8313ec4f793fc537e5eabda135907",
+    "track-005-pack-00000.bin": "83bddc94bb271c16b20d9828b7e487578905759ce46c7d46d5e739c381dd5a4f",
+    "track-006-pack-00000.bin": "ca3e5081d38956064fbb1b9128279ba2a16c48f51935dc184a47196e714b45b4",
+    "track-007-pack-00000.bin": "b2a578b818f40f6db03ddf410fbc854aa73fb9d471886f166dabd5325c99a0c8",
+    "track-008-pack-00000.bin": "5f24c554c917e90961dcd92b08e6892a9315617f5c68ac5fb34a6afa4e491d55"
+  },
+  "manifestBytes": 67341,
+  "indexBytes": 37616,
+  "hintBytes": 18609
+}

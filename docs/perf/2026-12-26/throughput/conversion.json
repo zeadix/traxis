@@ -1,0 +1,355 @@
+{
+  "sourceBytes": 10192760,
+  "sha256": "42140e50539d518070c2b770f0979789f2bd4e6776f018400f300b8c77ad89b2",
+  "channels": 39,
+  "messages": 3009,
+  "runs": [
+    {
+      "version": "V",
+      "wallS": 0.84,
+      "rssKiB": 50012,
+      "userS": 0.69,
+      "systemS": 0.13,
+      "bytes": 8555005,
+      "load1": 6.09
+    },
+    {
+      "version": "A",
+      "wallS": 0.98,
+      "rssKiB": 80304,
+      "userS": 1.47,
+      "systemS": 0.04,
+      "bytes": 8772265,
+      "load1": 6.09
+    },
+    {
+      "version": "B",
+      "wallS": 0.73,
+      "rssKiB": 61192,
+      "userS": 1.02,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 6.09
+    },
+    {
+      "version": "B",
+      "wallS": 0.75,
+      "rssKiB": 61032,
+      "userS": 1.08,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 5.76
+    },
+    {
+      "version": "V",
+      "wallS": 0.8,
+      "rssKiB": 50144,
+      "userS": 0.65,
+      "systemS": 0.13,
+      "bytes": 8555005,
+      "load1": 5.76
+    },
+    {
+      "version": "A",
+      "wallS": 0.95,
+      "rssKiB": 81108,
+      "userS": 1.45,
+      "systemS": 0.04,
+      "bytes": 8772265,
+      "load1": 5.76
+    },
+    {
+      "version": "A",
+      "wallS": 0.96,
+      "rssKiB": 79376,
+      "userS": 1.44,
+      "systemS": 0.04,
+      "bytes": 8772265,
+      "load1": 5.76
+    },
+    {
+      "version": "B",
+      "wallS": 0.84,
+      "rssKiB": 60536,
+      "userS": 1.23,
+      "systemS": 0.04,
+      "bytes": 8400267,
+      "load1": 5.76
+    },
+    {
+      "version": "V",
+      "wallS": 0.9,
+      "rssKiB": 49360,
+      "userS": 0.74,
+      "systemS": 0.15,
+      "bytes": 8555005,
+      "load1": 5.76
+    },
+    {
+      "version": "A",
+      "wallS": 1.04,
+      "rssKiB": 79772,
+      "userS": 1.58,
+      "systemS": 0.04,
+      "bytes": 8772265,
+      "load1": 5.94
+    },
+    {
+      "version": "V",
+      "wallS": 0.78,
+      "rssKiB": 49888,
+      "userS": 0.64,
+      "systemS": 0.12,
+      "bytes": 8555005,
+      "load1": 5.94
+    },
+    {
+      "version": "B",
+      "wallS": 0.77,
+      "rssKiB": 60864,
+      "userS": 1.11,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 5.94
+    },
+    {
+      "version": "B",
+      "wallS": 0.76,
+      "rssKiB": 61192,
+      "userS": 1.08,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 5.94
+    },
+    {
+      "version": "A",
+      "wallS": 0.95,
+      "rssKiB": 80128,
+      "userS": 1.43,
+      "systemS": 0.04,
+      "bytes": 8772265,
+      "load1": 5.94
+    },
+    {
+      "version": "V",
+      "wallS": 0.78,
+      "rssKiB": 50316,
+      "userS": 0.62,
+      "systemS": 0.14,
+      "bytes": 8555005,
+      "load1": 5.94
+    },
+    {
+      "version": "V",
+      "wallS": 0.77,
+      "rssKiB": 50244,
+      "userS": 0.64,
+      "systemS": 0.12,
+      "bytes": 8555005,
+      "load1": 5.55
+    },
+    {
+      "version": "B",
+      "wallS": 0.72,
+      "rssKiB": 61300,
+      "userS": 1.02,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 5.55
+    },
+    {
+      "version": "A",
+      "wallS": 0.93,
+      "rssKiB": 79552,
+      "userS": 1.38,
+      "systemS": 0.05,
+      "bytes": 8772265,
+      "load1": 5.55
+    }
+  ],
+  "deterministic": {
+    "A": "468bd46224cadb0f996e7429df214ba52b9f51e477ffe6f764185fbdbeada0ef",
+    "B": "bf9c976f1ed2736209f7bd503e94b6756a01b3bee32e60e6aaf73ae68d802a40"
+  },
+  "crossValidated": true,
+  "roundTrip": true,
+  "versions": {
+    "A": "Traxis 789aa97",
+    "B": "Traxis revised native CLI",
+    "V": "LoopX newmcapservice 52f2bba91"
+  },
+  "validationScope": "XVP A/B files stable in 6 conversions each, A/B validate both, B exports both, mcap snapshots match.",
+  "busyColumns": [
+    "version",
+    "wallS",
+    "rssKiB",
+    "userS",
+    "systemS",
+    "bytes",
+    "load1"
+  ],
+  "busyRuns": [
+    [
+      "V",
+      2.2,
+      50116.0,
+      1.43,
+      0.27,
+      8555005,
+      20.44
+    ],
+    [
+      "A",
+      2.36,
+      81260.0,
+      2.56,
+      0.07,
+      8772265,
+      21.12
+    ],
+    [
+      "B",
+      2.47,
+      61340.0,
+      2.01,
+      0.06,
+      8400267,
+      21.12
+    ],
+    [
+      "B",
+      1.76,
+      61504.0,
+      2.03,
+      0.08,
+      8400267,
+      21.12
+    ],
+    [
+      "V",
+      2.25,
+      50260.0,
+      1.43,
+      0.31,
+      8555005,
+      21.91
+    ],
+    [
+      "A",
+      2.9,
+      80336.0,
+      2.57,
+      0.1,
+      8772265,
+      21.91
+    ],
+    [
+      "A",
+      2.49,
+      80944.0,
+      2.58,
+      0.07,
+      8772265,
+      22.32
+    ],
+    [
+      "B",
+      1.72,
+      61672.0,
+      1.97,
+      0.06,
+      8400267,
+      22.32
+    ],
+    [
+      "V",
+      2.25,
+      49400.0,
+      1.54,
+      0.28,
+      8555005,
+      22.46
+    ],
+    [
+      "A",
+      2.22,
+      81908.0,
+      2.54,
+      0.08,
+      8772265,
+      22.46
+    ],
+    [
+      "V",
+      2.04,
+      50340.0,
+      1.36,
+      0.24,
+      8555005,
+      22.74
+    ],
+    [
+      "B",
+      1.68,
+      61840.0,
+      1.9,
+      0.06,
+      8400267,
+      22.74
+    ],
+    [
+      "B",
+      1.77,
+      61508.0,
+      1.98,
+      0.06,
+      8400267,
+      22.74
+    ],
+    [
+      "A",
+      1.38,
+      79824.0,
+      2.05,
+      0.07,
+      8772265,
+      21.56
+    ],
+    [
+      "V",
+      1.12,
+      50412.0,
+      0.92,
+      0.18,
+      8555005,
+      21.56
+    ],
+    [
+      "V",
+      1.0,
+      50052.0,
+      0.81,
+      0.16,
+      8555005,
+      21.56
+    ],
+    [
+      "B",
+      0.85,
+      61180.0,
+      1.34,
+      0.04,
+      8400267,
+      21.56
+    ],
+    [
+      "A",
+      1.09,
+      82204.0,
+      1.74,
+      0.06,
+      8772265,
+      21.56
+    ]
+  ]
+}

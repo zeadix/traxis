@@ -108,6 +108,21 @@ try {
           draw(img);
           sample(canvas,"HTMLImageElement");
         }
+        // Replacing pixels at a fixed resolution (and even a repeated PTS)
+        // must update the same texture attachment used by paused exports.
+        const alternate = makeCanvas(64,32);
+        const color = alternate.getContext("2d");
+        color.fillStyle = "magenta";
+        color.fillRect(0,0,64,32);
+        const replacement = video ? new VideoFrame(alternate,{timestamp:1}) : await createImageBitmap(alternate);
+        try { draw(replacement); } finally { replacement.close(); }
+        await tick();
+        prepareMediaCapture(canvas);
+        copy.clearRect(0,0,64,32);
+        copy.drawImage(canvas,0,0);
+        const pixel = copy.getImageData(8,8,1,1).data;
+        check(pixel[0] >= 253 && pixel[1] <= 2 && pixel[2] >= 253 && pixel[3] === 255,
+          name + " stale same-size replacement " + [...pixel]);
         const source = video ? new VideoFrame(input, {timestamp:2}) : await createImageBitmap(img);
         try {
           draw(source);
@@ -137,6 +152,7 @@ try {
         check(times.every(ms => Number.isFinite(ms) && ms > 0), name + " GPU timing");
         if (backend === "webgl2") {
           const gl = canvas.getContext("webgl2");
+          check(gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) === null, name + " leaked read target");
           check(gl.getError() === gl.NO_ERROR, name + " GL error");
           expectLoss = true;
           gl.getExtension("WEBGL_lose_context").loseContext();

@@ -24,14 +24,19 @@
  * 取数走 xFetch（F2：本地目录包经由 resolver 应答，Range 天然支持）。
  */
 
-import { xFetch } from "./xfetch";
-import { cachedBytes } from "./cacheLayer";
-import { httpError } from "./netError";
+import { FALLBACK_LIMIT, type ByteVersion } from "./rangeResponse.ts";
+import { xFetch } from "./xfetch.ts";
+import { cachedBytes } from "./cacheLayer.ts";
+import { httpError } from "./netError.ts";
 
 export interface RangeStats {
   requests: number;
   coalescedSaved: number;
+  /** Validated network body bytes, excluding hits in the package cache. */
   bytes: number;
+  requestedBytes: number;
+  cacheBytes: number;
+  usefulBytes: number;
 }
 
 /** 一个 pack 在哪个资源的哪一段 */
@@ -42,6 +47,8 @@ export interface RangeTarget {
   offset: number;
   /** pack 的长度；目录包事先不知道（null） */
   len: number | null;
+  version?: ByteVersion;
+  whole?: Uint8Array;
 }
 
 /** pack 路径 → 它所在的资源与区间 */
@@ -88,7 +95,8 @@ export function setRangeProgressHook(fn: ((bytes: number) => void) | null): void
 
 export class RangeLoader {
   private groups = new Map<string, Group>();
-  private stats: RangeStats = { requests: 0, coalescedSaved: 0, bytes: 0 };
+  private stats: RangeStats = { requests: 0, coalescedSaved: 0, bytes: 0, requestedBytes: 0, cacheBytes: 0, usefulBytes: 0 };
+  private versions = new Map<string, ByteVersion>();
   /** 已确认不支持 Range 的地址（整包回退） */
   private noRange = new Set<string>();
   /** 不支持 Range 的地址：各 pack 的整包读取（共享；单文件包从同一个文件里切出来） */
@@ -104,10 +112,29 @@ export class RangeLoader {
   /** 因同一 pack 上有请求在途而暂缓发送的组（仍留在 groups 里：后来的请求照样并入，cancelGroup 也找得到） */
   private parked = new Set<Group>();
 
-  constructor(
-    private baseUrl: string,
-    private locate: RangeLocator | null = null,
-  ) {}
+  // A shared page can be waiting on another track with no HTTP group of
+  // its own. Cancel that wait independently, even if the owner continues.
+  private shared = new Map<RangeSpan, () => void>();
+
+  async readShared(span: RangeSpan, read: (active: () => boolean) => Promise<Uint8Array | null>) {
+    let active = true;
+    const cancelled = new Promise<null>(resolve => {
+      this.shared.set(span, () => { active = false; resolve(null); });
+    });
+    try {
+      const bytes = await Promise.race([read(() => active), cancelled]);
+      return active ? bytes : null;
+    } finally {
+      this.shared.delete(span);
+    }
+  }
+
+  private readonly baseUrl: string;
+  private readonly locate: RangeLocator | null;
+  constructor(baseUrl: string, locate: RangeLocator | null = null) {
+    this.baseUrl = baseUrl;
+    this.locate = locate;
+  }
 
   getStats(): RangeStats {
     return { ...this.stats };
@@ -119,11 +146,19 @@ export class RangeLoader {
 
   /** 这个 pack 所在的地址是否仍走 Range（首个 200 响应会把它标记为不走）。 */
   supportsRange(path: string): boolean {
-    return !this.noRange.has(this.targetOf(path).url);
+    const target = this.targetOf(path);
+    return !target.whole && !this.noRange.has(target.url);
   }
 
   request(tag: string, path: string, from: number, to: number): Promise<Uint8Array> {
     const target = this.targetOf(path);
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to + target.offset) || from < 0 || to < from ||
+        (target.len !== null && to >= target.len)) return Promise.reject(new RangeError("Invalid pack interval"));
+    if (target.whole) {
+      this.stats.cacheBytes += to - from + 1;
+      this.stats.usefulBytes += to - from + 1;
+      return Promise.resolve(target.whole.slice(target.offset + from, target.offset + to + 1));
+    }
     if (this.noRange.has(target.url)) return this.wholePack(path, target);
     return new Promise((resolve, reject) => {
       let group = [...this.groups.values()].find(
@@ -163,10 +198,12 @@ export class RangeLoader {
     let pr = this.wholeFiles.get(url);
     if (!pr) {
       pr = (async () => {
-        const resp = (await cachedBytes(url)) ?? (await xFetch(url));
+        const options = { maxBytes:FALLBACK_LIMIT, version:this.versions.get(url) };
+        const resp = (await cachedBytes(url, options)) ?? (await xFetch(url, options));
         if (!resp.ok) throw httpError(resp.status, url);
         const body = new Uint8Array(await resp.arrayBuffer());
-        this.stats.bytes += body.length;
+        this.stats.bytes += resp.networkBytes ?? body.length;
+        this.stats.cacheBytes += body.length - (resp.networkBytes ?? body.length);
         return body;
       })().catch((e) => {
         this.wholeFiles.delete(url);
@@ -196,6 +233,7 @@ export class RangeLoader {
    * 在途的组被 abort 后它的 waiters 以空数据结束、让出管道（见 flush 的 catch / finally）。
    */
   cancelWhere(pred: (span: RangeSpan) => boolean): number {
+    for (const [span, cancel] of this.shared) if (pred(span)) cancel();
     const spanOf = (g: Group): RangeSpan => ({ tag: g.tag, path: g.path, from: g.from, to: g.to });
     let n = 0;
     for (const [key, g] of [...this.groups.entries()]) {
@@ -274,27 +312,36 @@ export class RangeLoader {
     const absFrom = offset + from;
     const absTo = offset + to;
     this.stats.requests += 1;
-    this.stats.bytes += to - from + 1;
+    this.stats.requestedBytes += to - from + 1;
+    const version = group.target.version ?? this.versions.get(url) ?? {};
+    this.versions.set(url, version);
     const req = {
       headers: { Range: `bytes=${absFrom}-${absTo}` },
       signal: group.controller.signal,
       onProgress: progressHook ?? undefined,
+      version,
     };
     cachedBytes(url, req).then((hit) => hit ?? xFetch(url, req))
       .then(async (resp) => {
+        if (!resp.ok) throw httpError(resp.status, url);
+        const body = new Uint8Array(await resp.arrayBuffer());
+        group.controller.signal.throwIfAborted();
+        const network = resp.networkBytes ?? body.length;
+        this.stats.bytes += network;
+        this.stats.cacheBytes += body.length - network;
+        // Useful bytes count the union of fulfilled intervals, excluding gaps and overlap.
+        let end = from;
+        for (const w of [...waiters].sort((a,b) => a.from - b.from)) {
+          this.stats.usefulBytes += Math.max(0, w.to + 1 - Math.max(w.from, end));
+          end = Math.max(end, w.to + 1);
+        }
         if (resp.status === 200) {
           // 服务器不支持 Range：记住，这次把整包交给每个请求（调用方按稠密装载），之后的请求同样整包
           this.noRange.add(url);
-          const whole = new Uint8Array(await resp.arrayBuffer());
-          this.stats.bytes += whole.length;
-          if (group.target.len !== null) this.wholeFiles.set(url, Promise.resolve(whole)); // 单文件包：各个条目共用这一个文件
-          for (const w of waiters) w.resolve(this.packSlice(group.target, whole));
+          this.wholeFiles.set(url, Promise.resolve(body));
+          for (const w of waiters) w.resolve(this.packSlice(group.target, body));
           return;
         }
-        void resp.contentRange;
-        if (!resp.ok) throw httpError(resp.status, url);
-        const body = new Uint8Array(await resp.arrayBuffer());
-        this.stats.bytes += body.length;
         for (const w of waiters) {
           const a = w.from - from;
           const b = Math.min(w.to - from + 1, body.length);

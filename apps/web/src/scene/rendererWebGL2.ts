@@ -15,8 +15,9 @@ import {glTimer} from "../gpu/media-timer";
  */
 import { buildCamera, createPointSelector, type CameraState, type PointDrawStats, type SceneBuffers, type SceneRenderer } from "./renderer";
 import { replayTiming } from "../perf";
+import { linkScenePrograms } from "./glPrograms";
 import { deferredSurface } from "./deferredSurface";
-import { createTriangleBatches } from "./renderBatches";
+import { createTriangleBatches, createVisibleGrid } from "./renderBatches";
 import { createSceneGrid, directionalLight } from "./environment";
 import { clipSpace, createBackdropMesh } from "./backdrop.ts";
 import { buildUnitCone, buildUnitCube, buildUnitCylinder, buildUnitSphere } from "./unitMeshes";
@@ -226,34 +227,14 @@ void main() {
 
 type GL = WebGL2RenderingContext;
 
-function compile(gl: GL, vsSrc: string, fsSrc: string): WebGLProgram {
-  const mk = (type: number, src: string) => {
-    const sh = gl.createShader(type)!;
-    gl.shaderSource(sh, src);
-    gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error(`shader 编译失败：${gl.getShaderInfoLog(sh) ?? ""}`);
-    }
-    return sh;
-  };
-  const prog = gl.createProgram()!;
-  gl.attachShader(prog, mk(gl.VERTEX_SHADER, vsSrc));
-  gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, fsSrc));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    throw new Error(`program 链接失败：${gl.getProgramInfoLog(prog) ?? ""}`);
-  }
-  return prog;
-}
-
 let software:boolean|undefined;
-function softwareWebGL(){
+function softwareWebGL(context?: GL){
   if(software!==undefined)return software;
-  const probe=document.createElement("canvas").getContext("webgl2");
+  const probe=context ?? document.createElement("canvas").getContext("webgl2");
   const debug=probe?.getExtension("WEBGL_debug_renderer_info");
   const vendor=debug && probe?.getParameter(debug.UNMASKED_RENDERER_WEBGL);
   software=!!vendor && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(vendor);
-  probe?.getExtension("WEBGL_lose_context")?.loseContext();
+  if (!context) probe?.getExtension("WEBGL_lose_context")?.loseContext();
   return software;
 }
 
@@ -264,11 +245,13 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   const gl = canvas.getContext("webgl2", { antialias, preserveDrawingBuffer: true }) as GL;
   if (!gl) return null;
   canvas.dataset.msaa=gl.getContextAttributes()?.antialias?"on":"off";
-  canvas.dataset.softwareGl=String(softwareWebGL());
+  canvas.dataset.softwareGl=String(softwareWebGL(gl));
 
-  const lineProg = compile(gl, VS_LINE, FS_LINE);
-  const triProg = compile(gl, VS_TRI, FS_TRI);
-  const textProg = compile(gl, VS_TEXT, FS_TEXT);
+  const programs = linkScenePrograms(gl, [
+    [VS_LINE, FS_LINE], [VS_TRI, FS_TRI], [VS_TEXT, FS_TEXT],
+    [VS_INST, FS_INST], [VS_POINT, FS_POINT],
+  ]);
+  const [lineProg, triProg, textProg, instProg, pointProg] = programs;
   const uTextMvp = gl.getUniformLocation(textProg, "u_mvp");
   const uTextViewport = gl.getUniformLocation(textProg, "u_viewport");
   const uTextAtlas = gl.getUniformLocation(textProg, "u_atlas");
@@ -283,8 +266,6 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   let atlasMapping: { u0: number; v0: number; u1: number; v1: number }[] = [];
   let textVbo = gl.createBuffer();
   let lastLabelHash = "";
-  const instProg = compile(gl, VS_INST, FS_INST);
-  const pointProg = compile(gl, VS_POINT, FS_POINT);
   const uLineMvp = gl.getUniformLocation(lineProg, "u_mvp");
   const uLineViewport = gl.getUniformLocation(lineProg, "u_viewport");
   const uLineWidth = gl.getUniformLocation(lineProg, "u_widthPx");
@@ -366,6 +347,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   const buildGrid = createSceneGrid();
+  const visibleGrid = createVisibleGrid();
   const splitTriangles = createTriangleBatches();
 
   function setTextAtlasImpl(labels: string[]): { dropped: number; uploaded: boolean } {
@@ -463,9 +445,9 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       complete = true;
     } finally {
       if (timed) timer?.stop();
+      if (complete) stats.submitted(start, scene.contentKey);
       if (deferred) surface!.end(complete);
     }
-    stats.submitted(start);
     if (!deferred) stats.presented();
   };
   const draw = (scene: SceneBuffers, camera: CameraState, W: number, H: number) => {
@@ -584,7 +566,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
     drawInstances(scene.meshes.cone.opaque, "cone", true);
     // ---- 网格 / 场景线 / 三角：在 mesh 之后画，深度测试让后方内容被正确遮挡 ----
     if (scene.showGrid !== false) {
-      const grid = buildGrid(camera, scene.appearance);
+      const grid = visibleGrid(buildGrid(camera, scene.appearance), mvp, cssW, cssH);
       // 网格线不写深度：地面网格不遮挡任何东西（与 2D 的「网格先画」同序），
       // 也避免与共面的坐标轴/场景线比深度时因舍入不一致出现 z-fighting（虚线状断口）
       gl.depthMask(false);
@@ -665,6 +647,8 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
     destroy(): void {
       timer?.dispose();
       surface?.destroy();
+      gl.useProgram(null);
+      for (const program of programs) gl.deleteProgram(program);
       gl.deleteBuffer(backdropVbo);
       gl.deleteVertexArray(vaoBackdrop);
       const lose = gl.getExtension("WEBGL_lose_context");

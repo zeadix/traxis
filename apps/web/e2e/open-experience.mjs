@@ -57,8 +57,13 @@ try {
     const { openXvpDirPackage, buildLoadedPackage } = await import("/src/loader.ts");
     const { loadXvModule } = await import("/src/wasm.ts");
     const base = "/samples/drive"; // 有视频轨的包：验证解出真实帧
+    const factory = Promise.withResolvers();
+    const gate = Promise.withResolvers();
+    const reads = new Set();
     setResolver(async (url) => {
       if (!url.startsWith("local:t/")) return null;
+      reads.add(url);
+      await gate.promise;
       const resp = await fetch(base + "/" + url.slice("local:t/".length));
       if (!resp.ok) return null;
       const buf = await resp.arrayBuffer();
@@ -66,14 +71,61 @@ try {
       return { ok: true, status: resp.status, arrayBuffer: async () => buf, length: len };
     });
     const mod = await loadXvModule();
-    const lp = await openXvpDirPackage("local:t", mod.XvpPackage);
+    const opening = openXvpDirPackage("local:t", factory.promise);
+    // Neither read may wait for the other or for WASM to be ready.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const parallel = reads.has("local:t/manifest.json") && reads.has("local:t/index.bin");
+    gate.resolve();
+    factory.resolve(mod.XvpPackage);
+    const lp = await opening;
     const built = buildLoadedPackage(lp.pkg, "local:t");
     const vt = built.info.videoTracks[0] ?? { id: 0 };
     const frameCount = built.pkg.frame_count(vt.id);
     const hasFrameTable = built.pkg.frame_first(vt.id) >= 0 && frameCount > 0;
-    return { channels: built.info.channelCount, videoTracks: built.info.videoTracks.length, frameCount };
+    setResolver(null);
+    return { channels: built.info.channelCount, videoTracks: built.info.videoTracks.length, frameCount, parallel };
   });
   check("resolver 管线：local: 前缀的包可加载（索引+视频轨就绪）", pipeline.channels > 0 && pipeline.videoTracks > 0 && pipeline.frameCount > 0, JSON.stringify(pipeline));
+
+  check("清单与索引在 WASM 就绪前并行读取", pipeline.parallel);
+  const recovery = await page.evaluate(async () => {
+    const {setResolver} = await import("/src/xfetch.ts");
+    const {openXvpDirPackage} = await import("/src/loader.ts");
+    const results = [];
+    try {
+      for (const bad of ["manifest.json", "index.bin", "wasm", "cancel"]) {
+        const caller = new AbortController();
+        const factory = Promise.withResolvers();
+        const pending = new Map();
+        let constructed = false;
+        setResolver(async (url, {signal}) => {
+          const job = Promise.withResolvers();
+          pending.set(url.split("/").pop(), {...job, signal});
+          return job.promise;
+        });
+        const opening = openXvpDirPackage("local:blocked", factory.promise, caller.signal)
+          .then(() => "opened", e => e.name === "AbortError" ? "cancel" : e.message);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (pending.size !== 2) throw Error("Expected two concurrent directory metadata reads");
+        if (bad === "cancel") caller.abort();
+        if (bad === "wasm") factory.reject(Error("wasm"));
+        else factory.resolve(class { constructor() { constructed = true; } });
+        const empty = {ok:true, status:200, length:0, arrayBuffer:async () => new ArrayBuffer(0)};
+        if (bad === "cancel") for (const job of pending.values()) job.resolve(empty);
+        else pending.get(bad)?.resolve(null);
+        const message = await opening;
+        const aborted = pending.size === 2 && [...pending.values()].every(job => job.signal.aborted);
+        // A resolver can ignore cancellation and fail later. Its rejection is
+        // still observed by the original open, never a window-level error.
+        for (const job of pending.values()) job.reject(Error("late"));
+        results.push(!constructed && aborted && caller.signal.aborted === (bad === "cancel") &&
+          (bad.endsWith(".json") || bad.endsWith(".bin") ?
+            message.includes("HTTP 404") && message.includes(bad) : message === bad));
+      }
+    } finally { setResolver(null); }
+    return results;
+  });
+  check("元数据失败保留原错并取消其他读取，切源时不构造包", recovery.every(Boolean), JSON.stringify(recovery));
 
   console.log("页面错误:", errors.length ? errors.slice(0, 2) : "无");
   check("无页面错误", errors.length === 0);

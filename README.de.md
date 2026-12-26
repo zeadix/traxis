@@ -23,7 +23,7 @@
 
 Öffnen Sie in der Desktop-App das Beispiel mit mehreren Kameras und wählen Sie bei Sekunde 14 den Fußgänger in der Frontkamera aus.
 
-[Startseite](https://traxis.zeadix.com/de/)　·　[Alle Beispiele](https://traxis.zeadix.com/de/examples/)　·　[Download](https://traxis.zeadix.com/de/download/)　·　[Anleitungen](https://traxis.zeadix.com/docs/de/guide/learn.html)
+[Startseite](https://traxis.zeadix.com/de/)　·　[Im Browser ausprobieren](https://traxis.zeadix.com/app/?lang=de&sample=fusion)　·　[Alle Beispiele](https://traxis.zeadix.com/de/examples/)　·　[Download](https://traxis.zeadix.com/de/download/)　·　[Anleitungen](https://traxis.zeadix.com/docs/de/guide/learn.html)
 
 [![Fahrt mit mehreren Kameras — Vier Kameras, Straßenpunktwolke und Geschwindigkeit bei 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/de/examples/#example-fusion)
 
@@ -293,9 +293,21 @@ source /opt/ros/humble/setup.bash
 ./traxis-agent record --source ros2 --topics /tf,/tf_static,/odom --split-duration 10m --split-size 4GB -o ./captures
 ```
 
+Mit `--compression zstd` bei `record` oder `manage` werden Nachrichtenblöcke verlustfrei komprimiert. Standard ist `none`. Prüfen Sie vorher die CPU-Reserve und die Warteschlangenlänge auf dem Gerät. Die Videokodierung bleibt unverändert.
+
+Kameradaten werden standardmäßig im Original gespeichert. In der Geräteaufnahme lassen sich pro Kamera JPEG, H.264 oder HEVC, maximale Auflösung und Bildrate sowie eine zusätzliche Originalspur festlegen. FFmpeg muss auf dem Gerät installiert sein, um Bilder umzuwandeln. Ereignisse speichern Originalnachrichten. Der Arbeitsspeicher begrenzt den Vorlauf.
+
+Bei einer Pause auf einem Schlüsselbild lädt die HTTP-Wiedergabe nur die dafür benötigten Seiten. Neue, nativ konvertierte XVP-Dateien können identische, geprüfte Videoseiten zwischen Kamerakanälen wiederverwenden. Die Einsparung hängt vom Anteil identischer Inhalte ab. Bitrate und separate Spuren bleiben erhalten.
+
+Für verlustfreie Konvertierung gibt es `--compression fast`, `balanced` (Standard) und `compact`. Mit `--format bundle` entsteht eine einzelne Datei für HTTP-Bereichsanfragen.
+
 Für die Fernsteuerung Token, Origin und Port laut [Agentenhandbuch](crates/xvp-agent/README.md) einrichten, `manage` starten und die Geräteaufzeichnung öffnen. Unterstützt werden ROS 1, ROS 2, Foxglove WebSocket und rosbridge. Nach einem Abbruch rettet `./traxis-agent recover damaged -o recovered.xvp` vollständige Blöcke in ein neues Paket.
 
 ### Konvertieren, prüfen und herunterladen
+
+Stehen dem Prozess nur eine oder zwei logische CPUs zur Verfügung, senken beide Skripte automatisch die Priorität für Konvertierung und Prüfung und verarbeiten standardmäßig eine Datei nach der anderen. So bleibt mehr Rechenzeit für die Wiedergabe, die Konvertierung kann jedoch länger dauern. Verweigert das System die automatische Prioritätsänderung, geben die Skripte eine Warnung aus und bleiben bei einer Datei zur gleichen Zeit. Bei mehr als zwei CPUs oder unbekannter Anzahl behalten sie die aktuelle Priorität bei und verarbeiten standardmäßig bis zu zwei Dateien gleichzeitig.
+
+Mit `--background` lässt sich die Priorität ausdrücklich senken, mit `--foreground` bleibt sie unverändert. Die beiden Optionen schließen sich aus. Mit `--jobs` legen Sie in beiden Modi die Zahl der gleichzeitig verarbeiteten Dateien fest. Ausgabequalität und Prüfungen bleiben gleich.
 
 ```sh
 ./scripts/mcap-to-xvp.sh drive.mcap output.xvp
@@ -473,6 +485,8 @@ Ziehen Sie eine MCAP- oder ROS-1-Bag-Datei in den Viewer oder drücken Sie `Ctrl
 ```sh
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
+target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
+target/release/xvdata validate original.xvp --source recording.mcap
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```

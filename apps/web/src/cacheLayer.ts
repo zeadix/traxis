@@ -12,8 +12,9 @@
  * - "离线整包"：prepareOffline() 把给定字节区间拉进缓存；大资源分块存（浏览器对单个
  *   缓存条目有大小上限）。
  */
-import { xFetch, type XResponse } from "./xfetch";
-import { httpError } from "./netError";
+import { FALLBACK_LIMIT, pinVersion, RangeIntegrityError, type ByteVersion } from "./rangeResponse.ts";
+import { xFetch, checkedResponse, type ByteRequest, type XResponse } from "./xfetch.ts";
+import { httpError } from "./netError.ts";
 
 const CACHE_NAME = "xvp-packs-v1";
 const RANGE_TAG = "?xv-range=";
@@ -57,6 +58,7 @@ interface Span {
 
 /** 各资源的区间索引：首次需要时扫一遍缓存建立，之后写入时追加 */
 const spanIndex = new Map<string, Span[]>();
+const scans = new Map<string, Promise<Span[]>>();
 
 function spanOfKey(base: string, key: string): Span | null {
   if (key === base) return { key, from: 0, to: Number.POSITIVE_INFINITY, whole: true };
@@ -71,20 +73,45 @@ function spanOfKey(base: string, key: string): Span | null {
 
 async function spansOf(store: Cache, url: string): Promise<Span[]> {
   const base = keyUrl(url, null);
-  let idx = spanIndex.get(base);
-  if (!idx) {
-    idx = [];
-    for (const req of await store.keys()) {
+  const pending = scans.get(base);
+  if (pending) return pending;
+  const previous = spanIndex.get(base);
+  if (previous) return previous;
+  // Nine camera ranges can hit the same URL at once. Scan just that URL
+  // once, keeping any writes received while the Cache API is enumerating.
+  const idx: Span[] = [];
+  spanIndex.set(base, idx);
+  const scan = store.keys(base, {ignoreSearch:true}).then(keys => {
+    const added = new Set(idx.map(s => s.key));
+    for (const req of keys) {
       const s = spanOfKey(base, req.url);
-      if (s) idx.push(s);
+      if (s && !added.has(s.key)) idx.push(s);
     }
-    spanIndex.set(base, idx);
-  }
-  return idx;
+    return idx;
+  }).catch(error => {
+    spanIndex.delete(base);
+    throw error;
+  }).finally(() => scans.delete(base));
+  scans.set(base, scan);
+  return scan;
 }
 
-/** 写入成功后把新区间记进索引（索引还没建的话不用管：建立时会扫到） */
-function noteStored(url: string, key: string): void {
+// The main thread and frame worker read different portions of shared packs.
+// Share only successful writes. Each reader verifies contents and revision
+// through CacheStorage before using a peer's hint.
+type StoredHook = (url: string, key: string) => void;
+const storedHooks = new Set<StoredHook>();
+export function onStoredRange(hook: StoredHook): () => void {
+  storedHooks.add(hook);
+  return () => { storedHooks.delete(hook); };
+}
+
+function noteStored(url: string, key: string) {
+  recordCachedRange(url, key);
+  for (const hook of storedHooks) hook(url, key);
+}
+
+export function recordCachedRange(url: string, key: string): void {
   const base = keyUrl(url, null);
   const idx = spanIndex.get(base);
   if (!idx) return;
@@ -92,34 +119,34 @@ function noteStored(url: string, key: string): void {
   if (s && !idx.some((x) => x.key === s.key)) idx.push(s);
 }
 
-/** 区间条目所属资源的总长：存下来的 Content-Range 斜杠后的数，没有就按区间止点估 */
-function totalOfHeader(contentRange: string | null, fallback: number): number {
-  const m = /\/(\d+)$/.exec(contentRange ?? "");
-  return m ? Number(m[1]) : fallback;
+function cachedResponse(hit: Response, init?: ByteRequest) {
+  return checkedResponse({
+    ok: true,
+    status: hit.headers.get("x-xv-status") === "206" ? 206 : 200,
+    arrayBuffer: () => hit.arrayBuffer(),
+    stream: hit.body,
+    length: Number(hit.headers.get("x-xv-total")) || null,
+    contentRange: hit.headers.get("x-xv-content-range") ?? "",
+    validator: hit.headers.get("x-xv-validator") ?? "",
+    networkBytes: 0,
+  }, init);
 }
 
-/**
- * 读出一个缓存条目的字节与它所属资源的总长。条目已被清掉返回 null；
- * 整包键下存的却是区间响应（早期版本的错键）顺手删掉。
- *（每次都从 Cache API 读：一秒内同一个块会被读好几次，也曾在内存里留 20 秒——缓存被清掉后
- * 它还顶得上，行为说不清。一块几十 MB，读一次几十毫秒，不值得。）
- */
-async function readSpan(store: Cache, s: Span): Promise<{ buf: Uint8Array; total: number } | null> {
+/** Verify the actual stored interval before combining slices, including cached partial responses. */
+async function readSpan(store: Cache, s: Span, version: ByteVersion) {
   const hit = await store.match(s.key);
   if (!hit) return null;
-  if (s.whole && hit.headers.get("x-xv-status") === "206") {
-    void store.delete(s.key);
-    return null;
-  }
-  const buf = new Uint8Array(await hit.arrayBuffer());
-  return { buf, total: s.whole ? buf.length : totalOfHeader(hit.headers.get("x-xv-content-range"), s.to + 1) };
+  const headers = s.whole ? undefined : { Range: `bytes=${s.from}-${s.to}` };
+  if (s.whole === (hit.headers.get("x-xv-status") === "206")) return null;
+  const response = cachedResponse(hit, {headers, version, maxBytes:s.whole ? FALLBACK_LIMIT : undefined});
+  return new Uint8Array(await response.arrayBuffer());
 }
 
 /**
  * 用缓存里已有的区间拼出 [from, to]：从头起贪心地盖，盖不住的缝走网络取回来（顺带写缓存）。
  * 开头就盖不住、或者缓存里没有相交的区间时返回 null——调用方按普通请求走（一次请求拿全）。
  */
-async function assemble(store: Cache, url: string, from: number, to: number, signal?: AbortSignal): Promise<XResponse | null> {
+async function assemble(store: Cache, url: string, from: number, to: number, init?: ByteRequest): Promise<XResponse | null> {
   const idx = await spansOf(store, url);
   const related = idx.filter((s) => s.from <= to && s.to >= from).sort((a, b) => a.from - b.from || b.to - a.to);
   if (related.length === 0 || related[0].from > from) return null;
@@ -127,7 +154,8 @@ async function assemble(store: Cache, url: string, from: number, to: number, sig
   // 第一遍：从头起贪心地盖，盖不住的缝记下来（一直空到下一个区间的起点）
   const gaps: [number, number][] = [];
   let cursor = from;
-  let total = 0;
+  const version: ByteVersion = { ...init?.version };
+  let networkBytes = 0;
   while (cursor <= to) {
     // 能接到 cursor 的区间里挑伸得最远的
     let best: Span | null = null;
@@ -140,40 +168,39 @@ async function assemble(store: Cache, url: string, from: number, to: number, sig
       cursor = next;
       continue;
     }
-    const read = await readSpan(store, best);
-    if (!read) {
-      idx.splice(idx.indexOf(best), 1);
-      related.splice(related.indexOf(best), 1);
-      continue;
-    }
+    const read = await readSpan(store, best, version);
     const a = cursor - best.from;
     const end = Math.min(to, best.to) - best.from + 1;
-    if (end > read.buf.length) {
-      // 缓存的条目比它声称的短（文件变了）：它当不存在，剩下的缝走网络
-      idx.splice(idx.indexOf(best), 1);
+    if (!read || end > read.length) {
+      // While readSpan awaited CacheStorage another reader may already have
+      // removed the stale entry. Never splice the last healthy span at -1.
+      const pos = idx.indexOf(best);
+      if (pos >= 0) idx.splice(pos, 1);
       related.splice(related.indexOf(best), 1);
       continue;
     }
-    out.set(read.buf.subarray(a, end), cursor - from);
+    out.set(read.subarray(a, end), cursor - from);
     cursor += end - a;
-    if (!total) total = read.total;
   }
   // 开头就盖不住：不如按普通请求走（一次请求拿全）
   if (gaps.length > 0 && gaps[0][0] === from) return null;
   // 第二遍：只把缝取回来
   let stored = true;
   for (const [g0, g1] of gaps) {
-    const resp = await xFetch(url, { headers: { Range: `bytes=${g0}-${g1}` }, signal });
-    if (resp.status !== 206) return null; // 服务器不支持 Range / 读失败：按普通请求走
+    const resp = await xFetch(url, { headers: { Range: `bytes=${g0}-${g1}` }, signal: init?.signal, onProgress: init?.onProgress, version });
+    if (resp.status !== 206) {
+      void resp.stream?.cancel().catch(() => {});
+      return null;
+    }
     const piece = new Uint8Array(await resp.arrayBuffer());
     if (piece.length !== g1 - g0 + 1) return null;
     out.set(piece, g0 - from);
-    const m = /\/(\d+)$/.exec(resp.contentRange);
-    if (m) total = Number(m[1]);
+    networkBytes += piece.byteLength;
     const gapKey = `${keyUrl(url, null)}${RANGE_TAG}${g0}-${g1}`;
     try {
       const headers = new Headers();
       headers.set("x-xv-status", "206");
+      if (resp.validator) headers.set("x-xv-validator", resp.validator);
       if (resp.length) headers.set("x-xv-total", String(resp.length));
       headers.set("x-xv-content-range", resp.contentRange);
       await store.put(gapKey, new Response(piece, { headers }));
@@ -182,12 +209,16 @@ async function assemble(store: Cache, url: string, from: number, to: number, sig
       stored = false; // 写不进缓存不影响这次读取，但要如实报给离线整包
     }
   }
+  if (!version.total) return null;
+  init?.signal?.throwIfAborted();
+  pinVersion(init?.version, version.total, version.validator);
   return {
     ok: true,
     status: 206,
     arrayBuffer: async () => out.buffer,
     length: out.length,
-    contentRange: `bytes ${from}-${to}/${total || to + 1}`,
+    contentRange: `bytes ${from}-${to}/${version.total}`,
+    validator: version.validator, networkBytes,
     stored,
   };
 }
@@ -195,7 +226,7 @@ async function assemble(store: Cache, url: string, from: number, to: number, sig
 /** 带持久缓存的资源读取。返回 null 表示缓存层被禁用（调用方走 xFetch）。 */
 export async function cachedBytes(
   url: string,
-  init?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal; onProgress?: (bytes: number) => void },
+  init?: ByteRequest,
   disable = false,
 ): Promise<XResponse | null> {
   // local:/mem:/s3: 为 resolver 专属 scheme（缓存层直接放行给 xFetch；s3 的签名在其 resolver 内做）
@@ -210,39 +241,30 @@ export async function cachedBytes(
     const hit = await store.match(key);
     // 整包的键下必须是整包：早期版本把后缀区间的响应（文件尾部）存成了这个键，不能当整包用
     if (hit && !(range === null && hit.headers.get("x-xv-status") === "206")) {
-      const buf = await hit.arrayBuffer();
-      const total = Number(hit.headers.get("x-xv-total") ?? 0);
-      const is206 = hit.headers.get("x-xv-status") === "206";
-      return {
-        ok: true,
-        status: is206 ? 206 : 200,
-        arrayBuffer: async () => buf,
-        length: total || buf.byteLength,
-        contentRange: hit.headers.get("x-xv-content-range") ?? (is206 ? `bytes ${range?.[0]}-${range?.[1]}/${total}` : ""),
-      };
+      const version = init?.version;
+      if (version?.validator === undefined || version.validator === (hit.headers.get("x-xv-validator") ?? "")) {
+        return cachedResponse(hit, init);
+      }
     }
     // 精确键没有：缓存里的其它区间也许盖得住（离线整包的块 / 从前整包存的 / 别的分批取过的页）。
     // 只对两头都明确的区间做（开区间 / 后缀区间的长度事先未知）
-    if (range && range[0] >= 0 && Number.isFinite(range[1])) {
-      const patched = await assemble(store, url, range[0], range[1], init?.signal);
+    if (range && range[0] >= 0 && Number.isFinite(range[1]) && range[1] - range[0] < FALLBACK_LIMIT) {
+      const patched = await assemble(store, url, range[0], range[1], init);
       if (patched) return patched;
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof RangeIntegrityError || init?.signal?.aborted) throw error;
     /* 缓存读失败走网络 */
   }
   const resp = await xFetch(url, init);
   if (!resp.ok) return resp;
-  let body: ArrayBuffer;
-  try {
-    body = await resp.arrayBuffer();
-  } catch {
-    return resp;
-  }
+  const body = await resp.arrayBuffer();
   // 整份响应的总长以实际拿到的字节数为准：响应可以带 Content-Encoding（索引预压缩，N7），
   // 那时 Content-Length 是压缩后的大小
   const total = resp.status === 200 ? body.byteLength : resp.length;
   const headers = new Headers();
   headers.set("x-xv-status", String(resp.status));
+  if (resp.validator) headers.set("x-xv-validator", resp.validator);
   if (total) headers.set("x-xv-total", String(total));
   if (resp.contentRange) headers.set("x-xv-content-range", resp.contentRange);
   // 带 Range 的请求回了 200：服务器不支持 Range，拿到的是整个资源——按整包的键存。
@@ -254,13 +276,14 @@ export async function cachedBytes(
   } catch {
     stored = false; // 写不进缓存（空间不足 / 单个条目超过浏览器的上限）：这次照常返回，调用方看 stored
   }
-  noteStored(url, storeKey);
+  if (stored) noteStored(url, storeKey);
   return {
     ok: resp.ok,
     status: resp.status,
     arrayBuffer: async () => body,
     length: total,
     contentRange: resp.contentRange,
+    validator: resp.validator,
     stored,
   };
 }
@@ -306,7 +329,7 @@ export async function prepareOffline(spans: OfflineSpan[], onProgress?: (done: n
       const total = head.ok ? (head.length ?? 0) : 0;
       if (total <= OFFLINE_WHOLE_LIMIT) {
         // 不大（或服务器不答 HEAD、长度未知）：整个资源按整包存
-        await mustStore(await cachedBytes(url), url);
+        await mustStore(await cachedBytes(url, {maxBytes:OFFLINE_WHOLE_LIMIT}), url);
         done += 1;
         onProgress?.(done, spans.length);
         continue;

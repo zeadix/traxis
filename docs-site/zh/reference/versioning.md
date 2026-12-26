@@ -29,7 +29,7 @@ Each crate's `CRATE_VERSION` and the `generator_version` a converter writes into
 `manifest.json` are taken from that one number.
 `xvdata --version` prints it.
 
-Releases are tagged `vX.Y.Z` and described in [CHANGELOG.md](https://github.com/zeadix/traxis/blob/main/CHANGELOG.md). There is no fixed
+Releases are tagged `vX.Y.Z` and described in [CHANGELOG.md](/zh/changelog). There is no fixed
 cadence; a release is cut when the changes on `main` are worth shipping and the nightly jobs have
 been green.
 
@@ -61,11 +61,11 @@ Security fixes to a decoder are not format changes and ship in every supported g
 
 ## What needs an RFC
 
-A change needs an [RFC](https://github.com/zeadix/traxis/blob/main/rfcs/README.md) before it is implemented when it does any of these:
+A change needs an [RFC](https://github.com/zeadix/traxis/blob/main/docs/rfcs/README.md) before it is implemented when it does any of these:
 
 - adds a format generation or changes a magic string, a header or an encoding;
 - adds a revision (a new optional field, block type or sidecar kind);
-- changes a rule in [format-spec.md](https://github.com/zeadix/traxis/blob/main/format-spec.md) sections 2–8 (byte order, time base,
+- changes a rule in [format-spec.md](/zh/reference/format) sections 2–8 (byte order, time base,
   determinism, validation rules) or the XVP/1 streaming protocol;
 - changes a public interface: the CLI's commands and exit codes, the sandbox extension
   API, the postMessage API, the documented URL parameters, or the live protocols.

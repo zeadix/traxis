@@ -31,12 +31,28 @@ export async function manifest(dir,repo,version,notes){
   }
   return {version,notes,pub_date:new Date().toISOString(),platforms,assets};
 }
+export async function verifyPublished(dir,repo,version){
+  const actual=JSON.parse(readFileSync(join(dir,'latest.json'),'utf8'));
+  const expected=await manifest(dir,repo,version,actual.notes);
+  verifyCoverage(expected);
+  assert.equal(actual.version,version);
+  assert.equal(typeof actual.systemSigned,'boolean');
+  assert.equal(typeof actual.notes,'string');
+  assert(Number.isFinite(Date.parse(actual.pub_date)));
+  assert.deepEqual(actual.assets,expected.assets,'Published asset list differs from GitHub files');
+  assert.deepEqual(actual.platforms,expected.platforms,'Update mappings differ from signed files');
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
-  const [, ,dir,version,notes]=process.argv;
-  const result=await manifest(dir,process.env.GITHUB_REPOSITORY,version,readFileSync(notes,'utf8'));
-  result.systemSigned=process.env.TRAXIS_UNSIGNED_SYSTEM_VERSION!==version;
-  verifyCoverage(result);
-  writeFileSync(join(dir,'latest.json'),JSON.stringify(result,null,2));
+  if(process.argv[2]==='--verify'){
+    await verifyPublished(process.argv[3],process.env.GITHUB_REPOSITORY,process.argv[4]);
+  } else {
+    const [, ,dir,version,notes]=process.argv;
+    const result=await manifest(dir,process.env.GITHUB_REPOSITORY,version,readFileSync(notes,'utf8'));
+    result.systemSigned=process.env.TRAXIS_UNSIGNED_SYSTEM_VERSION!==version;
+    verifyCoverage(result);
+    writeFileSync(join(dir,'latest.json'),JSON.stringify(result,null,2));
+  }
 }
 
 export function verifyCoverage(result){

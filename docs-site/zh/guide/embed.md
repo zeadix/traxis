@@ -17,7 +17,7 @@
 
 ```
 https://viewer.example/?pkg=https://data.example/ride-42&layout=https://data.example/layouts/review.json&t=12.5
-https://traxis.zeadix.com/viewer/?sample=fusion&panel=wall&layout=demo:fusion:0&t=14&lang=zh
+https://traxis.zeadix.com/app/?sample=fusion&panel=wall&layout=demo:fusion:0&t=14&lang=zh
 ```
 
 参数可以组合使用。在各种布局来源中 `layout` 优先级最高；参见[核心概念](/zh/guide/concepts#布局)。

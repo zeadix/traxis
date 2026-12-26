@@ -8,11 +8,15 @@ export function pickPoint(
   px: number,
   py: number,
   radius = 10,
+  indices?:Uint32Array,
 ) {
   let best = radius ** 2,
     depth = Infinity,
     index = -1;
-  for (let i = 0; i < verts.length; i += 7) {
+  const n=indices?.length??verts.length/7;
+  for(let j=0;j<n;j++){
+    const i=(indices?indices[j]:j)*7;
+    if(!(verts[i+6]>0))continue;
     const x = verts[i],
       y = verts[i + 1],
       z = verts[i + 2],
@@ -20,6 +24,7 @@ export function pickPoint(
     if (!(cw > 1e-4)) continue;
     const sx = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / cw + 1) * 0.5 * w;
     const sy = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / cw) * 0.5 * h;
+    if(sx<0||sy<0||sx>w||sy>h)continue;
     const d = (sx - px) ** 2 + (sy - py) ** 2;
     const clip = (m[2] * x + m[6] * y + m[10] * z + m[14]) / cw;
     if (clip < -1 || clip > 1 || !(d < best || (d === best && clip < depth))) continue;

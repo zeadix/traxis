@@ -15,9 +15,22 @@ type Listener = (t: number) => void;
 
 const listeners = new Set<Listener>();
 let current = 0;
+let generation = 0;
+export interface LoopWindow {
+  startNs: number;
+  endNs: number;
+  wrapped: boolean;
+}
+let loop: LoopWindow | undefined;
+/** Only the playback clock can declare a natural wrap. Never infer it from a backward seek. */
+export function playheadLoop() { return loop; }
+export function seekGeneration() { return generation; }
 
 /** 写入当前播放头（ns）。播放循环每帧调用，seek/暂停时也会写。 */
-export function setPlayheadValue(t: number): void {
+export function setPlayheadValue(t: number, seek = false, window?: LoopWindow): void {
+  loop = seek ? undefined : window;
+  // Forward seeks can be only one frame apart. Never infer them from a gap threshold.
+  if (seek || t < current) generation++;
   current = t;
   for (const fn of listeners) fn(t);
 }

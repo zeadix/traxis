@@ -4,4 +4,5 @@
 //! 与测试能调用同一份实现。
 
 pub mod conformance;
+pub mod package;
 pub mod validate;

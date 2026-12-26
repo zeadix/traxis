@@ -36,12 +36,16 @@ test("viewer deployments use sibling docs and only trusted build options can ove
   });
   const path = "/ja/guide/panels/wall.html?v=1";
   for (const origin of ["http://localhost:5194", "http://127.0.0.1:8788", "https://lab.example"]) {
-    const viewer = origin + "/viewer/?docsURL=https://example.org/&pkg=private";
-    assert.equal(url(viewer), origin+"/docs"+path);
-    assert.equal(url(viewer,"/internal"),origin+"/internal"+path);
-    assert.equal(url(viewer,"https://manual.example/help/?x=1#fragment"),"https://manual.example/help"+path);
-    for (const invalid of ["javascript:alert(1)", "data:text/html,hello", "http://example.org/", "https://user:pass@site.example"]) {
-      assert.equal(url(viewer,invalid), origin+"/docs"+path);
+    for (const pathname of ["/viewer/", "/app", "/app/", "/app/index.html"]) {
+      const viewer = origin + pathname + "?docsURL=https://example.org/&pkg=private";
+      assert.equal(url(viewer), origin+"/docs"+path);
+      assert.equal(url(viewer,"/internal"),origin+"/internal"+path);
+      assert.equal(url(viewer,"https://manual.example/help/?x=1#fragment"),"https://manual.example/help"+path);
+      for (const invalid of ["javascript:alert(1)", "data:text/html,hello", "http://example.org/", "https://user:pass@site.example"]) {
+        assert.equal(url(viewer,invalid), origin+"/docs"+path);
+      }
     }
   }
+  assert.equal(url("https://lab.example/application/"), "https://traxis.zeadix.com/docs"+path);
+  assert.equal(url("tauri://localhost/app/"), "https://traxis.zeadix.com/docs"+path);
 });

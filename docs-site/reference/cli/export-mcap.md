@@ -3,7 +3,7 @@
 Export an XVP package (or a time window / a set of topics) to a standard MCAP file. Message bytes and schemas pass through untouched — hand the file to any Foxglove / ROS toolchain. Video tracks (raw frame encodings) are not exported.
 
 ```sh
-xvdata export-mcap <pkg> -o <out.mcap>
+xvdata export-mcap <pkg-dir|pkg.xvp> -o <out.mcap>
 ```
 
 ## Options

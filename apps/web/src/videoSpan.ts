@@ -28,5 +28,23 @@ export function videoSpan(index: Index, first: number) {
     }
     return {path:group.path, offset:start, length:stop - start};
   }
-  return {frame, through};
+  function batch(count: number, trackEnd: number) {
+    const last = first + Math.min(count, 16) - 1;
+    if (last < first || last >= trackEnd || index.gop_first_frame(last) !== index.gop_first_frame(first))
+      return undefined;
+    return through(last);
+  }
+  return {frame, through, batch};
+}
+
+type ResidentIndex = Pick<XvpPackage, "frame_first" | "frame_count" | "gop_first_frame" |
+  "peek_video_keyframe" | "frame_pts">;
+
+// Read only a complete resident keyframe, including the loop start. Unlike a demand
+// read this must not move the sparse playhead, evict pages or initiate I/O.
+export function residentKey(index: ResidentIndex, track: number, i: number) {
+  const first = index.frame_first(track);
+  if (i < first || i >= first + index.frame_count(track) || index.gop_first_frame(i) !== i) return;
+  const bytes = index.peek_video_keyframe?.(i);
+  if (bytes) return {bytes, pts:index.frame_pts(i), isKey:true};
 }

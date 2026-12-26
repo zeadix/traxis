@@ -13,6 +13,7 @@ xvdata convert-batch <in-dir> -o <out-dir>
 | `-o,  --output &lt;out-dir&gt;` | 输出目录（必需） |
 | ` --jobs &lt;N&gt;` | 并发数（默认 = CPU 核数） |
 | `--force` | 已经转过的也重转 |
+| ` --compression &lt;fast \| balanced \| compact&gt;` | 无损块压缩档位（默认 balanced），不会开启视频转码 |
 | `--video` | 开启视频转码：相机话题编码成 HEVC / H.264 视频轨（需要 ffmpeg） |
 | ` --ffmpeg &lt;ffmpeg路径&gt;` | ffmpeg 可执行文件（默认在 PATH 上找；也可以用环境变量 XV_FFMPEG） |
 | ` --profile &lt;archival \| standard \| bandwidth \| tiny&gt;` | 码率档位（默认 standard）；下面的显式参数优先 |

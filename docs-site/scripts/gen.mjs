@@ -208,11 +208,11 @@ for (const zh of [false, true]) {
 
 // ---------------------------------------------------------------- 把仓库里的文档搬进站
 /** 仓库文档里的相对链接 → 站内链接（有对应页的）或仓库里的地址（其余） */
-function rewriteLinks(markdown, zh) {
+function rewriteLinks(markdown, zh, src) {
   return markdown.replace(/\]\(([^)\s]+)\)/g, (all, target) => {
     if (/^(https?:|mailto:|#)/.test(target)) return all;
     const [p, anchor] = target.split("#");
-    const clean = p.replace(/^\.\//, "");
+    const clean = path.posix.join(path.posix.dirname(src), p);
     const page = {
       "docs/format-spec.md": "/reference/format",
       "docs/versioning.md": "/reference/versioning",
@@ -220,7 +220,7 @@ function rewriteLinks(markdown, zh) {
       "deploy/README.md": "/guide/deploy",
     }[clean];
     if (page) return `](${link(page, zh)}${anchor ? `#${anchor}` : ""})`;
-    const inRepo = clean.replace(/\.\.\//g, "").replace(/\/$/, "");
+    const inRepo = clean.replace(/\/$/, "");
     const isFile = (rel) => fs.existsSync(path.join(repo, rel)) && fs.statSync(path.join(repo, rel)).isFile();
     const where = /\.(md|toml|json|rs|ts|sh|mjs)$/i.test(inRepo) || isFile(inRepo) ? "blob" : "tree";
     return `](${siteInfo.repo}/${where}/main/${inRepo}${anchor ? `#${anchor}` : ""})`;
@@ -229,7 +229,7 @@ function rewriteLinks(markdown, zh) {
 
 function wrapRepoDoc({ src, out, title, zh, note = "" }) {
   let body = fs.readFileSync(path.join(repo, src), "utf8").replace(/^# .*\n/, "");
-  put(out, `---\ntitle: ${title}\noutline: [2, 3]\n---\n\n${note ? `${note}\n\n` : ""}${rewriteLinks(body, zh).trim()}`);
+  put(out, `---\ntitle: ${title}\noutline: [2, 3]\n---\n\n${note ? `${note}\n\n` : ""}${rewriteLinks(body, zh, src).trim()}`);
 }
 
 // ---------------------------------------------------------------- 格式规范：英文版与中文源的章节要对得上

@@ -22,6 +22,7 @@ interface GPUDeviceLike extends TimerDevice {
   createRenderPipelineAsync?(desc: unknown): Promise<GPURenderPipelineLike>;
   createBindGroup(desc: unknown): unknown;
   createTexture(desc: unknown): GPUTextureLike;
+  importExternalTexture?(desc: {source: VideoFrame}): unknown;
   createCommandEncoder(): TimerEncoder & {
     beginRenderPass(desc: unknown): {
       setPipeline(p: unknown): void;
@@ -69,7 +70,7 @@ declare global {
 }
 
 // i18n-ignore：着色器源码里的注释，不翻译
-const BLIT_WGSL = /* wgsl */ `
+const VERTEX_WGSL = /* wgsl */ `
 struct VsOut {
   @builtin(position) pos : vec4<f32>,
   @location(0) uv : vec2<f32>,
@@ -87,6 +88,9 @@ fn vs(@builtin(vertex_index) vi : u32) -> VsOut {
   return out;
 }
 
+`;
+
+const BLIT_WGSL = VERTEX_WGSL + `
 @group(0) @binding(0) var tex : texture_2d<f32>;
 
 @fragment
@@ -94,6 +98,18 @@ fn fs(in : VsOut) -> @location(0) vec4<f32> {
   let dims = vec2<i32>(textureDimensions(tex));
   let coord = clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1));
   return textureLoad(tex, coord, 0);
+}
+`;
+
+// Let the implementation sample decoded YUV planes directly where supported.
+// Coordinates stay in the original display resolution, including paused captures.
+const VIDEO_WGSL = VERTEX_WGSL + `
+@group(0) @binding(0) var tex : texture_external;
+@fragment
+fn fs(in : VsOut) -> @location(0) vec4<f32> {
+  let dims = vec2<i32>(textureDimensions(tex));
+  let coord = clamp(vec2<i32>(in.uv * vec2<f32>(dims)), vec2<i32>(0), dims - vec2<i32>(1));
+  return textureLoad(tex, coord);
 }
 `;
 
@@ -161,19 +177,28 @@ export function getSharedDevice(): Promise<GPUDeviceLike | null> {
   return sharedDevicePromise ??= requestDevice().catch(() => null);
 }
 
-const pipelines = new WeakMap<GPUDeviceLike, Promise<GPURenderPipelineLike>>();
-function pipelineFor(device: GPUDeviceLike, format: string) {
-  let pipeline = pipelines.get(device);
+interface BlitPipeline {
+  pipeline: GPURenderPipelineLike;
+  layout: unknown;
+}
+const pipelines = new WeakMap<GPUDeviceLike, Promise<BlitPipeline>>();
+const externalPipelines = new WeakMap<GPUDeviceLike, Promise<BlitPipeline>>();
+async function pipelineFor(device: GPUDeviceLike, format: string, external = false) {
+  const cache = external ? externalPipelines : pipelines;
+  let pipeline = cache.get(device);
   if (!pipeline) {
-    const module = device.createShaderModule({code:BLIT_WGSL});
+    const module = device.createShaderModule({code:external ? VIDEO_WGSL : BLIT_WGSL});
     const descriptor = {
       layout:"auto",
       vertex:{module,entryPoint:"vs"},
       fragment:{module,entryPoint:"fs",targets:[{format}]},
       primitive:{topology:"triangle-list"},
     };
-    pipeline = device.createRenderPipelineAsync?.(descriptor) ?? Promise.resolve(device.createRenderPipeline(descriptor));
-    pipelines.set(device,pipeline);
+    const built = device.createRenderPipelineAsync?.(descriptor) ?? Promise.resolve(device.createRenderPipeline(descriptor));
+    // A new external texture needs a new bind group, but all cameras on
+    // this device can reuse the same layout throughout the stream.
+    pipeline = built.then(pipeline => ({pipeline, layout:pipeline.getBindGroupLayout(0)}));
+    cache.set(device,pipeline);
   }
   return pipeline;
 }
@@ -185,7 +210,13 @@ async function createMediaGPU(
   if (!first || options.signal?.aborted) return null;
   const format = navigator.gpu!.getPreferredCanvasFormat();
   // Compile before binding the canvas. GL can still use it after a failed probe.
-  let pipeline = await pipelineFor(first,format);
+  const compile = (target: GPUDeviceLike) => Promise.all([
+    pipelineFor(target,format),
+    options.kind === "video" && target.importExternalTexture && isSoftwareDevice(target) === false
+      ? pipelineFor(target,format,true).catch(() => undefined) : undefined,
+  ]);
+  let [upload, external] = await compile(first);
+  let heldVideo: VideoFrame | undefined;
   if (options.signal?.aborted || first !== sharedDevice) return null;
   const context = canvas.getContext("webgpu");
   if (!context) return null;
@@ -201,6 +232,8 @@ async function createMediaGPU(
     timer?.dispose();
     texture?.destroy();
     texture = undefined;
+    heldVideo?.close();
+    heldVideo = undefined;
     group = undefined;
     width = height = 0;
   }
@@ -221,7 +254,7 @@ async function createMediaGPU(
       const replacement = await getSharedDevice();
       if (released) return;
       if (!replacement) return fail();
-      pipeline = await pipelineFor(replacement,format);
+      [upload, external] = await compile(replacement);
       if (released) return;
       if (replacement !== sharedDevice) return fail();
       device = replacement;
@@ -241,7 +274,7 @@ async function createMediaGPU(
   }
 
   function blit(sample: boolean) {
-    if (!texture || !group || released || rebuilding) return;
+    if (!group || released || rebuilding) return;
     const encoder = device.createCommandEncoder();
     const timestampWrites = sample ? timer?.begin() : undefined;
     const pass = encoder.beginRenderPass({
@@ -251,7 +284,7 @@ async function createMediaGPU(
       }],
       timestampWrites,
     });
-    pass.setPipeline(pipeline);
+    pass.setPipeline((heldVideo ? external! : upload).pipeline);
     pass.setBindGroup(0,group);
     pass.draw(3);
     pass.end();
@@ -288,12 +321,40 @@ async function createMediaGPU(
           width = w;
           height = h;
           texture?.destroy();
+          texture = undefined;
+        }
+        if (external && "timestamp" in source) {
+          const retained = source.clone();
+          try {
+            const resource = device.importExternalTexture!({source:retained});
+            group = device.createBindGroup({
+              layout:external.layout, entries:[{binding:0,resource}],
+            });
+          } catch {
+            // Unsupported source format can still use the upload path.
+            retained.close();
+            external = undefined;
+          }
+          if (external) {
+            texture?.destroy();
+            texture = undefined;
+            heldVideo?.close();
+            heldVideo = retained;
+            blit(true);
+            return true;
+          }
+        }
+        if (heldVideo) {
+          heldVideo.close();
+          heldVideo = undefined;
+        }
+        if (!texture) {
           texture = device.createTexture({
             size:{width,height}, format:"rgba8unorm",
             usage:0x10 | 0x04 | 0x02, // RENDER_ATTACHMENT | TEXTURE_BINDING | COPY_DST
           });
           group = device.createBindGroup({
-            layout:pipeline.getBindGroupLayout(0),
+            layout:upload.layout,
             entries:[{binding:0,resource:texture.createView()}],
           });
         }
@@ -318,6 +379,17 @@ const captures = new WeakMap<HTMLCanvasElement, () => void>();
  * or toBlob(). No readback or per-frame extra copy during ordinary playback. */
 export function prepareMediaCapture(source: HTMLCanvasElement | HTMLImageElement) {
   captures.get(source as HTMLCanvasElement)?.();
+}
+
+// A grid of cameras mounts in one React commit. Let the frame worker
+// start its reads before synchronous GL context creation occupies the main
+// thread. Only share the scheduling turn, never a context or a VideoFrame.
+let glStart: Promise<void> | undefined;
+function scheduleVideoGL() {
+  return glStart ??= new Promise<void>(resolve => setTimeout(() => {
+    glStart = undefined;
+    resolve();
+  }, 0));
 }
 
 /** A null result without onFailure means no context was acquired. In that case
@@ -355,7 +427,15 @@ export async function createMediaRenderer(canvas: HTMLCanvasElement, options: Me
   }
   if (!surface) {
     backend = "webgl2";
+    if (options.kind === "video") {
+      await scheduleVideoGL();
+      if (signal?.aborted) return null;
+    }
     surface = createMediaGL(canvas,options,fail);
+    if (disposed || signal?.aborted) {
+      surface?.dispose();
+      return null;
+    }
   }
   if (!surface) return null;
   captures.set(canvas,capture);

@@ -1,0 +1,122 @@
+{
+  "sourceBytes": 10192760,
+  "sha256": "42140e50539d518070c2b770f0979789f2bd4e6776f018400f300b8c77ad89b2",
+  "channels": 39,
+  "messages": 3009,
+  "runs": [
+    {
+      "version": "A",
+      "wallS": 0.72,
+      "rssKiB": 60948,
+      "userS": 0.99,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.71
+    },
+    {
+      "version": "B",
+      "wallS": 0.67,
+      "rssKiB": 36600,
+      "userS": 0.98,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.71
+    },
+    {
+      "version": "B",
+      "wallS": 0.69,
+      "rssKiB": 36744,
+      "userS": 1.02,
+      "systemS": 0.02,
+      "bytes": 8400267,
+      "load1": 4.71
+    },
+    {
+      "version": "A",
+      "wallS": 0.68,
+      "rssKiB": 60740,
+      "userS": 0.92,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.71
+    },
+    {
+      "version": "A",
+      "wallS": 0.7,
+      "rssKiB": 60916,
+      "userS": 0.97,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.71
+    },
+    {
+      "version": "B",
+      "wallS": 0.68,
+      "rssKiB": 36996,
+      "userS": 0.99,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.71
+    },
+    {
+      "version": "B",
+      "wallS": 0.68,
+      "rssKiB": 35852,
+      "userS": 1.0,
+      "systemS": 0.02,
+      "bytes": 8400267,
+      "load1": 4.49
+    },
+    {
+      "version": "A",
+      "wallS": 0.67,
+      "rssKiB": 61096,
+      "userS": 0.95,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.49
+    },
+    {
+      "version": "A",
+      "wallS": 0.68,
+      "rssKiB": 61048,
+      "userS": 0.96,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.49
+    },
+    {
+      "version": "B",
+      "wallS": 0.65,
+      "rssKiB": 35888,
+      "userS": 0.99,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.49
+    },
+    {
+      "version": "B",
+      "wallS": 0.68,
+      "rssKiB": 36480,
+      "userS": 1.01,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.49
+    },
+    {
+      "version": "A",
+      "wallS": 0.67,
+      "rssKiB": 61220,
+      "userS": 0.94,
+      "systemS": 0.03,
+      "bytes": 8400267,
+      "load1": 4.49
+    }
+  ],
+  "deterministic": {
+    "A": "bf9c976f1ed2736209f7bd503e94b6756a01b3bee32e60e6aaf73ae68d802a40",
+    "B": "bf9c976f1ed2736209f7bd503e94b6756a01b3bee32e60e6aaf73ae68d802a40"
+  },
+  "crossValidated": true,
+  "roundTrip": true
+}

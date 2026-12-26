@@ -1,0 +1,67 @@
+{
+  "environment": "Linux x86-64, Playwright Chromium, production bundles served with desktop CSP, public or generated fixtures",
+  "method": "Initial coverage spans four groups, some concurrent. Retests use successive builds and include isolated runs. This is not a single run at one revision.",
+  "priorMessageCheck": {
+    "command": "node apps/web/scripts/check-prior-messages.mjs",
+    "fixture": "drive",
+    "channels": 35,
+    "samples": 9483,
+    "queries": 229001,
+    "rawQueries": 228966,
+    "future": 0,
+    "missing": 0,
+    "wrong": 0,
+    "badRaw": 0
+  },
+  "initial": {
+    "suites": 142,
+    "passed": 131,
+    "failures": [
+      "camera-wall-settings.mjs",
+      "compact-scene.mjs",
+      "compare-j1.mjs",
+      "dock-resize.mjs",
+      "extensions-sandbox.mjs",
+      "media-settings.mjs",
+      "net-playback.mjs",
+      "review-workbench.mjs",
+      "sparse-proto.mjs",
+      "stability.mjs",
+      "workbench-modes.mjs"
+    ]
+  },
+  "retests": {
+    "compact-scene.mjs": "passed",
+    "compare-j1.mjs": "passed",
+    "extensions-sandbox.mjs": "passed",
+    "media-settings.mjs": "passed",
+    "net-playback.mjs": "passed",
+    "review-workbench.mjs": "passed",
+    "sparse-proto.mjs": "passed",
+    "workbench-modes.mjs": "passed",
+    "camera-wall-settings.mjs": "passed 3 consecutive isolated runs",
+    "dock-resize.mjs": "passed 23 checks, 297 + 126 drag steps, isolated build",
+    "stability.mjs": {
+      "minutes": 5,
+      "initial": "failed, 26 checks failed during concurrent suite run, playback progress below target",
+      "nativeGPU": "passed with XV_NATIVE_GPU=1, NVIDIA RTX 4060 Laptop",
+      "defaultRepeat": {
+        "command": "XV_STABILITY_LOG=1 XV_NATIVE_GPU=0 node scripts/check-csp.mjs dist stability.mjs",
+        "result": "failed",
+        "failedChecks": 10,
+        "symptom": "playback progress below threshold in multiple intervals, remained playing",
+        "pageErrors": 0,
+        "heapMB": 27.4,
+        "heapSlopeMBPerMinute": 1.668,
+        "workerMB": 6.3,
+        "logicalCPUs": 20,
+        "loadAverageNearEnd": [
+          21.89,
+          22.18,
+          24.34
+        ],
+        "note": "No parallel CSP shards during this run. Other system workloads present. The renderer of the default run was not independently probed. The two runs are not a controlled backend comparison."
+      }
+    }
+  }
+}

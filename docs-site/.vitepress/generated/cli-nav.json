@@ -5,6 +5,10 @@
       "link": "/reference/cli/convert"
     },
     {
+      "text": "xvdata bundle",
+      "link": "/reference/cli/bundle"
+    },
+    {
       "text": "xvdata convert-batch",
       "link": "/reference/cli/convert-batch"
     },
@@ -53,6 +57,10 @@
     {
       "text": "xvdata convert",
       "link": "/zh/reference/cli/convert"
+    },
+    {
+      "text": "xvdata bundle",
+      "link": "/zh/reference/cli/bundle"
     },
     {
       "text": "xvdata convert-batch",

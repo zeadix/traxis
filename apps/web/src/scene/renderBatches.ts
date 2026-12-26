@@ -45,3 +45,52 @@ export function createLineWidths() {
     return extended;
   };
 }
+
+type GroundGrid = {vertexData: Float32Array; widths: Float32Array; axisStart: number};
+
+/** Ground lines have z=0 and are drawn as antialiased quads. Reject only
+ * segments whose endpoints are outside the same expanded clip plane. Keep
+ * the original vertices for every crossing, including near-plane crossings,
+ * so the shader still interpolates the original opacity and line width. */
+export function createVisibleGrid() {
+  let source: GroundGrid | undefined;
+  let visible: GroundGrid | undefined;
+  let width = 0, height = 0;
+  const matrix = new Float32Array(16);
+  return (grid: GroundGrid, mvp: Float32Array, w: number, h: number) => {
+    // Changes to the scene's far plane don't move the ground in screen space.
+    if (visible && grid === source && w === width && h === height &&
+        mvp.every((v, i) => i % 4 === 2 || v === matrix[i])) return visible;
+    source = grid;
+    matrix.set(mvp);
+    width = w;
+    height = h;
+    // The widest ground line is 0.8 CSS px, with an extra pixel on each side.
+    const sx = 1 + 4 / w, sy = 1 + 4 / h;
+    const {vertexData: data, widths, axisStart} = grid;
+    const code = (i: number) => {
+      const x = data[i], y = data[i + 1];
+      const cx = x * mvp[0] + y * mvp[4] + mvp[12];
+      const cy = x * mvp[1] + y * mvp[5] + mvp[13];
+      const cw = x * mvp[3] + y * mvp[7] + mvp[15];
+      // Guard against float32 cancellation when the map origin is far away.
+      const eps = 1e-5 * (1 + Math.abs(x) + Math.abs(y) + Math.abs(mvp[15]));
+      const dx = (cw + eps) * sx + eps, dy = (cw + eps) * sy + eps;
+      return (cw + eps < 0.05 ? 1 : 0) | (cx > dx ? 2 : 0) | (cx < -dx ? 4 : 0)
+        | (cy > dy ? 8 : 0) | (cy < -dy ? 16 : 0);
+    };
+    const vertices = new Float32Array(data.length);
+    const strokes = new Float32Array(widths.length);
+    let n = 0;
+    for (let i = 0; i < axisStart * 7; i += 14) {
+      if ((data[i + 6] === 0 && data[i + 13] === 0) || (code(i) & code(i + 7))) continue;
+      for (let j = 0; j < 14; ++j) vertices[n * 14 + j] = data[i + j];
+      strokes[n++] = widths[i / 14];
+    }
+    // The world axes have different depth and width settings and remain intact.
+    const axes = data.subarray(axisStart * 7);
+    vertices.set(axes, n * 14);
+    visible = {vertexData: vertices.subarray(0, n * 14 + axes.length), widths: strokes.subarray(0, n), axisStart: n * 2};
+    return visible;
+  };
+}

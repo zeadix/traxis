@@ -1,5 +1,5 @@
 /**
- * 点云解码：pointcloud_message JSON 头 + base64 数据 → 渲染顶点（xyz+rgba）。
+ * 点云解码：JSON 头 + 二进制点数据 → 渲染顶点（xyz+rgba）。
  *
  * 对齐 Foxglove 约定：
  * - 字段解析按 foxglove NumericType（小端）：1 UINT8 / 2 INT8 / 3 UINT16 / 4 INT16 /
@@ -32,6 +32,22 @@ export interface PointCloudMessage<Payload = string> {
   count: number;
   fields: PackedField[];
   data: Payload; // base64 on the wire, packed bytes for local producers
+}
+
+/** A view over the WASM output. Decoding and field inspection share one payload. */
+export function unpackCloud(packet:Uint8Array):PointCloudMessage<Uint8Array>{
+  if(packet.byteLength<4)throw new Error("Missing point cloud header");
+  const end=4+new DataView(packet.buffer,packet.byteOffset,4).getUint32(0,true);
+  if(end>packet.length)throw new Error("Invalid point cloud header length");
+  const meta=JSON.parse(new TextDecoder().decode(packet.subarray(4,end)));
+  if(!Number.isSafeInteger(meta.pointStride)||meta.pointStride<=0||!Number.isSafeInteger(meta.count)||
+     meta.count<0||meta.count*meta.pointStride!==packet.length-end||!Array.isArray(meta.fields)){
+    throw new Error("Point cloud payload length mismatch");
+  }
+  return {...meta,data:packet.subarray(end)};
+}
+export function needsCloudTransform(frame:string, fixed:string, multi:boolean):boolean{
+  return fixed ? fixed!==frame : multi;
 }
 
 export type PointColorMode = "flat" | "rgba-separate" | "packed" | "field";
@@ -79,6 +95,23 @@ export interface PointCloudResult {
 
 /** 每块点数（64k 点 ≈ 1.8MB 顶点，视锥测试粒度合适）。 */
 export const CHUNK_POINTS = 65536;
+
+// XYZ + RGBA. Keep six scalar accumulators in the hot loop and ignore NaN
+// per axis. Math.min/max would poison the rest of that axis for the chunk.
+export function pointsBounds(verts: Float32Array): Pick<PointChunk, "min" | "max"> {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (let i = 0; i < verts.length; i += 7) {
+    const x = verts[i], y = verts[i+1], z = verts[i+2];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {min: [minX,minY,minZ], max: [maxX,maxY,maxZ]};
+}
 
 /** 快速 base64 → 字节（避免 Uint8Array.from 的逐字节回调）。 */
 function decodeBase64(b64: string): Uint8Array {

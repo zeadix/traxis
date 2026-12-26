@@ -31,14 +31,14 @@ these paths and digests before copying generated recordings into the viewer.
 ## `drive`: a 30 second drive
 
 `gen_drive.py` writes an MCAP file. The camera pictures are ffmpeg's test patterns; every other
-topic is computed from time. Topic names are generic and the same arguments produce a
-byte-identical file, so a rebuilt package can be diffed against the committed one.
+topic is computed from time. Keep generated files outside the source tree.
+Use the same FFmpeg and Python package versions when comparing digests.
 
 ```sh
-python3 tests/synth/gen_drive.py drive.mcap               # rosbags, mcap and numpy; ffmpeg on PATH
-xvdata convert drive.mcap -o drive --video --codec avc    # H.264: Playwright's Chromium and Firefox decode it
-node tests/synth/drive-layout.mjs drive                   # writes drive/layout.json (the workspace it opens with)
-rm -rf apps/web/public/samples/drive && cp -r drive apps/web/public/samples/drive
+out=$(mktemp -d)
+python3 tests/synth/gen_drive.py "$out/drive.mcap"  # rosbags, mcap, numpy and FFmpeg
+xvdata convert "$out/drive.mcap" -o "$out/drive" --video --codec avc
+node tests/synth/drive-layout.mjs "$out/drive"
 ```
 
 | Kind | Topics | Rate |
@@ -54,10 +54,31 @@ A few things in it are there for the tests: an object that appears at 10 s and o
 20 s, a diagnostic warning between 8 and 14 s and an error between 18 and 21 s, a log error between 6
 and 9 s, and a drive mode that switches from manual to autonomous at 5 s and back at 25 s.
 
-`--seconds` and `--cameras` make smaller variants. `fixtures/drive-1s.mcap` is one of them
-(`--seconds 1 --cameras 1`): a real MCAP file with zstd chunks and three message encodings, small
-enough to commit, for the Rust integration tests. Set `XV_TEST_MCAP` to point those tests at a
-recording of your own.
+`--seconds` and `--cameras` make smaller variants. Generate the one-second MCAP
+fixture locally with `--seconds 1 --cameras 1`. Use `XV_TEST_MCAP` to point the
+Rust integration tests at a local recording.
+
+## Nine distinct moving cameras
+
+The normal generator reuses a few test patterns. To measure network transfer
+without identical video pages, use the following fixture. The checker expects
+this exact duration, resolution and cadence. It reads the WASM frame index,
+verifies PTS, decodes all 1,890 pictures with FFmpeg and rejects any duplicate
+decoded frame or aligned 64 KiB video page. Keep only the JSON summary.
+
+```sh
+out=$(mktemp -d)
+cli=target/release/xvdata
+python3 -B tests/synth/gen_drive.py "$out/unique.mcap" --seconds 14 --cameras 9 --size 1920x1080 --distinct-cameras
+"$cli" convert "$out/unique.mcap" -o "$out/unique" --video --codec avc --max-width 0
+"$cli" bundle "$out/unique" -o "$out/unique.xvp"
+for package in "$out/unique" "$out/unique.xvp"; do
+  "$cli" validate "$package" --source "$out/unique.mcap" || exit 1
+done
+node tests/synth/check-distinct-cameras.mjs "$out/unique" > "$out/proof.json"
+```
+
+See the [playback measurements](../../docs/dev-plan.md#nine-loop) for the HTTP test.
 
 ## `drive-long-1h`: an hour of video
 

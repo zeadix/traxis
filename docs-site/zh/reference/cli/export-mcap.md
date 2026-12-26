@@ -3,7 +3,7 @@
 把一个 XVP 包（或一段时间窗、一组话题）导出成标准 MCAP 文件，消息字节与 schema 原样透传——再交给别处的 Foxglove / ROS 工具链。视频轨（原始帧编码）不参与导出。
 
 ```sh
-xvdata export-mcap <pkg> -o <out.mcap>
+xvdata export-mcap <pkg-dir|pkg.xvp> -o <out.mcap>
 ```
 
 ## 选项

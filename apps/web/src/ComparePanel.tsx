@@ -44,6 +44,13 @@ interface Series {
   mean: number;
 }
 
+// Lazy range reads replace the query facade on every page fault. Only a new
+// recording should reset the user's comparison settings or release its image.
+function recordingOf(pkg: XvpPackage | null): object | null {
+  const ds = pkg as DataSource | null;
+  return ds?.recordingIdentity ?? ds?.info ?? pkg;
+}
+
 function useDensePack(pkg:XvpPackage|null,id?:number|null){
   const [ready,setReady]=useState(0);
   useEffect(()=>{
@@ -83,6 +90,7 @@ function CompareImageSide({
   const [chId, setChId] = useState<number | null>(imageChans[0]?.id ?? null);
   const [url, setUrl] = useState("");
   const [note, setNote] = useState<string | null>("");
+  const recording = recordingOf(pkg);
   const ready=useDensePack(pkg,chId);
   const [swap] = useState(() => new ImageSwap());
   const last = useRef<number | null>(null);
@@ -93,7 +101,7 @@ function CompareImageSide({
     setUrl("");
     setNote("");
     return () => swap.clear();
-  }, [pkg, chId, swap]);
+  }, [recording, chId, swap]);
 
   useEffect(() => {
     if (!pkg || chId === null) return;
@@ -170,8 +178,10 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
   /** J1：B 包时间偏移（ms）——取 B 数据窗口平移，画的时候再平移回 A 时间轴 */
 
   // Standalone comparisons have no version controller.
+  const recordingA = recordingOf(pkgA);
+  const recordingB = recordingOf(pkgB);
   const [localOffset, setLocalOffset] = useState(0);
-  useEffect(() => setLocalOffset(0), [pkgB]);
+  useEffect(() => setLocalOffset(0), [recordingB]);
   const offsetMs = updateOffset ? suppliedOffset ?? 0 : localOffset;
   const setOffsetMs = updateOffset ?? setLocalOffset;
   const offsetNs = Math.round(offsetMs * 1e6);
@@ -269,12 +279,12 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
     ctx.fillText(vMin.toFixed(1), 4, padT + plotH);
   };
 
-  const [alignment,setAlignment]=useState<{ms:number;method:"lab.alignPeak"|"ux.fromStart";pkg:XvpPackage|null}>();
+  const [alignment,setAlignment]=useState<{ms:number;method:"lab.alignPeak"|"ux.fromStart";recording:object|null}>();
   const [units,setUnits]=useState({a:"",b:""});
-  useEffect(()=>setUnits({a:"",b:""}),[pkgA,pkgB,topic,path]);
+  useEffect(()=>setUnits({a:"",b:""}),[recordingA,recordingB,topic,path]);
   const mismatch=!!units.a.trim()&&!!units.b.trim()&&units.a.trim()!==units.b.trim();
   function adjust(ms:number,method:"lab.alignPeak"|"ux.fromStart"){
-    setAlignment({ms,method,pkg:pkgB});
+    setAlignment({ms,method,recording:recordingB});
     setOffsetMs(ms);
   }
   const [threshold, setThreshold] = useState(0);
@@ -302,7 +312,7 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
       {pkgB && <div className="xv-lab-bar" data-overlap="">
         <b>A → B</b> B = A − ({offsetMs} ms) ·
         {hi<lo?<strong role="alert">{t("ux.nooverlap")}</strong>:<span>{t("ux.overlap")} A {relative(lo)}–{relative(hi)} s</span>}
-        <span>{t(alignment?.ms===offsetMs&&alignment.pkg===pkgB?alignment.method:"ux.manual")}</span>
+        <span>{t(alignment?.ms===offsetMs&&alignment.recording===recordingB?alignment.method:"ux.manual")}</span>
         {hi>=lo&&<span data-clock-pair="">{timeNs>=lo&&timeNs<=hi?
           t("ux.sourceTime")+" · A "+relative(timeNs)+" s · B "+((timeNs-offsetNs-pkgB.start_time_ns())/1e9).toFixed(3)+" s":t("ux.outside")}</span>}
         {path&&<>

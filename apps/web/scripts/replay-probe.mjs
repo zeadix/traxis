@@ -2,7 +2,9 @@
 // APP_URL=http://127.0.0.1:5297 node scripts/replay-probe.mjs > /tmp/replay.json
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { seekBurst } from "../e2e/lib/seek-burst.mjs";
 import { seekDrive } from "../e2e/lib/seek.mjs";
+import { angleRenderer, gpuLaunchOptions, recordAdapters } from "../e2e/lib/native-gpu.mjs";
 import { startShaper } from "../e2e/lib/net-shaper.mjs";
 
 const web = new URL("../", import.meta.url);
@@ -34,7 +36,10 @@ function layout(name) {
   }
   if (name === "nine") {
     const ids = Array.from({ length: 9 }, (_, i) => "video-" + i);
-    const windows = Object.fromEntries(ids.map((id, bindId) => [id, { id, bindId, type: "video" }]));
+    const mediaRenderer = process.env.XV_MEDIA_RENDERER;
+    const windows = Object.fromEntries(ids.map((id, bindId) => [id, {
+      id, bindId, type: "video", ...(mediaRenderer && {settings:{mediaRenderer}}),
+    }]));
     const grid = (direction, children) => ({ type: "split", direction, children, splitPercentages: [33, 34, 33] });
     const tree = grid(
       "column",
@@ -118,11 +123,24 @@ async function traceCompositor(ctx, page) {
 
 // Browser-only instrumentation. Durations include time until JavaScript receives
 // the worker/decoder callback. Submission timings exclude GPU execution.
-function instrumentStages() {
+function instrumentStages(watchClock) {
+  const clock = watchClock ? window.clockProbe = {events:[], decoders:new Set(), workers:new Set()} : undefined;
   const times = window.stageSamples = {};
   function record(name, ms) {
     if (!window.samples || !Number.isFinite(ms)) return;
     (times[name] ??= []).push(ms);
+    if (clock && name === "gate") {
+      const now = performance.now();
+      const pending = queues => Array.from(queues).flatMap(m => [...m.values()].map(t => Math.round(now-t)));
+      const video = pending(clock.decoders);
+      const packets = pending(clock.workers);
+      clock.events.push({
+        at:performance.timeOrigin+now, holdMs:+ms.toFixed(3), cycle:window.loops,
+        headS:parseFloat(document.querySelector(".xv-player__time").textContent),
+        decodeOutstanding:video.length, oldestDecodeMs:Math.max(0,...video),
+        rpcOutstanding:packets.length, oldestRpcMs:Math.max(0,...packets),
+      });
+    }
     const change = window.switches?.at(-1);
     if (change && change.allMs == null) {
       const stage = change.stages[name] ??= {n:0, total:0, max:0};
@@ -132,17 +150,46 @@ function instrumentStages() {
     }
   }
   window.__xvReplayTiming = record;
+  if (watchClock) {
+    for (const [proto, name] of [
+      [window.GPUDevice?.prototype, "importExternalTexture"],
+      [window.GPUCanvasContext?.prototype, "getCurrentTexture"],
+      [window.GPUQueue?.prototype, "submit"],
+    ]) {
+      const op = proto?.[name];
+      if (op) proto[name] = function(...args) {
+        const t = performance.now();
+        try { return op.apply(this, args); }
+        finally { record("gpu." + name, performance.now() - t); }
+      };
+    }
+  }
+  // GPU video does not call drawImage. The surface reports the elapsed
+  // command-submission time synchronously after a successful render.
+  new MutationObserver(records => {
+    for (const {target} of records) {
+      const {mediaBackend, mediaKind, mediaSubmitMs} = target.dataset;
+      if (mediaKind === "video" && (mediaBackend === "webgpu" || mediaBackend === "webgl2"))
+        record("submit", Number(mediaSubmitMs));
+    }
+  }).observe(document, {subtree:true, attributes:true, attributeFilter:["data-media-submit-ms"]});
   const Decoder = window.VideoDecoder;
   window.VideoDecoder = class extends Decoder {
     constructor(init) {
       const submitted = new Map();
       super({ ...init, output(frame) {
+        if (watchClock) clock.frameFormat ??= frame.format;
         const start = submitted.get(frame.timestamp);
         submitted.delete(frame.timestamp);
         if (start !== undefined) record("decode", performance.now() - start);
         init.output(frame);
       }});
       this.submitted = submitted;
+      clock?.decoders.add(submitted);
+    }
+    close() {
+      clock?.decoders.delete(this.submitted);
+      return super.close();
     }
     decode(chunk) {
       this.submitted.set(chunk.timestamp, performance.now());
@@ -163,13 +210,32 @@ function instrumentStages() {
         if (start === undefined) return;
         pending.delete(data.id);
         record("packetRpc", performance.now() - start);
-        if (data.ok) record("packetsPerRpc", data.packets?.length ?? 1);
+        const row = this.startup?.get(data.id);
+        if (row) {
+          row.ms = +(performance.now()-start).toFixed(1);
+          this.startup.delete(data.id);
+        }
+        if (data.ok) record("packetsPerRpc", data.packets?.length ?? ("packet" in data && !data.packet ? 0 : 1));
       });
       this.pending = pending;
+      clock?.workers.add(pending);
+    }
+    terminate() {
+      clock?.workers.delete(this.pending);
+      return super.terminate();
     }
     postMessage(data, ...rest) {
-      if (["video_frame_packet", "video_frame_batch", "video_keyframe_packet"].includes(data?.op))
-        this.pending.set(data.id, performance.now());
+      if (["video_frame_packet", "video_frame_batch", "video_keyframe_packet", "video_resident_key"].includes(data?.op))
+        {
+          const now = performance.now();
+          this.pending.set(data.id, now);
+          if (clock?.initial && clock.initial.length < 96 && now - clock.begin < 600) {
+            const row = {at:+(now-clock.begin).toFixed(1), track:data.trackId,
+              op:data.op, frame:data.frameIndex, count:data.count, through:data.through};
+            (this.startup ??= new Map()).set(data.id,row);
+            clock.initial.push(row);
+          }
+        }
       return super.postMessage(data, ...rest);
     }
   };
@@ -257,7 +323,7 @@ function capture({comparePixels, switchQuality}) {
     if (switchQuality) {
       window.switches = [];
       [1920, 640].forEach((width, i) => setTimeout(() => {
-        const change = {width, firstMs:null, allMs:null, stages:{}};
+        const change = {width, firstMs:null, allMs:null, stages:{}, warmMs:0, previewInterrupted:false};
         window.switches.push(change);
         const start = performance.now();
         change.startMs = performance.timeOrigin + start;
@@ -266,6 +332,10 @@ function capture({comparePixels, switchQuality}) {
           const tiles = [...document.querySelectorAll("[data-camera] canvas[data-pts-us]")];
           const shown = tiles.filter(c => c.width === width && c.height === width * 9 / 16);
           const elapsed = Math.round(performance.now() - start);
+          if (document.querySelector('[data-camera-preview][aria-busy="true"]')) {
+            change.warmMs = elapsed;
+            if (tiles.length !== 9 || tiles.some(c => c.width !== 640)) change.previewInterrupted = true;
+          }
           if (shown.length) change.firstMs ??= elapsed;
           if (shown.length === 9) change.allMs = elapsed;
           else if (performance.now() - start < 10000) requestAnimationFrame(check);
@@ -274,6 +344,10 @@ function capture({comparePixels, switchQuality}) {
       }, seconds * 1000 * (i + 1) / 3));
     }
     const sample = (window.samples = []);
+    if (window.clockProbe) {
+      window.clockProbe.begin = performance.now();
+      window.clockProbe.initial = [];
+    }
     const offsets=window.offsets=[];
     const heads = window.sampleHeads = [];
     window.holds=0;
@@ -286,13 +360,20 @@ function capture({comparePixels, switchQuality}) {
     const duration = parseFloat(document.querySelector(".xv-player__dur").textContent.replace("/", "").trim());
     let last = 0;
     window.loops = 0;
+    window.wrapClock = [];
     window.duration = duration;
     const tick = (t) => {
-      const current = parseFloat(document.querySelector(".xv-player__time").textContent);
+      // The app can tick again between this rAF and summarize(). Snapshot
+      // the label and its lap counter together, including on the last frame.
+      window.sampleLabel = document.querySelector(".xv-player__time").textContent;
+      const current = parseFloat(window.sampleLabel);
       if(document.querySelector(".xv-statusbar__buffer"))window.holds++;
       const offset=current-(Math.min(...Object.values(frames).map(f=>f.at(-1)[1]))-origin)/1e6;
       offsets.push((offset < -duration/2 ? offset+duration : offset)*1000);
-      if (current < last - duration / 2) window.loops++;
+      if (current < last - duration / 2) {
+        window.loops++;
+        window.wrapClock.push(performance.timeOrigin + t);
+      }
       heads.push((current + window.loops * duration) * 1000 + origin / 1000);
       last = current;
       sample.push([t, ...Object.values(frames).map((f) => f.at(-1)[1])]);
@@ -318,6 +399,13 @@ function summarize() {
         (pts.at(-1) - pts[0]) / 1e6 +
         pts.slice(1).filter((v, k) => pts[k] - v > window.duration * 5e5).length * window.duration
       ).toFixed(3),
+      observedUpdates:changes.length - 1,
+      // Measure the actual rAF-to-rAF presentation gap, including the initial
+      // transition from pause. Keep startup, steady state and loop gaps visible.
+      longestGaps:changes.slice(1).map((time,j) => ({
+        atMs:Math.round(changes[j]-rows[0][0]), ms:Math.round(time-changes[j]),
+      })).sort((a,b) => b.ms-a.ms).slice(0,3),
+      maxGapMs:Math.round(Math.max(...gaps(changes))),
       gapP95ms: p95(gaps(changes)),
     };
   });
@@ -327,13 +415,21 @@ function summarize() {
   // tile stays on its previous lap until it actually submits the new frame.
   const laps = tracks.map(() => 0);
   let unwrappedMaxSpreadMs = 0, unwrappedMaxLagMs = 0;
+  const wrapTimes = tracks.map(() => []);
+  const unwrappedLag = [];
+  let mixedLapSamples = 0;
   rows.forEach((row, j) => {
     const ptsMs = laps.map((_, i) => {
       const pts = row[i + 1];
-      if (window.samples[j][i + 1] - pts > window.duration * 5e5) laps[i]++;
+      if (window.samples[j][i + 1] - pts > window.duration * 5e5) {
+        laps[i]++;
+        wrapTimes[i].push(row[0]);
+      }
       return pts / 1000 + laps[i] * window.duration * 1000;
     });
+    if (Math.max(...laps) !== Math.min(...laps)) mixedLapSamples++;
     const oldest = Math.min(...ptsMs);
+    unwrappedLag.push(window.sampleHeads[j + 1] - oldest);
     unwrappedMaxSpreadMs = Math.max(unwrappedMaxSpreadMs, Math.max(...ptsMs) - oldest);
     unwrappedMaxLagMs = Math.max(unwrappedMaxLagMs, window.sampleHeads[j + 1] - oldest);
   });
@@ -350,7 +446,14 @@ function summarize() {
     switches: window.switches,
     maxSpreadMs: Math.max(...spread),
     maxFrameLagMs: Math.max(...window.offsets),
-    unwrappedMaxSpreadMs, unwrappedMaxLagMs,
+    unwrappedMaxSpreadMs, unwrappedMaxLagMs, unwrappedLagP95ms:p95(unwrappedLag),
+    // A whole-loop raw PTS jump can be just one refresh apart. Report
+    // actual screen-sampled transitions too, including incomplete wraps.
+    mixedLapSamples, wrapsByTrack:laps,
+    wrapSkewMs: Array.from({length: Math.max(window.loops,...laps)}, (_, n) => {
+      const times = wrapTimes.map(track => track[n]);
+      return times.every(Number.isFinite) ? +(Math.max(...times)-Math.min(...times)).toFixed(2) : null;
+    }),
     holdSamples:window.holds,oldestFrameLagP95ms:p95(window.offsets),
     mainHeapBytes:window.heapSamples,
     raster:{peakBufferBytes:window.rasterStats.peakBufferBytes,sent:window.rasterStats.sent,received:window.rasterStats.received,peak:window.rasterStats.peak,
@@ -363,8 +466,10 @@ function summarize() {
     rafGapP95ms: p95(gaps(rows.map((r) => r[0]))),
     tracks,
     loops: window.loops,
-    advanceS: window.duration * window.loops + parseFloat(document.querySelector(".xv-player__time").textContent),
-    playheadLabel: document.querySelector(".xv-player__time")?.textContent,
+    advanceS: window.duration * window.loops + parseFloat(window.sampleLabel),
+    playheadLabel: window.sampleLabel,
+    wrapClock: window.wrapClock.slice(),
+    initialRpc: window.clockProbe?.initial,
   };
 }
 
@@ -383,9 +488,11 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
   }
   try {
     const page = await ctx.newPage();
+    if (nativeGpu) await page.addInitScript(recordAdapters);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.name));
-    if (process.argv.includes("--stages")) await page.addInitScript(instrumentStages);
+    const watchClock = process.argv.includes("--clock-events");
+    if (watchClock || process.argv.includes("--stages")) await page.addInitScript(instrumentStages,watchClock);
     await page.addInitScript(capture, {
       comparePixels:process.argv.includes("--check-pixels"),
       switchQuality:process.argv.includes("--switch"),
@@ -448,14 +555,17 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
     const timings = await page.evaluate(() => {
       const dcl = performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd;
       const first = Object.values(window.draws).map((f) => Math.round(f[0][0] - dcl));
-      return { dclMs: Math.round(dcl), firstMs: Math.min(...first), allMs: Math.max(...first) };
+      return { origin:performance.timeOrigin, dclMs: Math.round(dcl), firstMs: Math.min(...first), allMs: Math.max(...first) };
     });
+    const {origin, ...relative} = timings;
     const stateTrack = process.env.XV_STATE_TRACK ?? (name.startsWith("nine") ? "010" : "005");
     const record = {
       name,
       mbps,
       latencyMs,
-      ...timings,
+      ...relative,
+      navigationAllMs: relative.dclMs + relative.allMs,
+      requestAllMs: Math.round(origin + relative.dclMs + relative.allMs - proxy.log.find(r => r.method === "GET")?.tReq),
       ...(delayHistory ? { delayHistory, heldAtObservation } : {}),
       bytesAtObservation: requests.reduce((sum, r) => sum + r[4], 0),
       stateBytes: requests.filter((r) => r[0].startsWith("track-"+stateTrack+"-")).reduce((sum, r) => sum + r[4], 0),
@@ -478,6 +588,98 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
       });
       if (Object.keys(record.ready).length !== 3) errors.push("Timed out waiting for mixed panels");
     }
+    async function graphics() {
+      record.backend = await page.evaluate(
+        () => document.querySelector("[data-scene-backend]")?.dataset.sceneBackend ?? null,
+      );
+      if (nativeGpu) record.graphics = await page.evaluate(() => ({
+        adapters: window.graphicsAdapters,
+        sceneSoftware: document.querySelector("canvas[data-software-gpu]")?.dataset.softwareGpu,
+        videos: [...document.querySelectorAll("[data-xv-video] canvas")].map(c => ({
+          id:c.closest("[data-xv-video]").dataset.xvVideo,
+          backend:c.dataset.mediaBackend, software:c.dataset.mediaSoftware,
+        })),
+      }));
+    }
+    async function verifySurfaces() {
+      // Read actual pixels after timing; metadata alone cannot detect an empty surface.
+      // A presented GPU swapchain can no longer be read via drawImage(canvas).
+      // Sample the composited image inside the content rectangle instead,
+      // avoiding tile headings, buttons, and object-fit letterboxing.
+      const composited = await page.locator("[data-xv-video] canvas:is([data-media-backend=webgl2],[data-media-backend=webgpu])").count()
+        ? (await page.screenshot({path:process.env.XV_CAPTURE_FILE})).toString("base64") : null;
+      record.surfaces = await page.evaluate(async screenshot => {
+        const image = new Image();
+        if (screenshot) {
+          image.src = "data:image/png;base64," + screenshot;
+          await image.decode();
+        }
+        const target = document.createElement("canvas");
+        target.width = 32;
+        target.height = 18;
+        const ctx = target.getContext("2d", {willReadFrequently:true});
+        return [...document.querySelectorAll("[data-xv-video] canvas")].map(c => {
+          ctx.clearRect(0,0,32,18);
+          if (screenshot && ["webgl2","webgpu"].includes(c.dataset.mediaBackend)) {
+            const rect = c.getBoundingClientRect();
+            const scale = Math.min(rect.width / c.width, rect.height / c.height);
+            const w = scale * c.width * 0.7, h = scale * c.height * 0.45;
+            const x = rect.x + (rect.width - w) / 2, y = rect.y + (rect.height - h) / 2;
+            if (!(w > 0 && h > 0 && x >= 0 && y >= 0 && x+w <= image.width && y+h <= image.height))
+              throw Error("Offscreen camera surface");
+            ctx.drawImage(image,x,y,w,h,0,0,32,18);
+          } else ctx.drawImage(c,0,0,32,18);
+          const data = ctx.getImageData(0,0,32,18).data;
+          // Distinct dark pixels in an overlaid counter or label are not
+          // evidence that an actual test pattern reached the compositor.
+          let saturated = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i+1], b = data[i+2];
+            if (Math.max(r,g,b) - Math.min(r,g,b) > 64 && data[i+3] === 255) saturated++;
+          }
+          return {width:c.width,height:c.height,saturated,backend:c.dataset.mediaBackend,worker:c.dataset.raster?.startsWith("worker") ?? false,
+            raster:c.dataset.raster ?? "direct",
+            colors:new Set(new Uint32Array(data.buffer)).size};
+        });
+      }, composited);
+      if (record.surfaces.length !== 9 || record.surfaces.some(s => s.colors < 2 || s.saturated < 32))
+        throw Error("Missing test pattern " + JSON.stringify(record.surfaces));
+    }
+    if (process.argv.includes("--burst")) {
+      const expected = process.env.XV_ORIGINAL==="1" ? 1920 : 640;
+      await page.waitForFunction(w => {
+        const cameras = [...document.querySelectorAll("[data-camera] [data-xv-video] canvas[data-pts-us]")];
+        return cameras.length===9 && cameras.every(c=>c.width===w && c.height===w*9/16)
+          && Number(document.querySelector("[data-scene-points]")?.dataset.scenePoints)>0;
+      }, expected, {timeout:15000});
+      await graphics();
+      const bytes = () => proxy.log.reduce((sum,r)=>sum+r.sent,0);
+      const deadline = Date.now()+10000;
+      do {
+        await page.waitForTimeout(125);
+        if (proxy.log.every(r => r.done)) break;
+      } while (Date.now()<deadline);
+      if (proxy.log.some(r=>!r.done)) throw Error("Cold reads did not settle before seeking");
+      record.cold = {width:expected, bytes:bytes(), requests:proxy.log.length};
+      record.seek = await page.evaluate(seekBurst);
+      record.seek.bytes = bytes()-record.cold.bytes;
+      record.seek.requests = proxy.log.length-record.cold.requests;
+      // useRobot can probe a sibling robot.urdf. Include its traffic in
+      // both totals, but only the XVP itself requires a 206 response.
+      const gets = proxy.log.filter(r=>r.method==="GET");
+      record.sidecar = gets.filter(r=>r.path.endsWith("/robot.urdf"))
+        .map(r=>({status:r.status,bytes:r.sent}));
+      const invalid = gets.filter(r=>!r.path.endsWith("/robot.urdf") &&
+        (r.path!==process.env.XV_NINE || !r.range || r.status!==206));
+      if (errors.length || (process.env.XV_NINE?.endsWith(".xvp") && invalid.length)) {
+        console.error("Unexpected requests",errors,invalid.map(r=>[
+          r.path.split("/").at(-1),r.range,r.status,r.sent,r.aborted,
+        ]));
+        throw Error("Expected error-free range playback");
+      }
+      await verifySurfaces();
+      return {...record,requests};
+    }
     if (frame) {
       const before = proxy.log.length;
       const clicked = Date.now();
@@ -494,11 +696,17 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
         ]);
       record.seek.bytes = proxy.log.slice(before).reduce((sum, r) => sum + r.sent, 0);
     }
+    if (!seconds && name === "nine") {
+      // Check composited pixels after the startup stopwatch has stopped.
+      await page.evaluate(() => new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await graphics();
+      await verifySurfaces();
+      if (errors.length) throw Error(errors.join());
+    }
     if (seconds) {
       await page.waitForTimeout(1000);
-      record.backend = await page.evaluate(
-        () => document.querySelector("[data-scene-backend]")?.dataset.sceneBackend ?? null,
-      );
+      await graphics();
       record.gl = await page.evaluate(() => {
         const c = document.querySelector("canvas[data-msaa]");
         return c ? { msaa: c.dataset.msaa, software: c.dataset.softwareGl } : null;
@@ -571,6 +779,30 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
       await page.evaluate(seconds => window.begin(seconds), seconds);
       await page.waitForTimeout(seconds * 1000);
       record.play = await page.evaluate(summarize);
+      record.bytesTotal = proxy.bytesSince(0);
+      const bodies = proxy.log.filter(r => r.method === "GET");
+      const wraps = record.play.wrapClock;
+      delete record.play.wrapClock;
+      record.transfer = {
+        // Classify by request start. Bodies straddling the wrap are counted
+        // in the preceding lap. Do not poll the page while playback runs.
+        bytesByLap:Array.from({length:wraps.length+1}, (_, i) =>
+          bodies.reduce((n, r) => n + (r.tReq >= (wraps[i-1] ?? 0) &&
+            r.tReq < (wraps[i] ?? Infinity) ? r.sent : 0), 0)),
+        gets:bodies.length, partial:bodies.filter(r => r.status === 206).length,
+        aborted:bodies.filter(r => r.aborted).length,
+        abortedBytes:bodies.filter(r => r.aborted).reduce((n,r) => n+r.sent,0),
+        fullBundleGets:bodies.filter(r => r.path.endsWith(".xvp") && r.status === 200).length,
+      };
+      if (watchClock) {
+        record.frameFormat = await page.evaluate(()=>window.clockProbe.frameFormat);
+        const samples = await page.evaluate(()=>window.clockProbe.events);
+        record.play.clockHolds = samples.map(({at,...sample})=>({
+          ...sample,
+          activeRequests:proxy.log.filter(r=>r.method==="GET" && r.tReq<=at && (!r.tEnd || r.tEnd>=at)).length,
+          responsesLast250ms:proxy.log.filter(r=>r.method==="GET" && r.tEnd>=at-250 && r.tEnd<=at).length,
+        }));
+      }
       for (const change of record.play.switches ?? []) {
         const from = change.startMs;
         delete change.startMs;
@@ -581,24 +813,8 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
         ]);
       }
       if (endTrace) record.compositor = await endTrace();
-      if (name === "nine-mixed") {
-        // Read actual pixels after timing; metadata alone cannot detect an empty surface.
-        record.surfaces = await page.evaluate(() => {
-          const target = document.createElement("canvas");
-          target.width = 32;
-          target.height = 18;
-          const ctx = target.getContext("2d", {willReadFrequently:true});
-          return [...document.querySelectorAll("[data-camera] canvas")].map(c => {
-            ctx.clearRect(0,0,32,18);
-            ctx.drawImage(c,0,0,32,18);
-            const data = ctx.getImageData(0,0,32,18).data;
-            return {width:c.width,height:c.height,worker:c.dataset.raster?.startsWith("worker") ?? false,
-              raster:c.dataset.raster ?? "direct",
-              colors:new Set(new Uint32Array(data.buffer)).size};
-          });
-        });
-        if (record.surfaces.length !== 9 || record.surfaces.some(s => s.colors < 2))
-          throw Error("Missing test pattern " + JSON.stringify(record.surfaces));
+      if (name === "nine-mixed" || name === "nine") {
+        await verifySurfaces();
         if (process.argv.includes("--check-raster-fallback")) {
           record.failedTransfers = await page.evaluate(() => window.failedTransfers);
           if (record.failedTransfers !== 9 || record.surfaces.some(s => s.raster !== "worker-2d"))
@@ -614,6 +830,10 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
           record.play.tracks.some(track => !(track.updatesHz > 0)) || errors.length)) {
         throw new Error("Incomplete nine-camera playback " + JSON.stringify({ errors, tracks: record.play.tracks }));
       }
+      if (name === "nine" && (record.surfaces.length !== 9 ||
+          record.surfaces.some(s=>!s.width || !s.height || s.colors < 2) ||
+          record.play.tracks.length !== 9 || record.play.tracks.some(t=>!(t.updatesHz > 0)) || errors.length))
+        throw Error("Missing camera output " + JSON.stringify({errors, surfaces: record.surfaces}));
       record.profile = await page.evaluate(() => {
         const groups = {};
         for (const { name, ms } of window.__xvProfRing?.() ?? []) (groups[name] ??= []).push(ms);
@@ -637,15 +857,17 @@ async function run(browser, name, mbps, latencyMs, seconds, delayHistory = false
   }
 }
 
-const browser = await chromium.launch({args:["--enable-precise-memory-info"]});
+const nativeGpu = process.argv.includes("--gpu");
+const browser = await chromium.launch(gpuLaunchOptions(["--enable-precise-memory-info"]));
+const angle = nativeGpu ? await angleRenderer(browser) : undefined;
 const results = [];
 try {
   const long = process.argv.includes("--minute");
   const mix = process.argv.includes("--mix");
   const seek = process.argv.includes("--seek");
   const cold = seek || process.argv.includes("--ready") || process.argv.includes("--cold");
-  const suites = seek
-    ? [[100, 20, [process.env.XV_LAYOUT ?? "pack"]]]
+  const suites = seek || (cold && process.argv.includes("--nine"))
+    ? [[100, 20, [seek ? process.env.XV_LAYOUT ?? "pack" : "nine"]]]
     : cold
       ? [
           [20, 30, ["pack"]],
@@ -710,7 +932,7 @@ try {
             seek ? (pass % 2 ? 312 : 300) : undefined,
           );
         } catch (error) {
-          if (!cold) throw error;
+          if (!cold || process.argv.includes("--nine")) throw error;
           result = { name, mbps: rate, latencyMs: delay, errors: [String(error)] };
         }
         results.push(result);
@@ -725,6 +947,6 @@ try {
     }
   }
 } finally {
-  console.log(JSON.stringify({ chromium: browser.version(), results }));
+  console.log(JSON.stringify({ chromium: browser.version(), angle, results }));
   await browser.close();
 }

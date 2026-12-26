@@ -1,8 +1,9 @@
+import {noteMediaContent} from "./contentFrames";
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {wallRaster} from "../wallRaster";
 import {directRaster} from "../videoPixels";
 import {createMediaRenderer} from "./video-pipeline";
-import {dimensions, type MediaRenderer} from "./media";
+import {dimensions, softwareFallback, type MediaRenderer} from "./media";
 
 type Preference = "auto" | "webgpu" | "webgl2" | "2d";
 export function mediaPreference(value: unknown): Preference {
@@ -11,7 +12,7 @@ export function mediaPreference(value: unknown): Preference {
 
 type Pixels = HTMLImageElement | VideoFrame;
 type Tier = Exclude<Preference, "auto">;
-type RetryReason = "webgpu" | "webgl2" | "worker" | "softwareImage";
+type RetryReason = "webgpu" | "webgl2" | "worker" | "software" | "softwareImage";
 interface Options {
   kind: "image" | "video";
   source: object;
@@ -53,7 +54,7 @@ export function useMediaSurface(options: Options) {
     let gpu: MediaRenderer | null = null;
     let raster: ReturnType<typeof wallRaster> | undefined;
     let ctx: CanvasRenderingContext2D | null = null;
-    let failed = false, budget = false;
+    let failed = false, budget = false, frames = 0;
     const inactive = () => failed || abort.signal.aborted;
     const state = canvas.dataset;
     state.mediaBackend = "pending";
@@ -69,17 +70,25 @@ export function useMediaSurface(options: Options) {
     const displayed = (time: number, began?: number) => {
       if (inactive()) return;
       if (began !== undefined) state.mediaSubmitMs = (performance.now() - began).toFixed(3);
-      state.mediaFrames = String(Number(state.mediaFrames ?? 0) + 1);
+      state.mediaFrames = String(++frames);
       callbacks.current.displayed(canvas, time);
+      noteMediaContent(canvas);
     };
     const draw = (frame: Pixels) => {
       let transferred = false;
       try {
         if (inactive()) return;
+        const ts = "timestamp" in frame ? frame.timestamp : 0;
+        if (gpu) {
+          // The renderer already validates the source dimensions. A device
+          // being restored may reject a frame without a permanent failure.
+          const began = performance.now();
+          if (gpu.render(frame)) displayed(ts, began);
+          return;
+        }
         const [width, height] = dimensions(frame);
         if (!width || !height) return;
-        const ts = "timestamp" in frame ? frame.timestamp : 0;
-        if (!gpu && wall && "timestamp" in frame && preference !== "2d") {
+        if (wall && "timestamp" in frame && preference !== "2d") {
           if (!raster && !ctx && width * height >= 1600000 && attempt?.failed !== "worker") {
             try {
               raster = wallRaster(wall, canvas, displayed, () => degrade("worker"));
@@ -97,17 +106,12 @@ export function useMediaSurface(options: Options) {
           }
         }
         const began = performance.now();
-        if (gpu) {
-          // A device being restored may briefly reject a frame. Only onFailure is final.
-          if (!gpu.render(frame)) return;
-        } else {
-          if (canvas.width !== width) canvas.width = width;
-          if (canvas.height !== height) canvas.height = height;
-          ctx ??= canvas.getContext("2d");
-          if (!ctx) throw Error("Canvas2D");
-          if (kind === "image") ctx.clearRect(0, 0, width, height);
-          ctx.drawImage(frame, 0, 0, width, height);
-        }
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        ctx ??= canvas.getContext("2d");
+        if (!ctx) throw Error("Canvas2D");
+        if (kind === "image") ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(frame, 0, 0, width, height);
         displayed(ts, began);
       } catch (error) {
         if (gpu) degrade(gpu.backend);
@@ -139,9 +143,8 @@ export function useMediaSurface(options: Options) {
           });
         } catch { return degrade(start); }
         if (inactive()) { gpu?.destroy(); gpu = null; return; }
-        // The image is already decoded. Software GPU uploads add a full copy
-        // with no hardware acceleration. Explicit backend preferences still win.
-        if (kind === "image" && preference === "auto" && gpu?.software) return degrade("softwareImage");
+        const fallback = softwareFallback(kind, preference, gpu?.software, wall);
+        if (fallback) return degrade(fallback);
         if (gpu?.software != null) state.mediaSoftware = String(gpu.software);
         if (!gpu) state.mediaFallback = budget ? "budget" : "webgl2";
         else if (gpu.backend !== start) state.mediaFallback = start;

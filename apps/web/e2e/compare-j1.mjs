@@ -48,15 +48,8 @@ const openCompareWindow = async (page) => {
   await page.keyboard.press("Escape");
   if (!await page.locator("[data-panel-dock]").isVisible()) await page.locator('[data-window-switch="panels"]').click();
   await page.locator('[data-panel-tool="compare"]').click();
-  await page.waitForTimeout(800);
+  await page.locator("[data-compare-offset]").waitFor({ state: "visible" });
 };
-
-const compareTile = (page) =>
-  page.evaluateHandle(() =>
-    Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
-      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
-    ),
-  );
 
 try {
   // ---- Part 1：数值对比 + 偏移对齐（/samples/drive 同包两次） ----
@@ -68,33 +61,40 @@ try {
   await loadCompare(page, "/samples/drive");
   await openCompareWindow(page);
 
-  // 选通道 + 路径（沿用 C14 口径：/vehicle/state + 第一个路径）
-  await page.evaluate(() => {
-    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
-      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
-    );
-    const chSel = tile.querySelectorAll("select")[0];
-    const opt = Array.from(chSel.options).find((o) => o.textContent === "state");
-    chSel.value = opt.value;
-    chSel.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await page.waitForTimeout(600);
-  await page.evaluate(() => {
-    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
-      t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
-    );
-    const pathSel = tile.querySelectorAll("select")[1];
-    const opt = Array.from(pathSel.options).filter((o) => o.value)[0];
-    pathSel.value = opt.value;
-    pathSel.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await page.waitForTimeout(1200);
+  // Hold the first cold track read until both units have been entered. A page
+  // fault replaces the query facade, but must preserve edits to this recording.
+  const tile = page.locator(".mosaic-tile").filter({ has: page.locator("[data-compare-offset]") });
+  const units = tile.locator("[data-overlap] input.xv-unit");
+  const tracks = "**/samples/drive/tracks/**";
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const hold = async route => {
+    await gate;
+    await route.continue();
+  };
+  await page.route(tracks, hold);
+  try {
+    await tile.locator("select").nth(0).selectOption("/vehicle/state");
+    await Promise.all([
+      page.waitForRequest(tracks, { timeout: 15000 }),
+      tile.locator("select").nth(1).selectOption("speed_kph"),
+    ]);
+    await units.first().fill("km/h");
+    await units.last().fill("km/h");
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  await tile.locator("[data-delta-mean]").waitFor({ state: "visible", timeout: 15000 });
 
   const baseline = await page.evaluate(() => {
     const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
       t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
     );
     return {
+      selected: [...tile.querySelectorAll("select")].slice(0,2).map(s => s.value),
+      mean: tile.querySelector("[data-delta-mean]")?.textContent,
+      points: [...tile.querySelectorAll("span")].map(s=>s.textContent).filter(t=>t.startsWith("drive: ") || t.startsWith("A: ")),
       offsetInput: !!tile.querySelector("input[data-compare-offset]"),
       deltaZero: /均值差 0\.0000/.test(tile.textContent),
       bPts: /drive: \d+ 点/.test(tile.textContent),
@@ -103,13 +103,16 @@ try {
   });
   check("偏移输入存在（J1）", baseline.offsetInput);
   check("图像对比区就位（A|B 两侧）", baseline.imgs === 2, `sides=${baseline.imgs}`);
-  check("偏移 0 基线：Δmean 0.0000 且 B 有点", baseline.deltaZero && baseline.bPts);
+  check("偏移 0 基线：Δmean 0.0000 且 B 有点", baseline.deltaZero && baseline.bPts, JSON.stringify(baseline));
 
-  const units=page.locator("input.xv-unit");
+  check("缺页取回后 A/B 单位保留", await units.first().inputValue() === "km/h" && await units.last().inputValue() === "km/h");
   await units.first().fill("m/s");
   await units.last().fill("km/h");
-  check("异单位不计算差值",await page.locator("[data-overlap]").getByRole("alert").isVisible() && !(await page.locator("[data-delta-mean]").count()));
+  const alert = tile.locator("[data-overlap]").getByRole("alert");
+  check("异单位不计算差值", await alert.isVisible() && !(await tile.locator("[data-delta-mean]").count()),
+    JSON.stringify(await units.evaluateAll(fields => fields.map(field => field.value))));
   await units.last().fill("m/s");
+  await tile.locator('[data-delta-mean="0.0000"]').waitFor({ state: "visible" });
   await page.locator("[data-compare-offset]").fill("-1000");
   await page.locator("[data-clock-pair]").filter({hasText:"B 1.000 s"}).waitFor({timeout:5000});
   check("负偏移下 B 提前取下一秒",true);
@@ -124,7 +127,7 @@ try {
     setter.call(input, "35000");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await page.waitForTimeout(1000);
+  await tile.locator("[data-delta-mean]").waitFor({ state: "detached" });
   const shifted = await page.evaluate(() => {
     const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
       t.querySelector(".mosaic-window-title")?.textContent === "多包对比",
@@ -143,7 +146,7 @@ try {
     setter.call(input, "0");
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await page.waitForTimeout(1000);
+  await tile.locator("[data-delta-mean]").waitFor({ state: "visible", timeout: 15000 });
   const restored = await page.evaluate(() => {
     const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
       t.querySelector(".mosaic-window-title")?.textContent === "多包对比",

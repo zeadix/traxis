@@ -17,10 +17,21 @@ const escape = value => value.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
 const getLayout = ({sample, layout}) => layout !== null ? `demo:${sample}:${layout}` : layouts["project:" + sample]?.id;
 const asset = name => new URL("../../public/learn/" + name + ".webp", import.meta.url);
 const langCodes = Object.keys(languages);
-const viewer = process.env.VITE_VIEWER_URL || (process.argv.includes("dev") ? "http://localhost:5183/" : "/viewer/");
-if (!/^(?:\/(?!\/)|https?:\/\/)[^?#\s"'<>]*$/.test(viewer)) throw Error("Invalid VITE_VIEWER_URL");
 
-function renderer(lang) {
+// The viewer lives beside the docs, so its URL must never inherit XV_DOCS_BASE.
+export function tutorialViewer(env = process.env, dev = process.argv.includes("dev")) {
+  const target = env.VITE_VIEWER_URL;
+  if (!target) {
+    if (env.TRAXIS_DESKTOP_DOCS === "1") return null;
+    return dev ? "http://localhost:5183/" : "/viewer/";
+  }
+  const url = URL.parse(target, "https://traxis.invalid");
+  if (!url || url.username || url.password || !/^(?:\/(?!\/)|https?:\/\/(?!\/))/.test(target) ||
+      /[\\?#\s"'<>]/.test(target)) throw Error("Invalid VITE_VIEWER_URL");
+  return target;
+}
+
+function renderer(lang, viewer) {
   const i = langCodes.indexOf(lang);
   const t = text(lang);
   const base = "/" + prefix(lang) + "guide/";
@@ -44,7 +55,7 @@ function renderer(lang) {
     return `![${t.preview} · ${title}](/learn/${filename}.webp)`;
   };
   function open(id, lesson = lessons.get(id)) {
-    if (process.env.TRAXIS_DESKTOP_DOCS === "1") {
+    if (!viewer) {
       const title = ["下载桌面端","Download desktop app","Desktop-App herunterladen","Télécharger l’application","デスクトップ版をダウンロード"][i];
       const sample = lesson?.sample ? " · " + samples[lesson.sample].title[lang] + " · " + lesson.time + " s" : "";
       return `<a class="learn-download" href="https://traxis.zeadix.com/${lang}/download/">${escape(title)} ↗</a>${escape(sample)}`;
@@ -121,7 +132,8 @@ export function checkTutorials() {
         throw Error(`Missing ${lang} text for ${id}`);
     }
   }
-  const result = langCodes.flatMap(renderer);
+  const viewer = tutorialViewer();
+  const result = langCodes.flatMap(lang => renderer(lang, viewer));
   const routes = new Set(result.map(page => page.params.tutorial));
   if (routes.size !== (lessons.size + paths.length) * langCodes.length) throw Error("Missing or duplicate tutorial page");
   for (const {params: {tutorial}, content} of result) {

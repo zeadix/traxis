@@ -1,0 +1,288 @@
+{
+  "conditions": {
+    "duration": 120,
+    "split": 30,
+    "cameras": 4,
+    "width": 1280,
+    "height": 720,
+    "max_width": 0,
+    "fps": 15,
+    "codec": "h264",
+    "encoder": "libx264",
+    "bitrate": 2000,
+    "queue_mib": 128,
+    "report_every": 10
+  },
+  "host": {
+    "platform": "Linux-6.8.0-40-generic-x86_64-with-glibc2.35",
+    "logicalCPUs": 20,
+    "loadavg": [
+      38.3447265625,
+      31.79443359375,
+      25.044921875
+    ],
+    "processor": "Intel Core i7-13650HX",
+    "governor": "powersave",
+    "ffmpeg": "4.4.2",
+    "memTotalKiB": 38684460,
+    "beforeLoadAverage": [
+      32.47,
+      26.4,
+      22.5
+    ],
+    "midLoadAverage": [
+      43.14,
+      30.12,
+      23.97
+    ],
+    "beforeAvailableGiBApprox": 12,
+    "midAvailableKiB": 9292496,
+    "afterAvailableKiB": 14886376
+  },
+  "encoders": [
+    "mjpeg",
+    "libx264",
+    "libx265"
+  ],
+  "selected": {
+    "/camera/0": {
+      "codec": "h264",
+      "encoder": "libx264",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    },
+    "/camera/1": {
+      "codec": "h264",
+      "encoder": "libx264",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    },
+    "/camera/2": {
+      "codec": "h264",
+      "encoder": "libx264",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    },
+    "/camera/3": {
+      "codec": "h264",
+      "encoder": "libx264",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    }
+  },
+  "peak": {
+    "queuedBytes": 31796521,
+    "encoderBytes": 132715920,
+    "rssKiB": 507792,
+    "bufferSeconds": 1.657
+  },
+  "inputDelayP95Ms": 3,
+  "inputDelayMaxMsCapped60000": 62,
+  "wallSeconds": 120.452,
+  "cpuCores": 1.142,
+  "encoderWaits": 4,
+  "inputBytes": 9953692890,
+  "committed": 9000,
+  "drops": 0,
+  "validated": {
+    "segments": 4,
+    "messages": 9000,
+    "encoded": {
+      "/camera/0": 1800,
+      "/camera/1": 1800,
+      "/camera/2": 1800,
+      "/camera/3": 1800
+    },
+    "bytes": 122516481,
+    "GBperHour": 3.6755
+  },
+  "measurement": "synthetic CPU recorder lifecycle",
+  "dateUTC": "2026-12-26",
+  "samplingSeconds": 0.25,
+  "notes": [
+    "FFmpeg testsrc2 generator shared across streams, separate ROS1 envelopes and CPU encoders. One telemetry message per tick.",
+    "Input delay measures generator scheduling, not video playback latency.",
+    "CPU cores include generation and recorder subprocesses. RSS is the sum of sampled process RSS, including shared pages counted in each process.",
+    "The shared host ran other workloads and the short fault probes concurrently. Available memory and system load reflect the entire host.",
+    "XVP output size includes the live journal and indexes. GB per hour is an extrapolation from this source only.",
+    "The independent fault probes below used the real manager loop and control queue with synthetic sources. No HTTP, physical sensor or full filesystem was required.",
+    "After a fatal source, input or queue failure, the process exited. Recovery ran in an independent process, followed by validation of the recovered XVP.",
+    "This 120 second run does not qualify real-device stability or two-hour and eight-hour soak targets."
+  ],
+  "samples": [
+    {
+      "elapsed": 10.1,
+      "committed": 679,
+      "received": 750,
+      "dropped": 0,
+      "queuedBytes": 5529829,
+      "encoderBytes": 5529829,
+      "rssKiB": 488296,
+      "bufferSeconds": 1.595
+    },
+    {
+      "elapsed": 20.4,
+      "committed": 1434,
+      "received": 1515,
+      "dropped": 0,
+      "queuedBytes": 0,
+      "encoderBytes": 11059658,
+      "rssKiB": 482976,
+      "bufferSeconds": 1.539
+    },
+    {
+      "elapsed": 30.6,
+      "committed": 2255,
+      "received": 2285,
+      "dropped": 0,
+      "queuedBytes": 31796521,
+      "encoderBytes": 0,
+      "rssKiB": 235596,
+      "bufferSeconds": 1.592
+    },
+    {
+      "elapsed": 40.6,
+      "committed": 2939,
+      "received": 3035,
+      "dropped": 0,
+      "queuedBytes": 0,
+      "encoderBytes": 5529829,
+      "rssKiB": 494772,
+      "bufferSeconds": 1.545
+    },
+    {
+      "elapsed": 50.8,
+      "committed": 3693,
+      "received": 3800,
+      "dropped": 0,
+      "queuedBytes": 5529829,
+      "encoderBytes": 5529829,
+      "rssKiB": 485768,
+      "bufferSeconds": 1.595
+    },
+    {
+      "elapsed": 61.0,
+      "committed": 4535,
+      "received": 4565,
+      "dropped": 0,
+      "queuedBytes": 0,
+      "encoderBytes": 33178974,
+      "rssKiB": 356648,
+      "bufferSeconds": 1.577
+    },
+    {
+      "elapsed": 71.2,
+      "committed": 5290,
+      "received": 5330,
+      "dropped": 0,
+      "queuedBytes": 5529830,
+      "encoderBytes": 5529830,
+      "rssKiB": 480656,
+      "bufferSeconds": 1.596
+    },
+    {
+      "elapsed": 81.3,
+      "committed": 5969,
+      "received": 6085,
+      "dropped": 0,
+      "queuedBytes": 0,
+      "encoderBytes": 5529830,
+      "rssKiB": 481904,
+      "bufferSeconds": 1.568
+    },
+    {
+      "elapsed": 91.5,
+      "committed": 6805,
+      "received": 6855,
+      "dropped": 0,
+      "queuedBytes": 5529830,
+      "encoderBytes": 49768470,
+      "rssKiB": 428000,
+      "bufferSeconds": 1.588
+    },
+    {
+      "elapsed": 101.5,
+      "committed": 7561,
+      "received": 7605,
+      "dropped": 0,
+      "queuedBytes": 0,
+      "encoderBytes": 5529830,
+      "rssKiB": 490444,
+      "bufferSeconds": 1.57
+    },
+    {
+      "elapsed": 111.7,
+      "committed": 8315,
+      "received": 8365,
+      "dropped": 0,
+      "queuedBytes": 0,
+      "encoderBytes": 5529830,
+      "rssKiB": 491680,
+      "bufferSeconds": 1.566
+    }
+  ],
+  "lifecycle": {
+    "lowSpace": {
+      "method": "minimum free threshold raised above real available space, no disk filled",
+      "preflight": {
+        "start": "disk reserve reached",
+        "trigger": "disk reserve reached"
+      },
+      "activeStopMsObserved": 524,
+      "managerSurvived": true,
+      "restartCommitted": 5,
+      "validatedSegments": 3
+    },
+    "invalidEncoder": {
+      "rejected": "encoder unavailable for h264 on /cam",
+      "nextStartSucceeded": true
+    },
+    "queueOverload": {
+      "error": "ingest queue full; stopped to prevent silent loss",
+      "managerSurvived": false,
+      "committed": 5,
+      "dropped": 1,
+      "recoveredValidatedMessages": 5,
+      "queueBytes": 4096,
+      "oversizePayloadBytes": 4097,
+      "preexistingMessages": 5
+    },
+    "sourceDisconnect": {
+      "error": "RuntimeError: synthetic source disconnected",
+      "managerSurvived": false,
+      "committed": 5,
+      "dropped": 0,
+      "recoveredValidatedMessages": 5,
+      "preexistingMessages": 5
+    },
+    "invalidImageStride": {
+      "error": "recording failed on /cam: invalid image stride or truncated pixels",
+      "managerSurvived": false,
+      "committed": 4,
+      "topicDropped": 1,
+      "recoveredValidatedMessages": 4,
+      "preexistingMessages": 4
+    },
+    "queueBurst": {
+      "queueBytes": 4096,
+      "reorderMs": 1000,
+      "preexistingMessages": 5,
+      "burstPayloadBytes": 1024,
+      "burstMessages": 5,
+      "burstDurationMs": 0.11,
+      "managerSurvived": false,
+      "error": "ingest queue full; stopped to prevent silent loss",
+      "committed": 9,
+      "dropped": 1,
+      "recoveredValidatedMessages": 9
+    }
+  }
+}

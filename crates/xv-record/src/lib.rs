@@ -10,7 +10,7 @@ pub mod xvp;
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::{BufWriter, Seek, Write};
+use std::io::{BufRead, BufWriter, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use xv_format::crc::crc32;
@@ -115,6 +115,9 @@ pub struct McapRecorder<W: Write + Seek + SinkPersist = std::fs::File> {
     dest: McapDest,
     opts: RecordOptions,
 
+    channel_metadata: BTreeMap<u16, Vec<u8>>,
+    attachment_index: Vec<Vec<u8>>,
+    metadata_index: Vec<Vec<u8>>,
     channels: BTreeMap<u16, (RecordingChannel, u64)>, // 通道定义与跨 chunk 的消息总数
     schemas: BTreeMap<u16, (String, String, Vec<u8>)>, // id -> (name, encoding, data)
 
@@ -155,6 +158,9 @@ impl<W: Write + Seek + SinkPersist> McapRecorder<W> {
                 partial_path: partial,
             },
             opts,
+            channel_metadata: BTreeMap::new(),
+            attachment_index: Vec::new(),
+            metadata_index: Vec::new(),
             channels: BTreeMap::new(),
             schemas: BTreeMap::new(),
             chunk: Vec::new(),
@@ -192,12 +198,29 @@ impl<W: Write + Seek + SinkPersist> McapRecorder<W> {
 
     /// 注册通道。
     pub fn add_channel(&mut self, ch: RecordingChannel) -> std::io::Result<()> {
+        self.add_channel_with_metadata(ch, &BTreeMap::new())
+    }
+
+    pub fn add_channel_with_metadata(
+        &mut self,
+        ch: RecordingChannel,
+        metadata: &BTreeMap<String, String>,
+    ) -> std::io::Result<()> {
+        let mut fields = Vec::new();
+        for (key, value) in metadata {
+            put_str(&mut fields, key);
+            put_str(&mut fields, value);
+        }
+        let len = u32::try_from(fields.len())
+            .map_err(|_| std::io::Error::other("channel metadata too large"))?;
         let mut p = Vec::new();
         p.extend_from_slice(&ch.id.to_le_bytes());
         p.extend_from_slice(&ch.schema_id.to_le_bytes());
         put_str(&mut p, &ch.topic);
         put_str(&mut p, &ch.message_encoding);
-        p.extend_from_slice(&0u32.to_le_bytes()); // metadata
+        p.extend_from_slice(&len.to_le_bytes());
+        p.extend_from_slice(&fields);
+        self.channel_metadata.insert(ch.id, fields);
         let mut out = Vec::new();
         record(&mut out, 0x04, &p);
         self.file.write_all(&out)?;
@@ -205,6 +228,77 @@ impl<W: Write + Seek + SinkPersist> McapRecorder<W> {
             .entry(ch.id)
             .and_modify(|(channel, _)| channel.clone_from(&ch))
             .or_insert((ch, 0));
+        Ok(())
+    }
+
+    /// Restore auxiliary MCAP records without resolving attachment names as filesystem paths.
+    /// Rebuild offsets for the new data section, streaming attachment payloads directly.
+    pub fn copy_auxiliary(&mut self, mut input: impl BufRead) -> std::io::Result<()> {
+        fn copy_name(r: &mut impl Read, buf: &mut Vec<u8>) -> std::io::Result<()> {
+            let mut len = [0; 4];
+            r.read_exact(&mut len)?;
+            let n = u32::from_le_bytes(len) as u64;
+            if n > 16 * 1024 * 1024 {
+                return Err(std::io::Error::other("MCAP auxiliary name too large"));
+            }
+            buf.extend_from_slice(&len);
+            if std::io::copy(&mut r.take(n), buf)? != n {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+            Ok(())
+        }
+        while !input.fill_buf()?.is_empty() {
+            let mut head = [0; 9];
+            input.read_exact(&mut head)?;
+            let len = u64::from_le_bytes(head[1..].try_into().unwrap());
+            let length = len
+                .checked_add(9)
+                .ok_or_else(|| std::io::Error::other("invalid auxiliary length"))?;
+            let mut r = (&mut input).take(len);
+            let mut index = self.file.stream_position()?.to_le_bytes().to_vec();
+            index.extend_from_slice(&length.to_le_bytes());
+            let mut fields = Vec::new();
+            let entries = match head[0] {
+                xv_mcap::OP_ATTACHMENT => {
+                    let mut times = [0; 16];
+                    r.read_exact(&mut times)?;
+                    let mut names = Vec::new();
+                    copy_name(&mut r, &mut names)?;
+                    copy_name(&mut r, &mut names)?;
+                    let mut size = [0; 8];
+                    r.read_exact(&mut size)?;
+                    if r.limit().checked_sub(4) != Some(u64::from_le_bytes(size)) {
+                        return Err(std::io::Error::other("invalid attachment length"));
+                    }
+                    index.extend_from_slice(&times);
+                    index.extend_from_slice(&size);
+                    index.extend_from_slice(&names);
+                    fields.extend_from_slice(&times);
+                    fields.extend_from_slice(&names);
+                    fields.extend_from_slice(&size);
+                    &mut self.attachment_index
+                }
+                xv_mcap::OP_METADATA => {
+                    copy_name(&mut r, &mut fields)?;
+                    index.extend_from_slice(&fields);
+                    let mut size = [0; 4];
+                    r.read_exact(&mut size)?;
+                    if r.limit() != u32::from_le_bytes(size) as u64 {
+                        return Err(std::io::Error::other("invalid metadata length"));
+                    }
+                    fields.extend_from_slice(&size);
+                    &mut self.metadata_index
+                }
+                _ => return Err(std::io::Error::other("unexpected auxiliary record type")),
+            };
+            self.file.write_all(&head)?;
+            self.file.write_all(&fields)?;
+            let remaining = r.limit();
+            if std::io::copy(&mut r, &mut self.file)? != remaining {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+            entries.push(index);
+        }
         Ok(())
     }
 
@@ -341,18 +435,27 @@ impl<W: Write + Seek + SinkPersist> McapRecorder<W> {
             p.extend_from_slice(&ch.schema_id.to_le_bytes());
             put_str(&mut p, &ch.topic);
             put_str(&mut p, &ch.message_encoding);
-            p.extend_from_slice(&0u32.to_le_bytes());
+            let metadata = &self.channel_metadata[&ch.id];
+            p.extend_from_slice(&(metadata.len() as u32).to_le_bytes());
+            p.extend_from_slice(metadata);
             let mut o = Vec::new();
             record(&mut o, 0x04, &p);
             self.file.write_all(&o)?;
+        }
+        for (op, entries) in [(0x0a, &self.attachment_index), (0x0d, &self.metadata_index)] {
+            for data in entries {
+                let mut out = Vec::new();
+                record(&mut out, op, data);
+                self.file.write_all(&out)?;
+            }
         }
         // Statistics
         let mut st = Vec::new();
         st.extend_from_slice(&self.stats_msg_count.to_le_bytes());
         st.extend_from_slice(&(self.schemas.len() as u16).to_le_bytes());
         st.extend_from_slice(&(self.channels.len() as u32).to_le_bytes());
-        st.extend_from_slice(&0u32.to_le_bytes()); // attachments
-        st.extend_from_slice(&0u32.to_le_bytes()); // metadata
+        st.extend_from_slice(&(self.attachment_index.len() as u32).to_le_bytes());
+        st.extend_from_slice(&(self.metadata_index.len() as u32).to_le_bytes());
         st.extend_from_slice(&(self.chunk_count as u32).to_le_bytes());
         st.extend_from_slice(&self.stats_first_ns.to_le_bytes());
         st.extend_from_slice(&self.stats_last_ns.to_le_bytes());
@@ -399,6 +502,9 @@ impl McapRecorder<std::io::Cursor<Vec<u8>>> {
             file,
             dest: McapDest::Memory,
             opts,
+            channel_metadata: BTreeMap::new(),
+            attachment_index: Vec::new(),
+            metadata_index: Vec::new(),
             channels: BTreeMap::new(),
             schemas: BTreeMap::new(),
             chunk: Vec::new(),

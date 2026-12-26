@@ -8,18 +8,19 @@ let live = 0;
 type GL = WebGL2RenderingContext;
 
 const vertex = `#version 300 es
-out vec2 uv;
 void main() {
   vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  uv = vec2(p.x, 1.0 - p.y);
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 const fragment = `#version 300 es
 precision highp float;
 uniform sampler2D frame;
-in vec2 uv;
 out vec4 pixel;
-void main() { pixel = texture(frame, uv); }`;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  p.y = textureSize(frame, 0).y - 1 - p.y;
+  pixel = texelFetch(frame, p, 0);
+}`;
 
 function attach(gl: GL, program: WebGLProgram, type: number, code: string) {
   const shader = gl.createShader(type);
@@ -107,7 +108,8 @@ export function createMediaGL(
           width = w;
           height = h;
         }
-        // Browser VideoFrame uploads can use a direct GPU copy on this path.
+        // Keep the native VideoFrame path at fixed dimensions too.
+        // texSubImage2D can force a CPU conversion for I420.
         g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, source);
         const timed = timer?.start();
         try { g.drawArrays(g.TRIANGLES, 0, 3); }

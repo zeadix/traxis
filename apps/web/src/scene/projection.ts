@@ -151,8 +151,10 @@ export function projectScene({ds,channels,ns,imageTopic,imageFrame,frame,calibra
   const candidates = channels.filter(calibrationChannel);
   const preferred = calibration!=null ? channels.find(c=>c.id===calibration) : suggestCalibration(imageTopic,candidates);
   let match = preferred && read(preferred);
-  if (calibration==null && expected && match?.calib.frameId!==expected) {
-    const exact = candidates.map(read).filter(c=>c?.calib.frameId===expected);
+  // A resized stream can share the original frame_id, but never its intrinsics.
+  const derived = candidates.some(c=>c.topic===imageTopic+"/traxis_camera_info");
+  if (calibration==null && !derived && expected && match?.calib.frameId!==expected) {
+    const exact = candidates.filter(c=>!c.topic.endsWith("/traxis_camera_info")).map(read).filter(c=>c?.calib.frameId===expected);
     if (exact.length===1) match=exact[0];
     else if (exact.length>1) return fail("wall.noCalib");
   }

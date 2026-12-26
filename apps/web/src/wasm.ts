@@ -37,6 +37,7 @@ export interface XvpPackage {
   frame_range_for_frame(frameIndex: number): string;
   /** N5：只读一帧自己的字节，不等整个 GOP 的页到位 */
   video_frame_alone(frameIndex: number): Uint8Array;
+  peek_video_keyframe?(frameIndex: number): Uint8Array | undefined;
   /** 滑动窗口：登记某轨当前解码到的帧（稀疏页回收的锚点） */
   note_playhead(frameIndex: number): void;
   /** 稀疏页预算（字节）；诊断 {"used","budget","evictedBytes","evictedPages"} */
@@ -82,6 +83,7 @@ export interface XvpPackage {
   /** 某通道所在轨在 [t0,t1] 内的数据量（只看索引）：{blocks,bytes,messages}——字节数与消息数按整块算（含同轨的其它通道） */
   channel_window_stats_json?(channelId: number, t0: number, t1: number): string;
   load_manifest?(bytes: Uint8Array): void;
+  pointcloud_framed?(channelId: number, timeNs: number): Uint8Array;
   pointcloud_message?(channelId: number, timeNs: number): string;
   tf_snapshot?(channelId: number, timeNs: number, fixedFrame: string, maxBlocks: number): string;
   add_tf_history?(channelId: number, logTimeNs: bigint, bytes: Uint8Array): void;

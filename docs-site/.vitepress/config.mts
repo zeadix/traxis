@@ -7,6 +7,10 @@ import { languages, paths, prefix, text } from "../scripts/learn/text.mjs";
 import { searchSections } from "../scripts/learn/pages.mjs";
 import { verifyTutorials } from "../scripts/learn/verify.mjs";
 
+function website(lang: keyof typeof languages) {
+  return { text: text(lang).website, link: `https://traxis.zeadix.com/${lang}/` };
+}
+
 function tutorials(lang: keyof typeof languages) {
   const labels = text(lang);
   return {
@@ -24,7 +28,7 @@ function tutorialLocale(lang: "de" | "fr" | "ja", outline: string, menu: string,
     lang, label: languages[lang], link,
     description: text(lang).intro,
     themeConfig: {
-      nav: [{ text: group.text, link }, { text: "API (EN)", link: "/reference/extensions" }],
+      nav: [website(lang), { text: group.text, link }, { text: "API (EN)", link: "/reference/extensions" }],
       sidebar: [group], sidebarMenuLabel: menu, returnToTopLabel: top,
       outline: { label: outline },
       docFooter: false,
@@ -126,6 +130,7 @@ export default defineConfig({
       description: site.description,
       themeConfig: {
         nav: [
+          website("en"),
           { text: "Guide", link: "/guide/learn", activeMatch: "/guide/" },
           { text: "Reference", link: "/reference/cli/", activeMatch: "/reference/" },
           { text: "Changelog", link: "/changelog" },
@@ -167,6 +172,7 @@ export default defineConfig({
         "traxis 录制、转换、回放机器人数据：MCAP、ROS 1 的 bag、ROS 2 的 db3 转成 XVP 包，经 HTTP 打开、按关键帧定位，在浏览器或桌面应用里回放。",
       themeConfig: {
         nav: [
+          website("zh"),
           { text: "指南", link: "/zh/guide/learn", activeMatch: "/zh/guide/" },
           { text: "参考", link: "/zh/reference/cli/", activeMatch: "/zh/reference/" },
           { text: "更新日志", link: "/zh/changelog" },

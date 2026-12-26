@@ -3,7 +3,7 @@ import { dismissLaunch } from "./launch.mjs";
 // Mount real panels with a deterministic in-memory source and the same React
 // instance as the Vite app. No private recording or dev-only product hooks.
 export async function panelHost(page) {
-  await page.goto("http://localhost:5183/?lang=zh&theme=dark");
+  await page.goto((process.env.XV_BASE??process.env.APP_URL??"http://localhost:5183")+"/?lang=zh&theme=dark");
   await dismissLaunch(page);
   await page.evaluate(async () => {
     const dep = file => performance.getEntriesByType("resource")

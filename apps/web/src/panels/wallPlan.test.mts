@@ -80,6 +80,10 @@ test("projection follows its camera, not its tile, and preserves independent lay
 test("ambiguous topics and unrelated camera namespaces are not automatically paired",()=>{
   const a={...channels[0],topic:"/car/front/camera_info"};
   const b={...channels[1],topic:"/car/rear/camera_info"};
+  const scaled={...b,topic:"/car/front/image/traxis/traxis_camera_info"};
+  assert.equal(suggestCalibration("/car/front/image/traxis",[a,scaled]),scaled);
+  assert.equal(suggestCalibration("/car/front/image/traxis",[a,scaled,scaled]),undefined);
+  assert.equal(suggestCalibration("/car/front/image",[a,scaled]),a);
   assert.equal(suggestCalibration("/car/front/image/compressed",[b,a]),a);
   assert.equal(suggestCalibration("/car/front/image",[b]),undefined);
   assert.equal(suggestCalibration("/car/front/image",[a,a]),undefined);

@@ -13,6 +13,7 @@ xvdata convert <in.mcap|.bag|.db3> -o <out-dir>
 | `-o,  --output &lt;out-dir&gt;` | Output directory (required) |
 | ` --format &lt;dir \| bundle \| both&gt;` | A folder package, a single-file `.xvp`, or both (default `dir`) |
 | `--force` | Overwrite the output directory when it already has content |
+| ` --compression &lt;fast \| balanced \| compact&gt;` | Lossless block compression (default `balanced`). This option keeps video transcoding off unless requested. |
 | `--video` | Transcode video: camera topics are encoded into HEVC / H.264 video tracks (needs ffmpeg) |
 | ` --ffmpeg &lt;path&gt;` | The ffmpeg executable (found on `PATH` by default; the `XV_FFMPEG` environment variable works as well) |
 | ` --profile &lt;archival \| standard \| bandwidth \| tiny&gt;` | Rate profile (default `standard`); the explicit options below take precedence |

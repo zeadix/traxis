@@ -127,6 +127,12 @@ const fn choice(
 
 /// 转换与批量转换共用的视频参数
 const VIDEO_FLAGS: &[Flag] = &[
+    choice(
+        "--compression",
+        "fast|balanced|compact",
+        &["fast", "balanced", "compact"],
+        "无损块压缩档位（默认 balanced），不会开启视频转码",
+    ),
     flag(
         "",
         "--video",
@@ -191,6 +197,16 @@ pub const COMMANDS: &[Command] = &[
         arg_choices: &[],
     },
     Command {
+        name: "bundle",
+        args: "<pkg-dir> -o <file.xvp>",
+        summary: "把已有目录包流式封装成单文件 XVP",
+        detail: "保留相机预览、附件和随包文件。禁止覆盖已有文件。",
+        flags: &[flag("-o","--output","file.xvp","单文件输出路径")],
+        video_flags: false,
+        subs: &[],
+        arg_choices: &[],
+    },
+    Command {
         name: "convert-batch",
         args: "<in-dir> -o <out-dir>",
         summary: "目录下的录制批量转换",
@@ -237,7 +253,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "export-mcap",
-        args: "<pkg> -o <out.mcap>",
+        args: "<pkg-dir|pkg.xvp> -o <out.mcap>",
         summary: "把包导出成 MCAP",
         detail: "把一个 XVP 包（或一段时间窗、一组话题）导出成标准 MCAP 文件，消息字节与 schema 原样透传——再交给别处的 Foxglove / ROS 工具链。视频轨（原始帧编码）不参与导出。",
         flags: &[
@@ -276,10 +292,10 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "validate",
-        args: "<pkg-dir|pkg.xvp>",
+        args: "<pkg-dir|pkg.xvp> [--source recording]",
         summary: "校验包完整性",
         detail: "结构引用不越界、时间单调、逐块 CRC；precompress 生成的 .gz 邻居一并核对。",
-        flags: &[flag(
+        flags: &[flag("","--source","recording","逐字节核对原录制 SHA-256"),flag(
             "",
             "--conformance",
             "dir",

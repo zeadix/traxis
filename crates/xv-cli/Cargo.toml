@@ -24,7 +24,7 @@ sha2 = "0.10"
 ureq = { version = "2", default-features = false, features = ["tls"] }
 # N7：索引预压缩（gzip）。flate2 本来就在依赖树里（png 用它），不增加编译负担
 flate2 = "1"
-xv-playback1 = { path = "../xv-playback1" }
+zstd = "0.13"
 
 [dev-dependencies]
 base64 = "0.22"

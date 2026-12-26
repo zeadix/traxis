@@ -19,6 +19,13 @@ const result = await page.evaluate(async () => {
   const frameWaiting = new Promise((resolve) => { waitingForFrame = resolve; });
   const frameGate = new Promise((resolve) => { releaseFrame = resolve; });
   let delayFrame = false;
+  let lateFrame;
+  let holdLoopKey = false;
+  let flushFirst = false;
+  let delayTail = false, lateTail;
+  let busyTail = false, drainTail;
+  let pauseKey;
+  let keyInFlight;
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
     if (this.closest("#video-test") && kind === "2d") return { drawImage: (frame) => drawn.push(frame.timestamp) };
@@ -40,13 +47,41 @@ const result = await page.evaluate(async () => {
       }
       this.needsKey = false;
       decoded.push(chunk.timestamp);
-      this.init.output({ timestamp: chunk.timestamp, displayWidth: 16, displayHeight: 16, clone() { return {...this}; }, close() {} });
+      const send = () => this.init.output({ timestamp: chunk.timestamp, displayWidth: 16, displayHeight: 16, clone() { return {...this}; }, close() {} });
+      if (chunk.timestamp === 0 && flushFirst) {
+        this.blocked = send;
+        flushFirst = false;
+      } else if (busyTail && chunk.timestamp === 9000) {
+        busyTail = false;
+        this.decodeQueueSize = 3;
+        drainTail = this.blocked = () => {
+          this.blocked = undefined;
+          this.decodeQueueSize = 0;
+          send();
+        };
+      } else if (chunk.timestamp === 0 && holdLoopKey) holdLoopKey = false;
+      else if (delayTail && chunk.timestamp === 9000) lateTail = send;
+      else if (chunk.timestamp === 19000) lateFrame = send;
+      else send();
     }
-    async flush() { this.needsKey = true; await new Promise((resolve) => setTimeout(resolve, 15)); }
+    async flush() {
+      this.needsKey = true;
+      this.blocked?.();
+      this.blocked = undefined;
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
   };
   const source = {
     async video_extradata() { return new Uint8Array([4, 0, 0, 0, 0x67, 0x42, 0, 0x1e]); },
+    async delayedKey(track,index) {
+      if (pauseKey) {
+        keyInFlight();
+        await pauseKey;
+      }
+      return {pts:index*1e6, isKey:true, bytes:await this.video_frame(track,index)};
+    },
     async video_frame(_track, index) {
+      if (pauseKey && index === 0) { keyInFlight(); await pauseKey; }
       if (delayFrame && index === 7) { waitingForFrame(); await frameGate; }
       return new Uint8Array([1, 0, 0, 0, 1]);
     },
@@ -90,20 +125,224 @@ const result = await page.evaluate(async () => {
     gop_first_frame:i=>Math.floor(i/10)*10,seek_video:t=>JSON.stringify({1:Math.floor(t/1e6)})};
   root.render(React.createElement(VideoPanel,{source,pkg,trackId:1,frameIndex:15,playing:true}));
   await new Promise(r=>setTimeout(r,80));
+  const resumeAt = decoded.length;
   setPlayheadValue(16e6);
-  await waitFor(()=>decoded.at(-1)===17000);
+  await waitFor(()=>decoded.at(-1)===18000);
+  if (decoded.at(-2) !== 17000) failures.push("missing first lookahead");
   if(drawn.at(-1)!==16000)failures.push("future PTS presented");
   setPlayheadValue(17e6);
-  await waitFor(()=>decoded.at(-1)===18000);
+  await waitFor(()=>decoded.at(-1)===19000);
+  if (decoded.slice(resumeAt).filter(t=>t===18000).length !== 1) failures.push("duplicate lookahead");
   if(drawn.at(-1)!==17000)failures.push("future PTS presented");
+  // Deliver an old callback while the replacement GOP is still in flight.
+  const waitForKey = async promise => {
+    await Promise.race([promise, new Promise((_,reject) => setTimeout(() =>
+      reject(new Error("Key was never requested: " + decoded)), 3000))]);
+  };
+  let releaseKey;
+  const blockKey = () => {
+    pauseKey = new Promise(resolve => {releaseKey = resolve});
+    return new Promise(resolve => {keyInFlight = resolve});
+  };
+  source.keyframe_packet = source.delayedKey;
+  const waiting = blockKey();
   setPlayheadValue(2e6);
+  await waitForKey(waiting);
+  lateFrame();
+  if (drawn.at(-1) !== 17000) failures.push("late frame presented during rewind");
+  releaseKey();
   await waitFor(()=>drawn.at(-1)===2000);
+
+  // A key-only read must not outlive a pause on exactly the same index.
+  const {setKeyframesOnly}=await import("/src/videoMode.ts");
+  const blocked = blockKey();
+  setKeyframesOnly(true);
+  setPlayheadValue(28e6);
+  await waitForKey(blocked);
+  pauseKey = null;
+  delete source.keyframe_packet;
+  setKeyframesOnly(false);
+  render(28);
+  await waitFor(()=>drawn.at(-1)===28000);
+  releaseKey();
+  await new Promise(r=>setTimeout(r,60));
+  if (drawn.at(-1) !== 28000) failures.push("key replaced precise pause");
+  // Simulate a stalled main thread. A worker can return a short batch
+  // because of its byte cap. Submit every dependency in order, once only.
+  const previous = drawn.slice();
+  const start = decoded.length;
+  const batches = [];
+  const batched = {...source, async video_frame_batch(track, first, count, through) {
+    batches.push([first,count,through]);
+    const packets = [];
+    for (let i=first; i<first+Math.min(count,3); i++) {
+      packets.push({pts:i*1e6, isKey:i%10===0, bytes:await this.video_frame(track,i)});
+    }
+    return packets;
+  }};
+  setPlayheadValue(30e6);
+  root.render(React.createElement(VideoPanel,{key:"burst",source:batched,pkg,trackId:1,frameIndex:30,playing:true}));
+  await waitFor(()=>decoded.at(-1)===32000);
+  setPlayheadValue(39e6);
+  await waitFor(()=>drawn.at(-1)===39000);
+  const burst = decoded.slice(start);
+  if (burst.length!==10 || burst.some((pts,i)=>pts!==(30+i)*1000))
+    failures.push("out of order catch-up: "+burst);
+  if (batches.map(b=>b[0]).join()!=="31,34,37" || batches.some(b=>b[2]!=null))
+    failures.push("missing batched dependencies: "+JSON.stringify(batches));
+  // Submit the loop IDR after the last delta, but keep its timestamp and
+  // surface hidden until the natural wrap. A user rewind must invalidate it.
+  const loop = {startNs:0, endNs:10e6, wrapped:false};
+  const looping = {...batched, async residentKey(track, index) {
+    return index === 0 ? source.delayedKey(track, index) : undefined;
+  }};
+  const rollStart = decoded.length;
+  setPlayheadValue(8e6, false, loop);
+  root.render(React.createElement(VideoPanel, {key:"roll", source:looping,
+    pkg:{...pkg,frame_count:()=>10}, trackId:1, frameIndex:8, playing:true}));
+  await waitFor(()=>decoded.slice(rollStart).includes(9000) && decoded.at(-1) === 0);
+  if (drawn.at(-1) !== 8000) failures.push("early loop key");
+  setPlayheadValue(9e6, false, loop);
+  await waitFor(()=>drawn.at(-1) === 9000);
+  const wrapStart = decoded.length;
+  setPlayheadValue(0, false, {...loop,wrapped:true});
+  await waitFor(()=>drawn.at(-1) === 0);
+  setPlayheadValue(1e6);
+  await waitFor(()=>drawn.at(-1) === 1000);
+  if (decoded.slice(wrapStart).includes(0)) failures.push("duplicate loop key");
+  setPlayheadValue(8e6, false, loop);
+  await waitFor(()=>decoded.at(-1) === 0 && drawn.at(-1) === 8000);
+  const seekStart = decoded.length;
+  setPlayheadValue(0, true, loop);
+  await waitFor(()=>drawn.at(-1) === 0);
+  if (decoded[seekStart] !== 0) failures.push("manual rewind reused speculative IDR");
+  // If an IDR is still in flight on wrap, force a clean decoder boundary.
+  holdLoopKey = true;
+  setPlayheadValue(8e6, false, loop);
+  await waitFor(()=>!holdLoopKey && decoded.at(-1) === 0 && drawn.at(-1) === 8000);
+  const lateStart = decoded.length;
+  setPlayheadValue(0, false, {...loop, wrapped:true});
+  await waitFor(()=>drawn.at(-1) === 0);
+  if (decoded[lateStart] !== 0) failures.push("late IDR was not reset");
+  // A range starting on a delta must decode from its preceding keyframe.
+  setPlayheadValue(8e6, false, {...loop, startNs:2e6});
+  await waitFor(()=>drawn.at(-1) === 8000 && decoded.at(-1) === 9000);
+  const regionStart = decoded.length;
+  const batchStart = batches.length;
+  setPlayheadValue(2e6, false, {...loop, startNs:2e6, wrapped:true});
+  await waitFor(()=>drawn.at(-1) === 2000);
+  if (decoded.slice(regionStart, regionStart+3).join() !== "0,1000,2000")
+    failures.push("wrong dependencies at A/B loop");
+  if (batches[batchStart]?.join() !== "0,3,2") failures.push("missing loop prefix batch");
+  // A delayed tail callback must not overwrite a successfully reused IDR.
+  delayTail = true;
+  setPlayheadValue(8e6, false, loop);
+  await waitFor(()=>lateTail && decoded.at(-1) === 0 && drawn.at(-1) === 8000);
+  setPlayheadValue(9e6, false, loop);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  setPlayheadValue(0, false, {...loop, wrapped:true});
+  await waitFor(()=>drawn.at(-1) === 0);
+  lateTail();
+  if (drawn.at(-1) !== 0) failures.push("late tail crossed loop");
+  // On a paused first IDR, resuming should not fetch the entire first GOP.
+  // A short batch still needs to reach the decoder in order exactly once.
+  const pauseStart = drawn.length;
+  root.render(React.createElement(VideoPanel, {key:"resume", source:batched,
+    pkg, trackId:1, frameIndex:0, playing:false}));
+  await waitFor(()=>drawn.length > pauseStart && drawn.at(-1) === 0);
+  const resumeBatch = batches.length;
+  const afterKey = decoded.length;
+  root.render(React.createElement(VideoPanel, {key:"resume", source:batched,
+    pkg, trackId:1, frameIndex:0, playing:true}));
+  await new Promise(resolve=>setTimeout(resolve,60));
+  setPlayheadValue(1e6);
+  await waitFor(()=>decoded.at(-1) === 3000 && drawn.at(-1) === 1000);
+  if (batches[resumeBatch]?.join() !== "1,2,2" || batches[resumeBatch+1]?.join() !== "3,5,7" || decoded.slice(afterKey).join() !== "1000,2000,3000")
+    failures.push("wrong first GOP prefix");
+  // Force a decoder to hold the first key until the paused flush. It
+  // must receive that key again, from the prefix, before the first delta.
+  const reads = [];
+  const warmed = [];
+  const flushed = {...batched, async warmVideo(index) { warmed.push(index); }, async video_frame_packet(track,index) {
+    reads.push(index);
+    return {bytes:await source.video_frame(track,index),pts:index*1e6,isKey:index%10===0};
+  }};
+  flushFirst = true;
+  root.render(React.createElement(VideoPanel, {key:"flushed", source:flushed,
+    pkg, trackId:1, frameIndex:0, playing:false}));
+  await waitFor(()=>!flushFirst && drawn.at(-1) === 0);
+  const flushedBatch = batches.length;
+  const afterFlush = decoded.length;
+  root.render(React.createElement(VideoPanel, {key:"flushed", source:flushed,
+    pkg, trackId:1, frameIndex:0, playing:true}));
+  await waitFor(()=>batches.length > flushedBatch && decoded.at(-1) === 2000);
+  if (drawn.at(-1) !== 0) failures.push("future frame before resume tick");
+  setPlayheadValue(1e6);
+  await waitFor(()=>decoded.at(-1) === 3000 && drawn.at(-1) === 1000);
+  if (batches[flushedBatch]?.join() !== "0,3,2" || batches[flushedBatch+1]?.join() !== "3,4,6" || reads.join() !== "0" || warmed.join() !== "0" ||
+      decoded.slice(afterFlush).join() !== "0,1000,2000,3000")
+    failures.push("flushed resume fetched a full GOP");
+  // Nine independent decoders land directly on the last sample. One is
+  // busy, another is waiting on its resident-key lookup. Neither receives
+  // another playhead tick before the wrap, so both must recover unprompted.
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  const { playbackGate } = await import("/src/playbackGate.ts");
+  playbackGate.clearLoop();
+  delayTail = false;
+  busyTail = true;
+  let releaseProbe, probes = 0;
+  const probe = new Promise(resolve => { releaseProbe = resolve; });
+  const tracks = Array.from({length:9}, (_, i) => i + 1);
+  const cameras = {...looping, async residentKey(track, index) {
+    if (++probes === tracks.length) await probe;
+    return looping.residentKey(track, index);
+  }};
+  const clips = {...pkg, frame_count:()=>10, seek_video:time =>
+    JSON.stringify(Object.fromEntries(tracks.map(id => [id, Math.floor(time / 1e6)])))};
+  const lap = decoded.length;
+  const keys = () => decoded.slice(lap).filter(t => t === 0).length;
+  const painted = pts => el.querySelectorAll('canvas[data-pts-us="' + pts + '"]').length;
+  setPlayheadValue(9e6, false, loop);
+  root.render(tracks.map(trackId => React.createElement(VideoPanel, {
+    key:trackId, source:cameras, pkg:clips, trackId, frameIndex:9, playing:true,
+  })));
+  await waitFor(() => drainTail && probes === 9 && keys() === 16);
+  if (!playbackGate.deferLoop(900, 16, 1)) failures.push("premature multi-camera wrap");
+  drainTail();
+  await waitFor(() => keys() === 17 && painted(9000) === 9);
+  if (!playbackGate.deferLoop(916, 16, 1)) failures.push("ignored resident lookup at wrap");
+  releaseProbe();
+  await waitFor(() => keys() === 18);
+  if (painted(9000) !== 9 || playbackGate.deferLoop(932, 16, 1)) failures.push("wrong loop barrier");
+  setPlayheadValue(0, false, {...loop, wrapped:true});
+  await waitFor(() => painted(0) === 9);
+  if (keys() !== 18) failures.push("multi-camera wrap re-decoded an IDR");
+
+  // Pause on the same last index with the decoder holding its tail.
+  // Only flush() can return this frame. No wrap or external drain follows.
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  setPlayheadValue(9e6, false, loop);
+  drainTail = undefined;
+  busyTail = true;
+  const tailView = playing => root.render(React.createElement(VideoPanel, {
+    key:"pause-tail", source:looping, pkg:clips, trackId:1, frameIndex:9, playing,
+  }));
+  tailView(true);
+  await waitFor(() => drainTail && decoded.at(-1) === 9000);
+  if (!playbackGate.deferLoop(1000, 16, 1)) failures.push("missing busy tail probe");
+  const stopped = decoded.length;
+  tailView(false);
+  await waitFor(() => painted(9000) === 1);
+  if (decoded.length !== stopped || playbackGate.deferLoop(1016, 16, 1))
+    failures.push("same-index pause did not release the loop probe for flush");
   root.unmount();
   el.remove();
-  return { drawn, decoded, failures };
+  return { drawn:previous, decoded, batches, failures };
 });
 
-const expected = [5000, 6000, 8000, 24000, 44000, 15000, 16000, 17000, 2000];
+const expected = [5000, 6000, 8000, 24000, 44000, 15000, 16000, 17000, 2000, 28000];
 const ok = JSON.stringify(result.drawn) === JSON.stringify(expected) &&
   result.failures.length === 0 && errors.length === 0;
 console.log(JSON.stringify({ ...result, errors }));

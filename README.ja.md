@@ -23,7 +23,7 @@
 
 デスクトップアプリで複数カメラの走行サンプルを開き、14 秒の前方映像で歩行者を選ぶと点群でも同じ対象を確認できます。
 
-[公式サイト](https://traxis.zeadix.com/ja/)　·　[全サンプル](https://traxis.zeadix.com/ja/examples/)　·　[ダウンロード](https://traxis.zeadix.com/ja/download/)　·　[チュートリアル](https://traxis.zeadix.com/docs/ja/guide/learn.html)
+[公式サイト](https://traxis.zeadix.com/ja/)　·　[ブラウザで試す](https://traxis.zeadix.com/app/?lang=ja&sample=fusion)　·　[全サンプル](https://traxis.zeadix.com/ja/examples/)　·　[ダウンロード](https://traxis.zeadix.com/ja/download/)　·　[チュートリアル](https://traxis.zeadix.com/docs/ja/guide/learn.html)
 
 [![マルチカメラ走行 — 14 秒時点のカメラ 4 台、街路の点群、車速](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/ja/examples/#example-fusion)
 
@@ -293,9 +293,21 @@ source /opt/ros/humble/setup.bash
 ./traxis-agent record --source ros2 --topics /tf,/tf_static,/odom --split-duration 10m --split-size 4GB -o ./captures
 ```
 
+`record` または `manage` に `--compression zstd` を追加すると、記録するメッセージのブロックを可逆圧縮できます。既定値は `none` です。有効にする前に端末の CPU の余力とキューの長さを確認してください。映像のエンコード設定は変わりません。
+
+カメラは既定で元のメッセージを保存します。デバイス録画でカメラごとに JPEG、H.264、HEVC を選び、解像度とフレームレートの上限を設定できます。元のメッセージも同時に保存できます。変換には端末側の FFmpeg が必要です。イベントは元の形式で記録され、事前記録の長さはメモリ容量に依存します。
+
+HTTP 再生でキーフレームに一時停止すると、そのフレームに必要なページだけを取得します。ネイティブ変換で新しく作成した XVP では、同じ映像を中継する複数のトピックで検証済みの重複ページを共有できます。削減量は重複の割合に依存し、ビットレートと各トラックの独立性は維持されます。
+
+可逆圧縮は `--compression fast`、`balanced`（既定）、`compact` から選べます。`--format bundle` を指定すると HTTP の範囲リクエストに対応した単一ファイルを出力します。
+
 ビューアーから操作するには[エージェントガイド](crates/xvp-agent/README.md)に従ってトークン、Origin、ポートを設定し、`manage` を起動してデバイス収録を開きます。ROS 1、ROS 2、Foxglove WebSocket、rosbridge に対応。中断時は `./traxis-agent recover damaged -o recovered.xvp` で書き込み済みの完全なブロックを新規パッケージに復元します。
 
 ### 変換、検証、ダウンロード
+
+プロセスが利用できる論理 CPU が 1 個または 2 個の場合、どちらのスクリプトも変換と検証の優先度を自動的に下げ、既定で 1 ファイルずつ処理します。再生により多くの CPU 時間を割り当てられますが、変換に時間がかかる場合があります。システムが優先度の自動変更を拒否した場合は警告を表示し、引き続き 1 ファイルずつ処理します。利用できる論理 CPU が 3 個以上の場合や個数が不明な場合は、現在の優先度を維持し、既定で最大 2 ファイルを並列処理します。
+
+優先度を下げるには `--background`、現在の優先度を維持するには `--foreground` を指定します。両方を同時に指定することはできません。どちらの場合も `--jobs` で並列処理するファイル数を変更できます。出力品質と検証内容は変わりません。
 
 ```sh
 ./scripts/mcap-to-xvp.sh drive.mcap output.xvp
@@ -473,6 +485,8 @@ MCAP または ROS 1 bag をドロップするか `Ctrl+O`（macOS は `⌘O`）
 ```sh
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
+target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
+target/release/xvdata validate original.xvp --source recording.mcap
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```

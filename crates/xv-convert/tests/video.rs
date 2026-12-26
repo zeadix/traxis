@@ -939,3 +939,56 @@ fn profiles_and_policies_parse() {
     assert_eq!(JpegPolicy::parse("drop"), None);
     assert_eq!(ConvertOptions::default().jpeg_policy, JpegPolicy::Keep);
 }
+
+#[test]
+fn changing_camera_dimensions_preserve_entire_channel_as_messages() {
+    let dir = std::env::temp_dir().join(format!("xv_video_resize_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("resize.mcap");
+    let frames: Vec<_> = (0..12u32)
+        .map(|i| {
+            let (w, h) = if i == 4 { (320, 180) } else { (640, 360) };
+            let time = u64::from(i) * 66_666_667;
+            TestMessage {
+                channel_id: 1,
+                sequence: i,
+                log_time_ns: time,
+                publish_time_ns: time,
+                data: rawimage_msg(w, h, "uyvy", &vec![128; (w * h * 2) as usize]),
+            }
+        })
+        .collect();
+    write_test_mcap(
+        &src,
+        &[TestSchema {
+            id: 1,
+            name: "foxglove.RawImage".into(),
+            encoding: "protobuf".into(),
+            data: vec![],
+        }],
+        &[TestChannel {
+            id: 1,
+            schema_id: 1,
+            topic: "/camera/raw_image".into(),
+            message_encoding: "protobuf".into(),
+        }],
+        &frames,
+    )
+    .unwrap();
+    let out = dir.join("converted");
+    let st = convert_mcap_to_xvp(
+        &src,
+        &out,
+        &ConvertOptions {
+            video_enabled: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(st.input_message_count, 12);
+    assert_eq!(st.message_count, 12);
+    let idx = PackageIndex::decode(&std::fs::read(out.join("index.bin")).unwrap()).unwrap();
+    assert_eq!(idx.tracks[0].kind, TrackKind::Midrate);
+    assert!(idx.frames.is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -77,3 +77,15 @@
   #xv-device-open {min-width:76px;font-size:var(--xv-font-size-xs);}
   #xv-device-open time {display:none;}
 }
+.xv-device-list small {display:block;font-size:var(--xv-font-size-xs);color:var(--xv-text-mid);font-variant-numeric:tabular-nums}
+.xv-device-storage b {font-variant-numeric:tabular-nums}
+.xv-camera-policy {display:grid; gap:12px; min-width:0;}
+.xv-camera-policy details {border-top:1px solid var(--xv-border); overflow-wrap:anywhere;}
+.xv-camera-policy summary {padding:10px 0;cursor:pointer;line-height:1.65}
+.xv-camera-policy summary b {margin-inline-start:10px;color:var(--xv-accent-strong)}
+.xv-camera-policy fieldset {margin:0;padding:0;border:0;min-width:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+.xv-camera-policy fieldset label {display:flex;align-items:start;flex-direction:column;gap:4px;justify-content:end;min-width:0}
+.xv-camera-policy fieldset .xv-select,.xv-camera-policy fieldset input[type=number] {width:100%;min-width:0}
+.xv-camera-policy fieldset label:has(input[type=checkbox]) {flex-direction:row;align-items:center;justify-content:start}
+.xv-camera-policy select {max-width:100%}
+.xv-device footer > span:has(small) {flex-basis:230px}

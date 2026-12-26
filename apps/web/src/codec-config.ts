@@ -94,9 +94,28 @@ export function hevcSpsCodec(sps: Uint8Array) {
   return parseHevcSps(sps).codec;
 }
 
-/** 构造 hvcC（HEVCDecoderConfigurationRecord）。 */
-export function buildHvcC(extradata: Uint8Array): Uint8Array {
+/** Read parameter sets once for both codec detection and decoder description. */
+export function videoConfig(extradata: Uint8Array) {
   const nals = lengthPrefixedToNals(extradata);
+  if (nals.length && avcNalType(nals[0]) === 7) {
+    const sps = nals[0];
+    const pps = nals.find(n => avcNalType(n) === 8);
+    const codec = sps.length < 4 ? "avc1.42E01E" : "avc1." +
+      Array.from(sps.subarray(1,4), n => n.toString(16).padStart(2, "0")).join("").toUpperCase();
+    // AVCDecoderConfigurationRecord. Include the PPS count even if empty.
+    const pos = 8 + sps.length;
+    const out = new Uint8Array(pos + 1 + (pps ? 2 + pps.length : 0));
+    const dv = new DataView(out.buffer);
+    out.set([1,sps[1],sps[2],sps[3],0xff,0xe1]);
+    dv.setUint16(6, sps.length);
+    out.set(sps, 8);
+    if (pps) {
+      out[pos] = 1;
+      dv.setUint16(pos+1, pps.length);
+      out.set(pps,pos+3);
+    }
+    return {codec, description:out, optimizeForLatency:true};
+  }
   const vps = nals.find((n) => hevcNalType(n) === 32);
   const sps = nals.find((n) => hevcNalType(n) === 33);
   const pps = nals.find((n) => hevcNalType(n) === 34);
@@ -105,17 +124,8 @@ export function buildHvcC(extradata: Uint8Array): Uint8Array {
 
   // HEVCDecoderConfigurationRecord
   // configurationVersion(1) + profile_tier_level(12) + 4 + numOfArrays(1) + arrays
-  const arrays: { type: number; nals: Uint8Array[] }[] = [];
-  if (vps) arrays.push({ type: 32, nals: [vps] });
-  arrays.push({ type: 33, nals: [sps] });
-  if (pps) arrays.push({ type: 34, nals: [pps] });
-
-  let arraysSize = 0;
-  for (const a of arrays) {
-    arraysSize += 3; // array_completeness(1)+reserved(1)+NAL_type(1) + numNalus(2)
-    for (const n of a.nals) arraysSize += 2 + n.length;
-  }
-  const out = new Uint8Array(23 + arraysSize);
+  const arrays = [vps, sps, pps].filter((n): n is Uint8Array => !!n);
+  const out = new Uint8Array(arrays.reduce((size, n) => size + 5 + n.length, 23));
   const dv = new DataView(out.buffer);
   let p = 0;
   out[p++] = 1; // configurationVersion
@@ -132,81 +142,31 @@ export function buildHvcC(extradata: Uint8Array): Uint8Array {
   p += 2;
   out[p++] = (ptl.layers << 3) | (ptl.nested << 2) | 3; // constantFrameRate(2)+numTemporalLayers(3)+temporalIdNested(1)+lengthSizeMinusOne(2)=3（4 字节前缀）
   out[p++] = arrays.length;
-  for (const a of arrays) {
-    out[p++] = 0x80 | a.type; // array_completeness(1)+reserved(1)+NAL_unit_type(6)
-    dv.setUint16(p, a.nals.length, false);
-    p += 2;
-    for (const n of a.nals) {
-      dv.setUint16(p, n.length, false);
-      p += 2;
-      out.set(n, p);
-      p += n.length;
-    }
-  }
-  return out;
-}
-
-/** 从 SPS 构造 H.264 codec 字符串（avc1.PPCCLL，与码流实际档位一致）。 */
-export function avcCodecString(extradata: Uint8Array): string {
-  const nals = lengthPrefixedToNals(extradata);
-  const sps = nals.find((n) => avcNalType(n) === 7);
-  if (!sps || sps.length < 4) return "avc1.42E01E";
-  const profile = sps[1].toString(16).padStart(2, "0").toUpperCase();
-  const constraint = sps[2].toString(16).padStart(2, "0").toUpperCase();
-  const level = sps[3].toString(16).padStart(2, "0").toUpperCase();
-  return `avc1.${profile}${constraint}${level}`;
-}
-
-/** 构造 avcC（AVCDecoderConfigurationRecord，H.264 用）。 */
-export function buildAvcC(extradata: Uint8Array): Uint8Array {
-  const nals = lengthPrefixedToNals(extradata);
-  const sps = nals.find((n) => avcNalType(n) === 7);
-  const pps = nals.find((n) => avcNalType(n) === 8);
-  if (!sps) throw new Error("extradata 缺少 SPS（无法构造 avcC）");
-  const profileIdc = sps[1];
-  const constraint = sps[2];
-  const levelIdc = sps[3];
-  const out = new Uint8Array(11 + 4 + sps.length + 4 + (pps?.length ?? 0));
-  const dv = new DataView(out.buffer);
-  let p = 0;
-  out[p++] = 1; // configurationVersion
-  out[p++] = profileIdc;
-  out[p++] = constraint;
-  out[p++] = levelIdc;
-  out[p++] = 0xff; // reserved(6)+lengthSizeMinusOne(2)=3
-  out[p++] = 0xe1; // reserved(3)+numOfSPS(5)
-  dv.setUint16(p, sps.length, false);
-  p += 2;
-  out.set(sps, p);
-  p += sps.length;
-  out[p++] = 1; // numOfPPS
-  if (pps) {
-    dv.setUint16(p, pps.length, false);
-    p += 2;
-    out.set(pps, p);
-  }
-  return out;
-}
-
-/** HEVC codec parameters from the same SPS used by buildHvcC. */
-export function hevcCodecString(extradata: Uint8Array): string {
-  const sps = lengthPrefixedToNals(extradata).find((n) => hevcNalType(n) === 33);
-  if (!sps) throw Error("Missing HEVC SPS");
-  return hevcSpsCodec(sps);
-}
-
-/** xv-format 小端长度前缀 NAL 流 -> WebCodecs AVCC/HVCC 大端前缀流。 */
-export function toBigEndianLengths(bytes: Uint8Array): Uint8Array {
-  const nals = lengthPrefixedToNals(bytes);
-  const total = nals.reduce((s, n) => s + 4 + n.length, 0);
-  const out = new Uint8Array(total);
-  const dv = new DataView(out.buffer);
-  let p = 0;
-  for (const n of nals) {
-    dv.setUint32(p, n.length, false); // 大端
+  for (const n of arrays) {
+    out[p++] = 0x80 | hevcNalType(n);
+    dv.setUint16(p, 1);
+    dv.setUint16(p+2, n.length);
     p += 4;
     out.set(n, p);
     p += n.length;
+  }
+  return {codec:ptl.codec, description:out, optimizeForLatency:true};
+}
+
+/** xv-format 小端长度前缀 NAL 流 -> WebCodecs AVCC/HVCC 大端前缀流。 */
+export function toBigEndianLengths(bytes: Uint8Array, exclusive = false) {
+  // Only fresh worker transfers can be consumed in place. A shared packet
+  // may have multiple readers, including another decoder after a failed seek.
+  const out = exclusive && bytes.buffer instanceof ArrayBuffer &&
+    bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+    ? bytes : new Uint8Array(bytes);
+  const dv = new DataView(out.buffer);
+  for (let pos=0; pos<out.length;) {
+    if (out.length-pos < 4) throw new RangeError("Truncated video NAL prefix");
+    const length = dv.getUint32(pos, true);
+    if (length > out.length-pos-4) throw new RangeError("Truncated video NAL payload");
+    dv.setUint32(pos, length, false);
+    pos += 4 + length;
   }
   return out;
 }

@@ -1,0 +1,59 @@
+{
+  "side": "traxis",
+  "run": "2026-12-26T05:01:35.421Z",
+  "topic": "/sensors/lidar/points",
+  "frame": "lidar",
+  "frameRate": 5,
+  "pointCount": 1440,
+  "seconds": 60,
+  "latencyMs": 20,
+  "mbps": 100,
+  "browser": "151.0.7922.34",
+  "angle": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA-580.173.2.0)",
+  "adapters": [
+    {
+      "vendor": "nvidia",
+      "architecture": "lovelace",
+      "description": "",
+      "fallback": false
+    }
+  ],
+  "canvases": [
+    [
+      1524,
+      643,
+      null
+    ],
+    [
+      64,
+      64,
+      null
+    ],
+    [
+      1518,
+      39,
+      null
+    ]
+  ],
+  "firstMs": 569,
+  "dclMs": 142,
+  "firstReqMs": 252,
+  "navigationFirstMs": 711,
+  "requestFirstMs": 459,
+  "bytesAtObservation": 416415,
+  "bytesTotal": 1991723,
+  "elapsedS": 60.01040999996662,
+  "advanceS": 60,
+  "loops": 4,
+  "drawCalls": 1129,
+  "updates": 300,
+  "updateHz": 4.999132650487922,
+  "distinct": 70,
+  "omittedBetweenPresentations": 0,
+  "gapP95ms": 234.2300000190735,
+  "maxGapMs": 311.6299999952316,
+  "rafGapP95ms": 16.67000000000189,
+  "gpuErrors": [],
+  "errors": [],
+  "warningCount": 2
+}

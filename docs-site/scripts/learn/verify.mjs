@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { checkTutorials } from "./pages.mjs";
+import { checkTutorials, tutorialViewer } from "./pages.mjs";
 import { languages } from "./text.mjs";
 
 // Validate what Pages actually serves, including VitePress's locale links and
@@ -8,10 +8,13 @@ import { languages } from "./text.mjs";
 export function verifyTutorials({ outDir, site: { base } }) {
   const routes = checkTutorials();
   const checked = new Set();
-  const viewer = process.env.VITE_VIEWER_URL || "/viewer/";
+  const viewer = tutorialViewer();
   for (const { params: { tutorial }, content } of routes) {
     const html = readFileSync(join(outDir, tutorial + ".html"), "utf8");
     const lang = tutorial.startsWith("guide/") ? "en" : tutorial.split("/")[0];
+    const nav = html.match(/<a [^>]*\bVPNavBarMenuLink\b[^>]*>/g);
+    if (!nav?.some(tag => tag.includes('href="https://traxis.zeadix.com/' + lang + '/"')))
+      throw Error("Missing localized website link in " + tutorial);
     for (const [,launch] of content.matchAll(/class="learn-open" href="([^"]+)"/g)) {
       if (!launch.startsWith(viewer + "?") || !html.includes(launch)) throw Error("Missing viewer URL in " + tutorial);
       const query = new URL(launch.replaceAll("&amp;", "&"), "https://traxis.invalid").searchParams;

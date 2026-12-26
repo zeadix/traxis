@@ -10,7 +10,9 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod conversion_cache;
 mod guides;
+mod recording_save;
 mod updates;
 use std::collections::BTreeSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -368,15 +370,9 @@ fn convert_batch_blocking(
                     src.file_stem().unwrap_or_default().to_string_lossy()
                 ));
                 let o = base.clone();
-                let skip = !o.force && out.join("manifest.json").exists();
                 std::thread::spawn(move || {
-                    if skip {
-                        return (src, out, Ok(None::<u64>));
-                    }
-                    match xv_convert::convert_mcap_to_xvp(&src, &out, &o) {
-                        Ok(st) => (src, out, Ok(Some(st.message_count))),
-                        Err(e) => (src, out, Err(e.to_string())),
-                    }
+                    let result = conversion_cache::convert(&src, &out, &o);
+                    (src, out, result)
                 })
             })
             .collect();
@@ -425,9 +421,10 @@ fn convert_batch_blocking(
     )
 }
 
-/// 把一份录制成目录包，给「打开」用：输出放在录制旁边的 `<名字>.xvp/`，已经转过的直接拿来开。
+/// Convert user recordings in the application cache, including read-only sources.
 #[tauri::command]
 async fn convert_recording(
+    app: tauri::AppHandle,
     path: String,
     opts: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
@@ -439,17 +436,16 @@ async fn convert_recording(
         if !src.is_file() || !is_recording(&src) {
             return Err("不是能转换的录制（.mcap / .bag / .db3）".to_string());
         }
-        let out = src.with_file_name(format!(
-            "{}.xvp",
-            src.file_stem().unwrap_or_default().to_string_lossy()
-        ));
+        let cache = app
+            .path()
+            .app_cache_dir()
+            .map_err(|e| e.to_string())?
+            .join("recordings");
         let o = convert_options(&opts);
-        if !o.force && out.join("manifest.json").is_file() {
-            return Ok(serde_json::json!({ "output": out.to_string_lossy(), "reused": true }));
-        }
-        xv_convert::convert_mcap_to_xvp(&src, &out, &o)
-            .map(|st| serde_json::json!({ "output": out.to_string_lossy(), "reused": false, "messages": st.message_count }))
-            .map_err(|e| format!("转换失败：{e}"))
+        let (out, count) = conversion_cache::open(&src, &cache, &o)?;
+        Ok(
+            serde_json::json!({ "output": out.to_string_lossy(), "reused": count.is_none(), "messages": count }),
+        )
     });
     task.await.map_err(|e| format!("转换任务失败：{e}"))?
 }
@@ -649,6 +645,7 @@ fn main() {
     // X6.2：--mcp（或 XV_MCP=1）= 桌面进程同时当 MCP stdio 服务（播放控制注入 WebView）
     let run_mcp = std::env::args().any(|a| a == "--mcp") || std::env::var_os("XV_MCP").is_some();
     tauri::Builder::default()
+        .manage(recording_save::Downloads::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
@@ -670,6 +667,9 @@ fn main() {
             convert_cancel,
             convert_recording,
             pick_open_path,
+            recording_save::recording_save_begin,
+            recording_save::recording_save_chunk,
+            recording_save::recording_save_finish,
             mcp_state_cache,
         ])
         .setup(move |app| {

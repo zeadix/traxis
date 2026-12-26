@@ -9,7 +9,7 @@ license.workspace = true
 [features]
 default = ["zstd-c", "ros-native"]
 # zstd 写块压缩（C 依赖，wasm32 用 --no-default-features → 块压缩 None）
-zstd-c = ["dep:zstd", "xv-record/zstd-c"]
+zstd-c = ["dep:zstd", "xv-record/zstd-c", "xv-mcap/zstd-c"]
 # bag/db3 原生导入（bz2 解码纯 Rust 可用 wasm；sqlite 是 C 依赖仅原生）
 ros-native = ["xv-rosmsg/bz2", "xv-rosmsg/sqlite"]
 
@@ -23,6 +23,7 @@ xv-codec-video = { path = "../xv-codec-video" }
 xv-record = { path = "../xv-record", default-features = false }
 xv-rosmsg = { path = "../xv-rosmsg", default-features = false }
 serde_json = "1"
+sha2 = "0.10"
 
 [dev-dependencies]
 xv-playback1 = { path = "../xv-playback1" }

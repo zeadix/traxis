@@ -209,10 +209,15 @@ export class XvpPackage {
      */
     pack_resident_bytes(path: string): number;
     /**
-     * 点云通道在时刻 t 的最新消息：foxglove.PointCloud（protobuf）/
-     * sensor_msgs/PointCloud2（CDR）→ 统一 JSON 头 + base64 原始点数据。
+     * Speculative access must not register a fault, move the eviction
+     * window, or promote speculative pages over a real playback read.
      */
-    pointcloud_message(channel_id: number, time_ns: number): string;
+    peek_video_keyframe(frame_index: number): Uint8Array | undefined;
+    /**
+     * 点云通道在时刻 t 的最新消息：foxglove.PointCloud（protobuf）/
+     * sensor_msgs/PointCloud2（CDR）→ 小端 u32 头长度 + JSON 元数据 + 原始点字节。
+     */
+    pointcloud_framed(channel_id: number, time_ns: number): Uint8Array;
     /**
      * 预热：把这些通道在时刻 time_ns 所在的数据块登记为缺页（只登记；返回值与 take_faults_json 同形，
      * 取走即清）。调用方按页取回后，面板对这些通道的点查询就不必先失败一次。只看索引，不读数据。
@@ -375,7 +380,8 @@ export interface InitOutput {
     readonly xvppackage_pack_paths_for_channels: (a: number, b: number, c: number) => [number, number];
     readonly xvppackage_pack_paths_json: (a: number) => [number, number];
     readonly xvppackage_pack_resident_bytes: (a: number, b: number, c: number) => number;
-    readonly xvppackage_pointcloud_message: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly xvppackage_peek_video_keyframe: (a: number, b: number) => [number, number];
+    readonly xvppackage_pointcloud_framed: (a: number, b: number, c: number) => [number, number, number, number];
     readonly xvppackage_prefetch_channel_blocks_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly xvppackage_query_messages: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly xvppackage_raw_message: (a: number, b: number, c: number) => [number, number, number, number];

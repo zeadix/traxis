@@ -1,11 +1,12 @@
 /**
- * GLB 静态场景解析：节点层级、多网格和基础材质色。
+ * GLB 静态场景解析：节点层级、多网格、法线与基础材质参数。
  * 不支持 Draco/meshopt 压缩、PBR 贴图、动画、蒙皮——覆盖 ModelPrimitive 常见用法。
  */
 
 export interface GltfMesh {
   zUp?: boolean;
-  groups?: {start:number;count:number;color:[number,number,number,number]}[];
+  groups?: {start:number;count:number;color:[number,number,number,number];metallic?:number;roughness?:number}[];
+  normals?:Float32Array;
   positions: Float32Array;
   indices: Uint32Array;
   color: [number, number, number, number];
@@ -77,12 +78,23 @@ function multiply(a:number[],b:number[]) {
   });
 }
 
+// Inverse transpose of the linear node transform, including mirrored instances.
+function normalMatrix(m:number[]){
+  const [a,b,c,d,e,f,g,h,i]=[m[0],m[4],m[8],m[1],m[5],m[9],m[2],m[6],m[10]];
+  const co=[e*i-f*h,f*g-d*i,d*h-e*g,c*h-b*i,a*i-c*g,b*g-a*h,b*f-c*e,c*d-a*f,a*e-b*d];
+  const sign=Math.sign(a*co[0]+b*co[1]+c*co[2]);
+  return co.map(n=>n*sign);
+}
+function factor(v:number|undefined, fallback:number){
+  return Number.isFinite(v)?Math.max(0,Math.min(1,v!)):fallback;
+}
+
 /** Flatten the active scene only. Repeated mesh instances keep their own node transforms. */
 function flatten(json:Gltf,bin:Uint8Array):GltfMesh|null {
   const nodes = json.nodes as Node[] | undefined;
-  const meshes=json.meshes as {primitives:{mode?:number;indices?:number;material?:number;attributes:{POSITION?:number}}[]}[];
-  const materials=json.materials as {pbrMetallicRoughness?:{baseColorFactor?:number[]}}[]|undefined;
-  const chunks:{positions:Float32Array;indices:Uint32Array}[]=[];
+  const meshes=json.meshes as {primitives:{mode?:number;indices?:number;material?:number;attributes:{POSITION?:number; NORMAL?:number}}[]}[];
+  const materials=json.materials as {alphaMode?:string;alphaCutoff?:number;pbrMetallicRoughness?:{baseColorFactor?:number[];metallicFactor?:number;roughnessFactor?:number}}[]|undefined;
+  const chunks:{positions:Float32Array;indices:Uint32Array;normals?:Float32Array}[]=[];
   const groups:NonNullable<GltfMesh["groups"]>=[];
   let vertices=0,count=0;
   const add=(mesh:number,m:number[])=>{
@@ -105,10 +117,27 @@ function flatten(json:Gltf,bin:Uint8Array):GltfMesh|null {
         if(j>=v.count)throw Error("index");
         indices[i]=vertices+j;
       }
-      const rgba=p.material==null?undefined:materials?.[p.material]?.pbrMetallicRoughness?.baseColorFactor;
+      let normals:Float32Array|undefined;
+      if(p.attributes.NORMAL!=null){
+        const values=readAccessor(json,bin,p.attributes.NORMAL,3);
+        if(!values||values.count!==v.count||!values.data.every(Number.isFinite))throw Error("NORMAL");
+        const co=normalMatrix(m);
+        normals=new Float32Array(positions.length);
+        for(let i=0;i<normals.length;i+=3){
+          const x=values.data[i],y=values.data[i+1],z=values.data[i+2];
+          for(let row=0;row<3;row++)normals[i+row]=co[row*3]*x+co[row*3+1]*y+co[row*3+2]*z;
+          const len=Math.hypot(normals[i],normals[i+1],normals[i+2]);
+          if(len>0)for(let j=0;j<3;j++)normals[i+j]/=len;
+        }
+      }
+      const material=p.material==null?undefined:materials?.[p.material];
+      const pbr=material?.pbrMetallicRoughness;
+      const rgba=pbr?.baseColorFactor;
       const color:GltfMesh["color"]=rgba?.length===4 && rgba.every(Number.isFinite)?[rgba[0],rgba[1],rgba[2],rgba[3]]:[.7,.7,.75,1];
-      groups.push({start:count,count:n,color});
-      chunks.push({positions,indices});
+      if(material?.alphaMode==="OPAQUE") color[3]=1;
+      if(material?.alphaMode==="MASK")color[3]=color[3]<(material.alphaCutoff??.5)?0:1;
+      groups.push({start:count,count:n,color,metallic:factor(pbr?.metallicFactor,0),roughness:factor(pbr?.roughnessFactor,1)});
+      chunks.push({positions,indices,normals});
       vertices+=v.count;count+=n;
     }
   };
@@ -128,12 +157,14 @@ function flatten(json:Gltf,bin:Uint8Array):GltfMesh|null {
   }else meshes.forEach((_,i)=>add(i,unit));
   if(!count)return null;
   const positions=new Float32Array(vertices*3),indices=new Uint32Array(count);
+  const normals=chunks.some(c=>c.normals)?new Float32Array(vertices*3):undefined;
   let offset=0;
   chunks.forEach((chunk,i)=>{
+    if(chunk.normals)normals?.set(chunk.normals,offset);
     positions.set(chunk.positions,offset);offset+=chunk.positions.length;
     indices.set(chunk.indices,groups[i].start);
   });
-  return {positions,indices,color:groups[0].color,groups,vertexCount:vertices,triangleCount:count/3};
+  return {positions,normals,indices,color:groups[0].color,groups,vertexCount:vertices,triangleCount:count/3};
 }
 
 /** 解析 glb（自包含二进制）；不支持外部 .bin。 */

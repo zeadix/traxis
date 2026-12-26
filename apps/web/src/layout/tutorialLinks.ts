@@ -44,7 +44,7 @@ function guideBase(host?: GuideHost) {
       }
     } catch { /* Invalid build option. Use the usual deployment path. */ }
   }
-  if (/^\/viewer(?:\/|$)/.test(location.pathname)) return new URL("/docs/", location.origin);
+  if (/^\/(?:app|viewer)(?:\/|$)/.test(location.pathname)) return new URL("/docs/", location.origin);
   return development && loopback(location.hostname) ? "http://localhost:5193/" : official;
 }
 

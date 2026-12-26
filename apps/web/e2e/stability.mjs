@@ -7,6 +7,7 @@
  * XV_STABILITY_MIN=1 时跑 1 小时；默认 5 分钟（CI/本地快速回归，验收以 1 小时档为准）。
  */
 import { chromium } from "playwright";
+import { angleRenderer, gpuLaunchOptions } from "./lib/native-gpu.mjs";
 import { waitForVideos } from "./lib/video.mjs";
 
 const REQUIRED = process.env.XV_STABILITY_MIN === "1";
@@ -14,7 +15,9 @@ const REQUIRED = process.env.XV_STABILITY_MIN === "1";
 const MINUTES = REQUIRED ? 60 : 5;
 const URL = process.env.APP_URL || "http://localhost:5183/?pkg=/samples/drive&theme=dark";
 
-const browser = await chromium.launch({ args: ["--enable-precise-memory-info"] });
+const gpu = process.env.XV_NATIVE_GPU === "1" || process.argv.includes("--gpu");
+const browser = await chromium.launch(gpuLaunchOptions(["--enable-precise-memory-info"], gpu));
+if (gpu) console.log(browser.version(),await angleRenderer(browser));
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push(ok);
@@ -78,7 +81,7 @@ try {
         const advance = (s.head - previous.head + duration) % duration;
         if (!(advance > (0.9 * (s.t - previous.t)) / 1000)) check("Playback progress", false, String(advance));
       }
-      if (REQUIRED) console.log(JSON.stringify(s));
+      if (REQUIRED || process.env.XV_STABILITY_LOG==="1") console.log(JSON.stringify(s));
       win.push(s);
       await page.waitForTimeout(10_000);
     }

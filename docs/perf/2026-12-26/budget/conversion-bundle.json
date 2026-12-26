@@ -1,0 +1,57 @@
+{
+  "sourceBytes": 100424883,
+  "sha256": "7dba244e9c3810578cc5f81a597980285ae91cf8282a33c63864c0edf220d779",
+  "messages": 6315,
+  "channels": 44,
+  "uncompressedChunksBytes": 5895791972,
+  "options": [
+    "--format",
+    "bundle",
+    "--compression",
+    "balanced"
+  ],
+  "runs": [
+    {
+      "version": "A",
+      "wallS": 8.79,
+      "rssKiB": 200440,
+      "userS": 12.03,
+      "systemS": 0.26,
+      "bytes": 70260651,
+      "load1": 4.21,
+      "loadAfter": 3.87
+    },
+    {
+      "version": "B",
+      "wallS": 5.21,
+      "rssKiB": 81100,
+      "userS": 12.85,
+      "systemS": 0.21,
+      "bytes": 70260651,
+      "load1": 3.87,
+      "loadAfter": 4.2
+    },
+    {
+      "version": "B",
+      "wallS": 5.34,
+      "rssKiB": 87068,
+      "userS": 13.4,
+      "systemS": 0.22,
+      "bytes": 70260651,
+      "load1": 4.2,
+      "loadAfter": 4.18
+    },
+    {
+      "version": "A",
+      "wallS": 8.92,
+      "rssKiB": 200144,
+      "userS": 12.1,
+      "systemS": 0.29,
+      "bytes": 70260651,
+      "load1": 4.18,
+      "loadAfter": 4.01
+    }
+  ],
+  "sha256Bundle": "d8252aaaecbbd59f8d74d448bff2aebaeb39d3cde67a310530366ac9f32f32ad",
+  "validatedWithSource": true
+}

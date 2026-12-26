@@ -26,6 +26,7 @@ function ReadingRow({ row, w }: { row: Reading; w: typeof words.en }) {
     </th>
     <td data-label={w.renderer}>
       <strong>{row.backend === "native" ? w.img : label(row.backend)}</strong>
+      {row.contentHz !== undefined && <small>{w.content} · {rate(row.contentHz)} Hz</small>}
       {row.software && <small>{w.software}</small>}
       {reason && <small className={row.fallback === "forced" || row.fallback === "small" ? undefined : "xv-rm-warn"}>{reason}</small>}
       {row.waiting && row.backend !== "pending" && <small>{w.pending}</small>}

@@ -713,29 +713,35 @@ export class XvpPackage {
         return ret;
     }
     /**
+     * Speculative access must not register a fault, move the eviction
+     * window, or promote speculative pages over a real playback read.
+     * @param {number} frame_index
+     * @returns {Uint8Array | undefined}
+     */
+    peek_video_keyframe(frame_index) {
+        const ret = wasm.xvppackage_peek_video_keyframe(this.__wbg_ptr, frame_index);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
      * 点云通道在时刻 t 的最新消息：foxglove.PointCloud（protobuf）/
-     * sensor_msgs/PointCloud2（CDR）→ 统一 JSON 头 + base64 原始点数据。
+     * sensor_msgs/PointCloud2（CDR）→ 小端 u32 头长度 + JSON 元数据 + 原始点字节。
      * @param {number} channel_id
      * @param {number} time_ns
-     * @returns {string}
+     * @returns {Uint8Array}
      */
-    pointcloud_message(channel_id, time_ns) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const ret = wasm.xvppackage_pointcloud_message(this.__wbg_ptr, channel_id, time_ns);
-            var ptr1 = ret[0];
-            var len1 = ret[1];
-            if (ret[3]) {
-                ptr1 = 0; len1 = 0;
-                throw takeFromExternrefTable0(ret[2]);
-            }
-            deferred2_0 = ptr1;
-            deferred2_1 = len1;
-            return getStringFromWasm0(ptr1, len1);
-        } finally {
-            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    pointcloud_framed(channel_id, time_ns) {
+        const ret = wasm.xvppackage_pointcloud_framed(this.__wbg_ptr, channel_id, time_ns);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
         }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
     }
     /**
      * 预热：把这些通道在时刻 time_ns 所在的数据块登记为缺页（只登记；返回值与 take_faults_json 同形，

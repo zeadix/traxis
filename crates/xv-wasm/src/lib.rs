@@ -86,8 +86,8 @@ impl SparsePack {
     }
 
     /** 从已装载的页里拷出 [offset, offset+len)；有缺页返回 None。读到的页刷新访问序号。 */
-    fn read(&self, now: u64, offset: u64, len: usize) -> Option<Vec<u8>> {
-        if offset + len as u64 > self.total_len {
+    fn read(&self, now: Option<u64>, offset: u64, len: usize) -> Option<Vec<u8>> {
+        if len == 0 || offset.checked_add(len as u64)? > self.total_len {
             return None;
         }
         let page_size = self.page_size as u64;
@@ -96,7 +96,9 @@ impl SparsePack {
         let mut out = Vec::with_capacity(len);
         for page in first..=last {
             let pg = self.pages.get(&(page as u32))?;
-            pg.last_access.set(now);
+            if let Some(now) = now {
+                pg.last_access.set(now);
+            }
             let data = &pg.data;
             let from = if page == first {
                 (offset - first * page_size) as usize
@@ -128,6 +130,14 @@ struct SecEntry {
     offset_in_cell: usize,
     /// data 长度（不含 26 字节前缀）。
     message_length: usize,
+}
+
+/// 一个通道的点查询结果。旧块没有二级索引，按时间在原块回读。
+struct SampleBlock<'a> {
+    channel: &'a xv_format::ChannelRecord,
+    key: BlockKey,
+    entry: Option<SecEntry>,
+    stamp: u64,
 }
 
 /// 块二级索引的解析结果：(cell 表, 负载区起点, 压缩方式, 每通道的二级索引)。
@@ -1343,7 +1353,7 @@ impl XvpPackage {
                 let sp = e.sparse.as_ref().unwrap();
                 let now = self.access_clock.get() + 1;
                 self.access_clock.set(now);
-                let out = sp.read(now, offset, len);
+                let out = sp.read(Some(now), offset, len);
                 // 缺页（不是越界）→ 登记，调用方按页取回后重跑
                 if out.is_none()
                     && offset + len as u64 <= sp.total_len
@@ -1583,6 +1593,27 @@ impl XvpPackage {
             .ok_or_else(|| JsError::new("frame_index 越界"))?;
         self.read_pack_range(&path, offset, len as usize)
             .ok_or_else(|| JsError::new(&format!("pack 数据未装载：{path} [{offset}..+{len}]")))
+    }
+
+    /// Speculative access must not register a fault, move the eviction
+    /// window, or promote speculative pages over a real playback read.
+    pub fn peek_video_keyframe(&self, frame_index: usize) -> Option<Vec<u8>> {
+        let frame = self.index.frames.get(frame_index)?;
+        let gop = self.index.gops.get(self.locate_frame(frame_index)?)?;
+        if !frame.is_keyframe()
+            || frame.byte_length == 0
+            || frame.byte_length > 1024 * 1024
+            || frame.byte_offset.checked_add(frame.byte_length)? > gop.byte_length
+        {
+            return None;
+        }
+        let path = self.index.file_paths.get(gop.pack_path_id as usize)?;
+        let pages = self.packs.get(path)?.sparse.as_ref()?;
+        pages.read(
+            None,
+            gop.pack_offset.checked_add(frame.byte_offset)?,
+            frame.byte_length as usize,
+        )
     }
 
     /// 帧自己的字节区间：(pack 路径, pack 内偏移, 长度)。
@@ -2027,35 +2058,10 @@ impl XvpPackage {
                 .mcap_sample(channel_id, time_ns)
                 .map_or(-1.0, |(t, _)| t as f64);
         }
-        let (channel, block, path) = match self.locate_channel_block(channel_id, time_ns) {
-            Ok(x) => x,
-            Err(_) => return -1.0,
-        };
-        let key = Self::block_key(&path, block);
-        if matches!(self.ensure_block_cache(&path, block), Ok(true)) {
-            let hit = {
-                let cache = self.block_cache.borrow();
-                cache
-                    .get(&key)
-                    .and_then(|cb| cb.by_channel.get(&channel_id))
-                    .and_then(|list| {
-                        if list.is_empty() {
-                            None
-                        } else {
-                            Some(sec_lookup(list, time_ns as u64).log_time_ns)
-                        }
-                    })
-            };
-            if let Some(log_time) = hit {
-                let _ = channel;
-                return log_time as f64;
-            }
-        }
-        // 回退（老格式块 / 该块内无此通道）
-        match self.find_latest_message(channel_id, time_ns) {
-            Ok((_, _, t, _)) => t as f64,
-            Err(_) => -1.0,
-        }
+        self.sample_at(channel_id, time_ns, false)
+            .ok()
+            .flatten()
+            .map_or(-1.0, |hit| hit.stamp as f64)
     }
 
     /// 消息原始字节（不做 base64 包裹）。
@@ -2066,8 +2072,8 @@ impl XvpPackage {
     }
 
     /// 点云通道在时刻 t 的最新消息：foxglove.PointCloud（protobuf）/
-    /// sensor_msgs/PointCloud2（CDR）→ 统一 JSON 头 + base64 原始点数据。
-    pub fn pointcloud_message(&self, channel_id: u16, time_ns: f64) -> Result<String, JsError> {
+    /// sensor_msgs/PointCloud2（CDR）→ 小端 u32 头长度 + JSON 元数据 + 原始点字节。
+    pub fn pointcloud_framed(&self, channel_id: u16, time_ns: f64) -> Result<Vec<u8>, JsError> {
         let (channel, t, data) = {
             let (channel, _seq, t, data) = self.find_latest_message(channel_id, time_ns)?;
             (channel, t, data)
@@ -2091,8 +2097,8 @@ impl XvpPackage {
                 )
             })
             .collect();
-        Ok(format!(
-            r#"{{"channel":{},"topic":{},"t":{},"frameId":{},"pose":{{"position":{{"x":{},"y":{},"z":{}}},"orientation":{{"x":{},"y":{},"z":{},"w":{}}}}},"pointStride":{},"count":{},"fields":[{}],"data":{}}}"#,
+        let header = format!(
+            r#"{{"channel":{},"topic":{},"t":{},"frameId":{},"pose":{{"position":{{"x":{},"y":{},"z":{}}},"orientation":{{"x":{},"y":{},"z":{},"w":{}}}}},"pointStride":{},"count":{},"fields":[{}]}}"#,
             channel_id,
             json_str(&channel.topic),
             t,
@@ -2106,9 +2112,13 @@ impl XvpPackage {
             pc.orientation[3],
             pc.point_stride,
             pc.count(),
-            fields.join(","),
-            json_str(&Self::b64_encode(&pc.data))
-        ))
+            fields.join(",")
+        );
+        let mut output = Vec::with_capacity(4 + header.len() + pc.data.len());
+        output.extend_from_slice(&(header.len() as u32).to_le_bytes());
+        output.extend_from_slice(header.as_bytes());
+        output.extend_from_slice(&pc.data);
+        Ok(output)
     }
 
     /// PointCloud2 二进制直通（P5 性能）：跳过 JSON/base64，直接返回
@@ -2772,7 +2782,10 @@ impl XvpPackage {
                 .index
                 .find_block_index(track, time_ns as u64)
                 .map_err(|e| JsError::new(&e.to_string()))?;
-            let Some(end) = self.latest_tf_block(channel.channel_id, track_idx, idx)? else {
+            let Some(end) = self
+                .latest_tf_block(channel.channel_id, track_idx, idx)
+                .map_err(|e| JsError::new(&e))?
+            else {
                 continue;
             };
             let first = end.saturating_sub(max_blocks - 1);
@@ -2840,7 +2853,7 @@ impl XvpPackage {
         channel_id: u16,
         track_idx: usize,
         idx: usize,
-    ) -> Result<Option<usize>, JsError> {
+    ) -> Result<Option<usize>, String> {
         let block_count = self.index.track_blocks(&self.index.tracks[track_idx]).len();
         let idx = idx.min(block_count.saturating_sub(1));
         let Some(a) = self.tf_anchors.borrow().get(&channel_id).copied() else {
@@ -2890,7 +2903,7 @@ impl XvpPackage {
         channel_id: u16,
         track_idx: usize,
         idx: usize,
-    ) -> Result<Option<usize>, JsError> {
+    ) -> Result<Option<usize>, String> {
         let mut b = idx;
         loop {
             if self.block_has_message(channel_id, track_idx, b)? {
@@ -2911,17 +2924,17 @@ impl XvpPackage {
         channel_id: u16,
         track_idx: usize,
         block_index: usize,
-    ) -> Result<bool, JsError> {
+    ) -> Result<bool, String> {
         let block = self
             .index
             .track_blocks(&self.index.tracks[track_idx])
             .get(block_index)
-            .ok_or_else(|| JsError::new("块下标越界"))?;
+            .ok_or_else(|| "块下标越界".to_string())?;
         let path = self
             .index
             .file_paths
             .get(block.pack_path_id as usize)
-            .ok_or_else(|| JsError::new("pack 路径越界"))?
+            .ok_or_else(|| "pack 路径越界".to_string())?
             .to_string();
         {
             let cache = self.block_cache.borrow();
@@ -2932,21 +2945,18 @@ impl XvpPackage {
                     .is_some_and(|l| !l.is_empty()));
             }
         }
-        let Some(bytes) = self.read_pack_range(
+        let Some(bytes) = self.pack_view(
             &path,
             block.pack_offset as usize as u64,
             ((block.pack_offset + block.block_length) as usize) - (block.pack_offset as usize),
         ) else {
-            // 本块的缺页已由 read_pack_range 登记；再把同轨前面一段一并登记（见 note_probe_faults）
+            // 本块的缺页已由 pack_view 登记；再把同轨前面一段一并登记（见 note_probe_faults）
             self.note_probe_faults(track_idx, block_index);
-            return Err(JsError::new(&format!("pack 数据未装载：{path}")));
+            return Err(format!("pack 数据未装载：{path}"));
         };
-        let header =
-            xv_format::BlockHeader::decode(&bytes).map_err(|e| JsError::new(&e.to_string()))?;
+        let header = xv_format::BlockHeader::decode(&bytes).map_err(|e| e.to_string())?;
         if header.secondary_index_length == 0 {
-            return Ok(!self
-                .read_channel_messages(track_idx, block_index, channel_id)?
-                .is_empty());
+            return Ok(!Self::decode_block_messages(&bytes, channel_id)?.is_empty());
         }
         Ok(secondary_has_channel(
             &bytes[header.secondary_index_offset as usize..]
@@ -3043,23 +3053,92 @@ impl XvpPackage {
         built
     }
 
-    /// 通道 + 所在块定位（find_latest_message / latest_log_time 共用前半段）。
-    fn locate_channel_block(
+    /// 共轨的各通道采样相位不同。只有在已确认之前没有消息时，原始取数 API
+    /// 才能沿用首条钳制。时间查询则严格返回 <= 播放头的消息，缺页由 pack_view
+    /// 登记并中止本次查询，不能把未装载的前块误判为空块。
+    fn sample_at(
         &self,
         channel_id: u16,
         time_ns: f64,
-    ) -> Result<(&xv_format::ChannelRecord, &xv_format::BlockRecord, String), JsError> {
-        self.locate_channel_block_inner(channel_id, time_ns)
-            .map_err(|e| JsError::new(&e))
+        clamp_first: bool,
+    ) -> Result<Option<SampleBlock<'_>>, String> {
+        let (channel, track_idx, mut idx) = self.channel_position(channel_id, time_ns)?;
+        let blocks = self.index.track_blocks(&self.index.tracks[track_idx]);
+        let target = time_ns as u64;
+        let mut first = None;
+        loop {
+            let block = &blocks[idx];
+            let (path, off, len) = self.block_range(track_idx, idx)?;
+            let key = Self::block_key(path, block);
+            let hit = if self.ensure_block_cache(path, block)? {
+                let cache = self.block_cache.borrow();
+                cache
+                    .get(&key)
+                    .and_then(|cb| cb.by_channel.get(&channel_id))
+                    .filter(|list| !list.is_empty())
+                    .map(|list| {
+                        let e = sec_lookup(list, target);
+                        SampleBlock {
+                            channel,
+                            key,
+                            stamp: e.log_time_ns,
+                            entry: Some(e.clone()),
+                        }
+                    })
+            } else {
+                let bytes = self
+                    .pack_view(path, off, len)
+                    .ok_or_else(|| format!("pack 数据未装载：{path}"))?;
+                let messages = Self::decode_block_messages(&bytes, channel_id)?;
+                messages
+                    .iter()
+                    .map(|(t, _)| *t)
+                    .filter(|t| *t <= target)
+                    .max()
+                    .or_else(|| messages.first().map(|(t, _)| *t))
+                    .map(|stamp| SampleBlock {
+                        channel,
+                        key,
+                        stamp,
+                        entry: None,
+                    })
+            };
+            if let Some(hit) = hit {
+                if hit.stamp <= target {
+                    return Ok(Some(hit));
+                }
+                if clamp_first {
+                    first = Some(hit);
+                }
+            }
+            if idx == 0 {
+                break;
+            }
+            // 复用 TF 的稀疏通道探查与锚点，避免缓存所有空块的索引。
+            let Some(prev) = self.latest_tf_block(channel_id, track_idx, idx - 1)? else {
+                break;
+            };
+            idx = prev;
+        }
+        Ok(first)
     }
 
-    /// locate_channel_block 的实现：错误用 String（原生单测可跑，不必构造 JsError）。
-    /// 通道 + 所在块定位（find_latest_message / latest_log_time 共用前半段）。
     fn locate_channel_block_inner(
         &self,
         channel_id: u16,
         time_ns: f64,
     ) -> Result<(&xv_format::ChannelRecord, &xv_format::BlockRecord, String), String> {
+        let (channel, track_idx, idx) = self.channel_position(channel_id, time_ns)?;
+        let block = &self.index.track_blocks(&self.index.tracks[track_idx])[idx];
+        let (path, _, _) = self.block_range(track_idx, idx)?;
+        Ok((channel, block, path.to_string()))
+    }
+
+    fn channel_position(
+        &self,
+        channel_id: u16,
+        time_ns: f64,
+    ) -> Result<(&xv_format::ChannelRecord, usize, usize), String> {
         let time_ns = time_ns as u64;
         let channel_id_u = channel_id;
         let channel = self
@@ -3071,12 +3150,13 @@ impl XvpPackage {
         if channel.track_id == xv_format::UNASSIGNED_TRACK {
             return Err("通道未入轨".to_string());
         }
-        let track = self
+        let track_idx = self
             .index
             .tracks
             .iter()
-            .find(|t| t.track_id == channel.track_id)
+            .position(|t| t.track_id == channel.track_id)
             .ok_or_else(|| "轨道不存在".to_string())?;
+        let track = &self.index.tracks[track_idx];
         if track.kind == xv_format::TrackKind::Video || track.kind == xv_format::TrackKind::Image {
             return Err("视频轨消息经 video_frame 读取".to_string());
         }
@@ -3088,14 +3168,7 @@ impl XvpPackage {
             .index
             .find_block_index(track, time_ns)
             .map_err(|e| e.to_string())?;
-        let block = &blocks[idx];
-        let path = self
-            .index
-            .file_paths
-            .get(block.pack_path_id as usize)
-            .ok_or_else(|| "pack 路径越界".to_string())?
-            .to_string();
-        Ok((channel, block, path))
+        Ok((channel, track_idx, idx))
     }
 
     #[inline]
@@ -3214,7 +3287,7 @@ impl XvpPackage {
         &self,
         path: &str,
         block: &xv_format::BlockRecord,
-    ) -> Result<bool, JsError> {
+    ) -> Result<bool, String> {
         let key = Self::block_key(path, block);
         if self.block_cache.borrow().contains_key(&key) {
             return Ok(true);
@@ -3228,9 +3301,8 @@ impl XvpPackage {
                     ((block.pack_offset + block.block_length) as usize)
                         - (block.pack_offset as usize),
                 )
-                .ok_or_else(|| JsError::new(&format!("pack 数据未装载：{path}")))?;
-            let header =
-                xv_format::BlockHeader::decode(&bytes).map_err(|e| JsError::new(&e.to_string()))?;
+                .ok_or_else(|| format!("pack 数据未装载：{path}"))?;
+            let header = xv_format::BlockHeader::decode(&bytes).map_err(|e| e.to_string())?;
             if header.secondary_index_length == 0 {
                 None
             } else {
@@ -3239,13 +3311,13 @@ impl XvpPackage {
                         [..header.cell_table_length as usize],
                     header.start_time_ns,
                 )
-                .map_err(|e| JsError::new(&e.to_string()))?;
+                .map_err(|e| e.to_string())?;
                 let sec = xv_format::decode_secondary(
                     &bytes[header.secondary_index_offset as usize..]
                         [..header.secondary_index_length as usize],
                     header.start_time_ns,
                 )
-                .map_err(|e| JsError::new(&e.to_string()))?;
+                .map_err(|e| e.to_string())?;
                 // 写入序即时间升序；稳定排序保持同刻消息的文件序
                 let mut by_channel: std::collections::HashMap<u16, Vec<SecEntry>> =
                     std::collections::HashMap::new();
@@ -3395,51 +3467,32 @@ impl XvpPackage {
                 .ok_or_else(|| JsError::new("消息与索引不一致"))?;
             return Ok((channel, msg.sequence, stamp, msg.data));
         }
-        let (channel, block, path) = self.locate_channel_block(channel_id, time_ns)?;
+        let SampleBlock {
+            channel,
+            key,
+            entry,
+            ..
+        } = self
+            .sample_at(channel_id, time_ns, true)
+            .map_err(|e| JsError::new(&e))?
+            .ok_or_else(|| JsError::new("该时刻之前无消息"))?;
         let time_ns_u = time_ns as u64;
-        let key = Self::block_key(&path, block);
-        match self.ensure_block_cache(&path, block) {
-            Err(e) => return Err(e),
-            Ok(true) => {
-                let entry = {
-                    let cache = self.block_cache.borrow();
-                    cache
-                        .get(&key)
-                        .and_then(|cb| cb.by_channel.get(&channel_id))
-                        .and_then(|list| {
-                            if list.is_empty() {
-                                None
-                            } else {
-                                Some(sec_lookup(list, time_ns_u).clone())
-                            }
-                        })
-                };
-                if let Some(e) = entry {
-                    // 单条解析（并校验索引与数据一致；不符则回退全扫描）
-                    if let Ok(rc) = self.cached_cell(&key, e.cell_id as usize) {
-                        let mut pos = 0usize;
-                        if let Ok(m) = xv_format::decode_message(&rc[e.offset_in_cell..], &mut pos)
-                        {
-                            if m.channel_id == channel_id
-                                && m.log_time_ns == e.log_time_ns
-                                && m.data.len() == e.message_length
-                            {
-                                return Ok((channel, m.sequence, m.log_time_ns, m.data));
-                            }
-                        }
+        if let Some(e) = entry {
+            // 单条解析（并校验索引与数据一致；不符则回退全扫描）
+            if let Ok(rc) = self.cached_cell(&key, e.cell_id as usize) {
+                let mut pos = 0usize;
+                if let Ok(m) = xv_format::decode_message(&rc[e.offset_in_cell..], &mut pos) {
+                    if m.channel_id == channel_id
+                        && m.log_time_ns == e.log_time_ns
+                        && m.data.len() == e.message_length
+                    {
+                        return Ok((channel, m.sequence, m.log_time_ns, m.data));
                     }
-                } else {
-                    // 该块内无此通道消息（与全扫描路径语义一致）
-                    return Err(JsError::new("该块内无此通道消息"));
                 }
-                // 快路径校验失败 → 落入下方回退
             }
-            Ok(false) => { /* 无二级索引：回退 */ }
         }
-
         // 回退：逐 cell 全解压扫描（老格式块 / 校验不符）
-        let b_off = block.pack_offset;
-        let b_len = block.block_length;
+        let (path, b_off, b_len, _) = key;
         let bytes = self
             .read_pack_range(
                 &path,
@@ -3677,6 +3730,62 @@ mod ros_series_tests {
         let mut pkg = XvpPackage::new(&idx.encode().unwrap()).unwrap();
         pkg.add_pack(&path, &pack.into_bytes());
         pkg
+    }
+
+    #[test]
+    fn latest_log_time_crosses_empty_blocks_without_showing_future_samples() {
+        let pkg = package_with_blocks(
+            "test",
+            "jsonschema",
+            "{}",
+            "json",
+            &[
+                vec![(7, b"older".to_vec())],
+                vec![(8, vec![2])],
+                vec![(8, vec![3]), (7, b"later".to_vec())],
+            ],
+        );
+        for offset in [150_000_000, 250_000_000, 200_000_000, 0] {
+            let at = (T0 + offset) as f64;
+            assert_eq!(pkg.latest_log_time(7, at), T0 as f64);
+            assert_eq!(pkg.raw_message_bytes(7, at).unwrap(), b"older");
+        }
+        let at = (T0 + 300_000_000) as f64;
+        assert_eq!(pkg.latest_log_time(7, at), at);
+        assert_eq!(pkg.raw_message_bytes(7, at).unwrap(), b"later");
+    }
+
+    #[test]
+    fn latest_log_time_waits_for_the_previous_sparse_page() {
+        const PAGE: usize = 4096;
+        let source = package_with_blocks(
+            "test",
+            "jsonschema",
+            "{}",
+            "json",
+            &[
+                vec![(7, vec![9; 5000])],
+                vec![(8, vec![3]), (7, b"later".to_vec())],
+            ],
+        );
+        let path = &source.index.file_paths[0];
+        let bytes = &source.packs[path].data;
+        let mut pkg = XvpPackage::new(&source.index.encode().unwrap()).unwrap();
+        pkg.set_block_lazy(true);
+        pkg.declare_pack(path, bytes.len() as f64, PAGE as f64);
+        pkg.add_pack_pages(path, 1., &bytes[PAGE..]);
+        let at = (T0 + 150_000_000) as f64;
+        assert_eq!(pkg.latest_log_time(7, at), -1.);
+        let first = &source.index.blocks[0];
+        let faults: Value = serde_json::from_str(&pkg.take_faults_json()).unwrap();
+        assert_eq!(
+            faults,
+            serde_json::json!([[path, first.pack_offset, first.block_length]])
+        );
+        pkg.add_pack_pages(path, 0., &bytes[..PAGE]);
+        assert_eq!(pkg.latest_log_time(7, at), T0 as f64);
+        assert_eq!(pkg.raw_message_bytes(7, at).unwrap(), vec![9; 5000]);
+        assert_eq!(pkg.take_faults_json(), "[]");
     }
 
     fn series(pkg: &XvpPackage, path: &str, filter: &str) -> (Vec<f64>, Vec<f64>) {
@@ -4490,16 +4599,14 @@ mod sec_index_tests {
             pkg.latest_log_time(12, (T0 + 80_000_000) as f64),
             (T0 + 80_000_000) as f64
         );
-        // 块内中点 → 前一条
-        assert_eq!(
-            pkg.latest_log_time(12, (T0 + 50_000_000) as f64),
-            (T0 + 80_000_000) as f64
-        );
-        // t 早于块内首条 → 钳制首条
-        assert_eq!(
-            pkg.latest_log_time(12, (T0 - 1) as f64),
-            (T0 + 80_000_000) as f64
-        );
+        // 早于全通道首条时，时间查询不可报未来帧，但原始消息保留首条钳制。
+        for at in [T0 + 50_000_000, T0 - 1] {
+            assert_eq!(pkg.latest_log_time(12, at as f64), -1.);
+            assert_eq!(
+                pkg.raw_message_bytes(12, at as f64).unwrap(),
+                vec![0xA5; 24]
+            );
+        }
         // 跨块：落在块2 之前的时刻 → 块1 的最后一条（find_block_index 取包含或下一块）
         assert_eq!(
             pkg.latest_log_time(12, (T0 + 1_000_000_000) as f64),
@@ -4515,13 +4622,8 @@ mod sec_index_tests {
             pkg.latest_log_time(12, (T0 + 9_000_000_000) as f64),
             (T0 + 2_080_000_000) as f64
         );
-        // 缓存与首查一致（第二次走缓存路径）
-        assert_eq!(
-            pkg.latest_log_time(12, (T0 + 50_000_000) as f64),
-            (T0 + 80_000_000) as f64
-        );
-        // 注：错误路径（通道不存在/未入轨 → -1）构造 JsError，仅 wasm32 可跑，
-        // 由浏览器侧 e2e 覆盖。
+        assert_eq!(pkg.latest_log_time(12, (T0 + 50_000_000) as f64), -1.);
+        assert_eq!(pkg.latest_log_time(65_535, T0 as f64), -1.);
     }
 
     #[test]
@@ -5269,6 +5371,29 @@ mod sliding_window_tests {
             pkg.gop_range_for_frame(999_999),
             r#"{"path":"","offset":0,"length":0}"#
         );
+    }
+
+    #[test]
+    fn peeking_at_a_keyframe_does_not_move_the_head_or_queue_missing_pages() {
+        let mut pkg = XvpPackage::new(&synth_index(1, 5)).unwrap();
+        pkg.set_block_lazy(true);
+        pkg.note_playhead(0);
+        assert!(pkg.peek_video_keyframe(2).is_none());
+        pkg.declare_pack("t3.bin", 5.0 * PAGE as f64, PAGE as f64);
+        assert!(pkg.peek_video_keyframe(2).is_none());
+        pkg.add_pack_pages("t3.bin", 1.0, &pages(1, 1));
+        let access = || {
+            pkg.packs["t3.bin"].sparse.as_ref().unwrap().pages[&1]
+                .last_access
+                .get()
+        };
+        let before = access();
+        assert_eq!(pkg.peek_video_keyframe(2).unwrap(), page_bytes(1)[..90]);
+        assert_eq!(access(), before);
+        assert!(pkg.peek_video_keyframe(3).is_none());
+        assert!(pkg.peek_video_keyframe(100).is_none());
+        assert_eq!(pkg.playheads.borrow()[&3], 0);
+        assert_eq!(pkg.take_faults_json(), "[]");
     }
 
     #[test]

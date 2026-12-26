@@ -13,6 +13,7 @@ export type Reading = {
   decoder?: string;
   codec?: string;
   fps?: number;
+  contentHz?: number;
   submitMs?: number;
   gpuMs?: number;
 };
@@ -29,7 +30,7 @@ const placeholder = '[data-panel-type="scene3d"], [data-panel-type="video"], [da
 // Keep rates local to the open monitor. A new source, backend or reset counter
 // requires a new baseline, even when React reuses the same canvas.
 export function createSampler() {
-  let previous = new WeakMap<HTMLElement, { count: number; time: number; key: string }>();
+  let previous = new WeakMap<HTMLElement, { count: number; content?: number; time: number; key: string }>();
   return () => {
     const now = performance.now();
     const next: typeof previous = new WeakMap();
@@ -53,12 +54,15 @@ export function createSampler() {
       const count = metric(d.mediaFrames);
       const old = previous.get(el);
       const key = [source, topic, track, backend, d.mediaCodec].join("\n");
-      let fps: number | undefined;
+      const content = metric(d.mediaContentFrames);
+      let fps: number | undefined, contentHz: number | undefined;
       if (count !== undefined && backend !== "pending") {
         if (old && key === old.key && count > 0 && count >= old.count && now > old.time) {
           fps = (count - old.count) * 1000 / (now - old.time);
+          if (content !== undefined && old.content !== undefined && content >= old.content)
+            contentHz = (content - old.content) * 1000 / (now - old.time);
         }
-        next.set(el, { count, time: now, key });
+        next.set(el, { count, content, time: now, key });
       }
       const host = camera ?? el.closest(".xv-image-panel") ?? panel;
       const overlays = new Set<string>();
@@ -68,6 +72,7 @@ export function createSampler() {
       const waiting = !scene && (!count || el instanceof HTMLImageElement && !el.getAttribute("src"));
       rows.push({
         kind, name, topic, source, backend, waiting, fps: waiting ? undefined : fps,
+        contentHz: waiting ? undefined : contentHz,
         panel: panel?.dataset.panelId ?? "",
         camera: camera?.dataset.camera,
         overlays: [...overlays],

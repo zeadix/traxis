@@ -31,12 +31,12 @@ test("named joint remap requires complete, unambiguous feedback and compatible k
   assert.deepEqual(mapAngles({...b,staticPose:true},"arm",names,new Map()),{});
 });
 
-function glb(cyclic=false){
+function glb(cyclic=false, normals=false){
   const json={
     asset:{version:"2.0"},buffers:[{byteLength:40}],
     bufferViews:[{buffer:0,byteLength:40}],
     accessors:[{bufferView:0,componentType:5126,byteOffset:4,count:3,type:"VEC3"}],
-    meshes:[{primitives:[0,1].map(material=>({attributes:{POSITION:0},material}))}],
+    meshes:[{primitives:[0,1].map(material=>({attributes:{POSITION:0,...(normals?{NORMAL:0}:{})},material}))}],
     materials:[{pbrMetallicRoughness:{baseColorFactor:[1,0,0,1]}},{pbrMetallicRoughness:{baseColorFactor:[0,1,0,.5]}}],
     scenes:[{nodes:[0]}],nodes:[{mesh:0,translation:[10,0,0],children:[1]},{mesh:0,scale:[2,1,1],children:cyclic?[0]:[]},{mesh:0}],
   };
@@ -92,4 +92,14 @@ test("moving a cached GLB preserves the original mesh, material and wire bounds"
     assert.notEqual(cachedMesh(binding,paint,build),scene);
     dropMeshes();
   }
+});
+test("GLB node normals are transformed without applying translation",()=>{
+  const mesh=parseGlb(glb(false,true));
+  assert.ok(mesh?.normals);
+  assert.deepEqual(Array.from(mesh.normals.slice(3,6)),[1,0,0]);
+  assert.deepEqual(Array.from(mesh.normals.slice(6,9)),[0,1,0]);
+  const plain=parseSceneUpdate({entities:[{models:[{}]}]},undefined,undefined,()=>mesh);
+  assert.ok(plain.triangles.vertexData.some(Number.isFinite));
+  const explicit=parseSceneUpdate({entities:[{models:[{color:{r:1,g:0,b:0,a:1}}]}]},undefined,undefined,()=>mesh);
+  assert.equal(explicit.triangles.vertexData[10],1);
 });

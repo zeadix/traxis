@@ -292,7 +292,9 @@ function Graph({
 export function Signals({ sourceShift=0,sourceLabel="",ds, channels, win, set, t0, t1, timeNs, seek, mark, open }: ReviewProps) {
   const pool = channels.filter((c) => c.kind !== "video" && c.kind !== "pointcloud" && c.kind !== "image");
   const opts = win.settings ?? {};
-  const a = pool.find((c) => c.id === (opts.a ?? win.bindId)) ?? pool.find((c) => c.paths?.length) ?? pool[0],
+  const a = opts.a !== undefined ? pool.find(c => c.id === opts.a)
+      : win.bindId != null || opts.unbound ? pool.find(c => c.id === win.bindId)
+      : pool.find((c) => c.paths?.length) ?? pool[0],
     b = pool.find((c) => c.id === opts.b);
   const pa = String(opts.pa ?? a?.paths?.[0] ?? "__size"),
     pb = String(opts.pb ?? b?.paths?.[0] ?? "__size");
@@ -396,7 +398,7 @@ export function Signals({ sourceShift=0,sourceLabel="",ds, channels, win, set, t
             set("p" + side, undefined);
           }}
         >
-          {side === "b" && <option value="">—</option>}
+          {(side === "b" || !c) && <option value="">—</option>}
           {pool.map((ch) => (
             <option value={ch.id} key={ch.id}>
               {ch.topic}
@@ -515,7 +517,7 @@ export function Signals({ sourceShift=0,sourceLabel="",ds, channels, win, set, t
           </Button>
         )}
         {win.type !== "version" && (
-          <Button size="sm" disabled={!a} onClick={() => open("plot", a.id, pa)}>
+          <Button size="sm" disabled={!a} onClick={() => {if(a)open("plot", a.id, pa);}}>
             {t("panel.plot")}
           </Button>
         )}

@@ -5616,14 +5616,14 @@ dependencies = [
 
 [[package]]
 name = "xv-bundle"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "xv-format",
 ]
 
 [[package]]
 name = "xv-cli"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -5636,14 +5636,14 @@ dependencies = [
  "xv-convert",
  "xv-format",
  "xv-mcp",
- "xv-playback1",
  "xv-query",
  "xv-record",
+ "zstd 0.13.6",
 ]
 
 [[package]]
 name = "xv-codec-video"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "xv-format",
  "xv-mcap",
@@ -5651,10 +5651,11 @@ dependencies = [
 
 [[package]]
 name = "xv-convert"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "rusqlite",
  "serde_json",
+ "sha2 0.10.9",
  "xv-bundle",
  "xv-codec-video",
  "xv-format",
@@ -5668,7 +5669,7 @@ dependencies = [
 
 [[package]]
 name = "xv-convert-wasm"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
@@ -5679,10 +5680,11 @@ dependencies = [
 
 [[package]]
 name = "xv-desktop"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -5694,11 +5696,14 @@ dependencies = [
 
 [[package]]
 name = "xv-format"
-version = "0.2.2"
+version = "0.2.3"
+dependencies = [
+ "crc32fast",
+]
 
 [[package]]
 name = "xv-io"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "memmap2",
  "xv-bundle",
@@ -5708,16 +5713,18 @@ dependencies = [
 
 [[package]]
 name = "xv-mcap"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
+ "crc32fast",
  "lz4_flex",
  "ruzstd",
  "xv-format",
+ "zstd 0.13.6",
 ]
 
 [[package]]
 name = "xv-mcp"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde_json",
  "xv-format",
@@ -5726,14 +5733,14 @@ dependencies = [
 
 [[package]]
 name = "xv-plan"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "xv-format",
 ]
 
 [[package]]
 name = "xv-playback1"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "ruzstd",
  "xv-format",
@@ -5741,7 +5748,7 @@ dependencies = [
 
 [[package]]
 name = "xv-query"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde_json",
  "xv-format",
@@ -5750,7 +5757,7 @@ dependencies = [
 
 [[package]]
 name = "xv-record"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "xv-convert",
  "xv-format",
@@ -5761,7 +5768,7 @@ dependencies = [
 
 [[package]]
 name = "xv-rosmsg"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bzip2-rs",
  "lz4_flex",
@@ -5771,7 +5778,7 @@ dependencies = [
 
 [[package]]
 name = "xv-wasm"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
@@ -5785,7 +5792,7 @@ dependencies = [
 
 [[package]]
 name = "xvdata-py"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "pyo3",
  "serde_json",
@@ -5797,14 +5804,16 @@ dependencies = [
 
 [[package]]
 name = "xvp-agent"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64 0.22.1",
  "serde_json",
  "signal-hook",
  "tungstenite",
+ "xv-codec-video",
  "xv-format",
  "xv-query",
+ "zstd 0.13.6",
 ]
 
 [[package]]

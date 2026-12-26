@@ -33,3 +33,5 @@ it short. Code belongs in the pull request, not in the RFC.
 | RFC | Title | Status |
 | --- | --- | --- |
 | [0001](0001-workbench-interfaces.md) | Sandbox extensions and versioned embedding | Proposed |
+| [0002](0002-recording-provenance.md) | Recording identity and MCAP companion records | Proposed |
+| [0003](0003-shared-video-pages.md) | Identical encoded video pages | Proposed |

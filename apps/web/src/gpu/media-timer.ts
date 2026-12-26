@@ -73,8 +73,8 @@ export function gpuTimer(device: TimerDevice, report?: (ms: number) => void) {
  * draw comes along. A disjoint clock invalidates its query, never report it. */
 export function glTimer(gl: WebGL2RenderingContext, report?: (ms: number) => void) {
   if (!report) return;
-  const ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
-  if (!ext) return;
+  // Query the driver only when the monitor first requests a sample.
+  let ext: {TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number} | null | undefined;
   let pending: WebGLQuery | null = null;
   let poll: ReturnType<typeof setTimeout> | undefined;
   let next = 0;
@@ -84,7 +84,7 @@ export function glTimer(gl: WebGL2RenderingContext, report?: (ms: number) => voi
     pending = null;
   }
   const read = () => {
-    if (!pending) return;
+    if (!pending || !ext) return;
     if (!samplingEnabled() || gl.isContextLost()) return release();
     if (!gl.getQueryParameter(pending, gl.QUERY_RESULT_AVAILABLE)) {
       if (performance.now() >= next) return release();
@@ -99,6 +99,8 @@ export function glTimer(gl: WebGL2RenderingContext, report?: (ms: number) => voi
   return {
     start() {
       if (pending || disposed || !samplingEnabled()) return false;
+      if (ext === undefined) ext = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+      if (!ext) return false;
       const now = performance.now();
       if (now < next) return false;
       next = now + 500;
@@ -108,6 +110,7 @@ export function glTimer(gl: WebGL2RenderingContext, report?: (ms: number) => voi
       return true;
     },
     stop() {
+      if (!pending || !ext) return;
       gl.endQuery(ext.TIME_ELAPSED_EXT);
       poll = setTimeout(read, 32);
     },

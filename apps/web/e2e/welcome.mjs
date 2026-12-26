@@ -5,6 +5,37 @@ import { chromium } from "playwright";
 const base = process.env.XV_BASE ?? "http://localhost:5183";
 const browser = await chromium.launch();
 try {
+  // A missing optional chunk must never unmount the main workspace.
+  const offline = await browser.newPage();
+  try {
+    offline.setDefaultTimeout(12000);
+    const chunk = /\/QuickStart(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+    await offline.route(chunk, route => route.abort());
+    await offline.goto(`${base}/?lang=en`);
+    await offline.locator("dialog[data-launch]").waitFor();
+    await offline.keyboard.press("Escape");
+    const blank = offline.locator(".xv-blank-workspace");
+    await blank.waitFor();
+    const menu = offline.locator(".xv-shell-menus");
+    await menu.getByRole("button",{name:"Tools",exact:true}).click();
+    await menu.getByRole("button",{name:"Serve an XVP package locally"}).click();
+    const failure = offline.locator(".xv-panel-placeholder[role=alert]");
+    await failure.getByRole("button",{name:"Retry"}).waitFor();
+    await failure.getByRole("button",{name:"Close"}).click();
+    await failure.waitFor({state:"detached"});
+    await menu.getByRole("button",{name:"Tools",exact:true}).click();
+    await menu.getByRole("button",{name:"Serve an XVP package locally"}).click();
+    await failure.waitFor();
+    await offline.unroute(chunk);
+    await failure.getByRole("button",{name:"Retry"}).click();
+    const guide = offline.locator("dialog[data-xv-quickstart]");
+    await guide.waitFor();
+    await offline.keyboard.press("Escape");
+    await guide.waitFor({state:"detached"});
+    await blank.getByRole("button",{name:"Browse examples"}).click();
+    await offline.locator("dialog[data-launch]").waitFor();
+  } finally { await offline.close(); }
+
   for (const lang of ["zh", "en"]) {
     const zh = lang === "zh";
     const ctx = await browser.newContext({viewport: zh ? {width:1380,height:860} : {width:840,height:650}});

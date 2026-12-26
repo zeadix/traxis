@@ -10,9 +10,58 @@
 //! 每条错误带一个稳定的短标识 `code`（R2）：一致性向量（conformance.rs）与第三方工具按它对账，
 //! 文字只是给人看的。
 
+use crate::package::Package;
 use std::collections::HashMap;
 use std::path::Path;
 use xv_format::PackageIndex;
+
+/// Reuse the native decoder across cells. Keep the bulk path independent of
+/// untrusted size claims. Unusually large cells are checked in bounded slices.
+#[derive(Default)]
+struct CellVerifier {
+    decoder: Option<zstd::bulk::Decompressor<'static>>,
+    scratch: Vec<u8>,
+}
+
+impl CellVerifier {
+    fn verify(&mut self, stored: &[u8], size: u64, mut crc: u32) -> std::io::Result<u32> {
+        use std::io::{Error, ErrorKind, Read};
+        use zstd::zstd_safe::{find_frame_compressed_size, get_frame_content_size};
+        const BULK_LIMIT: u64 = 4 * 1024 * 1024;
+        let invalid = || Error::new(ErrorKind::InvalidData, "invalid zstd cell size or frame");
+        if find_frame_compressed_size(stored) != Ok(stored.len()) {
+            return Err(invalid());
+        }
+        let declared = get_frame_content_size(stored).map_err(|_| invalid())?;
+        if declared.is_some_and(|n| n != size) {
+            return Err(invalid());
+        }
+        if size <= BULK_LIMIT {
+            self.scratch.clear();
+            self.scratch.reserve_exact(size as usize);
+            let n = self
+                .decoder
+                .get_or_insert_with(Default::default)
+                .decompress_to_buffer(stored, &mut self.scratch)?;
+            if n as u64 != size {
+                return Err(invalid());
+            }
+            return Ok(xv_format::crc::extend_payload(crc, &self.scratch));
+        }
+        let mut reader = zstd::stream::read::Decoder::with_buffer(stored)?;
+        reader.window_log_max(27)?;
+        self.scratch.resize(128 * 1024, 0);
+        let mut left = size;
+        loop {
+            let n = reader.read(&mut self.scratch)?;
+            if n == 0 {
+                return if left == 0 { Ok(crc) } else { Err(invalid()) };
+            }
+            left = left.checked_sub(n as u64).ok_or_else(invalid)?;
+            crc = xv_format::crc::extend_payload(crc, &self.scratch[..n]);
+        }
+    }
+}
 
 /// 一条校验错误。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,16 +99,67 @@ pub struct ValidateReport {
 }
 
 pub fn validate_dir(root: &Path) -> Result<ValidateReport, String> {
-    let index_bytes =
-        std::fs::read(root.join("index.bin")).map_err(|e| format!("index.bin 读取失败：{e}"))?;
-    let index = PackageIndex::decode(&index_bytes).map_err(|e| format!("index 解码失败：{e}"))?;
-    let mut packs: HashMap<String, Vec<u8>> = HashMap::new();
-    for p in &index.file_paths {
-        if let Ok(data) = std::fs::read(root.join(p)) {
-            packs.insert(p.clone(), data);
+    validate_path(root, None)
+}
+
+/// Native validation never materializes an entire pack or ZIP. A missing file is
+/// a hard failure here; the in-memory partial validator still reports a warning.
+pub fn validate_path(root: &Path, source: Option<&Path>) -> Result<ValidateReport, String> {
+    let pkg = Package::open(root)?;
+    pkg.verify_entries()?;
+    let manifest = pkg.manifest("")?;
+    if let Some(path) = source {
+        let hash = xv_convert::source_sha256(path).map_err(|e| e.to_string())?;
+        if manifest["source"]["full_sha256"] != hash {
+            return Err("source SHA-256 mismatch or missing".to_string());
         }
     }
-    validate(index, &packs)
+    let mut report = validate_files(&pkg, "", &manifest)?;
+    if let Some(tag) = manifest.get("cameraPreview") {
+        let sub = pkg.manifest("preview/")?;
+        if tag["id"].as_str().is_none_or(str::is_empty)
+            || tag["id"] != sub["previewOf"]["id"]
+            || manifest["time"] != sub["time"]
+        {
+            return Err("preview identity or time mismatch".to_string());
+        }
+        let preview = validate_files(&pkg, "preview/", &sub)?;
+        if !preview.errors.is_empty() || preview.crc_checked != preview.blocks {
+            return Err(format!("invalid camera preview: {:?}", preview.errors));
+        }
+        report.warnings.extend(preview.warnings);
+    }
+    Ok(report)
+}
+
+fn validate_files(
+    pkg: &Package,
+    prefix: &str,
+    manifest: &serde_json::Value,
+) -> Result<ValidateReport, String> {
+    if let Some(digest) = manifest["source"]["auxiliary_sha256"].as_str() {
+        pkg.auxiliary(prefix, digest)?;
+    }
+    let index = pkg.index(prefix)?;
+    let total = index
+        .blocks
+        .iter()
+        .try_fold(0u64, |n, b| n.checked_add(b.message_count))
+        .ok_or("message count overflow")?;
+    for path in ["/message_count", "/source/message_count"] {
+        if let Some(declared) = manifest.pointer(path) {
+            let expected = declared
+                .as_u64()
+                .or_else(|| declared.as_str()?.parse().ok());
+            if expected != Some(total) {
+                return Err(format!("manifest {path} does not match index ({total})"));
+            }
+        }
+    }
+    validate_with(index, |name, offset, len| {
+        pkg.read(&format!("{prefix}{name}"), Some((offset, len)))
+            .map(Some)
+    })
 }
 
 pub fn validate_bundle(bundle_bytes: &[u8]) -> Result<ValidateReport, String> {
@@ -82,6 +182,21 @@ pub fn validate_bundle(bundle_bytes: &[u8]) -> Result<ValidateReport, String> {
 pub fn validate(
     index: PackageIndex,
     packs: &HashMap<String, Vec<u8>>,
+) -> Result<ValidateReport, String> {
+    validate_with(index, |path, offset, len| {
+        let Some(pack) = packs.get(path) else {
+            return Ok(None);
+        };
+        let end = offset.checked_add(len).ok_or("pack range overflow")?;
+        pack.get(offset as usize..end as usize)
+            .map(|b| Some(b.to_vec()))
+            .ok_or_else(|| format!("invalid pack range: {path}"))
+    })
+}
+
+fn validate_with(
+    index: PackageIndex,
+    mut read: impl FnMut(&str, u64, u64) -> Result<Option<Vec<u8>>, String>,
 ) -> Result<ValidateReport, String> {
     let mut errors: Vec<ValidateError> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
@@ -121,7 +236,7 @@ pub fn validate(
                 index.gops.len()
             );
         }
-        if t.frame_first + t.frame_count > index.frames.len() as u64 {
+        if t.frame_first.saturating_add(t.frame_count) > index.frames.len() as u64 {
             fail!(
                 errors,
                 "track.frame_range",
@@ -169,8 +284,13 @@ pub fn validate(
         }
     }
 
+    let mut verifier = CellVerifier::default();
+    #[cfg(target_os = "linux")]
+    let mut share = xv_convert::CpuShare::new();
     // 块：pack 引用、时间、CRC（pack 可用时）
     for (bi, b) in index.blocks.iter().enumerate() {
+        #[cfg(target_os = "linux")]
+        xv_convert::CpuShare::checkpoint(&mut share);
         if b.start_time_ns > b.end_time_ns {
             fail!(
                 errors,
@@ -194,28 +314,18 @@ pub fn validate(
                 continue;
             }
         };
-        let Some(pack) = packs.get(path) else {
-            warnings.push(format!(
-                "块 {}（{}）的 pack 未提供，跳过 CRC 校验",
-                bi, path
-            ));
-            continue;
+        let bytes = match read(path, b.pack_offset, b.block_length) {
+            Ok(Some(b)) => b,
+            Ok(None) => {
+                warnings.push(format!("块 {bi}（{path}）的 pack 未提供，跳过 CRC 校验"));
+                continue;
+            }
+            Err(e) => {
+                fail!(errors, "block.data_range", "块 {bi} 数据不可用：{e}");
+                continue;
+            }
         };
-        let Some(block_bytes) =
-            pack.get(b.pack_offset as usize..(b.pack_offset + b.block_length) as usize)
-        else {
-            fail!(
-                errors,
-                "block.data_range",
-                "块 {} 数据越界：{} @ {}+{} > pack 大小 {}",
-                bi,
-                path,
-                b.pack_offset,
-                b.block_length,
-                pack.len()
-            );
-            continue;
-        };
+        let block_bytes = bytes.as_slice();
         // 完整性由块头两层 CRC 承载（索引里的 crc32 字段是占位，恒 0）：
         //   1) header_crc32：块头前 92 字节——BlockHeader::decode 自己核对；
         //   2) payload_crc32：未压缩负载（None 直接算；zstd 解压后算）。
@@ -246,8 +356,12 @@ pub fn validate(
         //（无 cell 表时 cell_table_offset 记 0，是「无表」标记而不是偏移）
         // 负载 CRC 覆盖「各 cell 解压后拼接」——按 cell 逐个校验（块头 96B + cell 表 + 负载）。
         // 无 cell 表的视频块：stored_size 即存储负载，直接算。
-        let payload_start = 96 + header.cell_table_length as usize;
-        let payload_end = payload_start + header.stored_size as usize;
+        if header.message_count as u64 != b.message_count {
+            fail!(errors, "block.message_count", "块 {bi} 消息数与索引不一致");
+            continue;
+        }
+        let payload_start = 96usize.saturating_add(header.cell_table_length as usize);
+        let payload_end = payload_start.saturating_add(header.stored_size as usize);
         let Some(payload) = block_bytes.get(payload_start..payload_end) else {
             fail!(
                 errors,
@@ -261,7 +375,7 @@ pub fn validate(
         };
         if header.cell_table_length == 0 {
             if header.compression == xv_format::types::Compression::None
-                && crc32(payload) != header.payload_crc32
+                && xv_format::crc::extend_payload(0, payload) != header.payload_crc32
             {
                 fail!(errors, "block.payload_crc", "块 {} 负载 CRC 不匹配", bi);
             }
@@ -269,28 +383,43 @@ pub fn validate(
             continue;
         }
         // 有 cell 表：逐 cell 解压拼接后核对 CRC
-        let Ok(cells) = xv_format::decode_cell_table(
-            &block_bytes[header.cell_table_offset as usize
-                ..(header.cell_table_offset + header.cell_table_length) as usize],
-            header.start_time_ns,
-        ) else {
-            fail!(errors, "block.cell_table", "块 {} cell 表解码失败", bi);
+        if header.cell_table_offset != 96 {
+            fail!(errors, "block.cell_table", "块 {bi} cell 表偏移无效");
+            continue;
+        }
+        let Ok(cells) =
+            xv_format::decode_cell_table(&block_bytes[96..payload_start], header.start_time_ns)
+        else {
+            fail!(errors, "block.cell_table", "块 {bi} cell 表解码失败");
             continue;
         };
-        let mut uncompressed: Vec<u8> = Vec::with_capacity(header.uncompressed_size as usize);
+        let mut crc = 0;
+        let mut decoded = 0u64;
         let mut cell_ok = true;
         for cell in &cells {
-            let start = payload_start + cell.payload_offset as usize;
-            let Some(stored) = block_bytes.get(start..start + cell.stored_size as usize) else {
+            if cell.uncompressed_size > header.uncompressed_size.saturating_sub(decoded) {
+                fail!(errors, "block.cell_range", "块 {bi} cell 解压大小越界");
+                cell_ok = false;
+                break;
+            }
+            let start = cell.payload_offset as usize;
+            let Some(stored) = payload.get(start..start.saturating_add(cell.stored_size as usize))
+            else {
                 fail!(errors, "block.cell_range", "块 {} cell 越界", bi);
                 cell_ok = false;
                 break;
             };
             match header.compression {
-                xv_format::types::Compression::None => uncompressed.extend_from_slice(stored),
+                xv_format::types::Compression::None => {
+                    decoded = decoded.saturating_add(stored.len() as u64);
+                    crc = xv_format::crc::extend_payload(crc, stored);
+                }
                 xv_format::types::Compression::Zstd | xv_format::types::Compression::ZstdDict => {
-                    match xv_playback1::zstd_decompress(stored) {
-                        Ok(raw) => uncompressed.extend_from_slice(&raw),
+                    match verifier.verify(stored, cell.uncompressed_size, crc) {
+                        Ok(value) => {
+                            decoded += cell.uncompressed_size;
+                            crc = value;
+                        }
                         Err(e) => {
                             fail!(
                                 errors,
@@ -316,7 +445,7 @@ pub fn validate(
         }
         if cell_ok {
             crc_checked += 1;
-            if crc32(&uncompressed) != header.payload_crc32 {
+            if crc != header.payload_crc32 || decoded != header.uncompressed_size {
                 fail!(errors, "block.payload_crc", "块 {} 负载 CRC 不匹配", bi);
             }
         }
@@ -332,31 +461,46 @@ pub fn validate(
     })
 }
 
-/// CRC32（与 xv-format 块记录同算法：标准 IEEE 802.3 多项式）。
-fn crc32(data: &[u8]) -> u32 {
-    let mut table = [0u32; 256];
-    for (i, e) in table.iter_mut().enumerate() {
-        let mut c = i as u32;
-        for _ in 0..8 {
-            c = if c & 1 != 0 {
-                0xEDB8_8320 ^ (c >> 1)
-            } else {
-                c >> 1
-            };
-        }
-        *e = c;
-    }
-    let mut crc = 0xFFFF_FFFFu32;
-    for &b in data {
-        crc = table[((crc ^ b as u32) & 0xff) as usize] ^ (crc >> 8);
-    }
-    crc ^ 0xFFFF_FFFF
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn compressed_cells_check_size_boundaries_and_frame_completion() {
+        use xv_format::crc::extend_payload;
+        let mut verifier = CellVerifier::default();
+        let mut actual = 0;
+        let mut expected = 0;
+        for size in [0, 37, 4 * 1024 * 1024, 4 * 1024 * 1024 + 1, 3] {
+            let input = vec![42; size];
+            let frame = zstd::bulk::compress(&input, 1).unwrap();
+            let size = size as u64;
+            let mut extra = frame.clone();
+            extra.extend_from_slice(&frame);
+            assert!(verifier.verify(&extra, size * 2, actual).is_err());
+            assert!(verifier
+                .verify(&frame[..frame.len() - 1], size, actual)
+                .is_err());
+            assert!(verifier.verify(&frame, u64::MAX, actual).is_err());
+            actual = verifier.verify(&frame, size, actual).unwrap();
+            expected = extend_payload(expected, &input);
+            assert_eq!(actual, expected);
+        }
+        let bytes = vec![32; 4 * 1024 * 1024 + 3];
+        let frame = zstd::stream::encode_all(&bytes[..], 1).unwrap();
+        assert!(zstd::zstd_safe::get_frame_content_size(&frame)
+            .unwrap()
+            .is_none());
+        for size in [7, bytes.len() as u64 - 1, u64::MAX] {
+            assert!(verifier.verify(&frame, size, actual).is_err());
+        }
+        assert_eq!(
+            verifier.verify(&frame, bytes.len() as u64, actual).unwrap(),
+            extend_payload(expected, &bytes)
+        );
+        assert!(verifier.scratch.capacity() <= 4 * 1024 * 1024);
+    }
 
     /// golden fixture：真实索引 + pack 字节，CRC 一致 → 校验通过
     #[test]

@@ -56,7 +56,7 @@ export function listSuites(webRoot, { publicOnly = false } = {}) {
 }
 
 /** 跑一套：{ ok, status, signal, out }。子进程要用异步的——spawnSync 会卡住同一进程里的服务。 */
-export function runSuiteAgainst(webRoot, file, port, timeoutMs = 420_000) {
+export function runSuiteAgainst(webRoot, file, port, timeoutMs = 420_000, onProgress) {
   const tmp = path.join(webRoot, "e2e", `${TEMP_PREFIX}${path.basename(file)}`);
   fs.writeFileSync(tmp, rewriteSource(fs.readFileSync(file, "utf8"), port));
   return new Promise((resolve) => {
@@ -69,7 +69,10 @@ export function runSuiteAgainst(webRoot, file, port, timeoutMs = 420_000) {
     let out = "";
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (c) => (out += c));
+    child.stdout.on("data", (c) => {
+      out += c;
+      onProgress?.(c);
+    });
     child.stderr.on("data", (c) => (out += c));
     const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.on("close", (status, signal) => {

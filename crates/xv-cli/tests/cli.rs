@@ -494,3 +494,134 @@ fn export_parquet_writes_magic_and_rows() {
     assert!(stderr(&o).contains("csv|jsonl|parquet"), "{}", stderr(&o));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn unchunked_no_summary_preserves_source_context_and_rejects_stale_cache() {
+    fn put(buf: &mut Vec<u8>, s: &str) {
+        buf.extend_from_slice(&(s.len() as u32).to_le_bytes());
+        buf.extend_from_slice(s.as_bytes());
+    }
+    fn record(buf: &mut Vec<u8>, op: u8, body: &[u8]) {
+        buf.push(op);
+        buf.extend_from_slice(&(body.len() as u64).to_le_bytes());
+        buf.extend_from_slice(body);
+    }
+    let dir = tmp_path("xv_unindexed");
+    let input = dir.join("input");
+    std::fs::create_dir_all(&input).unwrap();
+    let src = input.join("run.mcap");
+    let mut bytes = xv_record::MCAP_MAGIC.to_vec();
+    let mut header = Vec::new();
+    put(&mut header, "");
+    put(&mut header, "synthetic");
+    record(&mut bytes, 1, &header);
+    let mut channel = 1u32.to_le_bytes().to_vec();
+    put(&mut channel, "/test");
+    put(&mut channel, "json");
+    let mut kv = Vec::new();
+    put(&mut kv, "unit");
+    put(&mut kv, "rpm");
+    channel.extend_from_slice(&(kv.len() as u32).to_le_bytes());
+    channel.extend(&kv);
+    record(&mut bytes, 4, &channel);
+    let mut msg = vec![0; 22];
+    msg[0] = 1;
+    msg.extend_from_slice(br#"{"n":1}"#);
+    record(&mut bytes, 5, &msg);
+    let mut extras = vec![];
+    let mut metadata = Vec::new();
+    put(&mut metadata, "custom");
+    metadata.extend_from_slice(&0u32.to_le_bytes());
+    record(&mut extras, 0x0c, &metadata);
+    let mut attachment = vec![0; 16];
+    put(&mut attachment, "calibration");
+    put(&mut attachment, "text/plain");
+    attachment.extend_from_slice(&3u64.to_le_bytes());
+    attachment.extend(b"abc");
+    attachment.extend_from_slice(&0u32.to_le_bytes());
+    record(&mut extras, 9, &attachment);
+    bytes.extend(&extras);
+    record(&mut bytes, 0x0f, &0u32.to_le_bytes());
+    record(&mut bytes, 2, &[0; 20]);
+    bytes.extend(xv_record::MCAP_MAGIC);
+    std::fs::write(&src, &bytes).unwrap();
+    let batch = || {
+        xv(&[
+            "convert-batch",
+            input.to_str().unwrap(),
+            "-o",
+            dir.to_str().unwrap(),
+        ])
+    };
+    let build = batch();
+    assert_eq!(code(&build), 0, "{}", stderr(&build));
+    let pkg = dir.join("run.xvp");
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(pkg.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["message_count"], "1");
+    assert_eq!(manifest["source"]["message_count"], "1");
+    assert_eq!(manifest["source"]["channel_metadata"]["1"]["unit"], "rpm");
+    assert_eq!(code(&batch()), 0);
+    let export = dir.join("export.mcap");
+    let result = xv(&[
+        "export-mcap",
+        pkg.to_str().unwrap(),
+        "-o",
+        export.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+    let saved = std::fs::read(export).unwrap();
+    for field in [&channel, &extras] {
+        assert!(saved.windows(field.len()).any(|slice| slice == field));
+    }
+    let bundle = dir.join("run.bundled.xvp");
+    let file = bundle.to_str().unwrap();
+    let seal = xv(&["bundle", pkg.to_str().unwrap(), "-o", file]);
+    assert_eq!(code(&seal), 0, "{}", stderr(&seal));
+    assert_ne!(code(&xv(&["bundle", pkg.to_str().unwrap(), "-o", file])), 0);
+    let valid = xv(&["validate", file, "--source", src.to_str().unwrap()]);
+    assert_eq!(code(&valid), 0, "{}", stderr(&valid));
+    assert_eq!(code(&xv(&["inspect", file, "--verify"])), 0);
+    let round = dir.join("bundled.mcap");
+    let export = xv(&["export-mcap", file, "-o", round.to_str().unwrap()]);
+    assert_eq!(code(&export), 0, "{}", stderr(&export));
+    assert_eq!(std::fs::read(round).unwrap(), saved);
+    let csv = dir.join("speed.csv");
+    let values = xv(&[
+        "export",
+        file,
+        "--channel",
+        "1",
+        "--path",
+        "n",
+        "-o",
+        csv.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&values), 0, "{}", stderr(&values));
+    assert_eq!(std::fs::read_to_string(csv).unwrap().lines().count(), 2);
+    assert_ne!(code(&xv(&["validate", file, "--source", file])), 0);
+    let embedded = dir.join("embedded.xvp");
+    let conversion = xv(&[
+        "convert",
+        src.to_str().unwrap(),
+        "-o",
+        embedded.to_str().unwrap(),
+        "--format",
+        "bundle",
+    ]);
+    assert_eq!(code(&conversion), 0, "{}", stderr(&conversion));
+    assert!(embedded.is_file());
+    assert!(!dir.join("embedded.bundle.xvp").exists());
+    std::fs::write(pkg.join(xv_convert::MCAP_AUXILIARY), b"broken").unwrap();
+    let result = xv(&[
+        "export-mcap",
+        pkg.to_str().unwrap(),
+        "-o",
+        dir.join("bad.mcap").to_str().unwrap(),
+    ]);
+    assert_ne!(code(&result), 0);
+    bytes[30] ^= 1;
+    std::fs::write(src, bytes).unwrap();
+    assert_ne!(code(&batch()), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}

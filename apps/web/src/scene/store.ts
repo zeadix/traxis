@@ -112,14 +112,6 @@ export class EntityStore {
     return this.entities.size !== before;
   }
 
-  /** 是否存在 frame_id ≠ fixed 的实体（此类通道的场景随 TF 变化，缓存需失效）。 */
-  hasForeignFrame(fixed: string): boolean {
-    for (const e of this.entities.values()) {
-      if (e.frameId !== fixed) return true;
-    }
-    return false;
-  }
-
   size(): number {
     return this.entities.size;
   }

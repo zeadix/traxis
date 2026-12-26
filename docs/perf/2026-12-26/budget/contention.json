@@ -1,0 +1,204 @@
+{
+  "busyA": {
+    "cpus": "0,2",
+    "match": true,
+    "wallS": 72.59,
+    "runs": [
+      {
+        "atS": 0.0,
+        "wallS": 16.15,
+        "rssKiB": 67180.0,
+        "userS": 13.04,
+        "systemS": 0.31,
+        "bytes": 70260651
+      },
+      {
+        "atS": 16.15,
+        "wallS": 15.55,
+        "rssKiB": 72172.0,
+        "userS": 12.84,
+        "systemS": 0.34,
+        "bytes": 70260651
+      },
+      {
+        "atS": 31.71,
+        "wallS": 15.15,
+        "rssKiB": 69568.0,
+        "userS": 12.79,
+        "systemS": 0.35,
+        "bytes": 70260651
+      },
+      {
+        "atS": 46.87,
+        "wallS": 15.41,
+        "rssKiB": 65272.0,
+        "userS": 13.01,
+        "systemS": 0.38,
+        "bytes": 70260651
+      },
+      {
+        "atS": 62.29,
+        "wallS": 9.93,
+        "rssKiB": 69520.0,
+        "userS": 12.57,
+        "systemS": 0.19,
+        "bytes": 70260651
+      }
+    ],
+    "converter": "before CPU reservation",
+    "wrapper": false,
+    "background": false
+  },
+  "busyB": {
+    "cpus": "0,2",
+    "match": true,
+    "wallS": 72.46,
+    "runs": [
+      {
+        "atS": 0.0,
+        "wallS": 16.81,
+        "rssKiB": 66512.0,
+        "userS": 14.23,
+        "systemS": 0.27,
+        "bytes": 70260651
+      },
+      {
+        "atS": 16.82,
+        "wallS": 16.0,
+        "rssKiB": 68776.0,
+        "userS": 13.25,
+        "systemS": 0.37,
+        "bytes": 70260651
+      },
+      {
+        "atS": 32.82,
+        "wallS": 15.6,
+        "rssKiB": 67452.0,
+        "userS": 13.13,
+        "systemS": 0.32,
+        "bytes": 70260651
+      },
+      {
+        "atS": 48.43,
+        "wallS": 14.77,
+        "rssKiB": 68924.0,
+        "userS": 12.67,
+        "systemS": 0.31,
+        "bytes": 70260651
+      },
+      {
+        "atS": 63.2,
+        "wallS": 8.91,
+        "rssKiB": 67216.0,
+        "userS": 11.72,
+        "systemS": 0.23,
+        "bytes": 70260651
+      }
+    ],
+    "converter": "before CPU reservation",
+    "wrapper": false,
+    "background": false
+  },
+  "busyC": {
+    "cpus": "0,2",
+    "match": true,
+    "wallS": 67.56,
+    "runs": [
+      {
+        "atS": 0.0,
+        "wallS": 17.33,
+        "rssKiB": 57896.0,
+        "userS": 12.54,
+        "systemS": 0.21,
+        "bytes": 70260651
+      },
+      {
+        "atS": 17.34,
+        "wallS": 16.98,
+        "rssKiB": 57724.0,
+        "userS": 12.68,
+        "systemS": 0.21,
+        "bytes": 70260651
+      },
+      {
+        "atS": 34.32,
+        "wallS": 17.13,
+        "rssKiB": 57668.0,
+        "userS": 12.7,
+        "systemS": 0.22,
+        "bytes": 70260651
+      },
+      {
+        "atS": 51.46,
+        "wallS": 15.81,
+        "rssKiB": 63488.0,
+        "userS": 12.41,
+        "systemS": 0.2,
+        "bytes": 70260651
+      }
+    ],
+    "converter": "optimized",
+    "wrapper": false,
+    "background": false
+  },
+  "toolA": {
+    "cpus": "0,2",
+    "match": true,
+    "wallS": 79.55,
+    "runs": [
+      {
+        "atS": 0.0,
+        "wallS": 28.99,
+        "rssKiB": 59648.0,
+        "userS": 16.78,
+        "systemS": 4.67,
+        "bytes": 70260651
+      },
+      {
+        "atS": 29.0,
+        "wallS": 29.15,
+        "rssKiB": 59600.0,
+        "userS": 16.94,
+        "systemS": 4.66,
+        "bytes": 70260651
+      },
+      {
+        "atS": 58.15,
+        "wallS": 21.19,
+        "rssKiB": 58292.0,
+        "userS": 15.53,
+        "systemS": 3.92,
+        "bytes": 70260651
+      }
+    ],
+    "converter": "optimized",
+    "wrapper": true,
+    "background": false
+  },
+  "toolB": {
+    "cpus": "0,2",
+    "match": true,
+    "wallS": 70.66,
+    "runs": [
+      {
+        "atS": 0.0,
+        "wallS": 38.35,
+        "rssKiB": 60096.0,
+        "userS": 16.74,
+        "systemS": 4.69,
+        "bytes": 70260651
+      },
+      {
+        "atS": 38.36,
+        "wallS": 32.15,
+        "rssKiB": 61036.0,
+        "userS": 16.56,
+        "systemS": 4.15,
+        "bytes": 70260651
+      }
+    ],
+    "converter": "optimized",
+    "wrapper": true,
+    "background": true
+  }
+}

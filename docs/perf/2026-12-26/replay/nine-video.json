@@ -1,0 +1,985 @@
+{
+  "traxis": "T",
+  "loopx": "L",
+  "chromium": "151.0.7922.34",
+  "runs": {
+    "T3": {
+      "firstMs": 576,
+      "allMs": 929,
+      "navigationAllMs": 1049,
+      "requestAllMs": 816,
+      "bytesAtObservation": 3748667,
+      "bytesTotal": 21944238,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.964,
+      "advanceS": 59.99,
+      "spreadP95ms": 0,
+      "unwrappedMaxSpreadMs": 133.3330078125,
+      "oldestFrameLagP95ms": 67,
+      "rafHz": 59.79,
+      "rafGapP95ms": 17,
+      "loops": 4,
+      "mainHeapBytes": [
+        9739299,
+        9828148,
+        13886957,
+        18909055,
+        18618346,
+        10079442,
+        13298314,
+        17680843,
+        18896516,
+        12710386,
+        13250095,
+        17546599,
+        21039435,
+        12915038,
+        12903732,
+        17660573,
+        20977754,
+        19530986,
+        22193115,
+        19778825,
+        16822470,
+        22031740,
+        10570973,
+        21740405,
+        11777992,
+        22914102,
+        13017067,
+        24188168,
+        15067733,
+        25452754,
+        16345819,
+        27027223,
+        17583795,
+        27725249,
+        18249457,
+        29004961,
+        18874338,
+        28979809,
+        20139858,
+        30755887,
+        20813634,
+        30601827,
+        21597738,
+        17917756,
+        21973167,
+        12466153,
+        22785939,
+        13320918,
+        23893177,
+        14471416,
+        24893785,
+        15454320,
+        25345941,
+        16001277,
+        26283195,
+        16698227,
+        27034440,
+        18072370,
+        28622337,
+        39236288,
+        49361508
+      ],
+      "tracks": [
+        {
+          "updatesHz": 14.99,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        },
+        {
+          "updatesHz": 15.01,
+          "gapP95ms": 67
+        }
+      ],
+      "load": [
+        5.36,
+        7.53,
+        15.47
+      ],
+      "loadAfter": [
+        3.79,
+        6.67,
+        14.64
+      ],
+      "backend": "webgpu",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA-580.173.2.0)",
+      "centerColorPixels": [
+        552,
+        575,
+        524,
+        454,
+        576,
+        524,
+        552,
+        451,
+        576
+      ],
+      "errors": 0,
+      "validPicture": true
+    },
+    "L3": {
+      "firstMs": 5192,
+      "allMs": 6061,
+      "navigationAllMs": 6236,
+      "requestAllMs": 5216,
+      "bytesAtObservation": 9218604,
+      "bytesTotal": 9218604,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.964,
+      "advanceS": 53.04,
+      "spreadP95ms": 2333,
+      "unwrappedMaxSpreadMs": 2333.3340000000026,
+      "oldestFrameLagP95ms": 17657,
+      "rafHz": 15.73,
+      "rafGapP95ms": 183,
+      "loops": 3,
+      "mainHeapBytes": [
+        230096589,
+        249156297,
+        146307438,
+        280935053,
+        168281040,
+        169804864,
+        269912449,
+        341887708,
+        198889846
+      ],
+      "tracks": [
+        {
+          "updatesHz": 2.37,
+          "gapP95ms": 583
+        },
+        {
+          "updatesHz": 2.37,
+          "gapP95ms": 583
+        },
+        {
+          "updatesHz": 2.38,
+          "gapP95ms": 583
+        },
+        {
+          "updatesHz": 2.38,
+          "gapP95ms": 583
+        },
+        {
+          "updatesHz": 2.53,
+          "gapP95ms": 567
+        },
+        {
+          "updatesHz": 2.53,
+          "gapP95ms": 567
+        },
+        {
+          "updatesHz": 2.57,
+          "gapP95ms": 567
+        },
+        {
+          "updatesHz": 2.38,
+          "gapP95ms": 567
+        },
+        {
+          "updatesHz": 2.48,
+          "gapP95ms": 567
+        }
+      ],
+      "load": [
+        3.794921875,
+        6.66650390625,
+        14.63623046875
+      ],
+      "loadAfter": [
+        7.228515625,
+        7.041015625,
+        14.1796875
+      ],
+      "backend": "webgpu",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA-580.173.2.0)",
+      "centerColorPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "errors": {
+        "decoderTimeouts": 64,
+        "decoderConfigWarnings": 9,
+        "otherLogLines": 7
+      },
+      "validPicture": false,
+      "gpuErrors": [
+        "vkAllocateMemory failed with VK_ERROR_OUT_OF_DEVICE_MEMORY\n - While calling [Device].CreateBuffer([BufferDescriptor]).\n    at CheckVkOOMThenSuccessImpl (../../third_party/dawn/src/dawn/native/vulkan/VulkanError.cpp:119)\n",
+        "[Invalid Buffer (unlabeled)] is invalid due to a previous error.\n - While [Failed to format error message: \"encoding %s.CopyBufferToTexture(%s, %s, %s).\"].\n - While finishing [CommandEncoder \"GPUQueue::CopyFromCanvasSourceImage\"].\n",
+        "[Invalid CommandBuffer from CommandEncoder \"GPUQueue::CopyFromCanvasSourceImage\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"GPUQueue::CopyFromCanvasSourceImage\"]])\n",
+        "vkAllocateMemory failed with VK_ERROR_OUT_OF_DEVICE_MEMORY\n - While calling [Device].CreateBuffer([BufferDescriptor]).\n    at CheckVkOOMThenSuccessImpl (../../third_party/dawn/src/dawn/native/vulkan/VulkanError.cpp:119)\n"
+      ],
+      "framesDecoded1080p": 4499
+    },
+    "L4": {
+      "firstMs": 4661,
+      "allMs": 7663,
+      "navigationAllMs": 7858,
+      "requestAllMs": 6568,
+      "bytesAtObservation": 9218604,
+      "bytesTotal": 9218604,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.998,
+      "advanceS": 54.975,
+      "spreadP95ms": 200,
+      "unwrappedMaxSpreadMs": 1333.3340000000007,
+      "oldestFrameLagP95ms": 18135,
+      "rafHz": 16.82,
+      "rafGapP95ms": 200,
+      "loops": 3,
+      "mainHeapBytes": [
+        214599279,
+        251001147,
+        141388187,
+        244075599,
+        162451770,
+        158889429,
+        243900902,
+        250663054,
+        254195942
+      ],
+      "tracks": [
+        {
+          "updatesHz": 2.3,
+          "gapP95ms": 417
+        },
+        {
+          "updatesHz": 2.32,
+          "gapP95ms": 417
+        },
+        {
+          "updatesHz": 2.32,
+          "gapP95ms": 400
+        },
+        {
+          "updatesHz": 2.33,
+          "gapP95ms": 383
+        },
+        {
+          "updatesHz": 2.33,
+          "gapP95ms": 400
+        },
+        {
+          "updatesHz": 2.33,
+          "gapP95ms": 383
+        },
+        {
+          "updatesHz": 2.33,
+          "gapP95ms": 383
+        },
+        {
+          "updatesHz": 2.33,
+          "gapP95ms": 383
+        },
+        {
+          "updatesHz": 2.3,
+          "gapP95ms": 417
+        }
+      ],
+      "load": [
+        7.228515625,
+        7.041015625,
+        14.1796875
+      ],
+      "loadAfter": [
+        9.4150390625,
+        7.720703125,
+        13.89501953125
+      ],
+      "backend": "webgpu",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA-580.173.2.0)",
+      "centerColorPixels": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "errors": {
+        "decoderTimeouts": 56,
+        "decoderConfigWarnings": 9,
+        "otherLogLines": 15
+      },
+      "validPicture": false,
+      "gpuErrors": [
+        "vkAllocateMemory failed with VK_ERROR_OUT_OF_DEVICE_MEMORY\n - While calling [Device].CreateTexture([TextureDescriptor]).\n    at CheckVkOOMThenSuccessImpl (../../third_party/dawn/src/dawn/native/vulkan/VulkanError.cpp:119)\n",
+        "vkAllocateMemory failed with VK_ERROR_OUT_OF_DEVICE_MEMORY\n - While calling [Device].CreateBuffer([BufferDescriptor]).\n    at CheckVkOOMThenSuccessImpl (../../third_party/dawn/src/dawn/native/vulkan/VulkanError.cpp:119)\n",
+        "[Invalid Buffer (unlabeled)] is invalid due to a previous error.\n - While [Failed to format error message: \"encoding %s.CopyBufferToTexture(%s, %s, %s).\"].\n - While finishing [CommandEncoder \"GPUQueue::CopyFromCanvasSourceImage\"].\n",
+        "[Invalid CommandBuffer from CommandEncoder \"GPUQueue::CopyFromCanvasSourceImage\"] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer from CommandEncoder \"GPUQueue::CopyFromCanvasSourceImage\"]])\n"
+      ],
+      "framesDecoded1080p": 4657
+    },
+    "T4": {
+      "firstMs": 740,
+      "allMs": 1075,
+      "navigationAllMs": 1216,
+      "requestAllMs": 905,
+      "bytesAtObservation": 3592264,
+      "bytesTotal": 21944238,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.781,
+      "advanceS": 59.510000000000005,
+      "spreadP95ms": 0,
+      "unwrappedMaxSpreadMs": 266.6669921875,
+      "oldestFrameLagP95ms": 67,
+      "rafHz": 50.79,
+      "rafGapP95ms": 33,
+      "loops": 4,
+      "mainHeapBytes": [
+        9626717,
+        13260381,
+        13610061,
+        18415244,
+        22028644,
+        15780734,
+        14468666,
+        14617760,
+        12121367,
+        11094985,
+        17518943,
+        12635445,
+        19312649,
+        16113016,
+        14222805,
+        13871676,
+        17603533,
+        20177125,
+        14950507,
+        22522342,
+        18752119,
+        30347727,
+        10888642,
+        22049571,
+        11961245,
+        23880523,
+        13553171,
+        24130540,
+        15062171,
+        25364248,
+        16697546,
+        27981158,
+        17523981,
+        27527071,
+        18512906,
+        29671266,
+        18549376,
+        28580481,
+        19776391,
+        30702556,
+        21072124,
+        29555911,
+        21506844,
+        12296757,
+        22834229,
+        13372278,
+        22910304,
+        13273449,
+        23818005,
+        14390907,
+        24008946,
+        14477848,
+        24986599,
+        15365099,
+        25021148,
+        15701322,
+        26141314,
+        13010928,
+        17398698,
+        23031492,
+        29304488
+      ],
+      "tracks": [
+        {
+          "updatesHz": 14.27,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 100
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 100
+        },
+        {
+          "updatesHz": 14.3,
+          "gapP95ms": 100
+        },
+        {
+          "updatesHz": 14.29,
+          "gapP95ms": 100
+        }
+      ],
+      "load": [
+        9.41,
+        7.72,
+        13.89
+      ],
+      "loadAfter": [
+        10.81,
+        8.28,
+        13.66
+      ],
+      "backend": "webgpu",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0)), NVIDIA-580.173.2.0)",
+      "centerColorPixels": [
+        552,
+        573,
+        524,
+        454,
+        573,
+        524,
+        552,
+        451,
+        573
+      ],
+      "errors": 0,
+      "validPicture": true
+    },
+    "TG3": {
+      "firstMs": 981,
+      "allMs": 1332,
+      "navigationAllMs": 1452,
+      "requestAllMs": 1218,
+      "bytesAtObservation": 3611490,
+      "bytesTotal": 21944238,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.981,
+      "advanceS": 60,
+      "spreadP95ms": 0,
+      "unwrappedMaxSpreadMs": 133.3330078125,
+      "oldestFrameLagP95ms": 70,
+      "rafHz": 35.73,
+      "rafGapP95ms": 50,
+      "loops": 4,
+      "mainHeapBytes": [
+        10431664,
+        11616713,
+        14671626,
+        19081562,
+        22275318,
+        25754409,
+        32113032,
+        33368263,
+        11071211,
+        18900221,
+        18613447,
+        17292746,
+        19881917,
+        18309037,
+        22374694,
+        18337747,
+        21497059,
+        16132169,
+        18532548,
+        14240485,
+        16194305,
+        12581569,
+        19417976,
+        12191216,
+        18371047,
+        17411627,
+        27203809,
+        17424365,
+        23785043,
+        11004262,
+        18651774,
+        25799186,
+        33352652,
+        17078186,
+        27539629,
+        16289293,
+        26298803,
+        11819670,
+        17997968,
+        24786652,
+        31058263,
+        12601234,
+        20141023,
+        26738410,
+        34276631,
+        16778743,
+        22215567,
+        30914703,
+        14339739,
+        21607049,
+        28576993,
+        35591314,
+        17240696,
+        26401740,
+        34177561,
+        18039654,
+        25584283,
+        32165368,
+        16992698,
+        25816000,
+        13532009
+      ],
+      "tracks": [
+        {
+          "updatesHz": 14.89,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.89,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.89,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.89,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.87,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.87,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.87,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.87,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.87,
+          "gapP95ms": 117
+        }
+      ],
+      "load": [
+        7.31,
+        9.66,
+        11.38
+      ],
+      "loadAfter": [
+        5.91,
+        8.79,
+        10.97
+      ],
+      "backend": "webgl2",
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.173.02)",
+      "centerColorPixels": [
+        552,
+        575,
+        524,
+        454,
+        576,
+        524,
+        552,
+        451,
+        576
+      ],
+      "errors": 0,
+      "validPicture": true
+    },
+    "LG3": {
+      "firstMs": 3125,
+      "allMs": 3248,
+      "navigationAllMs": 3444,
+      "requestAllMs": 2313,
+      "bytesAtObservation": 3624802,
+      "bytesTotal": 9218604,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.998,
+      "advanceS": 60.035,
+      "spreadP95ms": 67,
+      "unwrappedMaxSpreadMs": 66.66700000000128,
+      "oldestFrameLagP95ms": 116,
+      "rafHz": 52.7,
+      "rafGapP95ms": 33,
+      "loops": 4,
+      "mainHeapBytes": [
+        183630412,
+        173962849,
+        163373089,
+        150495727,
+        173772152,
+        177345370,
+        177128883,
+        157844103,
+        174876681
+      ],
+      "tracks": [
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 15.02,
+          "gapP95ms": 117
+        }
+      ],
+      "load": [
+        5.83544921875,
+        8.7236328125,
+        10.9384765625
+      ],
+      "loadAfter": [
+        4.58837890625,
+        7.783203125,
+        10.46142578125
+      ],
+      "backend": "webgl2",
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.173.02)",
+      "centerColorPixels": [
+        576,
+        576,
+        559,
+        483,
+        576,
+        559,
+        576,
+        468,
+        576
+      ],
+      "errors": {
+        "decoderTimeouts": 37,
+        "decoderConfigWarnings": 9,
+        "otherLogLines": 20
+      },
+      "validPicture": true,
+      "gpuErrors": [],
+      "framesDecoded1080p": 8166
+    },
+    "LG4": {
+      "firstMs": 2267,
+      "allMs": 2382,
+      "navigationAllMs": 2541,
+      "requestAllMs": 1598,
+      "bytesAtObservation": 3523490,
+      "bytesTotal": 9218604,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.981,
+      "advanceS": 59.874,
+      "spreadP95ms": 67,
+      "unwrappedMaxSpreadMs": 133.33400000000256,
+      "oldestFrameLagP95ms": 127,
+      "rafHz": 46.51,
+      "rafGapP95ms": 50,
+      "loops": 4,
+      "mainHeapBytes": [
+        183623874,
+        144337568,
+        144111954,
+        147640979,
+        144434132,
+        171472533,
+        234925360,
+        219342765,
+        218681257
+      ],
+      "tracks": [
+        {
+          "updatesHz": 14.99,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        },
+        {
+          "updatesHz": 14.97,
+          "gapP95ms": 117
+        }
+      ],
+      "load": [
+        4.58837890625,
+        7.783203125,
+        10.46142578125
+      ],
+      "loadAfter": [
+        4.40234375,
+        6.9677734375,
+        9.98876953125
+      ],
+      "backend": "webgl2",
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.173.02)",
+      "centerColorPixels": [
+        576,
+        576,
+        559,
+        483,
+        575,
+        559,
+        576,
+        468,
+        575
+      ],
+      "errors": {
+        "decoderTimeouts": 51,
+        "decoderConfigWarnings": 9,
+        "otherLogLines": 20
+      },
+      "validPicture": true,
+      "gpuErrors": [],
+      "framesDecoded1080p": 8145
+    },
+    "TG4": {
+      "firstMs": 1087,
+      "allMs": 1525,
+      "navigationAllMs": 1648,
+      "requestAllMs": 1407,
+      "bytesAtObservation": 3611490,
+      "bytesTotal": 21944238,
+      "mbps": 100,
+      "latencyMs": 20,
+      "spanS": 59.964,
+      "advanceS": 59.99,
+      "spreadP95ms": 0,
+      "unwrappedMaxSpreadMs": 66.6669921875,
+      "oldestFrameLagP95ms": 67,
+      "rafHz": 41.61,
+      "rafGapP95ms": 50,
+      "loops": 4,
+      "mainHeapBytes": [
+        10170511,
+        12863881,
+        13688073,
+        18705783,
+        21982646,
+        12306057,
+        16147585,
+        12430909,
+        14821174,
+        18063786,
+        14719093,
+        17838910,
+        13541093,
+        16848928,
+        13218865,
+        15699813,
+        18342213,
+        19617363,
+        21835743,
+        15831243,
+        16826080,
+        17404534,
+        20613072,
+        16648693,
+        17248193,
+        26723245,
+        14706199,
+        25252137,
+        13105611,
+        20544732,
+        28367388,
+        11220036,
+        18877918,
+        27533158,
+        13087504,
+        21456114,
+        31541720,
+        19227872,
+        26332627,
+        20714987,
+        21439474,
+        29013409,
+        15691809,
+        23875776,
+        32455625,
+        17408564,
+        24958363,
+        33222557,
+        20939262,
+        31475609,
+        21100895,
+        30340551,
+        20218629,
+        30002547,
+        19326814,
+        28602474,
+        18024227,
+        27222495,
+        17459282,
+        27157315,
+        15044851
+      ],
+      "tracks": [
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 83
+        },
+        {
+          "updatesHz": 14.98,
+          "gapP95ms": 100
+        }
+      ],
+      "load": [
+        4.4,
+        6.97,
+        9.99
+      ],
+      "loadAfter": [
+        3.65,
+        6.4,
+        9.6
+      ],
+      "backend": "webgl2",
+      "renderer": "ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4060 Laptop GPU/PCIe/SSE2, OpenGL 4.5.0 NVIDIA 580.173.02)",
+      "centerColorPixels": [
+        552,
+        576,
+        524,
+        454,
+        575,
+        524,
+        552,
+        451,
+        576
+      ],
+      "errors": 0,
+      "validPicture": true
+    }
+  }
+}

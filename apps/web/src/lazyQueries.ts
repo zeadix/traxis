@@ -22,6 +22,7 @@ const POINT_QUERIES: Record<string, number> = {
   raw_message_bytes: 1,
   ros_decode_message: 1,
   pointcloud_message: 1,
+  pointcloud_framed: 1,
   image_message: 1,
   image_message_bytes: 1,
   ros_pointcloud2_vertices: 1,
@@ -155,7 +156,18 @@ export class LazyQueries {
       if (token !== null) this.fails.delete(token);
       // 成功的调用也可能读到没装载的块（latest_log_time 这类不抛错）：顺手取回
       const faults = this.take();
-      if (faults.length > 0) void ensureRanges(this.pkg, this.baseUrl, faults).catch(() => {});
+      if (faults.length > 0) {
+        // latest_log_time returns -1 for both an empty channel and a sparse
+        // cache miss. Paused consumers will not query again on their own.
+        // Recheck even if a concurrent reader installed the requested pages.
+        const prewarms = this.prewarms;
+        void ensureRanges(this.pkg, this.baseUrl, faults).then(async () => {
+          if (method !== "latest_log_time" || out !== -1 || !token || this.prewarms !== prewarms ||
+              this.templates.get(token)?.args[1] !== args[1]) return;
+          if (await this.run(method, args, RECOVER_ROUNDS) && this.prewarms === prewarms)
+            this.scheduleNudge();
+        }).catch(() => {});
+      }
       return out as T;
     } catch (e) {
       const faults = this.take();

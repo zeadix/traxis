@@ -245,17 +245,11 @@ try {
 
   // ---- 8. 布局声明依赖 ----
   const ctx2 = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+  // Keep the dependency test independent of a changing production website.
+  // The offline catalog must still expose permissions and install a local package.
+  await ctx2.route("https://traxis.zeadix.com/plugins/**",route=>route.abort());
   const page2 = await ctx2.newPage();
   const errors2 = pageErrors(page2);
-  await page2.goto(`${BASE}/favicon.ico`, { waitUntil: "domcontentloaded" }).catch(() => {});
-  await page2.evaluate(
-    ([pkg, probeType]) => {
-      const base = JSON.parse(localStorage.getItem(`xv-layout:${pkg}`) ?? "null");
-      void base;
-      void probeType;
-    },
-    [PKG, ""],
-  );
   // 种一份布局：用 hello-panel/clock 面板，并声明依赖 hello-panel（这个浏览器上下文里没装）
   const layout = await (async () => {
     const p = await ctx2.newPage();
@@ -276,13 +270,14 @@ try {
     return { ...n, children: n.children.map((c) => replaceLeaf(c, repl)) };
   };
   layout.inner.tree = replaceLeaf(layout.inner.tree, "ext-9");
-  await page2.evaluate(([pkg, l]) => {
+  await page2.addInitScript(([pkg, l]) => {
+    if(window !== window.top)return;
     localStorage.setItem(`xv-layout:${pkg}`, JSON.stringify(l));
   }, [PKG, layout]);
   await page2.goto(`${BASE}/?pkg=${PKG}&theme=dark`, { waitUntil: "domcontentloaded" });
   await waitOpened(page2);
-  await page2.waitForTimeout(1500);
   const deps = page2.locator("[data-ext-deps]");
+  await deps.filter({hasText:"playback:control"}).waitFor();
   const depsShown = await deps.isVisible().catch(() => false);
   const depsText = depsShown ? await deps.innerText() : "";
   check("布局依赖的扩展没装：提示里列出扩展与它要的能力", depsShown && /hello-panel/.test(depsText) && /data:read/.test(depsText) && /playback:control/.test(depsText), depsText.replace(/\s+/g, " ").slice(0, 160));

@@ -34,11 +34,8 @@ def checked_artifacts(run_id, tag, revision):
         if info["head_sha"] != revision or info["head_branch"] != tag:
             raise ValueError("Wrong release tag")
     else:
-        if info["head_branch"] != "main":
+        if info["head_branch"] != "main" or info["head_sha"] != revision:
             raise ValueError("Recovery must originate on main")
-        compare = api("compare/" + info["head_sha"] + "..." + os.environ["GITHUB_SHA"])
-        if compare["status"] not in ("ahead", "identical"):
-            raise ValueError("Recovery workflow is not part of the trusted history")
     jobs = api(path + "/jobs?per_page=100")["jobs"]
     passed = {j["name"]: j["id"] for j in jobs if j["conclusion"] == "success"}
     prep = passed["版本核对、发布说明、草稿"]
@@ -57,10 +54,13 @@ def checked_artifacts(run_id, tag, revision):
 
 
 def plan():
+    published = os.environ.get("RELEASE_STATE") == "published"
     tag = os.environ.get("RECOVERY_TAG", "")
     runs = os.environ.get("REUSE_RUNS", "")
     selected = {}
     if runs:
+        if published:
+            raise ValueError("Published releases cannot reuse build jobs")
         if not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or tag != os.environ["RELEASE_TAG"]:
             raise ValueError("Only stable draft recovery can reuse assets")
         revision = run("git", "rev-parse", "HEAD").decode().strip()
@@ -71,7 +71,7 @@ def plan():
                 if "Desktop " + item["platform"] in passed and name in available:
                     selected.setdefault(name, available[name])
     values = {
-        "desktop": [v for v in targets["desktop"] if "xvdata-desktop-" + v["platform"] not in selected],
+        "desktop": [] if published else [v for v in targets["desktop"] if "xvdata-desktop-" + v["platform"] not in selected],
         "reuse": selected,
     }
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
@@ -100,9 +100,7 @@ def restore():
         print("Verified", name)
 
 
-def verify():
-    version = os.environ["RELEASE_TAG"][1:]
-    root = Path("dist")
+def products(version):
     expected = set()
     for item in targets["desktop"]:
         prefix = "traxis-desktop-" + item["platform"] + "-" + version + "."
@@ -113,6 +111,12 @@ def verify():
                 expected.add(prefix + ext + ".sig")
         if not item["platform"].startswith("linux"):
             expected.add(prefix + "portable.zip")
+    return expected
+
+
+def verify():
+    expected = products(os.environ["RELEASE_TAG"][1:])
+    root = Path("dist")
     actual = {f.name for f in root.iterdir()}
     if actual != expected:
         raise ValueError("Unexpected or missing release files: " + str(sorted(actual ^ expected)))

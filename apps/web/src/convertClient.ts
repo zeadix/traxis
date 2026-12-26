@@ -58,7 +58,7 @@ export function installMemSourceResolver(
         new Uint8Array(ab).set(view);
         return ab;
       },
-      length: data.length,
+      length: view.length,
       contentRange,
     };
   });

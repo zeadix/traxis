@@ -5,7 +5,7 @@ import {deviceToken} from "./deviceAccess";
  * 远程包（http / https）默认按块取数，?sparse=0 关闭（整包装载，对照 / 排查用）；
  * 本地目录 / 桌面 / 内存源读文件不走网络，整包更快（见 App 的 sparseFor）。
  * 目录包一个 pack 一个文件；单文件 .xvp 的 pack 是 bundle 里的一个条目（寻址见 locatePack）。
- * 视频：video_frame 前，问 wasm 这一帧所属 GOP 在 pack 里的字节区间，换算成 256KiB 页号，
+ * 视频：video_frame 前，问 wasm 这一帧所属 GOP 在 pack 里的字节区间，按当前 pack 的页大小换算成页号，
  * 向服务器发 HTTP Range 请求只拉缺失页（相邻页合并成一次请求）。
  * 普通消息（按块懒加载）：wasm 查询读到没装载的块时登记缺页，这里按页取回后重跑查询。
  *
@@ -16,12 +16,25 @@ import {deviceToken} from "./deviceAccess";
  * 预算默认 256 MiB，按设备分档，可用 ?videoBudgetMB=<MiB> 覆盖（量测用）。
  */
 import type { XvpPackage } from "./wasm";
-import { RangeLoader, type RangeTarget } from "./rangeLoader";
+import { FALLBACK_LIMIT, type ByteVersion } from "./rangeResponse";
+import { RangeLoader, type RangeStats, type RangeTarget } from "./rangeLoader";
 import { xFetch } from "./xfetch";
 import { cachedBytes, cachedLength } from "./cacheLayer";
 import { httpError } from "./netError";
 
+import type { VideoPagePool } from "./videoPagePool";
+const videoPools = new WeakMap<XvpPackage,VideoPagePool>();
+export function registerVideoPool(pkg:XvpPackage, pool:VideoPagePool | undefined) {
+  if (pool) videoPools.set(baseOf(pkg),pool);
+}
+
 const PAGE = 256 * 1024;
+// On a small pack the first page per camera otherwise reads a disproportionate
+// part of the recording. Preserve larger reads for sustained high-rate tracks.
+const pageFor = (bytes:number) => bytes <= 2*1024*1024 ? 64*1024 : PAGE;
+function sparseInfo(pkg:XvpPackage,path:string):{totalLen:number;pageSize:number} {
+  return JSON.parse(pkg.sparse_pack_info(path));
+}
 
 /**
  * 最近一次取数失败的原因（W2）。取页失败会被吞成 null——取消是这条链路的常态，不能当错误抛——
@@ -51,6 +64,28 @@ export interface BundleEntry {
   name: string;
   offset: number;
   len: number;
+  /** Shared by all entries, also structured-cloned with the worker's bundle table. */
+  resource?: BundleResource;
+}
+
+export interface BundleResource {
+  version: ByteVersion;
+  whole?: Uint8Array;
+}
+
+export async function readBundleEntry(url: string, entry: BundleEntry): Promise<Uint8Array> {
+  if (!entry.len) return new Uint8Array();
+  const { offset, len, resource } = entry;
+  const end = offset + len;
+  if (resource?.whole) return resource.whole.slice(offset, end);
+  const init = { headers: { Range: `bytes=${offset}-${end - 1}` }, version:resource?.version };
+  const resp = (await cachedBytes(url, init)) ?? (await xFetch(url, init));
+  if (!resp.ok) throw httpError(resp.status, url);
+  const body = new Uint8Array(await resp.arrayBuffer());
+  if (resp.status === 206) return body;
+  if (body.length < end) throw new Error("Bundle entry exceeds file size");
+  if (resource) resource.whole = body;
+  return body.slice(offset, end);
 }
 
 let enabled = false;
@@ -93,7 +128,15 @@ export function markFacade(facade: object, pkg: XvpPackage): void {
 const baseOf = (pkg: XvpPackage): XvpPackage =>
   (pkg as unknown as Record<string, XvpPackage | undefined>)[REAL_PKG] ?? pkg;
 
-type BundleTable = Map<string, { url: string; offset: number; len: number }>;
+type BundleTable = Map<string, BundleEntry & { url: string }>;
+const packVersions = new WeakMap<XvpPackage, Map<string, ByteVersion>>();
+function packVersion(pkg: XvpPackage, path: string): ByteVersion {
+  let map = packVersions.get(baseOf(pkg));
+  if (!map) packVersions.set(baseOf(pkg), map = new Map());
+  let v = map.get(path);
+  if (!v) map.set(path, v = {});
+  return v;
+}
 
 /**
  * 单文件 .xvp 的条目表（条目名 → 在文件里的绝对区间；pack、索引、清单、sidecar 都在），
@@ -109,9 +152,10 @@ const tableOf = (pkg: XvpPackage): BundleTable | undefined =>
 const bundles = new Map<string, WeakRef<XvpPackage>>();
 
 /** 登记单文件包的条目（打开 .xvp 时调用；主线程与 worker 各登记各自那份包实例）。 */
-export function registerBundleEntries(pkg: XvpPackage, url: string, entries: BundleEntry[]): void {
-  const table: BundleTable = new Map(entries.map((e) => [e.name, { url, offset: e.offset, len: e.len }]));
+export function registerBundleEntries(pkg: XvpPackage, url: string, entries: BundleEntry[], primary = true): void {
+  const table: BundleTable = new Map(entries.map((e) => [e.name, { ...e, url }]));
   Object.defineProperty(baseOf(pkg), ENTRIES, { value: table, configurable: true, writable: true });
+  if (!primary) return; // Previews share the URL but must not replace the parent sidecar table.
   for (const [u, ref] of bundles) if (!ref.deref()) bundles.delete(u);
   bundles.set(url, new WeakRef(baseOf(pkg)));
 }
@@ -142,9 +186,7 @@ export async function readSidecar(pkgUrl: string, name: string): Promise<Uint8Ar
     }
   }
   try {
-    const init = { headers: { Range: `bytes=${target.offset}-${target.offset + target.len - 1}` } };
-    const resp = (await cachedBytes(target.url, init)) ?? (await xFetch(target.url, init));
-    return resp.ok ? new Uint8Array(await resp.arrayBuffer()) : null;
+    return await readBundleEntry(target.url, target);
   } catch {
     return null;
   }
@@ -157,30 +199,29 @@ function packUrl(baseUrl: string, path: string): string {
 /** 一个 pack 在哪个资源的哪一段：目录包是自己的文件；单文件包是 bundle 里的一个条目。 */
 export function locatePack(pkg: XvpPackage, baseUrl: string, path: string): RangeTarget {
   const be = tableOf(pkg)?.get(path);
-  return be ? { url: be.url, offset: be.offset, len: be.len } : { url: packUrl(baseUrl, path), offset: 0, len: null };
+  return be ? { url: be.url, offset: be.offset, len: be.len, ...be.resource } :
+    { url: packUrl(baseUrl, path), offset: 0, len: null, version: packVersion(pkg,path) };
 }
 
 /**
  * 整包读取一个 pack（稠密装载用）：目录包整个文件读；单文件包按条目区间读
  * （服务器不理 Range 而回了整个文件时，切出条目）。读不到返回 null，并记下原因（noteFetchFault）。
  */
-export async function readPackBytes(pkg: XvpPackage, baseUrl: string, path: string): Promise<Uint8Array | null> {
+export async function readPackBytes(pkg: XvpPackage, baseUrl: string, path: string, maxBytes?: number): Promise<Uint8Array | null> {
   const be = tableOf(pkg)?.get(path);
   if (!be) {
     const url = packUrl(baseUrl, path);
-    const resp = (await cachedBytes(url)) ?? (await xFetch(url));
+    const init = {version: packVersion(pkg,path), maxBytes};
+    const resp = (await cachedBytes(url, init)) ?? (await xFetch(url, init));
     if (!resp.ok) noteFetchFault(httpError(resp.status, url));
     return resp.ok ? new Uint8Array(await resp.arrayBuffer()) : null;
   }
-  const init = { headers: { Range: `bytes=${be.offset}-${be.offset + be.len - 1}` } };
-  const resp = (await cachedBytes(be.url, init)) ?? (await xFetch(be.url, init));
-  if (!resp.ok) {
-    noteFetchFault(httpError(resp.status, be.url));
+  try {
+    return await readBundleEntry(be.url, be);
+  } catch (error) {
+    noteFetchFault(error);
     return null;
   }
-  const body = new Uint8Array(await resp.arrayBuffer());
-  if (body.length === be.len) return body;
-  return body.length >= be.offset + be.len ? body.subarray(be.offset, be.offset + be.len) : null;
 }
 
 /** HEAD 拿不到长度的 pack：按包实例记，不再重试（回退整包） */
@@ -279,7 +320,10 @@ export function sparseBudgetBytes(): number {
 function declare(pkg: XvpPackage, path: string, total: number): boolean {
   if (total > 0) {
     try {
-      pkg.declare_pack(path, total, PAGE);
+      // A keyframe on a short video track rarely needs a full 256 KiB.
+      // Longer unique tracks retain large sequential reads.
+      const fine = isVideoPack(path) && (total <= 8*MIB || videoPools.get(pkg)?.has(path));
+      pkg.declare_pack(path, total, fine ? 65536 : pageFor(total));
       if (!sparsePaths.includes(path)) sparsePaths.push(path);
       return true;
     } catch {
@@ -316,6 +360,11 @@ export async function ensureDeclared(pkg: XvpPackage, baseUrl: string, path: str
       try {
         const head = (await cachedBytes(`${url}#head`, { method: "HEAD" })) ?? (await xFetch(url, { method: "HEAD" }));
         total = head.ok ? (head.length ?? 0) : 0;
+        if (total > 0) {
+          const v = packVersion(pkg,path);
+          v.total = total;
+          if (head.validator) v.validator = head.validator;
+        }
       } catch {
         total = 0;
       }
@@ -335,11 +384,12 @@ function loadWholePack(pkg: XvpPackage, baseUrl: string, path: string): Promise<
   if (!pr) {
     pr = (async () => {
       try {
-        const bytes = (await readPackBytes(pkg, baseUrl, path)) ?? new Uint8Array(0);
+        const bytes = (await readPackBytes(pkg, baseUrl, path, FALLBACK_LIMIT)) ?? new Uint8Array(0);
         if (bytes.byteLength === 0) return 0;
         pkg.add_pack(path, bytes);
         return bytes.byteLength;
-      } catch {
+      } catch (error) {
+        noteFetchFault(error);
         return 0;
       }
     })().finally(() => m.delete(path));
@@ -427,13 +477,18 @@ function runsOf(pages: number[]): { from: number; to: number }[] {
  * 要多少给多少时装成页（哪怕这一段正好是整个 pack）：页受预算约束、可以被回收，稠密包不会。
  */
 async function loadRun(pkg: XvpPackage, loader: RangeLoader, tag: string, path: string, run: { from: number; to: number }): Promise<number> {
-  const total = (JSON.parse(pkg.sparse_pack_info(path)) as { totalLen: number }).totalLen;
+  const {totalLen:total,pageSize}=sparseInfo(pkg,path);
   // 请求区间按 pack 的实际长度截断（末尾的页可以短）。目录包到文件尾自然截断；单文件包里条目
   // 后面紧跟下一个条目，不截断的话服务器会把下一条目的字节当成 pack 的最后一页给回来
-  const from = run.from * PAGE;
-  const to = Math.min((run.to + 1) * PAGE, total) - 1;
+  if(!pageSize)return 0;
+  const from = run.from * pageSize;
+  const to = Math.min((run.to + 1) * pageSize, total) - 1;
   const want = to - from + 1;
-  const bytes = await fetchRange(loader, tag, path, from, to);
+  const pool = isVideoPack(path) && videoPools.get(pkg);
+  const bytes = pool && pageSize === 65536 && pool.has(path)
+    ? await loader.readShared({tag,path,from,to}, active =>
+        pool.read(path, from, to, (lo,hi) => active() ? fetchRange(loader,tag,path,lo,hi) : Promise.resolve(null)))
+    : await fetchRange(loader,tag,path,from,to);
   if (!bytes || bytes.length === 0) return 0;
   if (bytes.length > want) {
     // 必须正好是整个 pack：开发服对不存在的路径回 200 的 SPA 页面，不能当 pack 装进去
@@ -492,6 +547,17 @@ export async function ensureGopForFrame(pkg: XvpPackage, baseUrl: string, frameI
 
 type Span = { path: string; offset: number; length: number };
 
+/** Opportunistic read, subject to the same page rounding and per-track
+ * cap as forward prefetch. A normal playhead request takes priority. */
+export async function warmGop(pkg: XvpPackage, baseUrl: string, frame: number, prefix?: Span) {
+  if (!enabled || keyframesOnly) return;
+  const loc = prefix ?? JSON.parse(pkg.gop_range_for_frame(frame)) as Span;
+  if (!loc.path || !loc.length) return;
+  const page = sparseInfo(pkg, loc.path).pageSize || PAGE;
+  if (Math.ceil((loc.length + loc.offset % page) / page) * page > prefetchByteCap) return;
+  await ensureGopForFrame(pkg, baseUrl, frame, true, loc);
+}
+
 /**
  * N5：只保证一帧自己的字节所在的页已装载，不等整个 GOP——高倍速只出关键帧、暂停态 seek 先出关键帧。
  * 让路规则与 ensureGopForFrame 相同（同一个 pack 上与这一帧不相干的请求取消）。
@@ -523,9 +589,9 @@ async function ensureSpan(pkg: XvpPackage, baseUrl: string, loc: Span, prefetch:
   for (;;) {
     const missing = JSON.parse(pkg.missing_pages(loc.path, loc.offset, loc.length)) as number[];
     if (missing.length === 0) return;
-    const total = (JSON.parse(pkg.sparse_pack_info(loc.path)) as { totalLen: number }).totalLen;
+    const {totalLen:total,pageSize}=sparseInfo(pkg,loc.path);
     const last = missing.length - 1;
-    const need = { from: missing[0]! * PAGE, to: Math.min((missing[last]! + 1) * PAGE, total) - 1 };
+    const need = { from: missing[0]! * pageSize, to: Math.min((missing[last]! + 1) * pageSize, total) - 1 };
     let hitPrefetch = false;
     ld.cancelWhere((g) => {
       const kill = g.path === loc.path && g.tag !== tag && !overlaps(g, need);
@@ -595,7 +661,8 @@ export function prefetchGops(
     const loc = JSON.parse(keyframesOnly ? pkg.frame_range_for_frame(g) : pkg.gop_range_for_frame(g)) as Span;
     const pts = pkg.frame_pts(g);
     if (Math.abs(pts - originPts) > windowNs) break;
-    const pages = Math.ceil((loc.length + (loc.offset % PAGE)) / PAGE) * PAGE;
+    const page=sparseInfo(pkg,loc.path).pageSize||PAGE;
+    const pages = Math.ceil((loc.length + (loc.offset % page)) / page) * page;
     if (bytes + pages > prefetchByteCap) break;
     starts.push(g);
     bytes += pages;
@@ -609,6 +676,6 @@ export function prefetchGops(
 }
 
 /** 量测：RangeLoader 的请求统计（e2e 用）。 */
-export function rangeStats(): { requests: number; coalescedSaved: number; bytes: number } | null {
+export function rangeStats(): RangeStats | null {
   return loader?.getStats() ?? null;
 }

@@ -21,6 +21,13 @@ try {
       if (!rect || !box || !window.__xvScene?.lines.vertexCount) return false;
       if (rect.width < 220 || rect.height < minHeight || box.height < 70) return false;
       if (side ? box.left < rect.right : box.top < rect.bottom) return false;
+      // Intermediate splits can briefly pass the scene checks during a rotation.
+      // The fixed timeline must also have reached the bottom of the resized dock.
+      const timeline = document.querySelector('[data-dock-leaf="timeline"]');
+      const root = timeline?.closest(".mosaic-root");
+      if (!timeline?.classList.contains("xv-fixed-height-tile") || !root) return false;
+      const bottom = timeline.getBoundingClientRect().bottom + parseFloat(getComputedStyle(timeline).marginBottom);
+      if (Math.abs(root.getBoundingClientRect().bottom - bottom) >= 1) return false;
       return document.elementFromPoint(rect.x + rect.width/2,rect.y + rect.height/2) === canvas;
     }, [minHeight,side]);
     assert.equal(await scene.count(),1);

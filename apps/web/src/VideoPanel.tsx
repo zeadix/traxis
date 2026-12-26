@@ -1,5 +1,6 @@
 import {trackCapture} from "./updateTasks";
 import {useMediaSurface} from "./gpu/useMediaSurface";
+import { DecodeWindow } from "./decodeWindow";
 import { PacketWindow, sessionFor } from "./replaySession";
 import type { XvpPackage } from "./wasm";
 /**
@@ -11,23 +12,16 @@ import type { XvpPackage } from "./wasm";
  * - WebCodecs 约束：configure/reset 后首个 chunk 必须是关键帧；
  * - 小端长度前缀 NAL -> 大端（AVCC/HVCC 格式要求）。
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./ui/Icon";
 import { Button } from "./ui/Button";
 import { profAsync } from "./perf";
-import {
-  avcCodecString,
-  buildAvcC,
-  buildHvcC,
-  hevcCodecString,
-  lengthPrefixedToNals,
-  toBigEndianLengths,
-} from "./codec-config";
+import { videoConfig, toBigEndianLengths } from "./codec-config";
 import { onSharedDeviceLost, prepareMediaCapture } from "./gpu/video-pipeline";
 import type { FrameSource, VideoFramePacket } from "./frame-source";
 import { playbackGate } from "./playbackGate";
 import { isKeyframesOnly, subscribeKeyframesOnly } from "./videoMode";
-import { getPlayheadValue, subscribePlayhead } from "./playheadStore";
+import { getPlayheadValue, playheadLoop, subscribePlayhead } from "./playheadStore";
 import { getLocale, subscribeLang, t } from "./i18n";
 import { visualFeedback } from "./scene/feedback";
 import { errorText, holdNetFault, isNetError, onRetryAll, releaseNetFault } from "./netError";
@@ -61,6 +55,15 @@ export function decodeErrorPresentation(msg: string): { reason: string; suggesti
 
 /** 只出关键帧的模式下，播放头跳了这么远（4 秒）才算真正的跳转、才取代在途的那一轮 */
 const KEY_SEEK_US = 4e6;
+
+function videoChunk(packet: VideoFramePacket, timestamp: number) {
+  const data = toBigEndianLengths(packet.bytes, packet.exclusive);
+  // Browsers that don't implement transfer ignore the optional dictionary key.
+  const init = {type: packet.isKey ? "key" as const : "delta" as const,
+    timestamp, data, transfer:[data.buffer]};
+  return new EncodedVideoChunk(init);
+}
+
 /** W2：取数失败的退避重试——先按 400ms 起翻倍自己重发，连续取不到满 1.5 秒才出遮罩交给用户 */
 const NET_RETRY_BASE_MS = 400;
 const NET_RETRY_MAX_MS = 2000;
@@ -68,19 +71,42 @@ const NET_FAIL_MS = 1500;
 
 // One WASM frame-table lookup per clock tick for all visible cameras.
 const positions = new WeakMap<XvpPackage, { time: number; frames: Record<number, number> }>();
+function frameAt(pkg: XvpPackage, time: number, trackId: number) {
+  let pos = positions.get(pkg);
+  if (pos?.time !== time) {
+    pos = { time, frames: JSON.parse(pkg.seek_video(time)) };
+    positions.set(pkg, pos);
+  }
+  return pos.frames[trackId];
+}
 // WebCodecs reports microseconds. Retain the source PTS for projection, so
 // truncating a timestamp cannot move a scene lookup to the previous sample.
 // Decoder clones share the track and therefore the same bounded time map.
 const sourcePts = new WeakMap<object, Map<number,number>>();
 
-export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, source, trackId, frameIndex: fallback, playing = false, sourceShiftNs=0 }: VideoPanelProps) {
-  // WallVideo skips parent renders while playing. Refresh its labels independently.
+// During playback the shared clock feeds the decode queue directly. All
+// package-backed video views can keep their controls stable between frames.
+// Availability, paused seeks, shift changes and non-package readers still
+// need the exact fallback prop.
+export const VideoPanel = memo(VideoPanelView, (a, b) =>
+  a.source === b.source && a.pkg === b.pkg && a.trackId === b.trackId &&
+  a.mediaRenderer === b.mediaRenderer && a.wallSource === b.wallSource &&
+  a.onPlaybackError === b.onPlaybackError && a.sourceShiftNs === b.sourceShiftNs &&
+  a.playing === b.playing && (a.frameIndex === b.frameIndex ||
+    (a.playing === true && !!a.pkg && a.frameIndex >= 0 && b.frameIndex >= 0)));
+
+function VideoPanelView({ mediaRenderer, wallSource, onPlaybackError, pkg, source, trackId, frameIndex: fallback, playing = false, sourceShiftNs=0 }: VideoPanelProps) {
+  // Language changes are independent of the playback clock.
   useSyncExternalStore(subscribeLang, getLocale);
   const [view] = useState(() => Symbol("video-view"));
   const group = sessionFor(source).track(trackId);
   const joinedGroup = useRef<typeof group | null>(null);
+  // After a decoder is reused across a wrap, reject delayed outputs from
+  // the old tail. Advance the ceiling before decode(), including sync codecs.
+  const ceiling = useRef(Infinity);
   const rememberPts = (ns: number) => {
     const us=Math.trunc(ns/1000);
+    ceiling.current = Math.max(ceiling.current, us);
     let times=sourcePts.get(group);
     if (!times) { times=new Map(); sourcePts.set(group,times); }
     if (times.size>=128) times.delete(times.keys().next().value!);
@@ -90,13 +116,9 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
   const submit = useRef<(index: number) => void>(() => {});
   const requested = useRef(-1);
   const [packets] = useState(() => new PacketWindow());
-  // At most one decoded frame ahead, owned by the producer. Clones are
-  // distributed only after the shared clock requests the corresponding PTS.
-  const ahead = useRef<{index:number; pts:number; frame?:VideoFrame} | null>(null);
-  const discardAhead = () => {
-    ahead.current?.frame?.close();
-    ahead.current = null;
-  };
+  const [ahead] = useState(() => new DecodeWindow());
+  const framePixels = useRef(0);
+  const discardAhead = () => ahead.clear();
   const decoderRef = useRef<VideoDecoder | null>(null);
   const configRef = useRef<VideoDecoderConfig | null>(null);
   const lastFrameRef = useRef<number>(-1);
@@ -111,6 +133,12 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
   const keyOnlyRef = useRef(keyOnly);
   /** 这一轮的目标帧时间戳（微秒）：不早于它的画面出来，播放头闸门才放行 */
   const wantPtsRef = useRef(0);
+  const paintedRun = useRef(-1);
+  const drainTimer = useRef<number | null>(null);
+  const cancelDrain = () => {
+    if (drainTimer.current !== null) window.clearTimeout(drainTimer.current);
+    drainTimer.current = null;
+  };
   const [painted, setPainted] = useState<HTMLCanvasElement>();
   const [errorMsg, setErrorMsg] = useState("");
   /** W2：点「重试」时递增，让取帧的 effect 对同一帧再跑一遍 */
@@ -136,6 +164,11 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
     canvas.dataset.ptsNs = String((sourcePts.get(group)?.get(timestamp) ?? timestamp*1000) - sourceShiftNs);
     canvas.dataset.ptsUs = String(timestamp - sourceShiftNs / 1000);
     if (sourceShiftNs) canvas.dataset.sourcePtsUs = String(timestamp);
+    if (timestamp >= wantPtsRef.current) {
+      cancelDrain();
+      paintedRun.current = decodeRunRef.current;
+      playbackGate.ready(view, true);
+    }
     sessionFor(source).presented(trackId);
     if(wallSource && wallSource!==source) sessionFor(wallSource).presented(trackId);
   };
@@ -147,9 +180,19 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
     error: error => setUiError(String(error)),
   });
   const outputFrame = (frame: VideoFrame) => {
+    if (frame.timestamp > ceiling.current) {
+      frame.close();
+      return;
+    }
     if (decoderErrRef.current) {
       decoderErrRef.current = false;
       setErrorMsg("");
+    }
+    // A primed IDR belongs to the next lap, so its PTS is below the
+    // presentation floor of the current lap. Retain before applying it.
+    if (ahead.hasLoopKey && ahead.retain(frame)) {
+      lastDecodedPtsRef.current = Math.max(lastDecodedPtsRef.current, frame.timestamp);
+      return;
     }
     lastDecodedPtsRef.current = frame.timestamp;
     // 关键帧到目标帧之间的输出仅用于重建解码状态，不应显示。
@@ -157,11 +200,8 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
       frame.close();
       return;
     }
-    if (ahead.current?.pts === frame.timestamp) {
-      ahead.current.frame?.close();
-      ahead.current.frame = frame;
-      return;
-    }
+    framePixels.current = frame.displayWidth * frame.displayHeight;
+    if (ahead.retain(frame)) return;
     group.publish(frame, configRef.current?.codec);
   };
   const receive = (frame: VideoFrame) => {
@@ -169,33 +209,30 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
       decoderErrRef.current = false;
       setErrorMsg("");
     }
-    const timestamp = frame.timestamp;
     present(frame);
-    // 播放头闸门放行。渲染路径还没定下来时也放行：等它的时间很短，不值得让整个播放停下来等一幅画
-    if (timestamp >= wantPtsRef.current) playbackGate.ready(view);
   };
   // J2 片段导出：录制中状态 + recorder/chunks 引用
   const [recording, setRecording] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
-  /**
-   * 喂完目标帧后，等解码器把队列消化掉就放行播放头闸门。
-   * 不能只认「目标帧已出画」：有的码流输出比喂入晚一帧（重排序），解码器要等到下一帧喂进来才吐上一帧——
-   * 播放头一旦被挡住就没有下一帧，闸门会把每一帧都当成在等。队列空了说明数据到位了，这一帧迟早会画出来；
-   * 解码器把这一帧丢了（没吐出）的情况也一并覆盖。被新一轮取代时由那一轮负责。
-   */
+  // A WebCodecs decoder may hold a picture until the next input. In that case
+  // allow the clock to continue after a bounded wait, without reporting a paint.
   const settleWhenDrained = () => {
+    playbackGate.submitted(view);
     const run = decodeRunRef.current;
     const decoder = decoderRef.current;
     if (!decoder) return;
+    if (paintedRun.current === run) return;
+    cancelDrain();
     const check = () => {
-      if (decodeRunRef.current !== run) return;
+      drainTimer.current = null;
+      if (decodeRunRef.current !== run || paintedRun.current === run) return;
       if (decoder.state !== "configured" || decoder.decodeQueueSize === 0) {
         playbackGate.ready(view);
         return;
       }
-      window.setTimeout(check, 16);
+      drainTimer.current = window.setTimeout(check, 16);
     };
-    window.setTimeout(check, 0);
+    drainTimer.current = window.setTimeout(check, 32);
   };
   // 同一解码器的 reset、decode 和 flush 必须串行；只保留最新请求。
   const decodeRunRef = useRef(0);
@@ -205,7 +242,14 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
   useEffect(
     () =>
       subscribeKeyframesOnly((on) => {
-        if (on) packets.clear();
+        supersedeRef.current?.();
+        decodeRunRef.current++;
+        cancelIdleFlush();
+        packets.clear();
+        discardAhead();
+        requested.current = -1;
+        lastFrameRef.current = -1;
+        minOutputPtsRef.current = Infinity;
         keyOnlyRef.current = on;
         setKeyOnly(on);
         // 回到逐帧模式：解码器里只有上次出的那个关键帧，下一轮从关键帧重新同步
@@ -243,6 +287,7 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
           needsKeyRef.current = true;
           await dec.flush();
         } catch {
+          if (decoderRef.current !== dec) return;
           lastFrameRef.current = -1;
           needsKeyRef.current = true;
         }
@@ -258,6 +303,11 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
       delete canvas.dataset.sourcePtsUs;
     }
     setPainted(undefined);
+    framePixels.current = 0;
+    if (decoderErrRef.current) {
+      setErrorMsg("");
+      decoderErrRef.current = false;
+    }
     let decoder: VideoDecoder | undefined;
     let joined = false;
     const leave = group.join({
@@ -266,8 +316,11 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
         if (!("VideoDecoder" in window)) return group.fail(t("video.errorWebCodecs"));
         try {
           decoder = new VideoDecoder({
-            output: outputFrame,
-            error: (e) => group.fail(e.message),
+            output: (frame) => {
+              if (decoder !== decoderRef.current) frame.close();
+              else outputFrame(frame);
+            },
+            error: (e) => { if (decoder === decoderRef.current) group.fail(e.message); },
           });
           decoderRef.current = decoder;
           requested.current = -1;
@@ -281,6 +334,7 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
     joinedGroup.current = group;
     return () => {
       joinedGroup.current = null;
+      cancelDrain();
       cancelIdleFlush();
       decodeRunRef.current++;
       supersedeRef.current?.();
@@ -311,35 +365,125 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
 
   // 从播放切到暂停时，若硬解仍滞留最后 1 帧未吐出，补一次空闲 flush 以显示精确暂停帧
   useEffect(() => {
-    if (!playing) packets.clear();
+    if (!playing) {
+      packets.clear();
+      // A paused decoder may need a flush to emit the last frame. Let
+      // that flush run even if the speculative loop probe is still parked.
+      if (ahead.probingLoop) supersedeRef.current?.();
+    }
     if (playing) {
       cancelIdleFlush();
     } else if (lastDecodedPtsRef.current < lastTargetPtsRef.current) {
       scheduleIdleFlush(decodeRunRef.current, lastTargetPtsRef.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing]);
+  }, [playing, ahead, packets]);
+
+  // Prime a short prefix on Play only. While paused, independent cameras
+  // and walls both need only the keyframe at a GOP boundary.
+  useEffect(() => {
+    const at = lastFrameRef.current;
+    if (!playing || !pkg || !source.video_frame_batch ||
+        at < 0 || at !== requested.current || keyOnlyRef.current) return;
+    const groupStart = pkg.gop_first_frame(at);
+    // A paused decoder may have flushed its only frame. Prime the resident
+    // key again in that case so resuming does not require the entire GOP.
+    const begin = needsKeyRef.current ? groupStart : at + 1;
+    if (begin < at) return;
+    const end = Math.min(begin + 6, pkg.frame_first(trackId) + pkg.frame_count(trackId) - 1);
+    const until = pkg.frame_pts(at) + 400_000_000;
+    let last = at;
+    while (last < end && pkg.gop_first_frame(last + 1) === groupStart && pkg.frame_pts(last + 1) <= until) last++;
+    if (last === at) return;
+    const run = decodeRunRef.current;
+    let active = true;
+    // Send the first two updates before competing cameras fill their GOPs.
+    // Keep the same total packet count and byte budget for both batches.
+    const cut = Math.min(at + 2, last);
+    const inside = () => active && !keyOnlyRef.current && requested.current >= at && requested.current <= last;
+    const nextBatch = last + 8;
+    const staged = nextBatch < pkg.frame_first(trackId) + pkg.frame_count(trackId) &&
+      pkg.gop_first_frame(nextBatch) === groupStart ? nextBatch : undefined;
+    void packets.start(begin, () => source.video_frame_batch!(trackId, begin, cut - begin + 1, cut)).then(async batch => {
+      if (!inside()) return;
+      if (run === decodeRunRef.current) {
+        packets.fill(begin, batch);
+        // Use the time before the first display tick. Stay behind any paused
+        // flush and never publish a future frame from the decoder callback.
+        decodeQueueRef.current = decodeQueueRef.current.then(() => {
+          const decoder = decoderRef.current;
+          if (!inside() || run !== decodeRunRef.current || decoder?.state !== "configured") return;
+          const target = Math.trunc(pkg.frame_pts(at) / 1000);
+          if (group.displayedPts !== target || lastFrameRef.current !== at) return;
+          if (needsKeyRef.current) {
+            if (begin !== at || !batch[0]?.isKey) return;
+            const key = packets.take(at);
+            if (!key) return;
+            minOutputPtsRef.current = target + 1; // already visible before flush
+            decoder.decode(videoChunk(key, rememberPts(key.pts)));
+            needsKeyRef.current = false;
+          }
+          for (let i = at + 1; i <= cut; i++) {
+            const pts = Math.trunc(pkg.frame_pts(i) / 1000);
+            if (!ahead.canSubmit(i, pts, target, framePixels.current) || decoder.decodeQueueSize > 2) return;
+            const packet = packets.take(i);
+            if (!packet) return;
+            const chunk = videoChunk(packet, rememberPts(packet.pts));
+            ahead.submit(i, pts, () => decoder.decode(chunk));
+            lastFrameRef.current = i;
+          }
+        }).catch(() => { if (run === decodeRunRef.current) needsKeyRef.current = true; });
+      }
+      if (cut < last && begin + batch.length === cut + 1 && requested.current <= cut)
+        await packets.start(cut + 1, () => source.video_frame_batch!(trackId, cut + 1, last - cut, last), true);
+      if (inside()) await source.warmVideo?.(at, staged);
+    }).catch(() => { /* Optional. The first playback tick retries on demand. */ });
+    return () => { active = false; };
+  }, [playing, source, wallSource, pkg, trackId, packets, group, ahead]);
 
   const requestFrame = (frameIndex: number) => {
     const decoder = decoderRef.current;
     if (!decoder || frameIndex < 0 || requested.current === frameIndex) return;
+    // Fence delayed speculative output immediately. A reverse seek can
+    // otherwise clear its slots long before the replacement keyframe arrives.
+    const wrapping = frameIndex < requested.current && playingRef.current && playheadLoop()?.wrapped;
+    const primedWrap = !!wrapping && ahead.hasLoopKey;
+    if (frameIndex < requested.current) {
+      minOutputPtsRef.current = Infinity;
+      if (!primedWrap) needsKeyRef.current = true;
+    }
     requested.current = frameIndex;
     // W2：取数失败已交给用户（遮罩 + 状态栏的重试），在那之前不再取数——不对着出错的服务器一直重发
     if (netFailRef.current.blocked) return;
+    cancelDrain();
     cancelIdleFlush();
     const myRun = ++decodeRunRef.current;
     const stale = () => myRun !== decodeRunRef.current || decoder.state === "closed";
+    let cancelled = false;
     let supersede = () => {};
-    const superseded = new Promise<void>((r) => {
-      supersede = r;
+    const superseded = new Promise<void>((resolve) => {
+      supersede = () => { cancelled = true; resolve(); };
     });
     // N5：只出关键帧的模式下，小步前进不取代在途的那一轮（它取回的关键帧照样要显示）；真正的跳转才取代
     const jumpUs = Math.abs((getPlayheadValue()+sourceShiftNs) / 1000 - lastTargetPtsRef.current);
     if (!keyOnlyRef.current || jumpUs > KEY_SEEK_US) supersedeRef.current?.();
-    supersedeRef.current = supersede;
+    // A queued high-speed tick must not replace the cancellation handle
+    // for a keyframe that is still downloading.
+    if (!keyOnlyRef.current) supersedeRef.current = supersede;
     const fetchPacket = async (idx: number): Promise<VideoFramePacket | null> => {
       const cached = packets.take(idx);
       if (cached) return cached;
+      const pending = packets.pending(idx);
+      if (pending) {
+        // The speculative consumer is stale. Adopt its result once, or
+        // fall back to an ordinary demand read on a failed optional fetch.
+        const batch = await Promise.race([pending.catch(() => null), superseded.then(() => null)]);
+        if (stale()) return null;
+        if (batch?.length) {
+          packets.fill(idx + 1, batch.slice(1));
+          return batch[0];
+        }
+      }
       const pkt = source.video_frame_packet
         ? source.video_frame_packet(trackId, idx)
         : (async () => {
@@ -349,39 +493,69 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
       // 被新一轮取代时立刻返回 null：不等旧目标的数据
       return Promise.race([pkt, superseded.then(() => null)]);
     };
-    // A speculative packet must not open a new GOP, initiate a seek or
-    // turn a failed read into a playback error before that frame is needed.
+    // Let the decoder start the next keyframe early only when it is
+    // already in memory. A miss stays on the ordinary demand path.
     const prepareNext = async () => {
-      if (!pkg || !playingRef.current || keyOnlyRef.current || stale() || decoder.decodeQueueSize > 2) return;
-      const next = frameIndex + 1;
+      if (!pkg || !playingRef.current || keyOnlyRef.current || stale() || needsKeyRef.current) return;
+      const end = pkg.frame_first(trackId) + pkg.frame_count(trackId);
+      const first = pkg.gop_first_frame(frameIndex);
       try {
-        if (next >= pkg.frame_first(trackId) + pkg.frame_count(trackId) ||
-            pkg.gop_first_frame(next) !== pkg.gop_first_frame(frameIndex)) return;
-        const pts = Math.trunc(pkg.frame_pts(next) / 1000);
-        if (pts <= wantPtsRef.current) return;
-        let packet = packets.take(next);
-        if (!packet && wallSource && source.video_frame_batch) {
-          // The worker stops at this GOP's end. Retain encoded bytes only,
-          // keeping the same one-frame decoded lookahead as single-camera playback.
-          const batch = await Promise.race([
-            source.video_frame_batch(trackId, next, 8),
-            superseded.then(() => null),
-          ]);
-          if (!batch?.length || stale() || !playingRef.current || keyOnlyRef.current || needsKeyRef.current) return;
-          packet = batch[0];
-          packets.fill(next + 1, batch.slice(1));
+        for (;;) {
+          if (ahead.hasLoopKey) return;
+          let next = lastFrameRef.current + 1;
+          let loopEndUs = 0;
+          const loop = playheadLoop();
+          if (loop && !loop.wrapped && (next >= end || pkg.frame_pts(next) >= loop.endNs + sourceShiftNs)) {
+            // Feed only a resident keyframe, after the last dependency of
+            // this lap. No seek, second decoder, or speculative network read.
+            next = frameAt(pkg, loop.startNs + sourceShiftNs, trackId);
+            if (!(next >= 0 && next < frameIndex)) return;
+            // A may be between samples. The selected frame is due at B.
+            loopEndUs = Math.trunc((loop.endNs + sourceShiftNs) / 1000);
+          }
+          if (next >= end) return;
+          const groupStart = pkg.gop_first_frame(next);
+          const boundary = !!loopEndUs || groupStart !== first;
+          if (boundary && (groupStart !== next || !source.residentKey)) return;
+          const pts = Math.trunc(pkg.frame_pts(next) / 1000);
+          const room = () => decoder.decodeQueueSize <= 2 &&
+            ahead.canSubmit(next, pts, wantPtsRef.current, framePixels.current, lastDecodedPtsRef.current, loopEndUs);
+          // Only the final tick can wait for a decoder slot. Earlier ticks
+          // may need the clock to consume another surface to make room.
+          if (!room() && (!loopEndUs || frameIndex !== lastFrameRef.current ||
+            loopEndUs - wantPtsRef.current > 220_000)) return;
+          // A long display tick can cross the boundary during the RPC.
+          if (loopEndUs) {
+            ahead.probingLoop = true;
+            playbackGate.watchLoop(ahead);
+          }
+          let packet = boundary
+            ? await Promise.race([source.residentKey!(trackId, next), superseded.then(() => undefined)])
+            : packets.take(next);
+          if (boundary && (!packet?.isKey || Math.trunc(packet.pts / 1000) !== pts)) return;
+          while (ahead.probingLoop && !room()) {
+            if (stale() || cancelled || !playingRef.current || needsKeyRef.current) return;
+            await Promise.race([ahead.nextOutput(), superseded]);
+          }
+          if (!packet && source.video_frame_batch) {
+            const batch = await Promise.race([
+              packets.start(next, () => source.video_frame_batch!(trackId, next, 8)),
+              superseded.then(() => null),
+            ]);
+            if (!batch?.length || stale() || !playingRef.current || keyOnlyRef.current || needsKeyRef.current) return;
+            packet = batch[0];
+            packets.fill(next + 1, batch.slice(1));
+          }
+          packet ??= (await fetchPacket(next)) ?? undefined;
+          if (!packet || stale() || !playingRef.current || keyOnlyRef.current || needsKeyRef.current) return;
+          const chunk = videoChunk(packet, rememberPts(packet.pts));
+          ahead.submit(next, pts, () => decoder.decode(chunk), !!loopEndUs);
+          if (loopEndUs) packets.clear();
+          lastFrameRef.current = next;
+          if (boundary) return;
         }
-        packet ??= (await fetchPacket(next)) ?? undefined;
-        if (!packet || stale() || !playingRef.current || keyOnlyRef.current || needsKeyRef.current) return;
-        const chunk = new EncodedVideoChunk({
-          type: packet.isKey ? "key" : "delta",
-          timestamp: rememberPts(packet.pts),
-          data: toBigEndianLengths(packet.bytes),
-        });
-        ahead.current = { index: next, pts };
-        decoder.decode(chunk);
-        lastFrameRef.current = next;
-      } catch { discardAhead(); /* demand path will retry */ }
+      } catch { /* Keep earlier output. Retry the failed packet on demand. */ }
+      finally { if (ahead.probingLoop) ahead.endProbe(); }
     };
     /** N5：只取这一帧自己的页（不等整个 GOP）；帧源没有这个能力时走整 GOP */
     const fetchKeyPacket = async (idx: number): Promise<VideoFramePacket | null> => {
@@ -391,18 +565,16 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
     /** 解码器配置：首次用时从 extradata 构造（HEVC 要先探测支持），之后复用。 */
     const ensureDecoderConfig = async (): Promise<VideoDecoderConfig> => {
       if (configRef.current) return configRef.current;
-      const extradata = await source.video_extradata(trackId);
-      const nals = lengthPrefixedToNals(extradata);
-      const isAvc = nals.length > 0 && (nals[0][0] & 0x1f) === 7;
-      if (isAvc) {
-        configRef.current = { codec: avcCodecString(extradata), description: buildAvcC(extradata), optimizeForLatency: true };
-      } else {
-        const hevcCodec = hevcCodecString(extradata);
-        const supported = await VideoDecoder.isConfigSupported({ codec: hevcCodec, optimizeForLatency: true });
+      // Frame positions and codec parameters live in the same local index.
+      // Avoid a serialized worker round trip ahead of the first range request.
+      const extradata = pkg?.video_extradata?.(trackId) ?? await source.video_extradata(trackId);
+      const config = videoConfig(extradata);
+      if (!config.codec.startsWith("avc1")) {
+        const supported = await VideoDecoder.isConfigSupported(config);
         if (!supported.supported) throw new Error("Unsupported HEVC");
-        configRef.current = { codec: hevcCodec, description: buildHvcC(extradata), optimizeForLatency: true };
       }
-      return configRef.current;
+      if (decoderRef.current === decoder && decoder.state !== "closed") configRef.current = config;
+      return config;
     };
     /**
      * N5：只解码当前 GOP 的关键帧——帧号吸附到 GOP 首帧，只取这一帧自己的页。
@@ -414,7 +586,8 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
      * 下一个 GOP 也无妨（面板的轮次本身是串行的，不会乱序）。真正的跳转由下面 effect 开头的取代处理。
      */
     const decodeKeyframeOnly = async () => {
-      const gone = () => decoder.state === "closed";
+      supersedeRef.current = supersede;
+      const gone = () => cancelled || decoder.state === "closed";
       const first = pkg ? pkg.gop_first_frame(frameIndex) : await source.gop_first_frame(trackId, frameIndex);
       if (gone()) return;
       if (first === lastFrameRef.current) {
@@ -423,7 +596,7 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
       }
       const config = await ensureDecoderConfig();
       if (gone()) return;
-      const pkt = source.keyframe_packet ? await source.keyframe_packet(trackId, first) : await fetchPacket(first);
+      const pkt = await fetchKeyPacket(first);
       if (gone() || !pkt) return;
       const ptsUs = rememberPts(pkt.pts);
       minOutputPtsRef.current = Number.NEGATIVE_INFINITY;
@@ -432,10 +605,11 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
       lastTargetPtsRef.current = ptsUs;
       decoder.reset();
       decoder.configure(config);
-      decoder.decode(new EncodedVideoChunk({ type: pkt.isKey ? "key" : "delta", timestamp: ptsUs, data: toBigEndianLengths(pkt.bytes) }));
+      decoder.decode(videoChunk(pkt, ptsUs));
       lastFrameRef.current = first;
       needsKeyRef.current = true;
       failStreakRef.current = 0;
+      noteNetOk();
       settleWhenDrained();
     };
     decodeQueueRef.current = decodeQueueRef.current.then(() => profAsync("视频解码", async () => { // i18n-ignore：profAsync 热点标签，只进控制台 / 扩展 API（开发者诊断），不是界面文字
@@ -444,30 +618,47 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
         // 播放头闸门：目标帧画出来之前算「在等」（出画在 outputFrame 里上报）。
         // 带宽不够、播放中拖动时播放头不再跑到画面前面
         playbackGate.wait(trackId, view);
-        wantPtsRef.current = Math.trunc((pkg ? pkg.frame_pts(frameIndex) : await source.frame_pts(trackId, frameIndex)) / 1000);
+        const target = pkg ? pkg.frame_pts(frameIndex) : await source.frame_pts(trackId, frameIndex);
         if (stale()) return;
-        if (ahead.current) {
-          const ready = ahead.current;
-          if (ready.index === frameIndex && !needsKeyRef.current && !keyOnlyRef.current) {
-            ahead.current = null;
-            lastTargetPtsRef.current = ready.pts;
-            if (ready.frame) group.publish(ready.frame, configRef.current?.codec);
-            else {
-              if (!playingRef.current) scheduleIdleFlush(myRun, ready.pts);
-              settleWhenDrained();
-            }
-            await prepareNext();
-            return;
-          }
-          discardAhead();
+        wantPtsRef.current = Math.trunc(target / 1000);
+        const primed = ahead.hasLoopKey;
+        const ready = ahead.take(frameIndex, primedWrap);
+        // A seek, edited range or late tick may miss the prepared key. The
+        // decoder is already on a different GOP and cannot accept old deltas.
+        // If the IDR has not arrived yet, reset before lowering the PTS
+        // floor. An in-flight tail output must never paint over the new lap.
+        if (primed && (!ready || (wrapping && !ready.frame))) needsKeyRef.current = true;
+        if (ready && !needsKeyRef.current && !keyOnlyRef.current) {
+          noteNetOk();
+          lastTargetPtsRef.current = ready.pts;
+          // A decoder under load may still be returning the previous sample.
+          // Raise the floor only on an actual paint or precise paused seek.
+          if (wrapping) ceiling.current = lastDecodedPtsRef.current = ready.pts;
+          if (ready.frame || !playingRef.current) minOutputPtsRef.current = ready.pts;
+          if (ready.frame) group.publish(ready.frame, configRef.current?.codec);
+          else if (!playingRef.current) scheduleIdleFlush(myRun, ready.pts);
+          settleWhenDrained();
+          await prepareNext();
+          return;
         }
-        // N5：高倍速只出关键帧——不等整个 GOP，解码器只吃关键帧
+        ready?.frame?.close();
+        discardAhead();
         if (keyOnlyRef.current) {
           await decodeKeyframeOnly();
           return;
         }
         const prevFrame = lastFrameRef.current;
         const delta = frameIndex - prevFrame;
+        if (!playingRef.current && wallSource && source.video_frame_batch && prevFrame >= 0 && Math.abs(delta) > 1) {
+          // A paused scrub otherwise fans each transient target out to every
+          // camera. Preserve the displayed frame until the pointer settles.
+          // First paint, frame stepping and playback stay on the direct path.
+          await new Promise<void>(resolve => {
+            const id = window.setTimeout(resolve, 80);
+            void superseded.then(() => { clearTimeout(id); resolve(); });
+          });
+          if (stale()) return;
+        }
         // 小步前进（含播放时略微跳帧）：只需要顺序补喂缺失的帧，
         // 绝不能走"从 GOP 关键帧重解码 + flush"——那会周期性卡死并导致高并发下活锁。
         const resyncBecauseKey = needsKeyRef.current;
@@ -488,26 +679,40 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
           let lastPtsUs = lastTargetPtsRef.current;
           // Request adjacent packets together within a GOP. Submit in decode order.
           const start = pkg && delta > 1 ? Math.max(prevFrame + 1, pkg.gop_first_frame(frameIndex)) : prevFrame + 1;
-          const run = start < frameIndex && pkg
+          const through = pkg && (start < frameIndex || !playingRef.current) && source.video_frame_batch;
+          // If a pending batch starts here, consume it first. Fanning out all
+          // dependencies now would duplicate its remaining worker reads.
+          const run = !through && start < frameIndex && pkg && !packets.pending(start)
             ? await Promise.all(Array.from({length: frameIndex - start + 1}, (_, i) => fetchPacket(start + i))) : null;
+          let batch: VideoFramePacket[] | null = null;
           for (let i = start; i <= frameIndex; i++) {
             if (stale()) return;
-            const pkt = run ? run[i - start] : await fetchPacket(i);
+            // Consume any queued dependencies first. A delayed clock tick
+            // needs one ordered worker batch, not an RPC for every camera
+            // and every intermediate frame. Paused steps only read a prefix.
+            let pkt = batch?.shift() ?? run?.[i - start];
+            if (!pkt && through) {
+              pkt = packets.take(i);
+              if (!pkt && !packets.pending(i)) {
+                const end = playingRef.current ? undefined : frameIndex;
+                batch = await Promise.race([
+                  packets.start(i, () => through.call(source, trackId, i, frameIndex - i + 1, end)),
+                  superseded.then(() => null),
+                ]);
+                if (stale() || !batch?.length) return;
+                pkt = batch.shift();
+              }
+            }
+            pkt ??= await fetchPacket(i);
             if (stale() || !pkt) return;
-            const bytes = toBigEndianLengths(pkt.bytes);
             lastPtsUs = rememberPts(pkt.pts);
-            decoder.decode(
-              new EncodedVideoChunk({
-                type: pkt.isKey ? "key" : "delta",
-                timestamp: lastPtsUs,
-                data: bytes,
-              }),
-            );
+            decoder.decode(videoChunk(pkt, lastPtsUs));
             lastFrameRef.current = i;
           }
           lastTargetPtsRef.current = lastPtsUs;
           catchingUpRef.current = false;
           failStreakRef.current = 0;
+          noteNetOk();
           if (!playingRef.current) scheduleIdleFlush(myRun, lastPtsUs);
           settleWhenDrained();
           await prepareNext();
@@ -516,9 +721,10 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
 
         // seek / 首帧 / 恢复型 resync：先拉齐首关键帧与元数据，再 reset+configure 并立刻喂入关键帧。
         // 这样若在异步拉帧期被下一帧 stale() 取代，不会破坏解码器状态，也不会陷入 RST->CFG 活锁。
-        packets.clear();
         const first = pkg ? pkg.gop_first_frame(frameIndex) : await source.gop_first_frame(trackId, frameIndex);
         if (stale()) return;
+        const resumeKey = playingRef.current && resyncBecauseKey && first === prevFrame && delta > 0;
+        if (!resumeKey) packets.clear();
         const firstConfig = !configRef.current;
         const nextConfig = await ensureDecoderConfig();
         if (stale()) return;
@@ -526,24 +732,27 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
         // N5（暂停态）：先只取关键帧自己的页并显示出来，再补全 GOP 解到目标帧。
         // 整个 GOP 在弱网上要一秒多，先出一帧近似画面，用户马上知道点到了哪里
         const keyFirst = !playingRef.current && first !== frameIndex && !!source.keyframe_packet;
-        const onlyKey = !playingRef.current && !firstConfig && first === frameIndex;
-        const coldWall = !!wallSource && playingRef.current && decoder.state === "unconfigured" &&
+        // The displayed frame at a paused GOP boundary has no dependencies.
+        const onlyKey = !playingRef.current && first === frameIndex;
+        // A loop starting between keyframes needs a contiguous GOP prefix.
+        const batchStart = (wrapping || (wallSource && playingRef.current && decoder.state === "unconfigured")) &&
           !!source.video_frame_batch && frameIndex >= first;
         // 补全 GOP 的第一个请求马上发出（不等关键帧出画）：少一个往返，目标帧不比整 GOP 取法慢
         const fetchRun = async (start: number) => {
           // Changing quality during playback also starts a decoder mid-GOP.
           // Batch only the dependencies up to the requested frame.
-          if (!source.video_frame_batch || (!keyFirst && !wallSource)) {
+          if (!source.video_frame_batch || resumeKey || (!keyFirst && !wallSource && !batchStart)) {
             const packet = await fetchPacket(start);
             return packet ? [packet] : null;
           }
           return Promise.race([
-            source.video_frame_batch(trackId, start, Math.min(frameIndex - start + 1, 16), coldWall ? frameIndex : undefined),
+            source.video_frame_batch(trackId, start, Math.min(frameIndex - start + 1, 16),
+              batchStart || (keyFirst && wallSource) ? frameIndex : undefined),
             superseded.then(() => null),
           ]);
         };
-        let batch = coldWall ? await fetchRun(first) : null;
-        const firstPkt = coldWall ? batch?.shift() :
+        let batch = batchStart ? await fetchRun(first) : null;
+        const firstPkt = batchStart ? batch?.shift() :
           keyFirst || onlyKey ? await fetchKeyPacket(first) : await fetchPacket(first);
         if (stale() || !firstPkt) return;
         const restFirst = keyFirst ? fetchRun(first + 1) : null;
@@ -570,38 +779,30 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
         lastFrameRef.current = -1;
         needsKeyRef.current = true;
 
-        decoder.decode(
-          new EncodedVideoChunk({
-            type: firstPkt.isKey ? "key" : "delta",
-            timestamp: keyPtsUs,
-            data: toBigEndianLengths(firstPkt.bytes),
-          }),
-        );
+        const keyChunk = videoChunk(firstPkt, keyPtsUs);
+        decoder.decode(keyChunk);
         lastFrameRef.current = first;
         needsKeyRef.current = false;
 
         if (previewKey) {
-          // 等关键帧出画。解码器可能压着这一帧等下一个块（输出比喂入晚一帧）：短等没出来就 flush 一下，
-          // flush 不影响之后的顺序解码
+          // A decoder may hold the keyframe waiting for a subsequent input.
+          // Flush for the preview, then re-seed the decoder before any delta:
+          // WebCodecs requires a key chunk after every flush, including success.
           for (let i = 0; i < 8 && lastDecodedPtsRef.current < keyPtsUs; i++) await new Promise((r) => setTimeout(r, 4));
           if (stale()) return;
           if (lastDecodedPtsRef.current < keyPtsUs) {
+            needsKeyRef.current = true;
             try {
               await decoder.flush();
             } catch {
-              // flush 失败：解码器状态不可信，从关键帧重来一遍再补全 GOP
               if (stale()) return;
-              const redo = await fetchKeyPacket(first);
-              if (stale() || !redo) return;
               decoder.reset();
               decoder.configure(nextConfig);
-              decoder.decode(
-                new EncodedVideoChunk({ type: redo.isKey ? "key" : "delta", timestamp: keyPtsUs, data: toBigEndianLengths(redo.bytes) }),
-              );
-              lastFrameRef.current = first;
-              needsKeyRef.current = false;
             }
             if (stale()) return;
+            minOutputPtsRef.current = targetPtsUs;
+            decoder.decode(keyChunk);
+            needsKeyRef.current = false;
           }
           // 关键帧到目标帧之间的输出只用于重建解码状态，不显示
           minOutputPtsRef.current = targetPtsUs;
@@ -612,13 +813,7 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
           if (!batch?.length) batch = await (i === first + 1 && restFirst ? restFirst : fetchRun(i));
           const pkt = batch?.shift();
           if (stale() || !pkt) return;
-          decoder.decode(
-            new EncodedVideoChunk({
-              type: pkt.isKey ? "key" : "delta",
-              timestamp: rememberPts(pkt.pts),
-              data: toBigEndianLengths(pkt.bytes),
-            }),
-          );
+          decoder.decode(videoChunk(pkt, rememberPts(pkt.pts)));
           lastFrameRef.current = i;
         }
         catchingUpRef.current = false;
@@ -628,12 +823,13 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
         // 暂停态仅在短空闲后解码器仍未吐出目标帧时补一次 flush。
         if (!playingRef.current) scheduleIdleFlush(myRun, targetPtsUs);
         settleWhenDrained();
+        await prepareNext();
       } catch (e) {
         // 这一轮失败了：不让闸门继续等（被新一轮取代时由那一轮负责）
         if (!stale()) playbackGate.ready(view);
         // W2：取数失败（HTTP 状态、断网）按次数与时间退避重发，被新一轮取代的那次失败也算数
         if (isNetError(e)) {
-          noteNetFail(e);
+          if (decoderRef.current === decoder && decoder.state !== "closed") noteNetFail(e);
           return;
         }
         if (!stale()) {
@@ -662,22 +858,20 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
   }), [source, trackId]);
   useEffect(() => {
     requested.current = -1;
-    submit.current(fallback);
+    // A memoized view retains its initial fallback during playback. A retry
+    // or a promoted producer must rejoin the current clock instead.
+    const current = retrySeq && playing && pkg && fallback >= 0
+      ? frameAt(pkg, getPlayheadValue() + sourceShiftNs, trackId) : undefined;
+    submit.current(current ?? fallback);
   }, [source, trackId, retrySeq]);
   useEffect(() => {
     if (!playing || !pkg) submit.current(fallback);
-  }, [playing, pkg, fallback]);
+  }, [playing, pkg, fallback, keyOnly]);
   useEffect(() => {
     if (!playing || !pkg || fallback < 0) return;
     return subscribePlayhead(head => {
-      const time=head+sourceShiftNs;
       if (!decoderRef.current) return;
-      let pos = positions.get(pkg);
-      if (pos?.time !== time) {
-        pos = { time, frames: JSON.parse(pkg.seek_video(time)) };
-        positions.set(pkg, pos);
-      }
-      const index = pos.frames[trackId];
+      const index = frameAt(pkg, head + sourceShiftNs, trackId);
       if (index != null) submit.current(index);
     });
   }, [playing, pkg, trackId, sourceShiftNs, fallback < 0]);
@@ -740,11 +934,14 @@ export function VideoPanel({ mediaRenderer, wallSource, onPlaybackError, pkg, so
   useEffect(() => {
     const nf = netFailRef.current;
     return () => {
-      // 卸载：定时器与状态栏那一笔都带走
+      // A connection's backoff and status entry only belong to its track.
       if (nf.timer) clearTimeout(nf.timer);
       if (nf.held) releaseNetFault();
+      nf.timer = null;
+      nf.held = nf.blocked = false;
+      nf.count = nf.since = 0;
     };
-  }, []);
+  }, [source, trackId]);
 
   /** J2：开始/停止录制当前画面（播放中录制，实时时长）；停止时下载 WebM */
   const toggleRecording = () => {

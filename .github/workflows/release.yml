@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       resume_tag:
-        description: "Resume an existing draft from its original stable tag (blank = build only)"
+        description: "Resume a stable draft or promote its published assets (blank = build only)"
         required: false
         type: string
       reuse_runs:
@@ -16,7 +16,7 @@ on:
         type: string
 
 concurrency:
-  group: release-${{ inputs.resume_tag || github.ref_name }}-${{ inputs.reuse_runs || 'fresh' }}
+  group: release-${{ inputs.resume_tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -25,7 +25,6 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   RELEASE_TAG: ${{ inputs.resume_tag || github.ref_name }}
-  MACOS_FIX_020: f1a8021841ffa89349bfe8463ed76de5f6f34c0e
   TRAXIS_DISTRIBUTION: "1"
   VITE_SAMPLE_CATALOG_URL: https://traxis.zeadix.com/samples/catalog.json
   VITE_TRAXIS_REPOSITORY: zeadix/traxis
@@ -43,32 +42,31 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       publish: ${{ steps.ver.outputs.publish }}
       source: ${{ steps.ver.outputs.source }}
+      state: ${{ steps.guard.outputs.state }}
       desktop: ${{ steps.plan.outputs.desktop }}
       reuse: ${{ steps.plan.outputs.reuse }}
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 5
         with:
-          ref: ${{ inputs.resume_tag && format('refs/tags/{0}', inputs.resume_tag) || github.sha }}
-      - name: Validate recovery against an existing draft and an immutable source revision
-        if: inputs.resume_tag != ''
+          ref: ${{ (github.event_name == 'push' || inputs.resume_tag != '') && 'refs/heads/main' || github.sha }}
+          persist-credentials: false
+      - name: Verify exact main, tag and mandatory Web and Rust push checks
+        if: github.event_name == 'push' || inputs.resume_tag != ''
+        id: guard
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          test "$GITHUB_REF" = refs/heads/main
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft)" = true
-          test "$(git rev-parse HEAD)" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)"
-          relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RELEASE_TAG...$GITHUB_SHA" --jq .status)
-          [[ "$relation" == ahead || "$relation" == identical ]]
+        run: python3 packaging/release_guard.py prepare
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       # tag 上的版本号必须与工作区、网页、桌面配置、CHANGELOG 一致（CHANGELOG 里要先有这一版的段落）
       - name: 版本号
         id: ver
+        env:
+          STATE: ${{ steps.guard.outputs.state }}
         run: |
-          if [[ ("$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/v*) || "$RELEASE_TAG" != "$GITHUB_REF_NAME" ]]; then
+          if [[ -n "$STATE" ]]; then
             version="${RELEASE_TAG#v}"
             node packaging/check-version.mjs "$version"
             echo "publish=true" >> "$GITHUB_OUTPUT"
@@ -76,35 +74,32 @@ jobs:
             version=$(node -p "require('./apps/web/package.json').version")
             echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
+          git rev-parse HEAD
           echo "source=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-      - run: node packaging/check-version.mjs "${{ steps.ver.outputs.version }}" && node --test packaging/release.test.mjs
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          path: .ci-tools
-          sparse-checkout: packaging
+      - name: Check release metadata and offline recovery tests
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          node packaging/check-version.mjs "$VERSION"
+          node --test packaging/release.test.mjs
+          python3 packaging/test_release_guard.py
       - name: Select missing builds after verifying previous run provenance
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_STATE: ${{ steps.guard.outputs.state }}
           REUSE_RUNS: ${{ inputs.reuse_runs }}
           RECOVERY_TAG: ${{ inputs.resume_tag }}
-        run: python3 .ci-tools/packaging/recover.py plan
-      - name: 发布说明（CHANGELOG 里这一版）
-        if: steps.ver.outputs.publish == 'true'
-        run: node .ci-tools/packaging/release-notes.mjs "${{ steps.ver.outputs.version }}" > notes.md
-      - name: 草稿 Release
-        if: steps.ver.outputs.publish == 'true'
+        run: python3 packaging/recover.py plan
+      - name: Create a draft for a new tag
+        if: steps.guard.outputs.state == 'new'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$RELEASE_TAG" --json isDraft -q .isDraft > draft; then
-            grep -qx true draft
-            exit 0
-          fi
+          node packaging/release-notes.mjs "${RELEASE_TAG#v}" > notes.md
           gh release create "$RELEASE_TAG" --draft --verify-tag \
-            --title "traxis ${{ steps.ver.outputs.version }}" --notes-file notes.md
+            --title "traxis ${RELEASE_TAG#v}" --notes-file notes.md
 
   frontend:
     if: needs.prepare.outputs.desktop != '[]'
@@ -115,6 +110,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.source }}
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -124,16 +120,10 @@ jobs:
       - name: 编译 Tauri 内嵌界面
         working-directory: apps/web
         run: pnpm build
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          path: .ci-tools
-          sparse-checkout: apps/web/scripts
       - name: Verify embedded UI and sample playback
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          cp .ci-tools/apps/web/scripts/check-distribution.mjs apps/web/scripts/
           pnpm --dir apps/web exec playwright install --with-deps chromium
           node apps/web/scripts/check-distribution.mjs apps/web/dist "$VERSION"
       - run: tar -czf "$RUNNER_TEMP/desktop-ui.tar.gz" -C apps/web/dist .
@@ -156,6 +146,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.source }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -188,13 +179,6 @@ jobs:
             $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:PASSWORD -AsPlainText -Force)
             "WINDOWS_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
           } finally { Remove-Item -ErrorAction SilentlyContinue $path }
-      - name: Apply the public macOS event-borrow fix to the original 0.2.0 source
-        if: runner.os == 'macOS' && env.RELEASE_TAG == 'v0.2.0'
-        run: |
-          git fetch --no-tags --depth=1 origin "$MACOS_FIX_020"
-          test "$(git rev-parse FETCH_HEAD)" = "$MACOS_FIX_020"
-          git restore --source FETCH_HEAD --worktree -- apps/desktop/src-tauri/src/main.rs
-          git diff -- apps/desktop/src-tauri/src/main.rs
       - name: Build installers and updater signatures
         env:
           PUBLISH: ${{ needs.prepare.outputs.publish }}
@@ -233,6 +217,8 @@ jobs:
       contents: write
       actions: read
     name: 上传产物、SHA256 清单、发布
+    outputs:
+      state: ${{ steps.guard.outputs.state }}
     needs: [prepare, desktop]
     if: >-
       always() && !cancelled() && !failure() && needs.prepare.outputs.publish == 'true' &&
@@ -242,59 +228,69 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.prepare.outputs.source }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          path: .ci-tools
-          sparse-checkout: packaging
+      - name: Recheck main, CI and publication state on every attempt
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARED_STATE: ${{ needs.prepare.outputs.state }}
+        run: python3 packaging/release_guard.py publish
       - name: Verify digests and restore only previously successful artifacts
+        if: steps.guard.outputs.state == 'draft'
         env:
           GH_TOKEN: ${{ github.token }}
           REUSE: ${{ needs.prepare.outputs.reuse }}
-        run: python3 .ci-tools/packaging/recover.py restore
+        run: python3 packaging/recover.py restore
       - uses: actions/download-artifact@v4
-        if: needs.desktop.result == 'success'
+        if: steps.guard.outputs.state == 'draft' && needs.desktop.result == 'success'
         with:
           pattern: xvdata-desktop-*
           merge-multiple: true
           path: dist
-      - name: Check the complete product matrix
-        run: python3 .ci-tools/packaging/recover.py verify
-      - name: Write signed platform index
+      - name: Verify desktop matrix and write signed platform index
+        if: steps.guard.outputs.state == 'draft'
         run: |
-          node .ci-tools/packaging/release-notes.mjs "${RELEASE_TAG#v}" > notes.md
-          if [[ "$RELEASE_TAG" == v0.2.0 ]]; then
-            echo >> notes.md
-            echo "macOS builds include [the Tauri file-event fix](https://github.com/zeadix/traxis/commit/$MACOS_FIX_020) on top of the original tag. The same fix is in main." >> notes.md
-          fi
-          node .ci-tools/packaging/manifest.mjs dist "${RELEASE_TAG#v}" notes.md
+          python3 packaging/recover.py verify
+          node packaging/release-notes.mjs "${RELEASE_TAG#v}" > notes.md
+          node packaging/manifest.mjs dist "${RELEASE_TAG#v}" notes.md
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.guard.outputs.state == 'draft'
       - uses: Swatinem/rust-cache@v2
+        if: steps.guard.outputs.state == 'draft'
       - name: Verify updater signatures with the embedded public key
+        if: steps.guard.outputs.state == 'draft'
         env:
           TRAXIS_UPDATER_PUBLIC_KEY: ${{ vars.TRAXIS_UPDATER_PUBLIC_KEY }}
         run: cargo run --locked -p xv-cli --example verify-update -- dist
-      - name: SHA256 清单
-        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
-      - name: 上传到草稿
+      - name: Upload only to a draft and verify every remote file digest
+        id: seal
+        if: steps.guard.outputs.state == 'draft'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS)
+          test "$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft)" = true
+          gh release edit "$RELEASE_TAG" --notes-file notes.md
+          gh release upload "$RELEASE_TAG" dist/* --clobber
+          python3 packaging/release_guard.py seal
+      - name: Record immutable evidence before making a stable release public
+        if: steps.seal.outputs.create == 'true' && !contains(env.RELEASE_TAG, '-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.seal.outputs.receipt }}
+          path: dist/SHA256SUMS
+          if-no-files-found: error
+      # 仓库变量 XV_RELEASE_MANUAL_APPROVAL=true 时留着草稿：等人工走完
+      # docs/desktop-release-checklist.md 再 `gh release edit <tag> --draft=false`
+      - name: 发布（去掉草稿）
+        if: steps.guard.outputs.state == 'draft' && vars.XV_RELEASE_MANUAL_APPROVAL != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh release view "$RELEASE_TAG" --json isDraft -q .isDraft)" = true
-          gh release edit "$RELEASE_TAG" --notes-file notes.md
-          gh release upload "$RELEASE_TAG" dist/* --clobber
-          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | LC_ALL=C sort > uploaded
-          find dist -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort | diff -u - uploaded
-      # 仓库变量 XV_RELEASE_MANUAL_APPROVAL=true 时留着草稿：等人工走完
-      # docs/desktop-release-checklist.md 再 `gh release edit <tag> --draft=false`
-      - name: 发布（去掉草稿）
-        if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
           if [[ "$RELEASE_TAG" == *-* ]]; then
             gh release edit "$RELEASE_TAG" --draft=false --prerelease
             gh release view traxis-beta >/dev/null 2>&1 || gh release create traxis-beta --prerelease --title 'traxis Beta channel' --notes 'Update feed'
@@ -302,10 +298,50 @@ jobs:
           else
             gh release edit "$RELEASE_TAG" --draft=false --latest
           fi
+
+  # Rerunning this job never rebuilds desktop packages or writes to GitHub Releases.
+  promote:
+    needs: [prepare, publish]
+    if: >-
+      always() && !cancelled() && needs.publish.result == 'success' &&
+      !contains(needs.prepare.outputs.version, '-') &&
+      (needs.publish.outputs.state == 'published' || vars.XV_RELEASE_MANUAL_APPROVAL != 'true')
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: traxis-stable-promotion
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Restore the exact verified GitHub Release by asset ID
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 packaging/release_guard.py fetch
+          node packaging/manifest.mjs --verify dist "${RELEASE_TAG#v}"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Reverify every updater signature before accessing R2
+        env:
+          TRAXIS_UPDATER_PUBLIC_KEY: ${{ vars.TRAXIS_UPDATER_PUBLIC_KEY }}
+        run: cargo run --locked -p xv-cli --example verify-update -- dist
+      - name: Reject moved tags, changed attachments and superseded CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_RECEIPT: ${{ steps.verified.outputs.receipt }}
+        run: python3 packaging/release_guard.py confirm
       - name: Promote verified desktop installers and portable builds to Cloudflare R2
-        if: vars.XV_RELEASE_MANUAL_APPROVAL != 'true' && !contains(env.RELEASE_TAG, '-')
         env:
           TRAXIS_PUBLISH_URL: ${{ vars.TRAXIS_PUBLISH_URL }}
           TRAXIS_PUBLISH_TOKEN: ${{ secrets.TRAXIS_PUBLISH_TOKEN }}
         run: |
-          GITHUB_REF_NAME="$RELEASE_TAG" node .ci-tools/packaging/promote.mjs
+          GITHUB_REF_NAME="$RELEASE_TAG" node packaging/promote.mjs

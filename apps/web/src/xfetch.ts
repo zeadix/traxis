@@ -1,4 +1,5 @@
-import {deviceToken} from "./deviceAccess";
+import { boundedBody, checkLength, FALLBACK_LIMIT, pinVersion, rangeExtent, RangeIntegrityError, type ByteVersion } from "./rangeResponse.ts";
+import {deviceToken} from "./deviceAccess.ts";
 /**
  * F2：资源解析层。本地目录包（File System Access）不起服务器也能打开——
  * 所有包内资源的读取走 xFetch：默认等价 fetch；设置 resolver 后由它应答
@@ -15,6 +16,10 @@ export interface XResponse {
   contentRange: string;
   /** 缓存层写缓存失败时为 false（空间不足 / 单个条目超过浏览器的上限）；读到数据本身不受影响 */
   stored?: boolean;
+  validator?: string;
+  /** Cache hits and mixed cache+network responses report only the bytes fetched over the network. */
+  networkBytes?: number;
+  stream?: ReadableStream<Uint8Array> | null;
 }
 
 /**
@@ -59,31 +64,60 @@ function rangeOf(init?: { headers?: Record<string, string> }): [number, number] 
   return [Number(m[1]), m[2] !== undefined ? Number(m[2]) : Number.POSITIVE_INFINITY];
 }
 
-/** 分块读响应体，每读到一块就报进度（播放头闸门靠它区分「链路慢」和「链路断了」）。 */
-async function readWithProgress(body: ReadableStream<Uint8Array>, onProgress: (bytes: number) => void): Promise<ArrayBuffer> {
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    total += value.byteLength;
-    onProgress(value.byteLength);
+export interface ByteRequest {
+  method?: string;
+  headers?: Record<string,string>;
+  signal?: AbortSignal;
+  onProgress?: (bytes: number) => void;
+  maxBytes?: number;
+  version?: ByteVersion;
+}
+
+export function httpBytes(resp: Response): XResponse {
+  return {
+    ok: resp.ok, status: resp.status, stream: resp.body,
+    arrayBuffer: () => resp.arrayBuffer(),
+    length: resp.headers.get("content-length") ? Number(resp.headers.get("content-length")) : null,
+    contentRange: resp.headers.get("content-range") ?? "",
+    validator: resp.headers.get("etag") ?? resp.headers.get("last-modified") ?? "",
+  };
+}
+
+/** Shared by HTTP, local resolvers and persistent cache. Validate before any cache write. */
+export function checkedResponse(resp: XResponse, init?: ByteRequest): XResponse {
+  if (!resp.ok || init?.method === "HEAD") return resp;
+  const range = init?.headers?.Range;
+  let extent;
+  const max = init?.maxBytes ?? (range && resp.status === 200 ? FALLBACK_LIMIT : Infinity);
+  try {
+    if (resp.status === 206 && range) extent = rangeExtent(range, resp.contentRange);
+    else if (resp.status !== 200 || resp.contentRange) throw new RangeIntegrityError("Unexpected range response");
+    if (extent) checkLength(extent.bytes, max);
+    if (resp.length !== null) checkLength(resp.length, max, extent?.bytes);
+  } catch (error) {
+    void resp.stream?.cancel().catch(() => {});
+    throw error;
   }
-  const out = new Uint8Array(total);
-  let pos = 0;
-  for (const c of chunks) {
-    out.set(c, pos);
-    pos += c.byteLength;
-  }
-  return out.buffer;
+  const expected = extent?.bytes;
+  const total = extent?.total;
+  return {
+    ...resp,
+    arrayBuffer: async () => {
+      const limit = expected ?? max;
+      const buf = resp.stream && (Number.isFinite(limit) || init?.onProgress)
+        ? await boundedBody(resp.stream, limit, init?.onProgress) : await resp.arrayBuffer();
+      checkLength(buf.byteLength, max, expected);
+      init?.signal?.throwIfAborted();
+      pinVersion(init?.version, total ?? buf.byteLength, resp.validator);
+      return buf;
+    },
+  };
 }
 
 /** 与 fetch 同形；有 resolver 且 URL 是本地源（local: 开头）时由 resolver 应答。 */
 export async function xFetch(
   url: string,
-  init?: { method?: string; headers?: Record<string, string>; signal?: AbortSignal; onProgress?: (bytes: number) => void },
+  init?: ByteRequest,
 ): Promise<XResponse> {
   const res = activeResolver();
   // resolver 专属 scheme：local:/mem:（F2/F3）与 s3:（V2 对象存储直连，SigV4 签名在其 resolver 内做）
@@ -91,18 +125,15 @@ export async function xFetch(
     const method = init?.method ?? "GET";
     const r = rangeOf(init);
     const answer = await res(url, { method, range: r, signal: init?.signal, rangeHeader: init?.headers?.Range });
-    if (answer) return { ...answer, contentRange: answer.contentRange ?? "" };
+    if (answer) return checkedResponse(answer, init);
     return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0), length: null, contentRange: "" };
   }
   const token = deviceToken(url);
   const resp = await fetch(url, { method: init?.method ?? "GET", signal: init?.signal,
     headers: token ? {...init?.headers, Authorization:"Bearer "+token} : init?.headers,
-    ...(token ? {redirect:"error" as const, cache:"no-store" as const} : {}) });
-  return {
-    ok: resp.ok,
-    status: resp.status,
-    arrayBuffer: init?.onProgress && resp.body ? () => readWithProgress(resp.body!, init.onProgress!) : () => resp.arrayBuffer(),
-    length: resp.headers.get("content-length") ? Number(resp.headers.get("content-length")) : null,
-    contentRange: resp.headers.get("content-range") ?? "",
-  };
+    // Chromium can queue independent byte ranges behind one HTTP cache entry
+    // when all camera packs share a URL. CacheStorage already keys by interval.
+    ...(token ? {redirect:"error" as const} : {}),
+    ...(token || init?.headers?.Range ? {cache:"no-store" as const} : {}) });
+  return checkedResponse(httpBytes(resp), init);
 }

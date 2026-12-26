@@ -2,7 +2,7 @@
 """合成一份可以公开的行车录制：drive.mcap。
 
 相机画面是 ffmpeg 的测试图，其余话题都是按时间算出来的数，话题名全部是通用名。里面没有任何真实数据，
-所以转出来的包可以入库、可以公开：网页查看器默认打开的包、欢迎页的样例、e2e 里不依赖真实录制的部分，都从它来。
+生成的录制和转换产物仅保存在仓库外，不要提交。
 
     python3 tests/synth/gen_drive.py out.mcap [--seconds 30] [--cameras 4] [--camera-noise 60]
 
@@ -41,6 +41,20 @@ T0 = 1_700_000_000_000_000_000  # 固定起点（纳秒）
 CAM_W, CAM_H, CAM_FPS = 640, 360, 15
 CAM_NAMES = ["front", "rear", "left", "right", "front_left", "front_right", "rear_left", "rear_right", "roof"]
 CAM_SOURCES = ["testsrc2", "testsrc", "rgbtestsrc", "smptebars"]
+# Independent motion graphs for the nine-camera HTTP benchmark. Preserve
+# the default repeating and static patterns used by the existing fixtures.
+MOTION_GRAPHS = {
+    "front": "testsrc2={size}",
+    "rear": "testsrc={size},format=yuv420p,scroll=h=-0.013:v=0.002",
+    "left": "smptehdbars={size},rotate=0.29*t+0.5:fillcolor=darkblue",
+    "right": "rgbtestsrc={size},format=yuv420p,scroll=h=0.005:v=0.027",
+    "front_left": "testsrc2={size},hflip,vflip,lenscorrection=k1=-0.62:k2=0.32:i=bilinear",
+    "front_right": "yuvtestsrc={size},format=yuv420p,drawgrid=w=110:h=72:t=3:c=white,scroll=h=-0.008:v=-0.011",
+    "rear_left": "pal75bars={size},format=yuv420p,scroll=h=0.017,lenscorrection=k1=0.52:k2=-0.18:i=bilinear",
+    "rear_right": "testsrc={size},format=yuv420p,hflip,rotate=-0.14*t-0.6:fillcolor=indigo",
+    "roof": "gradients={size}:seed=17:n=4:c0=blue:c1=orange:c2=cyan:c3=purple:speed=0.056,"
+            "format=yuv420p,drawgrid=w=80:h=80:t=4:c=black@0.6,rotate=0.08*t:fillcolor=teal",
+}
 IMG_W, IMG_H = 320, 180
 TS = get_typestore(Stores.ROS2_HUMBLE)
 T = TS.types
@@ -84,9 +98,9 @@ def pb_varint(field, value):
     return varint(field << 3 | 0) + varint(value)
 
 
-def rawimage(frame, frame_id):
+def rawimage(frame, frame_id, stamp_ns=T0):
     """标准的 foxglove.RawImage：1 timestamp / 2 frame_id / 3 width / 4 height / 5 encoding / 6 step / 7 data。"""
-    sec, nsec = T0 // 1_000_000_000, T0 % 1_000_000_000
+    sec, nsec = divmod(stamp_ns, 1_000_000_000)
     return (pb_bytes(1, pb_varint(1, sec) + pb_varint(2, nsec)) + pb_bytes(2, frame_id.encode())
             + pb_varint(3, CAM_W) + pb_varint(4, CAM_H) + pb_bytes(5, b"yuv420p")
             + pb_varint(6, CAM_W * 3 // 2) + pb_bytes(7, frame))
@@ -505,11 +519,12 @@ ROS_CHANNELS = [
 
 
 # ======================================================== 写 MCAP
-def camera_frames(name, seconds, noise=0):
+def camera_frames(name, seconds, noise=0, distinct=False):
     """逐帧读 ffmpeg 的 rawvideo 输出：(时间, 字节)。"""
     frame_bytes = CAM_W * CAM_H * 3 // 2
     source = CAM_SOURCES[CAM_NAMES.index(name) % len(CAM_SOURCES)]
-    graph = f"{source}=size={CAM_W}x{CAM_H}:rate={CAM_FPS}"
+    size = f"size={CAM_W}x{CAM_H}:rate={CAM_FPS}"
+    graph = MOTION_GRAPHS[name].format(size=size) if distinct else f"{source}={size}"
     if noise > 0:
         # 加时间噪声：测试图太光滑，转出来每秒才几十 KB；长录制尺子的底包要和真实行车录像一个量级的码率。
         # 种子写死，同样的参数还是逐字节相同的输出
@@ -521,11 +536,12 @@ def camera_frames(name, seconds, noise=0):
         buf = proc.stdout.read(frame_bytes)
         if len(buf) < frame_bytes:
             break
-        yield ns(i / CAM_FPS), rawimage(buf, f"camera_{name}")
+        at = ns(i / CAM_FPS)
+        yield at, rawimage(buf, f"camera_{name}", at if distinct else T0)
         i += 1
     proc.stdout.close()
     if proc.wait() != 0:
-        raise SystemExit(f"ffmpeg（{source}）异常退出")
+        raise SystemExit(f"ffmpeg（{name}）异常退出")
 
 
 def main():
@@ -534,6 +550,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--seconds", type=float, default=30.0)
     ap.add_argument("--cameras", type=int, default=4, choices=range(len(CAM_NAMES) + 1))
+    ap.add_argument("--distinct-cameras", action="store_true", help="为各路相机分别生成不同的动态测试画面")
     ap.add_argument("--camera-noise", type=int, default=0, help="给测试图加时间噪声的强度（0-100）；长录制尺子的底包用 60")
     ap.add_argument("--size", default="640x360", choices=["640x360", "832x640", "1920x1080", "3840x2160"])
     ap.add_argument("--cloud-columns", type=int, default=180, help="每帧点云列数（8 线，范围 1–32768）")
@@ -553,7 +570,7 @@ def main():
                                        b"message RawImage { Time timestamp = 1; string frame_id = 2; uint32 width = 3; uint32 height = 4; string encoding = 5; uint32 step = 6; bytes data = 7; }")
         for name in CAM_NAMES[: args.cameras]:
             cid = w.register_channel(f"/sensors/cameras/{name}/raw_image", "protobuf", raw_schema)
-            gens.append(tagged(cid, camera_frames(name, seconds, args.camera_noise)))
+            gens.append(tagged(cid, camera_frames(name, seconds, args.camera_noise, args.distinct_cameras)))
 
         log_schema = w.register_schema("foxglove.Log", "protobuf",
                                        b"message Log { Time timestamp = 1; Level level = 2; string message = 3; string name = 4; string file = 5; uint32 line = 6; }")

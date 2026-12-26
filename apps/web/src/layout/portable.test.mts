@@ -50,3 +50,14 @@ test("legacy recording-specific layouts still load unchanged, empty datasets rem
   assert.equal(resolveLayout(layout,[],[]).inner,layout.inner);
   assert.equal(resolveLayout(saved,[],[]).missing.length,4);
 });
+test("signal A/B use their own topic identities, including when one side disappears",()=>{
+  const src={...layout,inner:{...layout.inner,windows:{plot:{type:"signals",bindId:null,settings:{a:0,b:2,pa:"v",pb:"a"}}}}};
+  const dual=portableLayout(src,channels);
+  const swapped=[{...channels[0],id:2},{...channels[2],id:0}];
+  const resolved=resolveLayout(dual,swapped,[]);
+  assert.deepEqual(resolved.inner.windows.plot.settings,{a:2,b:0,pa:"v",pb:"a"});
+  const missing=resolveLayout(dual,swapped.slice(1),[]);
+  assert.deepEqual(missing.missing,["/ego"]);
+  assert.equal(missing.inner.windows.plot.settings.a,null);
+  assert.equal(src.inner.windows.plot.settings.a,0);
+});

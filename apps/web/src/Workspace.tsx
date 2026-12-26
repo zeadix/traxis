@@ -1,3 +1,4 @@
+import { lazyTool } from "./ui/lazyTool";
 import { isRobotPanel, robotBindings } from "./robot/robotSignals";
 import { useRobotLayout } from "./robot/robotSession";
 import type { Sample } from "./start/catalog";
@@ -31,6 +32,9 @@ const Recommend = lazy(() => import("./pro/RecommendationPanel"));
 const RobotPanel = lazy(() => import("./robot/RobotPanels").then(m => ({ default: m.RobotPanel })));
 const ExtManagerView = lazy(()=>import("./extensions/ExtManagerView").then(m=>({default:m.ExtManagerView})));
 const MapPanel = lazy(()=>import("./map/MapPanel"));
+const TrajectoryPanel = lazyTool("TrajectoryPanel", async () => (await import("./TrajectoryPanel")).TrajectoryPanel);
+const BatchConvertPanel = lazyTool("BatchConvertPanel", async () => (await import("./BatchConvertPanel")).BatchConvertPanel);
+const ComparePanel = lazyTool("ComparePanel", async () => (await import("./ComparePanel")).ComparePanel);
 const ReviewPanel = lazy(()=>import("./ReviewPanel"));
 import { AudioPanel } from "./AudioPanel";
 import { TopicGraph } from "./ros/topicGraph";
@@ -70,7 +74,6 @@ import { TablePanel } from "./TablePanel";
 import { GaugePanel } from "./GaugePanel";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { StatesPanel } from "./StatesPanel";
-import { TrajectoryPanel } from "./TrajectoryPanel";
 import { QueryPanel } from "./QueryPanel";
 import { MarkdownPanel } from "./MarkdownPanel";
 import { VariablesPanel } from "./VariablesPanel";
@@ -79,9 +82,7 @@ import { useAnnotations } from "./annotations";
 import { AnnotationsPanel } from "./AnnotationsPanel";
 import { CommandPalette, type Command } from "./CommandPalette";
 import { TFWindow } from "./TFWindow";
-import { BatchConvertPanel } from "./BatchConvertPanel";
 import { DataSourcePanel } from "./DataSourcePanel";
-import { ComparePanel } from "./ComparePanel";
 
 import {PluginSurface} from "./extensions/PluginSurface";
 import {usePluginShell,pluginIcon} from "./extensions/ShellExtensions";
@@ -1343,7 +1344,7 @@ export function Workspace({
             (win.settings?.calibChannel as number | undefined) ??
             null;
           return (
-            <ImagePanel linkedObject={linkedObject} onLinkObject={onLinkObject}
+            <ImagePanel playing={playing} linkedObject={linkedObject} onLinkObject={onLinkObject}
               ds={dataSource ?? null}
               pkgUrl={pkgKey}
               channels={channels}
@@ -1404,15 +1405,17 @@ export function Workspace({
           </Suspense>;
         case "trajectory":
           return (
-            <TrajectoryPanel
-              ds={dataSource ?? null}
-              channels={channels}
-              timeNs={timeNs}
-              t0={t0}
-              pkgUrl={pkgKey}
-              settings={win.settings}
-              onSettingChange={(k, v) => onSettingChange(win.id, k, v)}
-            />
+            <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
+              <TrajectoryPanel
+                ds={dataSource ?? null}
+                channels={channels}
+                timeNs={timeNs}
+                t0={t0}
+                pkgUrl={pkgKey}
+                settings={win.settings}
+                onSettingChange={(k, v) => onSettingChange(win.id, k, v)}
+              />
+            </Suspense>
           );
         case "query":
           return <QueryPanel ds={dataSource ?? null} channels={channels} t0={t0} t1={t1} onSeek={onSeek} />;
@@ -1718,7 +1721,9 @@ export function Workspace({
     if (id === SINGLETON_BATCH) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          <BatchConvertPanel onShowGuide={onShowGuide} />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
+            <BatchConvertPanel onShowGuide={onShowGuide} />
+          </Suspense>
         </DockWindow>
       );
     }
@@ -1737,18 +1742,20 @@ export function Workspace({
     if (id === SINGLETON_COMPARE) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<><PanelGuide id={id} locale={lang}/><WindowControls /></>}>
-          <ComparePanel onSeek={onSeek} offsetMs={compare?.offsetMs} setOffsetMs={compare?.id != null && offsetVersion ? ms => offsetVersion(compare.id!, ms) : undefined}
-            /* A 侧给数据源（按块取数时是带兜底的门面）：曲线与图像要等数据取回，直接查原始包会停在「未装载」 */
-            pkgA={dataSource ?? pkg}
-            pkgB={compare?.pkg ?? null}
-            channelsA={channels}
-            channelsB={compare?.channels ?? []}
-            t0={t0}
-            t1={t1}
-            timeNs={timeNs}
-            labelA="A"
-            labelB={compare?.label ?? "B"}
-          />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
+            <ComparePanel onSeek={onSeek} offsetMs={compare?.offsetMs} setOffsetMs={compare?.id != null && offsetVersion ? ms => offsetVersion(compare.id!, ms) : undefined}
+              /* A 侧给数据源（按块取数时是带兜底的门面）：曲线与图像要等数据取回，直接查原始包会停在「未装载」 */
+              pkgA={dataSource ?? pkg}
+              pkgB={compare?.pkg ?? null}
+              channelsA={channels}
+              channelsB={compare?.channels ?? []}
+              t0={t0}
+              t1={t1}
+              timeNs={timeNs}
+              labelA="A"
+              labelB={compare?.label ?? "B"}
+            />
+          </Suspense>
         </DockWindow>
       );
     }

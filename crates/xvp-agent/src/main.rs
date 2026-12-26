@@ -1,6 +1,7 @@
 //! Append XVP blocks directly. One writer owns the pack. Readers take short
 //! snapshots of offsets and never hold the writer lock while serving clients.
 mod storage;
+mod video;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::{
@@ -16,7 +17,7 @@ use std::{
 use tungstenite::Message;
 use xv_format::{
     stream_index::{IndexDelta, StreamIndexWriter},
-    BlockBuilder, BlockHeader, Compression, MessageRecord, TrackKind,
+    BlockBuilder, BlockHeader, Compression, MessageRecord, TrackKind, MESSAGE_PREFIX_LENGTH,
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const PACK_PATH: &str = "tracks/track-000-pack-00000.bin";
@@ -29,7 +30,7 @@ const OP_HELLO_ACK: u8 = 16;
 const OP_INDEX_DELTA: u8 = 17;
 const OP_BLOCK: u8 = 18;
 const LIMIT: usize = 128 << 20;
-const USAGE:&str="xvp-agent --connect ws://host:port [--topics /tf,/odom] [--record DIR] [--serve 127.0.0.1:9120] [--max-block-ms 1000] [--max-block-bytes 524288]\nxvp-agent recover DIR -o NEW_DIR\nxvp-agent --stdin --record DIR";
+const USAGE:&str="xvp-agent --connect ws://host:port [--topics /tf,/odom] [--record DIR] [--serve 127.0.0.1:9120] [--compression none|zstd] [--max-block-ms 1000] [--max-block-bytes 524288]\nxvp-agent recover DIR -o NEW_DIR\nxvp-agent --stdin --record DIR [--compression none|zstd]";
 #[derive(Clone)]
 struct LiveBlock {
     pack_offset: u64,
@@ -45,6 +46,7 @@ struct Shared {
     journal: std::fs::File,
     persisted: usize,
     blocks: Vec<LiveBlock>,
+    state_end_ns: u64,
     start_ns: u64,
     end_ns: u64,
     record_dir: PathBuf,
@@ -70,6 +72,7 @@ impl Shared {
             offset: 8,
             persisted: 0,
             blocks: vec![],
+            state_end_ns: 0,
             start_ns: u64::MAX,
             end_ns: 0,
         })
@@ -84,7 +87,7 @@ impl Shared {
         self.persisted = all.len();
         Ok(())
     }
-    fn register(&mut self, id: u16, c: Value) -> Result<()> {
+    fn register(&mut self, id: u16, c: Value, track_id: u32) -> Result<()> {
         if let Some(prev) = self.channels.get(&id) {
             if prev != &c {
                 return Err("Channel was redefined. Start a new recording.".into());
@@ -114,13 +117,15 @@ impl Shared {
             topic: c["topic"].as_str().ok_or("missing topic")?.into(),
             message_encoding: enc.into(),
             schema_id: id,
-            track_id: TRACK_ID,
+            track_id,
         });
         self.channels.insert(id, c);
         Ok(())
     }
 }
+#[derive(Default)]
 struct Roll {
+    compressor: Option<zstd::bulk::Compressor<'static>>,
     messages: Vec<MessageRecord>,
     bytes: usize,
     first: Option<u64>,
@@ -130,13 +135,14 @@ struct Roll {
 impl Roll {
     fn push(&mut self, msg: MessageRecord, shared: &SharedArc) -> Result<()> {
         let ts = msg.log_time_ns;
-        if self.bytes + msg.data.len() + 24 > LIMIT {
-            self.flush(shared)?
-        }
-        if msg.data.len() + 24 > LIMIT {
+        if msg.data.len() > LIMIT - MESSAGE_PREFIX_LENGTH {
             return Err("message exceeds 128 MiB limit".into());
         }
-        self.bytes += msg.data.len() + 24;
+        let size = MESSAGE_PREFIX_LENGTH + msg.data.len();
+        if self.bytes > LIMIT - size {
+            self.flush(shared)?
+        }
+        self.bytes += size;
         let span = ts.abs_diff(*self.first.get_or_insert(ts));
         self.messages.push(msg);
         if self.bytes >= self.max_bytes || span >= self.max_ns {
@@ -155,10 +161,28 @@ impl Roll {
             channels.insert(m.channel_id);
             builder.push(m)?;
         }
-        let bytes = builder.finish(Compression::None, |_| None)?;
+        let bytes = if let Some(encoder) = &mut self.compressor {
+            // A single None makes BlockBuilder store every cell as-is. Allow
+            // small cells to grow if the complete block still shrinks. The
+            // stored length also determines the next cell's offset delta.
+            let mut remaining = self.bytes;
+            builder.finish(Compression::Zstd, |raw| {
+                use xv_format::varint::uvarint_len;
+                if remaining == 0 {
+                    return None;
+                }
+                let encoded = encoder.compress(raw).ok()?;
+                let extra =
+                    uvarint_len(encoded.len() as u64).saturating_sub(uvarint_len(raw.len() as u64));
+                remaining = remaining.saturating_sub(encoded.len() + 2 * extra);
+                (remaining > 0).then_some(encoded)
+            })?
+        } else {
+            builder.finish(Compression::None, |_| None)?
+        };
         let h = BlockHeader::decode(&bytes)?;
         let mut sh = shared.lock().unwrap();
-        if sh.blocks.last().is_some_and(|b| b.end_ns > h.start_time_ns) {
+        if sh.state_end_ns > h.start_time_ns {
             return Err("record clock moved backwards across blocks; split the recording".into());
         }
         let pack_offset = sh.offset;
@@ -166,7 +190,8 @@ impl Roll {
         sh.pack.sync_data()?;
         sh.offset += bytes.len() as u64;
         sh.start_ns = sh.start_ns.min(h.start_time_ns);
-        sh.end_ns = h.end_time_ns;
+        sh.state_end_ns = h.end_time_ns;
+        sh.end_ns = sh.end_ns.max(h.end_time_ns);
         sh.writer.append(&IndexDelta::Block(xv_format::BlockRecord {
             track_id: TRACK_ID,
             pack_path_id: 0,
@@ -178,14 +203,12 @@ impl Roll {
             uncompressed_size: h.uncompressed_size,
             stored_size: h.stored_size,
             compression: h.compression,
-            flags: 0,
-            crc32: 0,
+            flags: u64::from(h.flags),
+            crc32: h.payload_crc32,
         }));
         let start_ns = sh.start_ns;
-        sh.writer.append(&IndexDelta::Time {
-            start_ns,
-            end_ns: h.end_time_ns,
-        });
+        let end_ns = sh.end_ns;
+        sh.writer.append(&IndexDelta::Time { start_ns, end_ns });
         sh.persist()?;
         sh.blocks.push(LiveBlock {
             pack_offset,
@@ -213,14 +236,19 @@ fn pipe(shared: &SharedArc, roll: &mut Roll) -> Result<()> {
         let v: Value = serde_json::from_str(&line)?;
         if v["op"] == "flush" {
             roll.flush(shared)?;
+            if v["ack"] == true {
+                // The supervisor only credits messages after both the pack and
+                // its recovery journal have been synchronised.
+                writeln!(std::io::stdout().lock(), "committed")?;
+            }
             continue;
         }
         let id = u16::try_from(v["id"].as_u64().ok_or("id")?)?;
         if v["op"] == "channel" {
-            shared.lock().unwrap().register(id, v)?;
+            shared.lock().unwrap().register(id, v, TRACK_ID)?;
             continue;
         }
-        if !shared.lock().unwrap().channels.contains_key(&id) {
+        if v["op"] != "video" && !shared.lock().unwrap().channels.contains_key(&id) {
             return Err("unknown channel".into());
         }
         let size = v["size"]
@@ -229,6 +257,10 @@ fn pipe(shared: &SharedArc, roll: &mut Roll) -> Result<()> {
             .ok_or("invalid size")?;
         let mut data = vec![0; size as usize];
         input.read_exact(&mut data)?;
+        if v["op"] == "video" {
+            video::append(shared, id, &v, &data)?;
+            continue;
+        }
         let log_time_ns = v["time"].as_str().ok_or("timestamp")?.parse()?;
         let publish_time_ns = v["publish"]
             .as_str()
@@ -282,7 +314,7 @@ fn bridge(
                             if !topics.is_empty() && !topics.iter().any(|s| c["topic"] == *s) {
                                 continue;
                             }
-                            shared.lock().unwrap().register(id, c.clone())?;
+                            shared.lock().unwrap().register(id, c.clone(), TRACK_ID)?;
                             if subscribed.insert(id) {
                                 subscriptions.push(json!({"id":id,"channelId":id}));
                             }
@@ -566,9 +598,7 @@ fn run() -> Result<()> {
     let mut roll = Roll {
         max_bytes: 524288,
         max_ns: 1_000_000_000,
-        first: None,
-        bytes: 0,
-        messages: vec![],
+        ..Default::default()
     };
     let mut iter = args.iter();
     while let Some(a) = iter.next() {
@@ -582,6 +612,13 @@ fn run() -> Result<()> {
             "--connect" => url = Some(v),
             "--serve" => serve = Some(std::net::TcpListener::bind(v)?),
             "--topics" => topics = v.split(',').map(|s| s.trim().to_owned()).collect(),
+            "--compression" => {
+                roll.compressor = match v.as_str() {
+                    "none" => None,
+                    "zstd" => Some(zstd::bulk::Compressor::new(1)?),
+                    _ => return Err("expected --compression none|zstd".into()),
+                };
+            }
             "--max-block-bytes" => roll.max_bytes = v.parse()?,
             "--max-block-ms" => {
                 roll.max_ns = v.parse::<u64>()?.checked_mul(1_000_000).ok_or(USAGE)?

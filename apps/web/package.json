@@ -2,7 +2,7 @@
   "name": "@xvdata/web",
   "private": true,
   "license": "MIT",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,7 @@
     "check:tokens": "node scripts/check-tokens.mjs",
     "check:inline": "node scripts/check-inline-style.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
-    "test:unit": "node --experimental-strip-types --test src/extensions/*.test.mjs src/analysis.test.mts src/dock/tree.test.mts src/dock/history.test.mts src/netError.test.mts src/timeline/step.test.mts src/ipcRange.test.mts src/plotSeed.test.mts src/seriesValues.test.mts src/replaySession.test.mts src/wallRaster.test.mts src/remoteMcap.test.mts src/frameTiming.test.mts src/scene/*.test.mts src/gpu/*.test.mts src/theme.test.mts src/ui/topicSearch.test.mts src/header/*.test.mjs src/panels/wallPlan.test.mts src/map/*.test.mts src/layout/*.test.mts src/robot/*.test.mjs src/telemetry/*.test.mjs src/pro/*.test.mjs src/pro/*/*.test.mjs",
+    "test:unit": "node --experimental-strip-types --test src/extensions/*.test.mjs src/analysis.test.mts src/dock/tree.test.mts src/dock/history.test.mts src/netError.test.mts src/timeline/step.test.mts src/ipcRange.test.mts src/plotSeed.test.mts src/seriesValues.test.mts src/replaySession.test.mts src/videoPagePool.test.mts src/wallRaster.test.mts src/remoteMcap.test.mts src/frameTiming.test.mts src/scene/*.test.mts src/gpu/*.test.mts src/theme.test.mts src/ui/topicSearch.test.mts src/header/*.test.mjs src/panels/wallPlan.test.mts src/map/*.test.mts src/layout/*.test.mts src/robot/*.test.mjs src/telemetry/*.test.mjs src/pro/*.test.mjs src/pro/*/*.test.mjs",
     "shots": "node scripts/design-shots.mjs",
     "build": "tsc -b && vite build && node scripts/check-dist.mjs",
     "preview": "vite preview",

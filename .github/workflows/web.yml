@@ -55,6 +55,7 @@ jobs:
         run: |
           node apps/web/scripts/check-time.mjs
           node apps/web/scripts/check-calibration.mjs
+          node apps/web/scripts/check-prior-messages.mjs
       # 官方扩展注册表（apps/web/public/registry/）是从脚手架模板生成的：入库产物与模板对不上就红
       - name: 扩展注册表与模板一致
         run: node registry/build.mjs --check
@@ -140,10 +141,23 @@ jobs:
         working-directory: apps/web
         run: node scripts/audit-devserver.mjs
       # 缺样例即失败（样例没挂全时不会静默跳过还报绿）；长录制样例不在公开 CI 上做，允许缺
+      - uses: actions/setup-python@v5
+        if: matrix.group == 1
+        with:
+          python-version: '3.11'
       - name: Desktop update bridge and local device recording
         run: |
           cargo build --locked -p xvp-agent -p xv-cli
-          TRAXIS_WRITER="$PWD/target/debug/xvp-agent" TRAXIS_CLI="$PWD/target/debug/xvdata" node packaging/device.test.mjs
+          export TRAXIS_WRITER="$PWD/target/debug/xvp-agent" TRAXIS_CLI="$PWD/target/debug/xvdata"
+          if [ "${{ matrix.group }}" = "1" ]; then
+            python3 -m pip install mcap==1.3.1
+            python3 -B format/conformance/roundtrip.py "$TRAXIS_CLI"
+            python3 -B tests/ros/test-agent-recorder.py
+            python3 -B packaging/test_products.py
+            python3 -B packaging/test_release_guard.py
+            node --test packaging/release.test.mjs
+          fi
+          node packaging/device.test.mjs
       - name: e2e
         id: browser_tests
         working-directory: apps/web

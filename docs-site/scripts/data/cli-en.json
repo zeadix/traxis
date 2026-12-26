@@ -1,5 +1,9 @@
 {
   "_comment": "命令行参考的英文文案，键是 crates/xv-cli/src/cli.rs 命令表里的中文原文。命令或选项变了，gen.mjs 会报缺哪一条。",
+  "把已有目录包流式封装成单文件 XVP": "Stream a directory package into a single XVP file",
+  "保留相机预览、附件和随包文件。禁止覆盖已有文件。": "Keep camera previews, attachments and sidecars. Choose a new destination file.",
+  "单文件输出路径": "Destination file path",
+  "逐字节核对原录制 SHA-256": "Verify the SHA-256 digest of the source recording",
   "把录制转换成 XVP 包": "Convert a recording into an XVP package",
   "MCAP、ROS 1 的 .bag、ROS 2 的 .db3 都能转。默认只转结构化数据（压缩图片原样保留）。": "MCAP, ROS 1 `.bag` and ROS 2 `.db3` recordings are all accepted. Only structured data is converted by default; compressed images are kept as they are.",
   "输出目录（必需）": "Output directory (required)",
@@ -8,6 +12,7 @@
   "开启视频转码：相机话题编码成 HEVC / H.264 视频轨（需要 ffmpeg）": "Transcode video: camera topics are encoded into HEVC / H.264 video tracks (needs ffmpeg)",
   "ffmpeg 可执行文件（默认在 PATH 上找；也可以用环境变量 XV_FFMPEG）": "The ffmpeg executable (found on `PATH` by default; the `XV_FFMPEG` environment variable works as well)",
   "ffmpeg路径": "path",
+  "无损块压缩档位（默认 balanced），不会开启视频转码": "Lossless block compression (default `balanced`). This option keeps video transcoding off unless requested.",
   "码率档位（默认 standard）；下面的显式参数优先": "Rate profile (default `standard`); the explicit options below take precedence",
   "视频编码（默认 hevc）；别名 --video-codec": "Video codec (default `hevc`); alias `--video-codec`",
   "质量：0 无损，越小越清晰、体积越大": "Quality: 0 is lossless; lower means sharper and larger",

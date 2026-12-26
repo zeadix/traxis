@@ -32,9 +32,33 @@ page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
 page.on("console", (m) => { if (m.type() === "error") errors.push("C: " + m.text().slice(0, 160)); });
 
 const KEY = "xv-layout:/samples/drive";
+// Seed only on the next full navigation. Late autosaves from the previous
+// workspace must not overwrite a fixture that has not been read yet.
+await page.addInitScript(key=>{
+  const next=sessionStorage.getItem("dock-next-layout");
+  if(next){
+    sessionStorage.removeItem("dock-next-layout");
+    localStorage.setItem(key,next);
+  }
+},KEY);
 const ready = async () => {
-  await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120_000 });
-  await page.waitForTimeout(500);
+  // The drive fixture's lazy device suggestion reduces the workspace height.
+  // Wait for it and for ResizeObserver to fit the timeline before sampling
+  // pointer positions. A track count alone can precede both updates.
+  await page.waitForFunction(() => {
+    if (!document.body.innerText.includes("视频轨") ||
+        !document.querySelector("[data-device-suggestion]")?.offsetHeight ||
+        !document.querySelector(".xv-scene-canvas")?.offsetHeight) return false;
+    const tile = document.querySelector('[data-dock-leaf="timeline"].xv-fixed-height-tile');
+    const root = tile?.closest(".mosaic-root");
+    const frame = tile?.querySelector(".xv-tile-frame");
+    const title = tile?.querySelector(".mosaic-window-toolbar");
+    const content = tile?.querySelector("[data-fixed-height-content]");
+    if (!root || !frame || !title || !content?.querySelector("canvas.xv-timeline")?.offsetHeight) return false;
+    const bottom = tile.getBoundingClientRect().bottom + parseFloat(getComputedStyle(tile).marginBottom);
+    return content.offsetHeight + title.offsetHeight === frame.offsetHeight &&
+      Math.abs(root.getBoundingClientRect().bottom - bottom) < 1;
+  });
 };
 const load = async (url) => { await page.goto(url, { waitUntil: "domcontentloaded" }); await ready(); };
 const reload = async () => { await page.reload({ waitUntil: "domcontentloaded" }); await ready(); };
@@ -50,7 +74,7 @@ const adoptLayout = async (innerTree) => {
   await page.evaluate(([k, tree]) => {
     const cur = JSON.parse(localStorage.getItem(k));
     cur.inner.tree = tree;
-    localStorage.setItem(k, JSON.stringify(cur));
+    sessionStorage.setItem("dock-next-layout", JSON.stringify(cur));
   }, [KEY, innerTree]);
   // &layout=default 每次加载都会强制重建默认布局，会覆盖刚写入的树；
   // 自定义形状必须用普通 URL 走「已保存布局」的加载路径
@@ -156,7 +180,7 @@ const find = (items, h) => items.find((x) => x.layer === h.layer && x.path === h
 /** 从干净布局出发（写回基准 → reload，并校验页面确实恢复了基准）。 */
 async function reset() {
   for (let attempt = 0; attempt < 4; attempt++) {
-    await page.evaluate(([k, base]) => localStorage.setItem(k, base), [KEY, BASE_LAYOUT]);
+    await page.evaluate(base => sessionStorage.setItem("dock-next-layout",base), BASE_LAYOUT);
     await reload();
     const cur = await probeHandles();
     const base = JSON.parse(BASE_LAYOUT);
@@ -285,7 +309,7 @@ const row = threeColumns.outerTree.children[0];
 assert.equal(row.direction, "row");
 row.children.push("settings");
 row.splitPercentages = [21, 58, 21];
-await page.evaluate(([key, layout]) => localStorage.setItem(key, JSON.stringify(layout)), [KEY, threeColumns]);
+await page.evaluate(layout => sessionStorage.setItem("dock-next-layout", JSON.stringify(layout)), threeColumns);
 await load(`${BASE}/?pkg=/samples/drive&theme=dark`);
 await capture();
 await geometryChecks("三栏", { crossRequired: true });

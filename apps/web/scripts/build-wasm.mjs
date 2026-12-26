@@ -18,6 +18,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { homedir } from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -140,10 +141,15 @@ export function makeStamp(root, artifactsDir, convertDir) {
 
 /** wasm-pack 构建一个模块到 <crate>/pkg，再把登记的产物拷进目标目录 */
 function buildModule(crate, destDir, names) {
+  // Rust panic locations can otherwise expose the build host in public WASM.
+  const flags = process.env.CARGO_ENCODED_RUSTFLAGS?.split("\x1f") ??
+    (process.env.RUSTFLAGS || "").split(/ +/).filter(Boolean);
+  const cargo = path.resolve(process.env.CARGO_HOME || path.join(homedir(), ".cargo"));
+  flags.push("--remap-path-prefix=" + cargo + "=/cargo", "--remap-path-prefix=" + repoRoot + "=/traxis");
   const r = spawnSync("wasm-pack", ["build", crate, "--target", "web", "--release", "--out-dir", "pkg"], {
     cwd: repoRoot,
     stdio: "inherit",
-    env: { ...process.env, CARGO_PROFILE_RELEASE_OPT_LEVEL: destDir === convertDir ? "3" : WASM_OPT_LEVEL },
+    env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join("\x1f"), CARGO_PROFILE_RELEASE_OPT_LEVEL: destDir === convertDir ? "3" : WASM_OPT_LEVEL },
   });
   if (r.status !== 0) fail(`wasm-pack build 失败：${crate}`);
   const pkg = path.join(repoRoot, crate, "pkg");

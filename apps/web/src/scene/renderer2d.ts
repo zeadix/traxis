@@ -67,7 +67,10 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
   }
 
   const stats = sceneDrawStats(canvas);
+  let pointStats: SceneRenderer["pointStats"];
+  let ids=new Uint32Array(0);
   function render(scene: SceneBuffers, camera: CameraState) {
+    pointStats=undefined;
     const start = performance.now();
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
@@ -252,6 +255,9 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
         visibleTotal = n;
       }
       const step = visibleTotal > MAX_2D_POINTS ? Math.ceil(visibleTotal / MAX_2D_POINTS) : 1;
+      const capacity=Math.ceil(visibleTotal/step);
+      if(ids.length<capacity)ids=new Uint32Array(capacity);
+      let kept=0;
       let counter = 0;
       for (const [from, to] of ranges) {
         for (let i = from; i < to; i++) {
@@ -260,6 +266,7 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
           if (!p) continue;
           if (counter++ % step !== 0) continue;
           if (d[o+6] <= 0 || (depth && !depth.visible(p.x*dpr,p.y*dpr,p.z))) continue;
+          ids[kept++]=i;
           const s = scene.points.sizes?.[i] || camera.pointSize || 2;
           ctx2d.globalAlpha = d[o+6];
           ctx2d.fillStyle = colorStr(d[o + 3], d[o + 4], d[o + 5]);
@@ -273,6 +280,7 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
           ctx2d.globalAlpha = 1;
         }
       }
+      pointStats={total:n,drawn:kept,chunks:chunks.length,visibleChunks:ranges.length,indices:ids.subarray(0,kept)};
     }
 
     drawLines(scene.lines.vertexData, baseEnd, scene.lines.vertexCount, scene.lines.widths);
@@ -299,12 +307,13 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
         ctx2d.globalAlpha = 1;
       }
     }
-    stats.submitted(start);
+    stats.submitted(start, scene.contentKey);
     stats.presented();
   }
 
   return {
     backend: "2d",
+    get pointStats(){return pointStats;},
     render,
     // 2D 路径无需 atlas（文字直接绘制）
     setTextAtlas() {

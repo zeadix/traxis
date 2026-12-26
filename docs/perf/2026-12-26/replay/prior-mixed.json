@@ -1,0 +1,614 @@
+[
+  {
+    "stage": "beforeWarm",
+    "case": "round1-dense",
+    "load": [
+      7.1,
+      10.74,
+      13.59
+    ],
+    "start": "2026-12-26T04:46:34.091Z",
+    "seconds": 59.77000000000001,
+    "span": 59.981,
+    "minHz": 14.92,
+    "maxGapP95ms": 83,
+    "syncP95ms": 0,
+    "decodeP95ms": 82.955,
+    "gateMs": 285.71,
+    "verifiedSaturationMin": 449,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeWarm",
+    "case": "round1-original",
+    "load": [
+      13.23,
+      12.06,
+      14.33
+    ],
+    "start": "2026-12-26T04:44:25.063Z",
+    "seconds": 57.550000000000004,
+    "span": 59.731,
+    "minHz": 13.73,
+    "maxGapP95ms": 150,
+    "syncP95ms": 67,
+    "decodeP95ms": 217.51,
+    "gateMs": 3083.85,
+    "verifiedSaturationMin": 449,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeWarm",
+    "case": "round1-preview",
+    "load": [
+      14.04,
+      12.51,
+      14.33
+    ],
+    "start": "2026-12-26T04:45:29.871Z",
+    "seconds": 60,
+    "span": 59.981,
+    "minHz": 14.99,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 9.565,
+    "gateMs": 0,
+    "verifiedSaturationMin": 448,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeWarm",
+    "case": "round1-switch",
+    "load": [
+      5.84,
+      9.74,
+      13.07
+    ],
+    "start": "2026-12-26T04:47:37.628Z",
+    "seconds": 58.93,
+    "span": 59.964,
+    "minHz": 14.21,
+    "maxGapP95ms": 117,
+    "syncP95ms": 0,
+    "decodeP95ms": 44.87,
+    "gateMs": 1055.53,
+    "verifiedSaturationMin": 448,
+    "switches": [
+      {
+        "firstMs": 94,
+        "allMs": 643,
+        "width": 1920
+      },
+      {
+        "firstMs": 172,
+        "allMs": 172,
+        "width": 640
+      }
+    ],
+    "holds": []
+  },
+  {
+    "stage": "beforeWarm",
+    "case": "round2-dense",
+    "load": [
+      6.62,
+      8.56,
+      12.18
+    ],
+    "start": "2026-12-26T04:49:44.943Z",
+    "seconds": 59.900000000000006,
+    "span": 59.981,
+    "minHz": 14.87,
+    "maxGapP95ms": 100,
+    "syncP95ms": 0,
+    "decodeP95ms": 94.93,
+    "gateMs": 370.8,
+    "verifiedSaturationMin": 449,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeWarm",
+    "case": "round2-preview",
+    "load": [
+      7.08,
+      9.19,
+      12.64
+    ],
+    "start": "2026-12-26T04:48:41.207Z",
+    "seconds": 59.99,
+    "span": 59.964,
+    "minHz": 14.73,
+    "maxGapP95ms": 83,
+    "syncP95ms": 0,
+    "decodeP95ms": 14.285,
+    "gateMs": 0,
+    "verifiedSaturationMin": 448,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeLoop",
+    "case": "round1-original",
+    "load": [
+      1.06,
+      2.93,
+      7.18
+    ],
+    "start": "2026-12-26T05:06:40.409Z",
+    "seconds": 59.89,
+    "span": 59.981,
+    "minHz": 14.95,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 49.95,
+    "gateMs": 108.26,
+    "verifiedSaturationMin": 449,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeLoop",
+    "case": "round1-switch",
+    "load": [
+      1.22,
+      2.12,
+      5.05
+    ],
+    "start": "2026-12-26T05:14:44.893Z",
+    "seconds": 59.510000000000005,
+    "span": 59.981,
+    "minHz": 14.89,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 43.845,
+    "gateMs": 482.83,
+    "verifiedSaturationMin": 448,
+    "switches": [
+      {
+        "firstMs": 852,
+        "allMs": 877,
+        "width": 1920,
+        "warmMs": 584,
+        "previewInterrupted": false
+      },
+      {
+        "firstMs": 168,
+        "allMs": 168,
+        "width": 640,
+        "warmMs": 0,
+        "previewInterrupted": false
+      }
+    ],
+    "holds": [
+      {
+        "holdMs": 3.655,
+        "cycle": 1,
+        "headS": 6.7,
+        "decodeOutstanding": 71,
+        "oldestDecodeMs": 133,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 4,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 69,
+        "oldestDecodeMs": 141,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 4,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 64,
+        "oldestDecodeMs": 158,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 4,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.67,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 59,
+        "oldestDecodeMs": 175,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 3,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 53,
+        "oldestDecodeMs": 190,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 3,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 46,
+        "oldestDecodeMs": 207,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 3,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 41,
+        "oldestDecodeMs": 223,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 3,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 32,
+        "oldestDecodeMs": 241,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 3,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.67,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 24,
+        "oldestDecodeMs": 258,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 3,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 18,
+        "oldestDecodeMs": 273,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 16,
+        "oldestDecodeMs": 280,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 1,
+        "headS": 6.73,
+        "decodeOutstanding": 9,
+        "oldestDecodeMs": 241,
+        "rpcOutstanding": 0,
+        "oldestRpcMs": 0,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 12.525,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 4,
+        "oldestRpcMs": 133,
+        "activeRequests": 4,
+        "responsesLast250ms": 1
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 4,
+        "oldestRpcMs": 151,
+        "activeRequests": 4,
+        "responsesLast250ms": 1
+      },
+      {
+        "holdMs": 16.67,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 4,
+        "oldestRpcMs": 169,
+        "activeRequests": 3,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.66,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 3,
+        "oldestDecodeMs": 11,
+        "rpcOutstanding": 3,
+        "oldestRpcMs": 185,
+        "activeRequests": 3,
+        "responsesLast250ms": 2
+      },
+      {
+        "holdMs": 16.67,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 3,
+        "oldestDecodeMs": 11,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 200,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 217,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 234,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 250,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.67,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 267,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 283,
+        "activeRequests": 2,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 2,
+        "oldestRpcMs": 300,
+        "activeRequests": 1,
+        "responsesLast250ms": 4
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 2,
+        "oldestDecodeMs": 12,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 317,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 334,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.67,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 351,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 367,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 384,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 0,
+        "oldestDecodeMs": 0,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 400,
+        "activeRequests": 1,
+        "responsesLast250ms": 3
+      },
+      {
+        "holdMs": 16.665,
+        "cycle": 2,
+        "headS": 0.12,
+        "decodeOutstanding": 2,
+        "oldestDecodeMs": 7,
+        "rpcOutstanding": 1,
+        "oldestRpcMs": 2,
+        "activeRequests": 0,
+        "responsesLast250ms": 3
+      }
+    ]
+  },
+  {
+    "stage": "beforeLoop",
+    "case": "round2-dense",
+    "load": [
+      2.21,
+      2.33,
+      6.08
+    ],
+    "start": "2026-12-26T05:10:04.499Z",
+    "seconds": 59.89000000000001,
+    "span": 59.981,
+    "minHz": 14.99,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 56.57,
+    "gateMs": 103.49,
+    "verifiedSaturationMin": 449,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeLoop",
+    "case": "round2-original",
+    "load": [
+      3.31,
+      2.56,
+      5.92
+    ],
+    "start": "2026-12-26T05:11:08.070Z",
+    "seconds": 59.910000000000004,
+    "span": 59.981,
+    "minHz": 14.95,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 51.735,
+    "gateMs": 92.09,
+    "verifiedSaturationMin": 449,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeLoop",
+    "case": "round2-preview",
+    "load": [
+      1.02,
+      2.25,
+      6.33
+    ],
+    "start": "2026-12-26T05:09:00.959Z",
+    "seconds": 60,
+    "span": 59.981,
+    "minHz": 15,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 8.615,
+    "gateMs": 0,
+    "verifiedSaturationMin": 448,
+    "switches": [],
+    "holds": []
+  },
+  {
+    "stage": "beforeLoop",
+    "case": "round2-switch",
+    "load": [
+      2.43,
+      2.45,
+      5.65
+    ],
+    "start": "2026-12-26T05:12:11.446Z",
+    "seconds": 59.49,
+    "span": 59.964,
+    "minHz": 14.84,
+    "maxGapP95ms": 67,
+    "syncP95ms": 0,
+    "decodeP95ms": 44.7,
+    "gateMs": 533.06,
+    "verifiedSaturationMin": 448,
+    "switches": [
+      {
+        "firstMs": 852,
+        "allMs": 919,
+        "width": 1920,
+        "warmMs": 581,
+        "previewInterrupted": false
+      },
+      {
+        "firstMs": 149,
+        "allMs": 201,
+        "width": 640,
+        "warmMs": 0,
+        "previewInterrupted": false
+      }
+    ],
+    "holds": []
+  }
+]

@@ -20,6 +20,8 @@ const errors = [];
 page.on("pageerror",e=>errors.push(e.message));
 let offline=false, legacyCatalog=false, script=false, version=entry.version;
 let requested=0;
+const hidden=data.extensions.find(e=>e.models && e.name!==name).name;
+let partial=false;
 await page.route(portal+"**",async route=>{
   if (offline) return route.abort();
   const manifest = {...pkg.manifest,version};
@@ -27,7 +29,9 @@ await page.route(portal+"**",async route=>{
     zipStore([["manifest.json",Buffer.from(JSON.stringify(manifest))],["main.js",Buffer.from(script?"// not a model":"")]]);
   const url="extensions/"+name+"-"+version+".xvext";
   if (route.request().url()===portal+"registry.json") {
-    if (legacyCatalog) return route.fulfill({headers,json:{schema:1,extensions:data.extensions.filter(e=>!e.models)}});
+    if (partial) return route.fulfill({headers,json:{schema:1,withdrawn:[hidden],
+      extensions:data.extensions.filter(e=>e.name!==name && e.name!==hidden)}});
+    if (legacyCatalog) return route.fulfill({headers,json:{schema:1,withdrawn:[],extensions:data.extensions.filter(e=>!e.models)}});
     const replacement = {...entry,version,bytes:bytes.length,url,sha256:sha256Hex(bytes)};
     return route.fulfill({headers,json:{schema:1,extensions:data.extensions.map(e=>e.name===name ? replacement : e)}});
   }
@@ -92,6 +96,13 @@ try {
   await installed.locator("[data-ext-model-history]").filter({hasText:entry.version}).waitFor();
   await installed.locator('[data-ext-package-action="remove"]').click();
   await installed.waitFor({state:"detached"});
+  partial=true;
+  await page.reload({waitUntil:"domcontentloaded"});
+  await open();
+  await install.waitFor();
+  assert.equal(await select("[data-ext-registry-entry]").count(),10);
+  assert.equal(await select('[data-ext-registry-entry="'+hidden+'"]').count(),0);
+  partial=false;
   legacyCatalog=true;
   await page.reload({waitUntil:"domcontentloaded"});
   await open();

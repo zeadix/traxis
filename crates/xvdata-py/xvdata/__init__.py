@@ -17,7 +17,7 @@ from typing import Any
 
 from . import _native
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 __all__ = ["open", "convert", "series", "show", "McapRecorder", "__version__"]
 
 

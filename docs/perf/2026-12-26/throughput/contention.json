@@ -1,0 +1,163 @@
+[
+  {
+    "build": "789aa97",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:33:05.427Z",
+    "load": [
+      7.36,
+      3.53,
+      1.74
+    ],
+    "hostCpuPercent": null,
+    "firstMs": 837,
+    "allMs": 1094,
+    "bytes": 32275287,
+    "advanceS": 54.14,
+    "minHz": 12.72,
+    "gapP95ms": 150,
+    "spreadP95ms": 67,
+    "lagP95ms": 170,
+    "decodeP95ms": 270.87,
+    "heapPeakBytes": 124539967,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  },
+  {
+    "build": "intermediate-1",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:37:08.008Z",
+    "load": [
+      13.27,
+      9.64,
+      4.66
+    ],
+    "hostCpuPercent": null,
+    "firstMs": 763,
+    "allMs": 1013,
+    "bytes": 32275287,
+    "advanceS": 59.88,
+    "minHz": 14.97,
+    "gapP95ms": 67,
+    "spreadP95ms": 0,
+    "lagP95ms": 63,
+    "decodeP95ms": 62.45,
+    "heapPeakBytes": 135263602,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  },
+  {
+    "build": "789aa97",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:38:23.972Z",
+    "load": [
+      9.22,
+      9.24,
+      4.94
+    ],
+    "hostCpuPercent": null,
+    "firstMs": 848,
+    "allMs": 1110,
+    "bytes": 32275287,
+    "advanceS": 59.4,
+    "minHz": 14.48,
+    "gapP95ms": 117,
+    "spreadP95ms": 67,
+    "lagP95ms": 117,
+    "decodeP95ms": 163.71,
+    "heapPeakBytes": 137146668,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  },
+  {
+    "build": "intermediate-2",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:43:20.652Z",
+    "load": [
+      17.58,
+      13.61,
+      7.83
+    ],
+    "hostCpuPercent": 33.27,
+    "firstMs": 860,
+    "allMs": 1112,
+    "bytes": 32275287,
+    "advanceS": 57.62,
+    "minHz": 14.27,
+    "gapP95ms": 83,
+    "spreadP95ms": 0,
+    "lagP95ms": 67,
+    "decodeP95ms": 80.25,
+    "heapPeakBytes": 127817354,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  },
+  {
+    "build": "789aa97",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:44:26.297Z",
+    "load": [
+      13.27,
+      12.87,
+      7.95
+    ],
+    "hostCpuPercent": 47.34,
+    "firstMs": 787,
+    "allMs": 1030,
+    "bytes": 32275287,
+    "advanceS": 56.55,
+    "minHz": 13.79,
+    "gapP95ms": 100,
+    "spreadP95ms": 0,
+    "lagP95ms": 77,
+    "decodeP95ms": 145.19,
+    "heapPeakBytes": 161359450,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  },
+  {
+    "build": "789aa97",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:45:33.733Z",
+    "load": [
+      13.16,
+      12.61,
+      8.21
+    ],
+    "hostCpuPercent": 66.57,
+    "firstMs": 2319,
+    "allMs": 2319,
+    "bytes": 32275287,
+    "advanceS": 52.12,
+    "minHz": 12.32,
+    "gapP95ms": 167,
+    "spreadP95ms": 67,
+    "lagP95ms": 163,
+    "decodeP95ms": 352.88,
+    "heapPeakBytes": 129096003,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  },
+  {
+    "build": "intermediate-2",
+    "cpus": "0,2,4,6",
+    "started": "2026-12-26T10:46:42.161Z",
+    "load": [
+      13.78,
+      13.19,
+      8.73
+    ],
+    "hostCpuPercent": 59.82,
+    "firstMs": 711,
+    "allMs": 966,
+    "bytes": 32275287,
+    "advanceS": 43.2,
+    "minHz": 9.67,
+    "gapP95ms": 300,
+    "spreadP95ms": 67,
+    "lagP95ms": 283,
+    "decodeP95ms": 563.96,
+    "heapPeakBytes": 118061586,
+    "scenePoints": 100000,
+    "backend": "webgpu"
+  }
+]

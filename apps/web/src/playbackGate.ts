@@ -31,9 +31,65 @@ export interface GateSnapshot {
 
 const IDLE: GateSnapshot = { holding: false, waiting: [], slow: false };
 
+// Reconcile only short, local decoder jitter. A network stall, seek, rate
+// change or long pause must not make subsequent footage race to catch up.
+export class DecoderDrift {
+  private debt = 0;
+  private episode = 0;
+  reset() {
+    this.debt = this.episode = 0;
+  }
+  hold(ms: number, submitted: boolean) {
+    this.episode += ms;
+    if (!submitted || this.episode > 250) {
+      this.debt = 0;
+      this.episode = Infinity;
+    } else {
+      this.debt = Math.min(250, this.debt + ms);
+    }
+  }
+  resume(delta: number, waiting: boolean) {
+    if (waiting) return 0;
+    this.episode = 0;
+    // Never add more than 2 ms per display tick or exceed 1.04x. Do not
+    // accelerate through a long frame when the main thread is already busy.
+    if (delta > 50) return 0;
+    const correction = Math.min(delta * 0.04, 2, this.debt);
+    this.debt -= correction;
+    return correction;
+  }
+}
+
 class PlaybackGate {
+  private drift = new DecoderDrift();
+  private loopFrames = new Set<{readonly waitingForLoop: boolean}>();
+  private deadline = 0;
+
+  watchLoop(frame: {readonly waitingForLoop: boolean}) {
+    if (frame.waitingForLoop) this.loopFrames.add(frame);
+  }
+
+  // Cover in-memory probes and resident keys waiting on a decoder slot.
+  // Never wait for a network fetch or an unmounted producer. Bound the wait
+  // across all cameras together and keep short local holds recoverable.
+  deferLoop(now: number, elapsed: number, speed: number) {
+    for (const frame of this.loopFrames) {
+      if (!frame.waitingForLoop) continue;
+      this.deadline ||= now + GRACE_MS;
+      if (now >= this.deadline) break;
+      if (speed === 1) this.drift.hold(elapsed, true);
+      return true;
+    }
+    this.clearLoop();
+    return false;
+  }
+
+  clearLoop() {
+    this.loopFrames.clear();
+    this.deadline = 0;
+  }
   /** 视图 → 轨道与开始等待的时间（同一个面板重复登记不刷新） */
-  private waiting = new Map<symbol, {track: number; since: number}>();
+  private waiting = new Map<symbol, {track: number; since: number; submitted: boolean}>();
   private lastByteAt = 0;
   private holdSince = 0;
   private released = false;
@@ -55,12 +111,20 @@ class PlaybackGate {
 
   /** 视频面板：这一轮开始取帧。 */
   wait(trackId: number, view: symbol): void {
-    if (!this.waiting.has(view)) this.waiting.set(view, {track: trackId, since: performance.now()});
+    const previous = this.waiting.get(view);
+    if (previous) previous.submitted = false;
+    else this.waiting.set(view, {track: trackId, since: performance.now(), submitted:false});
+  }
+
+  submitted(view: symbol) {
+    const pending = this.waiting.get(view);
+    if (pending) pending.submitted = true;
   }
 
   /** 视频面板：目标帧画出来了（或者这一轮放弃 / 出错 / 面板卸载）。 */
-  ready(view: symbol): void {
+  ready(view: symbol, painted = false): void {
     if (!this.waiting.delete(view)) return;
+    if (!painted) this.drift.reset();
     this.settle();
   }
 
@@ -72,6 +136,8 @@ class PlaybackGate {
   /** 开始播放 / 换包：清空重来（暂停期间的等帧不算）。 */
   reset(): void {
     this.waiting.clear();
+    this.clearLoop();
+    this.drift.reset();
     this.holdSince = 0;
     this.released = false;
     this.slow = false;
@@ -82,10 +148,19 @@ class PlaybackGate {
    * A delayed rAF tick can cover both normal playback and a short wait. */
   elapsed(speed: number, from: number, to: number): number {
     const delta = Math.max(0, to - from);
-    if (!this.tick(speed)) return delta;
+    if (speed !== 1 || delta === 0 || delta > 500) this.drift.reset();
+    if (!this.tick(speed)) {
+      return delta + this.drift.resume(delta, this.waiting.size > 0);
+    }
     let until = to;
-    for (const {since} of this.waiting.values()) until = Math.min(until, since + GRACE_MS);
-    return Math.max(0, until - from);
+    let local = true;
+    for (const {since, submitted} of this.waiting.values()) {
+      if (since + GRACE_MS < to && !submitted) local = false;
+      until = Math.min(until, since + GRACE_MS);
+    }
+    const elapsed = Math.max(0, until - from);
+    if (speed === 1 && delta > 0 && delta <= 500) this.drift.hold(delta - elapsed, local);
+    return elapsed;
   }
 
   /** 播放循环每一拍调用：true = 这一拍不推进。只在播放中调用。 */

@@ -1,5 +1,5 @@
 //! CRC32（IEEE 802.3 / zlib 兼容，多项式 0xEDB88320）。
-//! 纯 Rust 表驱动实现，无外部依赖；规范要求块头/负载与索引均使用此算法。
+//! 块头、负载与索引使用同一算法，原生平台的大负载可用硬件加速。
 
 const fn make_table() -> [u32; 256] {
     let mut table = [0u32; 256];
@@ -23,9 +23,23 @@ const fn make_table() -> [u32; 256] {
 
 static TABLE: [u32; 256] = make_table();
 
-/// Slicing-by-8 for large cell and MCAP chunk payloads. The small XVP
-/// reader still uses the bytewise variant and doesn't link these tables.
+/// Continue an IEEE CRC across uncompressed cells in payload order.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn extend_payload(crc: u32, data: &[u8]) -> u32 {
+    let mut hasher = crc32fast::Hasher::new_with_initial(crc);
+    hasher.update(data);
+    hasher.finalize()
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn extend_payload(crc: u32, data: &[u8]) -> u32 {
+    extend_portable(crc, data)
+}
+
+/// Slicing-by-8 for browser imports. The small XVP reader still uses the
+/// bytewise variant and doesn't link these tables.
+#[cfg(any(target_arch = "wasm32", test))]
+fn extend_portable(crc: u32, data: &[u8]) -> u32 {
     static TABLES: [[u32; 256]; 8] = {
         let mut rows = [make_table(); 8];
         let mut n = 1;
@@ -91,6 +105,10 @@ mod tests {
         for split in 0..=data.len() {
             assert_eq!(
                 extend_payload(extend_payload(0, &data[..split]), &data[split..]),
+                expected
+            );
+            assert_eq!(
+                extend_portable(extend_portable(0, &data[..split]), &data[split..]),
                 expected
             );
         }

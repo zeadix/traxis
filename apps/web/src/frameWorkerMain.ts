@@ -15,12 +15,18 @@ import { installObjectStoreResolver } from "./objectStore/resolve";
  * 缺页，这里取回后重跑（见 numericSeries）；稠密模式仍由主线程整包转交（prep_series / sync_pack）。
  */
 import { loadXvModule, type XvpPackage } from "./wasm";
-import { enableSparse, ensureFrameBytes, ensureGopForFrame, ensureRanges, isKeyframesOnly, isSparseEnabled, isVideoPack, noteVideoPack, prefetchGops, coveredSpansForTrack, readPackBytes, registerBundleEntries, setKeyframesOnly, setPrefetchBudget, setPrefetchSpeed, SPARSE_BUDGET_DEFAULT, takeFetchFault, type BundleEntry, type Fault } from "./sparsePack";
+import { VideoPagePool } from "./videoPagePool";
+import { registerVideoPool, enableSparse, ensureFrameBytes, ensureGopForFrame, warmGop, ensureRanges, isKeyframesOnly, isSparseEnabled, isVideoPack, noteVideoPack, prefetchGops, coveredSpansForTrack, readPackBytes, registerBundleEntries, setKeyframesOnly, setPrefetchBudget, setPrefetchSpeed, SPARSE_BUDGET_DEFAULT, takeFetchFault, type BundleEntry, type Fault } from "./sparsePack";
 import { errorText } from "./netError";
 import { SeriesMemo } from "./seriesMemo";
 import { gpsPage, type GpsRequest } from "./map/gpsDecode";
-import { videoSpan } from "./videoSpan";
+import { residentKey, videoSpan } from "./videoSpan";
 import { setRangeProgressHook } from "./rangeLoader";
+import { onStoredRange, recordCachedRange } from "./cacheLayer";
+
+onStoredRange((url, key) => {
+  (self as unknown as Worker).postMessage({ cachedRange: { url, key } });
+});
 
 let pkg: XvpPackage | null = null;
 let baseUrl = "";
@@ -35,6 +41,7 @@ setRangeProgressHook(() => {
 });
 /** E3 预取状态（每轨一份：上次预取到的 GOP 起点） */
 const prefetchState = new Map<number, { lastGopStart: number }>();
+const latestVideoRead = new Map<number, number>();
 
 function post(id: number, payload: Record<string, unknown>, transfer?: Transferable[]): void {
   (self as unknown as Worker).postMessage({ id, ...payload }, transfer ?? []);
@@ -84,6 +91,9 @@ self.onmessage = async (e: MessageEvent) => {
   const { id, op } = e.data as { id: number; op: string };
   try {
     switch (op) {
+      case "cached_range":
+        recordCachedRange(e.data.url, e.data.key);
+        return;
       case "init": {
         const mod = await loadXvModule();
         pkg = new mod.XvpPackage(e.data.indexBytes as Uint8Array);
@@ -93,10 +103,13 @@ self.onmessage = async (e: MessageEvent) => {
           installObjectStoreResolver();
         }
         seriesMemo.clear();
+        prefetchState.clear();
+        latestVideoRead.clear();
         // 单文件包：条目表登记到 worker 里这份包实例上（取数按条目区间打）
         if (e.data.bundleEntries) registerBundleEntries(pkg, baseUrl, e.data.bundleEntries as BundleEntry[]);
         if (e.data.sparse) {
           enableSparse();
+          registerVideoPool(pkg,VideoPagePool.create(e.data.videoPages));
           // 滑动窗口预算：主线程按 URL 覆盖 / 设备分档算好传进来
           pkg.set_sparse_budget(Number(e.data.sparseBudgetBytes) || SPARSE_BUDGET_DEFAULT);
           // N4：预取窗口的字节上限按视频轨数均分
@@ -107,18 +120,34 @@ self.onmessage = async (e: MessageEvent) => {
         post(id, { ok: true });
         return;
       }
+      case "warm_video":
+        await warmGop(pkg!, baseUrl, e.data.frameIndex as number, !isSparseEnabled() || e.data.through == null ? undefined :
+          videoSpan(pkg!, e.data.frameIndex).through(e.data.through));
+        post(id, {ok:true});
+        return;
+      case "video_resident_key": {
+        const packet = isSparseEnabled() && !isKeyframesOnly()
+          ? residentKey(pkg!, e.data.trackId, e.data.frameIndex) : undefined;
+        post(id, {ok:true, packet:packet && {...packet, exclusive:true}}, packet ? [packet.bytes.buffer] : []);
+        return;
+      }
       case "video_frame":
       case "video_frame_batch":
       case "video_frame_packet":
       case "video_keyframe_packet": {
         const p = pkg!;
+        latestVideoRead.set(e.data.trackId, id);
         const frameIndex = e.data.frameIndex as number; // 下标口径：全包统一帧表
         // N5：只取这一帧自己的页（高倍速只出关键帧；暂停态 seek 先出关键帧）。整包装载的模式下没有按页可取，照旧
         const alone = op === "video_keyframe_packet" && isSparseEnabled() && typeof p.video_frame_alone === "function";
         const span = !alone && isSparseEnabled() && typeof p.video_frame_alone === "function"
           ? videoSpan(p, frameIndex) : undefined;
-        const prefix = op === "video_frame_batch" && e.data.through != null
-          ? span?.through(e.data.through) : undefined;
+        // Return a full batch as soon as its own pages are resident. A long
+        // GOP on one high-bitrate camera must not block all other cameras.
+        const batch = op === "video_frame_batch";
+        const partial = batch && e.data.through == null
+          ? span?.batch(e.data.count, p.frame_first(e.data.trackId) + p.frame_count(e.data.trackId)) : undefined;
+        const prefix = batch && e.data.through != null ? span?.through(e.data.through) : partial;
         if (alone) {
           await ensureFrameBytes(p, baseUrl, frameIndex);
         } else if (isSparseEnabled()) {
@@ -146,18 +175,24 @@ self.onmessage = async (e: MessageEvent) => {
         }
         // E3 预取：同轨向前看 2 个 GOP（不阻塞本次取数；只出关键帧的模式下预取的也只是关键帧）。
         // 暂停态「先出关键帧」的那一次取数不预取：接下来马上要补全这个 GOP，预取会跟它抢带宽
-        if (!prefix && (op !== "video_keyframe_packet" || isKeyframesOnly())) {
-          const first = pkg!.frame_first(trackId);
+        if (pkg === p && latestVideoRead.get(trackId) === id && (!prefix || partial) &&
+            (op !== "video_keyframe_packet" || isKeyframesOnly())) {
+          const first = p.frame_first(trackId);
           const last = first + p.frame_count(trackId) - 1;
           const state = prefetchState.get(trackId) ?? { lastGopStart: 0 };
           const direction: 1 | -1 = state.lastGopStart === 0 || frameIndex >= state.lastGopStart ? 1 : -1;
-          prefetchGops(p, baseUrl, frameIndex, first, last, direction, state);
+          const advance = () => {
+            if (pkg === p && latestVideoRead.get(trackId) === id)
+              prefetchGops(p, baseUrl, frameIndex, first, last, direction, state);
+          };
+          if (partial) void warmGop(p, baseUrl, frameIndex).then(advance).catch(() => {});
+          else advance();
           prefetchState.set(trackId, state);
         }
         if (op === "video_frame_batch") {
           // One sparse lookup and transfer for a seek or wall playback. Bound the
           // extra copies and let the caller request another prefix if needed.
-          const packets = [{ bytes, isKey: p.frame_is_keyframe(frameIndex), pts: p.frame_pts(frameIndex) }];
+          const packets = [{ bytes, exclusive:true, isKey: p.frame_is_keyframe(frameIndex), pts: p.frame_pts(frameIndex) }];
           let total = bytes.length;
           const gop = p.gop_first_frame(frameIndex);
           const limit = Math.min(p.frame_first(trackId) + p.frame_count(trackId), frameIndex + Math.min(e.data.count, 16));
@@ -165,7 +200,7 @@ self.onmessage = async (e: MessageEvent) => {
             if (p.gop_first_frame(i) !== gop) break;
             const data = read(i);
             total += data.length;
-            packets.push({ bytes: data, isKey: p.frame_is_keyframe(i), pts: p.frame_pts(i) });
+            packets.push({ bytes: data, exclusive:true, isKey: p.frame_is_keyframe(i), pts: p.frame_pts(i) });
           }
           post(id, { ok: true, packets }, packets.map(packet => packet.bytes.buffer));
           return;
