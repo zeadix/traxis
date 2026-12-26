@@ -1,5 +1,5 @@
 {
-  "srcHash": "8622a07f31a05fd5d37c210f80b9469f2204e065bbb3cdb92087abd0bfbddac9",
+  "srcHash": "ffd293876588a8c520f5afbc079cc469e0d85ef3469be5f549553af500262d90",
   "sourceFiles": 89,
   "artifacts": {
     "xv_wasm.js": "df68cf7d5a68e63818fff981c71793060cb3dab54b751e270433e79fe8cdf96d",
@@ -11,11 +11,11 @@
   "convertArtifacts": {
     "xv_convert_wasm.js": "384845f90e3c3a5da19fe871d1270fdd602adeff1769086350582b98464e1cba",
     "xv_convert_wasm.d.ts": "cc9c54dec01789eaf9815ab6dba081826eb2176e05a6e00f44d833bca5398235",
-    "xv_convert_wasm_bg.wasm": "dd1fd1b107fc61eb47472d5d4c0572d8a379343577356f11e92ae06d3469b3a9",
+    "xv_convert_wasm_bg.wasm": "8fd05f86f70e44e2cecab2a5322586d0fac8b5bf538eefb1278cbab1aaa5d84a",
     "xv_convert_wasm_bg.wasm.d.ts": "dd6be065d285c3b091c9de7292bca05d0c8b51a788cf82a7fdf785c128a61ac9"
   },
-  "convertWasmBytes": 628642,
-  "convertWasmGzipBytes": 258261,
+  "convertWasmBytes": 628650,
+  "convertWasmGzipBytes": 258252,
   "toolchain": {
     "wasmPack": "wasm-pack 0.15.0",
     "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"

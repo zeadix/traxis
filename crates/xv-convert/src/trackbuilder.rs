@@ -350,7 +350,7 @@ pub(super) mod parallel {
             let mut workers = Vec::new();
             for _ in 0..tracks.min(budget) {
                 if IN_USE
-                    .fetch_update(Ordering::Acquire, Ordering::Relaxed, |n| {
+                    .try_update(Ordering::Acquire, Ordering::Relaxed, |n| {
                         (n < budget).then_some(n + 1)
                     })
                     .is_err()

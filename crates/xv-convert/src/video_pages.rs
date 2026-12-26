@@ -29,7 +29,7 @@ impl VideoPages {
             self.paths.push(path.to_owned());
         }
         let id = (self.paths.len() - 1) as u32;
-        for (i, bytes) in payload[skip..].chunks_exact(PAGE).enumerate() {
+        for (i, bytes) in payload[skip..].as_chunks::<PAGE>().0.iter().enumerate() {
             let page = offset.div_ceil(PAGE as u64) + i as u64;
             let hash: [u8; 32] = Sha256::digest(bytes).into();
             if let Some(&(original, n)) = self.first.get(&hash) {
