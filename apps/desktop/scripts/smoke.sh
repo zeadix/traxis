@@ -5,8 +5,8 @@
 # 用法：apps/desktop/scripts/smoke.sh <应用可执行文件或 AppImage>
 #   给的是 AppImage 就先解出来，跑里面的 AppRun（验的是真正要发给用户的那个文件）。
 #   需要 X display：有 DISPLAY 就用它（开发机上会真的弹窗，一个几秒），CI 上用 xvfb-run -a 包着。
-#   样例都是入库的公开小包（apps/web/public/ros-samples）与公开的转换夹具，复制到临时目录里用；
-#   录制转出来的包落在夹具旁边，也在临时目录里。
+#   使用 restore-fixtures.py 恢复的公开测试样例，复制到临时目录。
+#   转换缓存也隔离到临时目录，检查首次转换和重复打开。
 #
 # 怎么知道打没打开：应用在 XV_SMOKE_RESULT 指的文件里追加一行行 JSON（apps/desktop/src-tauri/src/
 # main.rs 的 smoke_mark；前端在页面起来、打开成功、打开失败时各记一笔）。这里每一步起一个应用、
@@ -27,6 +27,7 @@ command -v jq > /dev/null || { echo "FAIL 需要 jq"; exit 2; }
 export WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 
 TMP=$(mktemp -d /tmp/xv-smoke.XXXXXX)
+export XDG_CACHE_HOME="$TMP/cache"
 RESULT="$TMP/result.jsonl"
 LOG="$TMP/app.log"
 # 应用往这个文件记观测点（没有这个变量它什么都不做）
@@ -111,12 +112,37 @@ run_case "目录包" '"event":"open"' 120 "$TMP/dirpkg.xvp" || true
 run_case "单文件包" '"event":"open"' 120 "$TMP/bundle.xvp" || true
 [ "$FAILED" -eq 0 ] && check "单文件包：按字节区间读着打开" '(.event == "open") and (.bundle == true) and (.channels > 0)'
 
-run_case "录制（原生转换后打开）" '"event":"(open|error)"' 180 "$TMP/rec.mcap" || true
-[ "$FAILED" -eq 0 ] && check "录制：转成旁边的目录包并打开" '(.event == "open") and (.url == "'"$TMP"'/rec.xvp")'
-[ -f "$TMP/rec.xvp/manifest.json" ] && echo "ok   录制：转出来的包在录制旁边" || { echo "FAIL 录制：$TMP/rec.xvp/ 里没有 manifest.json"; FAILED=1; }
+# Linux stores native conversions in an application cache keyed by source and options.
+recording="$TMP/rec.mcap"
+cache="$XDG_CACHE_HOME/com.zeadix.traxis/recordings"
+run_case "录制（原生转换后打开）" '"event":"(open|error)"' 180 "$recording" || true
+out=$(field open url)
+key=$(basename "$(dirname "$out")")
+if [[ "$key" =~ ^[0-9a-f]{64}$ && "$out" == "$cache/$key/rec.xvp" ]] &&
+  jq -e '.event == "open" and .bundle == false and .channels > 0' "$RESULT" >/dev/null &&
+  [ -f "$out/.build-complete" ] && [ -s "$out/index.bin" ] &&
+  [ "$(cat "$out/.conversion-key")" = "$key" ] &&
+  jq -e --arg hash "$(sha256sum "$recording" | cut -d' ' -f1)" \
+    '.format_version == 2 and .source.full_sha256 == $hash' "$out/manifest.json" >/dev/null; then
+  echo "ok   录制：独立缓存包可读且来源一致"
+  before=$(stat -c '%i %y' "$out/manifest.json")
+  run_case "重复打开录制" '"event":"(open|error)"' 180 "$recording" || true
+  if [ "$(field open url)" = "$out" ] && [ "$before" = "$(stat -c '%i %y' "$out/manifest.json")" ]; then
+    echo "ok   重复打开录制：复用已验证的缓存包"
+  else
+    echo "FAIL 重复打开录制：没有复用缓存包"; FAILED=1
+  fi
+else
+  echo "FAIL 录制：没有打开匹配的完整缓存包"
+  cat "$RESULT"
+  FAILED=1
+fi
+if [ -e "$TMP/rec.xvp" ] || ! cmp -s "$FIXTURE" "$recording"; then
+  echo "FAIL 录制：原始文件改变或在旁边写入了转换包"; FAILED=1
+fi
 
 run_case "不是包的文件" '"event":"error"' 120 "$TMP/broken.xvp" || true
 [ "$FAILED" -eq 0 ] && check "不是包的文件：报错" '.event == "error"'
 
-if [ "$FAILED" -eq 0 ]; then echo "PASS 桌面冒烟 5 项全过"; else echo "FAIL 桌面冒烟有没过的"; fi
+if [ "$FAILED" -eq 0 ]; then echo "PASS 桌面冒烟 6 项全过"; else echo "FAIL 桌面冒烟有没过的"; fi
 exit "$FAILED"

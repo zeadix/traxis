@@ -299,7 +299,7 @@ export async function convertCancel(): Promise<void> {
 }
 
 /**
- * 「打开」时把一份录制成目录包：输出在录制旁边的 `<名字>.xvp/`，已经转过的直接用（reused）。
+ * 首次打开录制会写入应用缓存。源内容、格式、应用版本与转换选项匹配时复用已完成的目录包。
  * 参数与 `xvdata convert` 的默认一致——不转视频；要视频轨走批量转换或命令行加 --video。
  */
 export async function desktopConvertRecording(path: string): Promise<{ output: string; reused: boolean }> {

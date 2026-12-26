@@ -37,7 +37,7 @@ xvdata validate out        # structure, monotonic time, every block's CRC
 
 ## Open it
 
-**In the desktop app.** Start the app and open the folder, the `.xvp` file or the recording itself. Recordings are converted first, into a package next to the recording.
+**In the desktop app.** Open a folder, an `.xvp` file or a recording. Traxis converts recordings to XVP in the application cache and reuses matching packages on subsequent opens.
 
 **In the web viewer.** Serve the package and point the viewer at it:
 

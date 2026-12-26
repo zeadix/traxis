@@ -36,7 +36,7 @@ Open local data from the start page or the **Open** menu in the workspace.
 - Drop any of these on the window.
 - Double-click the file in your file manager. On Linux the app registers the four file types for the current user the first time it starts; on macOS and Windows the installer does it.
 
-A recording is converted the first time it is opened, into a folder named `<name>.xvp` next to the recording, with the same defaults as `xvdata convert` — no video transcoding. Opening it again uses the converted package.
+On first open, Traxis converts the recording to an XVP folder in the application cache. The original directory stays unchanged. Video transcoding is off by default. Traxis reuses a complete package when the recording contents, format, application version and conversion settings match.
 
 An error is shown if the file is neither a package nor a recording, or if a folder has no `index.bin`.
 
