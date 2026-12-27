@@ -82,7 +82,7 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           node packaging/check-version.mjs "$VERSION"
-          node --test packaging/release.test.mjs
+          node --test packaging/release.test.mjs apps/desktop/scripts/acceptance.test.mjs
           python3 packaging/test_release_guard.py
       - name: Select missing builds after verifying previous run provenance
         id: plan
@@ -161,7 +161,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Tauri 在 Linux 上的系统依赖（含打 AppImage 要的 librsvg，与冒烟要的 xvfb）
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb jq rpm file
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb jq rpm rpm2cpio cpio file
       - name: Install pinned Tauri CLI
         run: cargo install tauri-cli --version "=2.11.4" --locked
       - if: matrix.platform == 'darwin-universal'
@@ -193,16 +193,33 @@ jobs:
           APPLE_PASSWORD: ${{ needs.prepare.outputs.publish == 'true' && runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ needs.prepare.outputs.publish == 'true' && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
         run: node packaging/desktop.mjs ${{ matrix.target }} ${{ matrix.platform }} ${{ matrix.formats }}
-      - name: Check real signing with an ephemeral key
-        if: matrix.platform == 'linux-x86_64' && needs.prepare.outputs.publish != 'true'
-        run: bash packaging/test-updater.sh out/*.deb
-      - if: runner.os == 'Linux'
-        run: python3 scripts/restore-fixtures.py
+      - name: Restore pinned synthetic inputs after bundling
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then python scripts/restore-fixtures.py
+          else python3 scripts/restore-fixtures.py
+          fi
+      - name: Verify staged upgrade, rollback and rejection with an ephemeral key
+        if: matrix.platform == 'linux-x86_64'
+        env:
+          TRAXIS_UPDATE_DRILL: "1"
+        run: xvfb-run -a bash packaging/test-updater.sh out/*.deb
       - name: Smoke Linux desktop
         if: runner.os == 'Linux'
+        run: xvfb-run -a bash apps/desktop/scripts/smoke.sh "$PWD/target/${{ matrix.target }}/release/xvdata-desktop"
+      - name: Inspect architecture and launch every installer payload and portable build
+        shell: bash
+        env:
+          PRODUCT_PLATFORM: ${{ matrix.platform }}
+          SIGNED_UPDATE: ${{ needs.prepare.outputs.publish }}
         run: |
-          xvfb-run -a bash apps/desktop/scripts/smoke.sh "$PWD/target/${{ matrix.target }}/release/xvdata-desktop"
-          xvfb-run -a bash apps/desktop/scripts/smoke.sh "$PWD"/out/*.AppImage
+          args=("$PRODUCT_PLATFORM" out)
+          if [[ "$SIGNED_UPDATE" == true ]]; then args+=(--signed); fi
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node apps/desktop/scripts/check-products.mjs "${args[@]}"
+          else
+            node apps/desktop/scripts/check-products.mjs "${args[@]}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: xvdata-desktop-${{ matrix.platform }}

@@ -138,7 +138,10 @@ class LoopPresentation {
     this.bytes += frame.displayWidth * frame.displayHeight * 4;
     // A missing camera must never stall a whole lap. Don't build another
     // decode window or pin a large set of high-resolution surfaces.
-    if (!this.waiting || queue.length >= 3 || this.bytes >= 144 * 1024 * 1024) this.finish(true);
+    // At 15 Hz the third output can arrive only 133 ms into the 220 ms
+    // handoff. Allow a delayed sibling one more frame within the same
+    // session-wide memory and time limits.
+    if (!this.waiting || queue.length >= 4 || this.bytes >= 144 * 1024 * 1024) this.finish(true);
     else this.timer ??= setTimeout(() => this.finish(true), 220);
     return true;
   }

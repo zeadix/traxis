@@ -632,6 +632,29 @@ test("the loop barrier covers a cache probe and a full decoder queue until its I
   playbackGate.reset();
 });
 
+test("only the next lap key or cancellation wakes a wrap waiting on a busy codec", async () => {
+  const pending = new DecodeWindow();
+  let closed = 0;
+  const sample = (timestamp:number) => ({timestamp,close(){closed++;}} as VideoFrame);
+  pending.submit(89,5_933_333,()=>{});
+  pending.submit(0,0,()=>{},true);
+  let ready = false;
+  const received = pending.nextOutput(true).then(()=>{ready=true;});
+  assert.equal(pending.retain(sample(5_933_333)),true);
+  await Promise.resolve();
+  assert.equal(ready,false);
+  assert.equal(pending.waitingForLoop,true);
+  pending.retain(sample(0));
+  await received;
+  assert.equal(pending.waitingForLoop,false);
+  pending.clear();
+  assert.equal(closed,2);
+  pending.submit(0,0,()=>{},true);
+  const canceled = pending.nextOutput(true);
+  pending.clear();
+  await canceled;
+});
+
 test("a canceled probe frees its decoder waiter and cannot delay a later wrap", async () => {
   playbackGate.reset();
   const pending = new DecodeWindow();
@@ -705,15 +728,16 @@ test("a natural lap presents sibling cameras together, with no frame losses or l
   wrap();
   a.publish(sample(0));
   a.publish(sample(1));
+  a.publish(sample(2));
   assert.deepEqual(seen,[]);
   b.publish(sample(0));
-  assert.deepEqual(seen,["a0","a1","b0"]);
+  assert.deepEqual(seen,["a0","a1","a2","b0"]);
   wrap();
   a.publish(sample(2));
   valid=false;
   b.publish(sample(9));
   assert.equal(alive,2);
-  assert.deepEqual(seen,["a0","a1","b0","b9"]);
+  assert.deepEqual(seen,["a0","a1","a2","b0","b9"]);
   valid=true;
   wrap();
   a.publish(sample(3));

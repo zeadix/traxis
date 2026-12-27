@@ -1,0 +1,52 @@
+name: Publish reviewed samples
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Verify locally, publish the reviewed pack, or restore the previous one"
+        type: choice
+        options: [dry-run, activate, rollback]
+        default: dry-run
+        required: true
+      expected:
+        description: "SHA-256 of the currently active pack, required for activate and rollback"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: traxis-samples
+  cancel-in-progress: false
+
+jobs:
+  samples:
+    if: github.repository == 'zeadix/traxis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: traxis-samples
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Restore pinned synthetic fixtures
+        if: inputs.operation != 'rollback'
+        run: python3 scripts/restore-fixtures.py
+      - name: Check publication guardrails and build the candidate in memory
+        if: inputs.operation != 'rollback'
+        run: |
+          node --test scripts/test-publish-samples.mjs
+          node scripts/publish-samples.mjs --dry-run
+      - name: Publish or roll back after environment approval
+        if: inputs.operation == 'activate' || inputs.operation == 'rollback'
+        env:
+          OPERATION: ${{ inputs.operation }}
+          EXPECTED: ${{ inputs.expected }}
+          TRAXIS_SAMPLES_PUBLISHER: https://traxis-samples.zeadix.com
+          TRAXIS_SAMPLES_TOKEN: ${{ secrets.TRAXIS_SAMPLES_TOKEN }}
+        run: node scripts/publish-samples.mjs "--$OPERATION" --expected "$EXPECTED"

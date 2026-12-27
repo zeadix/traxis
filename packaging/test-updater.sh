@@ -21,7 +21,11 @@ JS
 verify() {
   cargo run --locked --quiet -p xv-cli --example verify-update -- "$stage/dist"
 }
-verify
+if [[ ${TRAXIS_UPDATE_DRILL:-0} == 1 ]]; then
+  node apps/desktop/scripts/update-drill.mjs "$stage/dist" "${2:-}"
+else
+  verify
+fi
 printf 'changed' >> "$file"
 if verify >"$stage/verify.log" 2>&1; then
   echo "Changed package was accepted" >&2

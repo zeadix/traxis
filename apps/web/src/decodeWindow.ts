@@ -117,13 +117,22 @@ export class DecodeWindow {
   // The last tick of a lap may have exhausted the surface/latency
   // allowance. No further clock request will retry it before the wrap.
   probingLoop = false;
-  private wake?: () => void;
+  private wake?: (loop: boolean) => void;
   get waitingForLoop() { return this.probingLoop || (this.hasLoopKey && !this.pending.at(-1)?.frame); }
-  nextOutput() { return new Promise<void>(resolve => { this.wake = resolve; }); }
+  // A probe for a free decoder slot can use any output. After the wrap,
+  // a previous-lap delta must not end the wait for the new keyframe.
+  nextOutput(forLoopKey = false) {
+    return new Promise<void>(resolve => {
+      this.wake = loop => {
+        if (forLoopKey && !loop) return;
+        this.wake = undefined;
+        resolve();
+      };
+    });
+  }
   endProbe() {
     this.probingLoop = false;
-    this.wake?.();
-    this.wake = undefined;
+    this.wake?.(true);
   }
 
   get hasLoopKey() { return !!this.pending.at(-1)?.loop; }
@@ -159,8 +168,8 @@ export class DecodeWindow {
   }
 
   retain(frame: VideoFrame) {
-    this.wake?.();
     const entry = this.pending.find(item => item.pts === frame.timestamp);
+    this.wake?.(!!entry?.loop);
     if (!entry) return false;
     entry.frame?.close();
     entry.frame = frame;

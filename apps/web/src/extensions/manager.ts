@@ -66,7 +66,7 @@ let available:RegistryEntry[]=[];
 export const hasExtensionUpdates=()=>available.some(newer);
 export async function refreshUpdates(){
   if(!listInstalled().length)return;
-  try{const catalog=await fetchRegistry(DEFAULT_REGISTRY_URL);if(catalog.bundled&&!available.length){available=catalog.extensions;notify();}}catch{/* offline */}
+  try{const catalog=await fetchRegistry(DEFAULT_REGISTRY_URL);if(catalog.bundled&&!available.length){available=catalog.extensions;notify("catalog");}}catch{/* offline */}
 }
 export const pluginActions=()=> (["windows","dialogs","commands","analyzers","recorders","exporters"] as const).flatMap(contributions);
 export const newer=(entry:RegistryEntry)=>!!entry.version&&!!getExt(entry.name)&&cmpSemver(entry.version,getExt(entry.name)!.manifest.version)>0;
@@ -226,8 +226,13 @@ const backgrounds = new Map<string, Sandbox>();
 const errors = new Map<string, string[]>();
 const listeners = new Set<() => void>();
 let version = 0;
+// A store refresh or a diagnostic badge must not revoke an installed
+// provider's data subscriptions. Actual disable/removal still revokes them.
+let providerRevision = 0;
+export const providerVersion = () => providerRevision;
 
-function notify(): void {
+function notify(reason:"provider"|"catalog"|"diagnostic"="provider"): void {
+  if (reason==="provider") providerRevision++;
   registry.clear();
   syncPluginIcons(contributions("icons"));
   version++;
@@ -421,7 +426,7 @@ function noteError(name: string, message: string): void {
   list.push(message);
   errors.set(name, list);
   console.warn(`[xv-ext:${name}] ${message}`);
-  notify();
+  notify("diagnostic");
   if(list.length===20&&getExt(name)&&!getExt(name)?.disabled)void setExtDisabled(name,true);
 }
 
@@ -847,7 +852,7 @@ export async function fetchRegistry(url: string): Promise<ExtRegistry> {
       }
       const changed=JSON.stringify(available)!==JSON.stringify(data.extensions);
       available=data.extensions;
-      if(changed)notify();
+      if(changed)notify("catalog");
       return data;
     }catch{
       const data=await readRegistry(BUNDLED_REGISTRY_URL);

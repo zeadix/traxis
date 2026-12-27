@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {createHash} from "node:crypto";
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {architecture,products} from "./check-products.mjs";
+import {activate,candidate} from "./update-drill.mjs";
+
+function workspace(t){
+  const root=mkdtempSync(join(tmpdir(),"traxis rehearsal "));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  return root;
+}
+
+test("all desktop runners check each supported format, signed apps include updater archives",()=>{
+  for(const arch of ["x86_64","aarch64","universal"]){
+    const formats=(os,signed=true)=>products(os+"-"+arch,"1.0.0",signed).map(p=>p.ext).sort();
+    assert.deepEqual(formats("darwin"),["app.tar.gz","dmg","portable.zip"]);
+    assert.deepEqual(formats("darwin",false),["dmg","portable.zip"]);
+    if(arch==="universal")continue;
+    assert.deepEqual(formats("linux"),["AppImage","deb","rpm"]);
+    assert.deepEqual(formats("windows"),arch==="aarch64"?["exe","portable.zip"]:["exe","msi","portable.zip"]);
+  }
+  assert.throws(()=>products("unknown","0.1.2",false));
+});
+
+test("reject truncated and swapped architectures before running a package",t=>{
+  const file=join(workspace(t),"payload"), b=Buffer.alloc(128);
+  writeFileSync(file,"");
+  assert.throws(()=>architecture(file,"windows-x86_64"));
+  b.write("MZ");b.writeUInt32LE(64,60);b.writeUInt32LE(0x4550,64);b.writeUInt16LE(0xaa64,68);
+  writeFileSync(file,b);
+  architecture(file,"windows-aarch64");
+  assert.throws(()=>architecture(file,"windows-x86_64"));
+  b.writeUInt32BE(0x7f454c46);b[4]=2;b.writeUInt16LE(62,18);
+  writeFileSync(file,b);
+  architecture(file,"linux-x86_64");
+  assert.throws(()=>architecture(file,"linux-aarch64"));
+});
+
+test("offline update restores the previous payload after incomplete staging or a failed health check",t=>{
+  const root=workspace(t),dir=name=>join(root,name), live=dir("active"),stage=dir("stage");
+  mkdirSync(live);
+  const read=()=>readFileSync(join(live,"app"),"utf8");
+  writeFileSync(join(live,"app"),"old");
+  assert.throws(()=>activate(root,()=>assert.fail()));
+  assert.equal(read(),"old");
+  mkdirSync(stage);writeFileSync(join(stage,"app"),"new");
+  assert.throws(()=>activate(root,()=>{assert.equal(read(),"new");throw Error("unhealthy");}),/unhealthy/);
+  assert.equal(read(),"old");
+  activate(root,()=>assert.equal(read(),"new"));
+  assert.equal(existsSync(dir("backup")),false);
+});
+
+test("offline update rejects changed bytes, missing signatures, ambiguous assets and unrelated URLs",t=>{
+  const root=workspace(t),name="traxis-desktop-linux-x86_64-1.0.0.deb";
+  const asset={url:"https://example.invalid/"+name,name,sha256:createHash("sha256").update("payload").digest("hex")};
+  const file=join(root,name);
+  const stage=(assets=[asset],url=asset.url,signature="placeholder")=>{
+    writeFileSync(join(root,"latest.json"),JSON.stringify({version:"1.0.0",assets,
+      platforms:{"linux-x86_64-deb":{url,signature}}}));
+    return candidate(root);
+  };
+  writeFileSync(file,"payload");
+  assert.equal(stage(),file);
+  assert.throws(()=>stage([]));
+  assert.throws(()=>stage([asset,asset]));
+  assert.throws(()=>stage([asset],"other"));
+  assert.throws(()=>stage([asset],asset.url,""));
+  writeFileSync(file,"truncated");
+  assert.throws(()=>stage(),/digest/);
+});

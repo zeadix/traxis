@@ -16,6 +16,7 @@ try{
   const ids=["arm","misc-ros2-bundle"];
   const samples=ids.map(id=>({id,title:id,entryUrl:digests[id].path,revision:digests[id].revision,
     durationSec:id==="arm"?16:"snapshot",group:id==="arm"?"robot":"ros"}));
+  const version="a".repeat(64),prefix="/samples/v/"+version;
   const paths=new Set(ids.flatMap(id=>digests[id].files.map(f=>f.path)));
   let disconnected=false,damage=true;
   await page.routeWebSocket("**/*",()=>{});
@@ -23,11 +24,12 @@ try{
     const url=new URL(route.request().url());
     if(url.origin!==site)return route.abort();
     if(url.pathname==="/samples/catalog.json")
-      return disconnected?route.abort():route.fulfill({json:{schemaVersion:1,samples}});
+      return disconnected?route.abort():route.fulfill({json:{schemaVersion:1,samples},headers:{"X-Traxis-Sample-Version":version}});
     if(url.pathname.startsWith("/samples/")||url.pathname.startsWith("/ros-samples/")){
       requests.push(url.pathname);
-      if(disconnected||!paths.has(url.pathname))return route.abort();
-      const body=readFileSync("public"+url.pathname);
+      const original=url.pathname.slice(prefix.length);
+      if(disconnected||!url.pathname.startsWith(prefix+"/")||!paths.has(original))return route.abort();
+      const body=readFileSync("public"+original);
       if(damage&&url.pathname.endsWith("robot.urdf"))body[0]^=1;
       return route.fulfill({body});
     }

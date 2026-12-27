@@ -1,6 +1,6 @@
 # 桌面版发布验收清单
 
-流水线（`.github/workflows/release.yml`）发版前自动做的是：三个平台构建安装包；Linux 上把二进制和 AppImage 放进 xvfb 真启动，确认能打开目录包、单文件包、录制，不是包的文件会报错（`apps/desktop/scripts/smoke.sh`）。Web CI 单独对生产构建运行 `pnpm check:csp`。
+[桌面构建流水线](../.github/workflows/release.yml)在各平台生成安装包和免安装包。产物打包完成后才恢复固定版本的合成样例。上传前先核对架构，再解包启动并验证录制、转换与缓存。Web CI 单独对生产构建运行 `pnpm check:csp`。
 
 下面这些流水线验不了，要在真机上做。三个平台各走一遍，全过了才把草稿 Release 发出去——想留这一道人工关卡，就把仓库变量 `XV_RELEASE_MANUAL_APPROVAL` 设成 `true`，流水线就只上传产物、留着草稿。
 
@@ -59,6 +59,32 @@ node apps/desktop/scripts/smoke.mjs <桌面可执行文件路径>
 ```
 
 脚本在含中文和空格的临时目录中检查启动、目录包、单文件包、MCAP 转换与源摘要、缓存复用和坏包报错。每个用例只结束自己启动的进程。系统文件关联、菜单、安装包权限、双版本升级和签名仍需单独验收。
+
+## 逐包验证
+
+在对应系统的隔离测试账号中，只对本地可信构建运行。使用 [平台表](../packaging/targets.json) 中的 `platform`，将该平台当前版本的标准命名产物放入 `out/`。先恢复已审核的合成测试样例。以下命令从仓库根目录执行。
+
+```bash
+node --test apps/desktop/scripts/acceptance.test.mjs
+xvfb-run -a node apps/desktop/scripts/check-products.mjs linux-x86_64 out
+node apps/desktop/scripts/check-products.mjs windows-x86_64 out
+node apps/desktop/scripts/check-products.mjs darwin-universal out --signed
+```
+
+- Windows 使用 7-Zip 解出 NSIS 和免安装 ZIP，用 Windows Installer 管理模式解出 x64 MSI。检查主程序的 PE 架构，再启动解出的应用。ARM64 不要求 MSI。
+- macOS 只读挂载 DMG，复制应用后卸载映像。另验免安装 ZIP。签名更新构建加 `--signed` 校验 `.app.tar.gz` 内的应用。用 `lipo` 核对 Intel、Apple Silicon 或 Universal 双架构。
+- Linux 使用 `dpkg-deb` 和 `rpm2cpio` 配合 `cpio` 解包，缺少 `rpm2cpio` 时可用 7-Zip。验证 ELF 架构后执行应用。AppImage 另行解包并从 AppRun 启动。
+- 任一必需产物缺失、架构不符或启动验证失败都会终止当次构建。系统级安装、卸载、签名信任和桌面集成仍需按下文实测。
+
+## 离线更新与回滚演练
+
+准备可信的 Linux x64 DEB、对应 Rust 依赖缓存和 Tauri CLI。可选的第二个参数是同一架构的旧版可执行程序。省略时用当前构建的另一份副本作为回滚基线，覆盖故障路径。
+
+```bash
+CARGO_NET_OFFLINE=true TRAXIS_UPDATE_DRILL=1 xvfb-run -a bash packaging/test-updater.sh out/*.deb /path/to/previous/xvdata-desktop
+```
+
+演练在临时目录创建独立 Tauri 密钥，签署候选包副本，校验更新清单、签名与文件摘要。启动基线后，把解出的候选程序切换到测试目录，模拟启动健康检查失败，回滚后核对旧程序摘要并再次启动，最后重试并启动新程序。修改包内容后须验签失败。全程不操作系统已安装的应用。演练验证的是隔离目录内的替换与恢复，系统安装器和客户端实际升级仍按下文验证。
 
 ## 在线更新
 

@@ -683,7 +683,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           let timer: number | undefined;
           try {
             const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 32); });
-            await Promise.race([ahead.nextOutput(), superseded, limit]);
+            await Promise.race([ahead.nextOutput(true), superseded, limit]);
           } finally { window.clearTimeout(timer); }
           if (stale()) return;
         }

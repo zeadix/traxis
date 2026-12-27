@@ -10,6 +10,13 @@ try {
   page.setDefaultTimeout(15000);
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
+  let revision=1;
+  await page.route("https://traxis.zeadix.com/plugins/registry.json",route=>{
+    const version="1.0."+revision;
+    return route.fulfill({headers:{"access-control-allow-origin":"*"},json:{schema:1,extensions:[
+      {name:"test-registry",title:"Test catalog",version,url:"extensions/test-registry-"+version+".xvext",sha256:"f".repeat(64)}
+    ]}});
+  });
   await page.goto((process.env.XV_BASE??"http://localhost:5183")+"/?pkg=/samples/drive&lang=zh");
   const click=s=>page.locator(s).first().click();
   await click('[data-shell-menu="工具"]');
@@ -26,8 +33,13 @@ try {
   const topic=live.getByText("/mock/json",{exact:true}).first();
   await topic.waitFor();
   await topic.locator("..").locator('input[type="checkbox"]').check();
+  const ids=()=>page.locator('[data-panel-type="raw"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.panelId));
+  const existing=await ids();
   await addLivePanel(page,"raw");
-  const panel=page.locator('[data-panel-type="raw"]').last();
+  await page.waitForFunction(previous=>[...document.querySelectorAll('[data-panel-type="raw"]')]
+    .some(n=>!previous.includes(n.dataset.panelId)),existing);
+  const id=(await ids()).find(id=>!existing.includes(id));
+  const panel=page.locator('[data-panel-id="'+id+'"]');
   const select=panel.locator("select").first();
   await page.waitForFunction(()=>window.__xvLiveDs?.channelIdOf("/mock/json")!=null);
   try {
@@ -38,14 +50,39 @@ try {
   }
   await select.selectOption({label:"Twice · live-test"});
   await panel.locator("[data-share-derived]").click();
-  await panel.locator("[data-live-derived]").filter({hasText:/已生成 [2-9]/}).waitFor();
+  const status=panel.locator("[data-live-derived]");
+  await status.filter({hasText:/已生成 [1-9]/}).waitFor();
+  const generated=Number((await status.textContent()).match(/已生成 (\d+)/)[1]);
+  // Catalog discovery can finish after the user starts a derived topic.
+  // Force that transition on every run, independent of the network.
+  revision++;
+  if (!await page.locator(".xv-ext-manager").isVisible()) {
+    await click('[data-shell-menu="工具"]');
+    await click('[data-menu-window="extensions"]');
+  }
+  await click('[data-ext-package="registry-refresh"]');
+  await page.locator('.xv-ext-manager').getByText(/1\.0\.2/).first().waitFor();
+  await page.waitForFunction(({id,generated})=>{
+    const text=document.querySelector('[data-panel-id="'+id+'"] [data-live-derived]')?.textContent;
+    return Number(text?.match(/已生成 (\d+)/)?.[1])>=generated+2;
+  },{id,generated});
+  assert.match(await status.textContent(),/超限丢弃 0 · 派生失败 0/);
   await select.selectOption({label:"/derived/live-test/twice"});
   await panel.locator("pre").filter({hasText:/"mode"\s*:\s*"live"/}).waitFor();
   const before=await panel.locator("pre").textContent();
-  await page.waitForFunction(text=>[...document.querySelectorAll('[data-panel-type="raw"] pre')].at(-1)?.textContent!==text,before);
+  await page.waitForFunction(({id,before})=>{
+    const text=document.querySelector('[data-panel-id="'+id+'"] pre')?.textContent;
+    return text && text!==before && /"mode"\s*:\s*"live"/.test(text);
+  },{id,before});
   await panel.locator("[data-stop-derived]").click();
   await panel.locator("[data-live-derived]").waitFor({state:"detached"});
   assert.doesNotMatch(await panel.textContent(),/\/derived\/live-test/);
+  await select.selectOption({label:"Twice · live-test"});
+  await panel.locator("[data-share-derived]").click();
+  await status.filter({hasText:/已生成 [1-9]/}).waitFor();
+  await page.evaluate(()=>window.__xvExt.remove("live-test"));
+  await status.waitFor({state:"detached"});
+  assert.doesNotMatch(await panel.textContent(),/live-test/);
   assert.deepEqual(errors,[]);
-  console.log("OK · live extension SDK, workspace topic, repeated updates and explicit stop");
+  console.log("OK · live extension SDK, catalog refresh, updates, explicit stop and uninstall");
 } finally {await browser.close();server.kill();}

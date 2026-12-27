@@ -6,7 +6,7 @@ import type { ObjectLink } from "./scene/parse";
  * Raw 面板：选中通道在当前时刻的最新消息（元数据 + hex/文本视图）。
  * 数据经 wasm raw_message（cell 解压 + 消息解码全在 Rust）。
  */
-import {applyExtTransforms,extTransforms,extVersion,subscribeExt,contributions,backgroundOf} from "./extensions/manager";
+import {applyExtTransforms,extTransforms,providerVersion,subscribeExt,contributions,backgroundOf} from "./extensions/manager";
 import {useSyncExternalStore} from "react";
 import { t,getLang,localWords } from "./i18n";
 import words from "./extensions/liveWords.json";
@@ -82,7 +82,7 @@ export function RawPanel({ onDerived,generated,stopDerived, linkedObject, ds, ch
   const [follow, setFollow] = useState(false);
   const linked = follow ? linkedObject : null;
   const activeChannel = linked?.channel ?? channelId;
-  const revision=useSyncExternalStore(subscribeExt,extVersion);
+  const revision=useSyncExternalStore(subscribeExt,providerVersion);
   const [derived,setDerived]=useState("");
   const [original,setOriginal]=useState(false);
   const virtual=contributions("derivedTopics").filter(c=>backgroundOf(c.ext)?.manifest.permissions.includes("data:read"));

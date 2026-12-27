@@ -31,7 +31,7 @@ delete env.XV_MCP;
 
 async function check(label,path,want="open"){
   writeFileSync(resultPath,"");
-  const app=spawn(executable,path?[path]:[],{env,stdio:"ignore"});
+  const app=spawn(executable,path?[path]:[],{env,stdio:process.env.TRAXIS_SMOKE_DEBUG==="1"?"inherit":"ignore"});
   const exited=once(app,"exit");
   let failure;
   exited.catch(error=>failure=error);
@@ -61,8 +61,10 @@ async function check(label,path,want="open"){
   }
 }
 
-try{
+async function scenarios(){
   mkdirSync(profile);
+  await check("startup",undefined,"started");
+  if(process.argv[3]==="--startup-only")return;
   mkdirSync(recordings);
   const dir=join(recordings,"目录 capture.xvp");
   const bundle=join(recordings,"单文件 capture.xvp");
@@ -74,7 +76,6 @@ try{
   writeFileSync(broken,"invalid");
   const hash=()=>createHash("sha256").update(readFileSync(mcap)).digest("hex");
   const sha=hash();
-  await check("startup",undefined,"started");
   assert.equal((await check("directory",dir)).bundle,false);
   assert.equal((await check("single file",bundle)).bundle,true);
   const {url}=await check("native MCAP conversion",mcap);
@@ -93,6 +94,7 @@ try{
   assert(!existsSync(mcap.slice(0,-5)+".xvp"));
   await check("reject invalid package",broken,"error");
   console.log("PASS",process.platform,process.arch,"6 desktop checks");
-}finally{
+}
+try{await scenarios();}finally{
   rmSync(root,{recursive:true,force:true,maxRetries:8,retryDelay:250});
 }

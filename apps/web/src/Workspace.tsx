@@ -97,6 +97,7 @@ import {
   DEFAULT_REGISTRY_URL,
   dependenciesOfLayout,
   extVersion,
+  providerVersion,
   fetchRegistry,
   installDependency,
   missingExtDependencies,
@@ -306,7 +307,8 @@ export function Workspace({
 }: WorkspaceProps) {
   const extRevision = useSyncExternalStore(subscribeExt, extVersion, extVersion);
   const liveSource=baseSource?.kind==="live"?baseSource:undefined;
-  const derivedScope=useMemo(()=>({}),[pkgKey,pkg,extRevision,liveSource]);
+  const providerRevision=providerVersion();
+  const derivedScope=useMemo(()=>({}),[pkgKey,pkg,providerRevision,liveSource]);
   const [derived,setGenerated]=useState<{derivedScope:object; views:DerivedView[]}>();
   const generated=useMemo(()=>derivedScope===derived?.derivedScope?derived.views:[],[derivedScope,derived]);
   const dataSource=useMemo(()=>generated.reduce((ds,view)=>ds&&view.attach(ds),baseSource),[generated,baseSource]);

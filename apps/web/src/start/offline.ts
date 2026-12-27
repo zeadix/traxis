@@ -9,30 +9,34 @@ const store="samples";
 const byId=new Map(Object.entries(digests));
 type FileInfo={path:string;bytes:number;sha256:string};
 type Entry={revision:string;path:string;files:FileInfo[]};
-type Stored={revision:string;files:Record<string,Blob>};
+type Stored={revision:string;prefix?:string;files:Record<string,Blob>};
 type Resource={id:string;entry:Entry;file?:FileInfo};
 export type State="absent"|"ready"|"damaged"|"blocked";
 export type CloudSample={id:string;url:string;revision?:string};
 
+function versionPrefix(url:string) {
+  return url.startsWith(site+"/") ? /^\/samples\/v\/[a-f0-9]{64}(?=\/)/.exec(url.slice(site.length))?.[0]??"" : "";
+}
 export function sampleInfo(sample:CloudSample){
   const entry=byId.get(sample.id);
-  if(!entry||site+entry.path!==sample.url)return;
+  if(!entry||site+versionPrefix(sample.url)+entry.path!==sample.url)return;
   const bytes=entry.files.reduce((n,f)=>n+f.bytes,0);
   return {bytes,revision:entry.revision,canSave:sample.revision===entry.revision};
 }
 
 function resource(url:string):Resource|undefined {
+  const base=site+versionPrefix(url);
   for(const [id,entry] of byId){
-    const root=site+entry.path;
+    const root=base+entry.path;
     if(url===root||url.startsWith(root+"/")){
-      return {id,entry,file:entry.files.find(file=>site+file.path===url)};
+      return {id,entry,file:entry.files.find(file=>base+file.path===url)};
     }
   }
 }
 
 export function isSampleRoot(url:string) {
   const found=resource(url);
-  return !!found && site+found.entry.path===url;
+  return !!found && site+versionPrefix(url)+found.entry.path===url;
 }
 
 // These samples total less than 12 MiB. One record per sample gives an
@@ -96,16 +100,19 @@ export async function sampleState(sample:CloudSample,verify=false):Promise<State
   const entry=byId.get(sample.id);
   if(!entry||!sampleInfo(sample))return "blocked";
   if(verify)checked.delete(sample.id);
-  return (await load(sample.id,entry)).state;
+  const {state,record}=await load(sample.id,entry);
+  const prefix=versionPrefix(sample.url);
+  return record && prefix && record.prefix!==prefix ? "absent" : state;
 }
 
 export async function saveSample(sample:CloudSample,signal:AbortSignal,progress:(bytes:number)=>void){
   const entry=byId.get(sample.id);
   if(!entry||!sampleInfo(sample)?.canSave)throw Error("Unknown sample");
+  const prefix=versionPrefix(sample.url);
   const files:Record<string,Blob>={};
   for(const file of entry.files){
     signal.throwIfAborted();
-    const response=await fetch(site+file.path,{
+    const response=await fetch(site+prefix+file.path,{
       signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),credentials:"omit",cache:"no-store",redirect:"error",
     });
     if(response.status!==200||!response.body)throw Error("Missing sample file");
@@ -114,7 +121,7 @@ export async function saveSample(sample:CloudSample,signal:AbortSignal,progress:
     files[file.path]=new Blob([data]);
   }
   signal.throwIfAborted();
-  await disk(sample.id,"write",{revision:entry.revision,files},signal);
+  await disk(sample.id,"write",{revision:entry.revision,prefix,files},signal);
   checked.delete(sample.id);
   return sampleState(sample);
 }
@@ -138,7 +145,8 @@ export async function sampleResponse(url:string,init?:ByteRequest):Promise<XResp
   const {record,state}=await load(found.id,found.entry);
   init?.signal?.throwIfAborted();
   if(state==="damaged")throw Error("Offline sample integrity check failed");
-  if(!record)return;
+  const prefix=versionPrefix(url);
+  if(!record || prefix && record.prefix!==prefix)return;
   if(!found.file)return unavailable(404);
   const file=found.file,blob=record.files[file.path];
   const range=init?.headers?.Range;

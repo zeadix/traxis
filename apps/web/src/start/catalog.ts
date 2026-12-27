@@ -1,11 +1,12 @@
 import {useEffect, useMemo, useState} from "react";
-import { localText, getLocale, getLang,STRINGS,t,type StringKey } from "../i18n";
+import { localText, getLocale, getLang,STRINGS,t } from "../i18n";
 import {isDesktop} from "../tauri-bridge";
 import type {Project} from "../layout/layouts";
 import {demoId,demoIds,type DemoId} from "../telemetry/projects";
 import words from "./galleryWords.json";
 import {proProjects, isProId} from "../pro/catalog";
 import {projects} from "../layout/projects";
+import {builtins,localUrl} from "./releaseSamples";
 
 export type SampleGroup = "vehicle" | "energy" | "robot" | "ros" | "air" | "marine";
 export type Sample = {
@@ -32,24 +33,6 @@ function syntheticSamples(): Sample[] {
     keywords:[...words[id],...words[`${id}Desc`],...words[`${id}Tags`],word(`${id}Tags`),
       id==="lidar"||id==="fusion"?cloudAliases:""].join(" "),
   }));
-}
-type Local = [string, SampleGroup, StringKey, StringKey, Sample["duration"]?, Project?];
-const builtins: Local[] = [
-  ["drive","vehicle","samples.drive","samples.driveDesc",30],
-  ["arm","robot","samples.arm","start.arm",16,"arm"],
-  ["amr","robot","start.amrTitle","start.amr",16,"amr"],
-  ["grasp","robot","start.graspTitle","start.grasp",16,"grasp"],
-  ["humanoid","robot","start.humanoidTitle","start.humanoid",16,"humanoid"],
-  ["misc-ros2","ros","app.sampleRos2","app.sampleRos2Desc","snapshot"],
-  ["misc-ros2-bundle","ros","app.sampleBundle","app.sampleBundleDesc","snapshot"],
-  ["markers-ros2","ros","app.sampleMarkers","app.sampleMarkersDesc","snapshot"],
-  ["images-ros2","ros","samples.images","samples.imagesDesc","snapshot"],
-  ["simple-ros1","ros","samples.ros1","samples.poseDesc",.99],
-  ["simple-ros2","ros","samples.ros2","samples.simpleDesc",.99],
-];
-
-function localUrl(id:string,group:SampleGroup) {
-  return (group==="ros"?"/ros-samples/":"/samples/") + (id==="misc-ros2-bundle"?"misc-ros2.xvp":id);
 }
 export function bundledSample(url:string) {
   return !!demoId(url)||builtins.some(([id,group])=>url===localUrl(id,group));
@@ -123,6 +106,18 @@ export function useSamples(requested:boolean){
         const r=await fetch(base,{credentials:"omit",redirect:"error",cache:"no-cache",signal:ctl.signal});
         if(!r.ok)throw Error();
         const json=await r.json();
+        // Pin only official sample paths. Cache these same URLs so a reload
+        // cannot combine an old catalog with a newly promoted recording.
+        const version=r.headers.get("X-Traxis-Sample-Version");
+        if (catalog===official && version && /^[a-f0-9]{64}$/.test(version) && Array.isArray(json?.samples)) {
+          for(const item of json.samples) {
+            if(typeof item?.entryUrl!=="string")continue;
+            const u=new URL(item.entryUrl,base);
+            if(u.origin===base.origin && !u.search && !u.hash && !u.username && !u.password &&
+               /^\/(samples|ros-samples)\/[\w.-]+$/.test(u.pathname))
+              item.entryUrl="/samples/v/"+version+u.pathname;
+          }
+        }
         if(disposed)return;
         if(!readCatalog(json,base).length)throw Error();
         setRemote(json);setStatus("online");
