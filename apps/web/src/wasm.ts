@@ -12,7 +12,7 @@ export type XvModule = {
 };
 
 type GlueModule = {
-  default: (moduleOrPath?: string | URL) => Promise<unknown>;
+  default: (input: {module_or_path:WebAssembly.Module}) => Promise<unknown>;
   XvpPackage: (new (indexBytes: Uint8Array) => XvpPackage) & {
     new_live?: () => XvpPackage;
   };
@@ -111,14 +111,36 @@ export interface XvpPackage {
 }
 
 let modulePromise: Promise<XvModule> | null = null;
+let compiled: WebAssembly.Module | undefined;
 
-export function loadXvModule(): Promise<XvModule> {
+// Only the compiled code crosses the worker boundary. WebAssembly instances,
+// their linear memories and their package indexes remain thread-local.
+export function compiledReader() { return compiled; }
+
+async function compileReader() {
+  // Keep the URL relative to the importing module so Vite resolves it for
+  // development, hashed production assets, /app/ and desktop builds alike.
+  const response = await fetch(new URL("./wasm-pkg/xv_wasm_bg.wasm", import.meta.url));
+  if (!response.ok) throw Error(`WASM HTTP ${response.status}`);
+  if (typeof WebAssembly.compileStreaming === "function" &&
+      response.headers.get("content-type")?.toLowerCase() === "application/wasm")
+    return WebAssembly.compileStreaming(response);
+  return WebAssembly.compile(await response.arrayBuffer());
+}
+
+export function loadXvModule(shared?: WebAssembly.Module): Promise<XvModule> {
   if (!modulePromise) {
-    modulePromise = import("./wasm-pkg/xv_wasm.js").then(async (glue) => {
-      const g = glue as unknown as GlueModule;
-      await g.default();
-      return { XvpPackage: g.XvpPackage, bundle_dir: (g as unknown as { bundle_dir: (b: Uint8Array) => string }).bundle_dir };
-    });
+    modulePromise = Promise.all([import("./wasm-pkg/xv_wasm.js"), shared ?? compileReader()])
+      .then(async ([glue, module]) => {
+        const g = glue as unknown as GlueModule;
+        await g.default({module_or_path:module});
+        compiled = module;
+        return { XvpPackage: g.XvpPackage, bundle_dir: glue.bundle_dir };
+      }).catch(error => {
+        // A transient network failure must not poison every later open.
+        modulePromise = null;
+        throw error;
+      });
   }
   return modulePromise;
 }

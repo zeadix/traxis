@@ -13,6 +13,10 @@ try {
   const page = await browser.newPage({ viewport:{width:1440,height:900}, locale:"zh-CN" });
   page.setDefaultTimeout(10000);
   const errors = [];
+  let liveRequests = 0;
+  page.on("request", request => {
+    if (/\/LivePanel(?:-[\w-]+\.js|\.tsx)$/.test(new URL(request.url()).pathname)) ++liveRequests;
+  });
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto((process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183") + "/?pkg=/samples/drive&lang=zh");
   const bar = page.locator("header.xv-appbar");
@@ -109,10 +113,12 @@ try {
   assert.equal(await project.textContent(),"多路视频解码");
   assert.equal(await location.textContent(),"/samples/drive");
   await form.locator("select").selectOption("rosbridge");
+  assert.equal(liveRequests, 0, "Opening a recording should not download the live protocols");
   await field.fill(address);
   await form.getByRole("button",{name:"连接",exact:true}).click();
   await form.waitFor({state:"hidden"});
   await page.locator(".xv-live-console [data-live-state=open]").filter({hasText:"已连接"}).waitFor();
+  assert.equal(liveRequests, 1, "The initial connection survives the lazy load");
   assert.match(await badge.innerText(),/已连接/);
   assert.equal(await project.textContent(),"rosbridge");
   assert.equal(await location.textContent(),address);

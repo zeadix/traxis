@@ -12,13 +12,36 @@ try {
     const { createFrameSource, WorkerFrameSource } = await import("/src/frame-source.ts");
     const unhandled = [], inits = [], reads = [], workers = [];
     window.addEventListener("unhandledrejection", e => unhandled.push(String(e.reason)));
+    const { loadXvModule, compiledReader } = await import("/src/wasm.ts");
+    const originalFetch = window.fetch.bind(window), shared = [];
+    let wasmReads = 0, failClone = true;
+    window.fetch = async (url, init) => {
+      if (!new URL(url, location.href).pathname.endsWith("/xv_wasm_bg.wasm"))
+        return originalFetch(url, init);
+      if (++wasmReads === 1) return new Response("", {status:503});
+      // Desktop webviews can serve local files with a generic MIME type.
+      const response = await originalFetch(url, init);
+      return new Response(await response.arrayBuffer(), {headers:{"Content-Type":"application/octet-stream"}});
+    };
+    await loadXvModule().then(
+      () => { throw Error("Failed WASM fetch unexpectedly succeeded"); },
+      err => { if (!String(err).includes("503") || compiledReader()) throw err; },
+    );
+    const [first, second] = await Promise.all([loadXvModule(), loadXvModule()]);
+    if (first !== second || wasmReads !== 2 || !(compiledReader() instanceof WebAssembly.Module))
+      throw Error("Failed to retry or deduplicate WASM reader");
     window.Worker = class {
       terminations = 0;
       constructor() { workers.push(this); }
       postMessage(data, transfer = []) {
         if (this.terminations) throw Error("post after termination");
+        if (data.op === "init" && data.compiled && failClone) {
+          failClone = false;
+          throw new DOMException("Cannot clone module", "DataCloneError");
+        }
         const copy = structuredClone(data, {transfer});
         if (data.op !== "init") return; // Deliberately leave RPCs pending until shutdown.
+        shared.push(copy.compiled instanceof WebAssembly.Module);
         inits.push([...copy.indexBytes]);
         queueMicrotask(() => this.onmessage({data:{id:data.id,ok:true}}));
       }
@@ -73,9 +96,10 @@ try {
         throw Error("Worker cleanup failed");
     }
     await new Promise(resolve => setTimeout(resolve, 40));
-    return {idleReleased:!idle.indexBytes, reads, inits, unhandled};
+    return {idleReleased:!idle.indexBytes, reads, inits, unhandled, shared};
   });
   assert.equal(result.idleReleased, true);
+  assert.deepEqual(result.shared, [false, true, true, true]);
   assert.deepEqual(result.inits, Array.from({length:4}, () => [1,2,3]));
   assert.deepEqual(result.reads, [["/v1/files/test/index.bin",null],["/v1/files/test.xvp","bytes=4-6"]]);
   assert.deepEqual(result.unhandled, []);

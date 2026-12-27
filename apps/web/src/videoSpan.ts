@@ -37,6 +37,50 @@ export function videoSpan(index: Index, first: number) {
   return {frame, through, batch};
 }
 
+// A paused IDR may have brought its first delta into the same sparse page.
+// On Play, let that delta reach the decoder immediately instead of waiting
+// for the next page. Conversely, transfer a longer prefix in one RPC when
+// doing so needs no extra pages. Pause, seek and normal reads never opt in.
+export function startupCount(
+  index: Pick<XvpPackage, "missing_pages">,
+  span: ReturnType<typeof videoSpan>,
+  first: number,
+  count: number,
+  trackEnd: number,
+  through: number,
+  reseed: boolean,
+) {
+  const minimum = reseed ? 2 : 1;
+  const limit = through - first + 1;
+  if (!Number.isInteger(limit) || limit < count || limit > 7 || minimum >= count) return count;
+  const wanted = span.batch(count, trackEnd);
+  if (!wanted) return count;
+  const missing = (s: Span) => index.missing_pages(s.path, s.offset, s.length);
+  const required = missing(wanted);
+  if (required !== "[]") {
+    const early = span.batch(minimum, trackEnd);
+    if (early && missing(early) === "[]") return minimum;
+  }
+  // A later frame can straddle the next page. Send the longest usable
+  // prefix of the current pages, even when the full batch does not fit.
+  // Count both the span and the packet bytes (offsets may overlap).
+  if (limit === count) return count;
+  try {
+    if (!span.batch(limit, trackEnd)) return count;
+    let start = wanted.offset, end = start + wanted.length, bytes = 0;
+    for (let i = 0; i < limit; ++i) {
+      const part = span.frame(first + i);
+      bytes += part.length;
+      if (i < count) continue;
+      start = Math.min(start, part.offset);
+      end = Math.max(end, part.offset + part.length);
+      if (Math.max(bytes, end - start) > 1024 * 1024 ||
+          index.missing_pages(wanted.path, start, end - start) !== required) return i;
+    }
+    return limit;
+  } catch { return count; } // Only optional metadata failed validation.
+}
+
 type ResidentIndex = Pick<XvpPackage, "frame_first" | "frame_count" | "gop_first_frame" |
   "peek_video_keyframe" | "frame_pts">;
 

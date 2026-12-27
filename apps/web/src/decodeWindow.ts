@@ -7,6 +7,7 @@ type Entry = {index: number; pts: number; frame?: VideoFrame; loop?: boolean};
 export class DecodeWindow {
   private pending: Entry[] = [];
   private lateUntil = 0;
+  noteLate() { this.lateUntil = performance.now() + 2000; }
 
   // The last tick of a lap may have exhausted the surface/latency
   // allowance. No further clock request will retry it before the wrap.
@@ -23,9 +24,9 @@ export class DecodeWindow {
   get hasLoopKey() { return !!this.pending.at(-1)?.loop; }
 
   canSubmit(index: number, pts: number, target: number, pixels: number, decoded = target, loopEndUs = 0) {
-    // A late callback briefly allows one more <=1080p surface without
-    // extending the presentation horizon. Large frames still get one.
-    const limit = pixels > 0 && pixels <= 1920 * 1080 ? (this.lateUntil > performance.now() ? 3 : 2) : 1;
+    // A late callback or a resident loop IDR can use one more HD surface,
+    // within the same 220 ms horizon. Large frames still get one.
+    const limit = pixels > 0 && pixels <= 1920 * 1080 ? (loopEndUs || this.lateUntil > performance.now() ? 3 : 2) : 1;
     const tail = this.pending.at(-1);
     // decodeQueueSize falls when the codec accepts input, often long before
     // the output callback. Count overdue frames in the same 220 ms budget.
@@ -57,13 +58,23 @@ export class DecodeWindow {
     return true;
   }
 
+  // A delayed display tick may land just beyond the prepared key. Its
+  // decoded pixels are stale, but the decoder is already in the right GOP.
+  // The caller verifies this is a natural wrap, never a manual seek.
+  resumeLoop(index: number, gop: number) {
+    const key = this.pending.at(-1);
+    if (!key?.loop || !key.frame || key.index !== gop || index <= gop || index - gop > 16) return;
+    this.clear();
+    return key.pts;
+  }
+
   take(index: number, wrapped = false) {
     // Decode order may end with [last, first]. A scrub to the start is
     // not permission to reuse the decoder across a timeline discontinuity.
     while (this.pending.length) {
       const entry = this.pending.shift()!;
       if (entry.index === index && entry.loop === wrapped) {
-        if (!entry.frame) this.lateUntil = performance.now() + 2000;
+        if (!entry.frame) this.noteLate();
         return entry;
       }
       entry.frame?.close();

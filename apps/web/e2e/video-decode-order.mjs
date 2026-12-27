@@ -212,6 +212,15 @@ const result = await page.evaluate(async () => {
   if (decoded.slice(wrapStart).includes(0)) failures.push("duplicate loop key");
   setPlayheadValue(8e6, false, loop);
   await waitFor(()=>decoded.at(-1) === 0 && drawn.at(-1) === 8000);
+  // A late display tick reaches the second delta directly. Keep the
+  // prepared GOP, decode each dependency once and only draw the target.
+  const delayedWrap = decoded.length, delayedDraw = drawn.length;
+  setPlayheadValue(2e6, false, {...loop, wrapped:true});
+  await waitFor(()=>drawn.at(-1) === 2000);
+  if (decoded.slice(delayedWrap,delayedWrap+2).join() !== "1000,2000" ||
+      drawn.slice(delayedDraw).join() !== "2000") failures.push("delayed wrap reloaded the IDR");
+  setPlayheadValue(8e6, false, loop);
+  await waitFor(()=>decoded.at(-1) === 0 && drawn.at(-1) === 8000);
   const seekStart = decoded.length;
   setPlayheadValue(0, true, loop);
   await waitFor(()=>drawn.at(-1) === 0);

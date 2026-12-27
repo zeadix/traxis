@@ -20,10 +20,10 @@ export async function openVersion(
   lazy: boolean,
   nudge: (id: number, pkg: DataSource) => void,
 ): Promise<Version> {
-  const mod = await loadXvModule();
+  const module = loadXvModule();
   const bundle =
-    /\.xvp(?:\?|$)/i.test(url) && mod.bundle_dir ? await openXvpBundle(url, mod.XvpPackage, mod.bundle_dir) : null;
-  const lp = bundle ?? (await openXvpDirPackage(url, mod.XvpPackage));
+    /\.xvp(?:\?|$)/i.test(url) ? await openXvpBundle(url, module) : null;
+  const lp = bundle ?? (await openXvpDirPackage(url, module.then(mod => mod.XvpPackage)));
   const id = nextVersion++,
     cancel = isolateRanges(lp.pkg, url);
   let released = false,

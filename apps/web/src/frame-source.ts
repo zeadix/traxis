@@ -4,7 +4,7 @@ import { parseS3Url } from "./objectStore/sigv4";
  * VideoPanel 只面向此接口，双端复用同一解码/渲染逻辑。
  */
 import { t } from "./i18n";
-import type { XvpPackage } from "./wasm";
+import { compiledReader, type XvpPackage } from "./wasm";
 import type { PackageInfo } from "./loader";
 import { registerVideoPool, ensureFrameBytes, ensureGopForFrame, isSparseEnabled, prefetchGops, readBundleEntry, setKeyframesOnly, setPrefetchSpeed, sparseBudgetBytes, SPARSE_BUDGET_DEFAULT, type BundleEntry } from "./sparsePack";
 import { cachedBytes, onStoredRange, recordCachedRange } from "./cacheLayer";
@@ -26,9 +26,9 @@ export interface FrameSource {
   frame_is_keyframe(trackId: number, frameIndex: number): Promise<boolean>;
   frame_pts(trackId: number, frameIndex: number): Promise<number>;
   gop_first_frame(trackId: number, frameIndex: number): Promise<number>;
-  /** 合并 RPC：一次往返取单帧的 bytes + isKey + pts（把每帧 3 次串行往返缩为 1 次） */
-  /** Up to 16 packets from one GOP. A cold wall can request pages only through the target. */
-  video_frame_batch?(trackId: number, frameIndex: number, count: number, through?: number): Promise<VideoFramePacket[]>;
+  /** Up to 16 packets from one GOP. On resume, the worker can return one
+   * usable delta immediately or extend within already requested pages. */
+  video_frame_batch?(trackId: number, frameIndex: number, count: number, through?: number, startupThrough?: number): Promise<VideoFramePacket[]>;
   residentKey?(trackId: number, frameIndex: number): Promise<VideoFramePacket | undefined>;
   /** Fill one original GOP or a bounded prefix without displacing active playback or cloning its packets. */
   warmVideo?(frameIndex: number, through?: number): Promise<void>;
@@ -206,14 +206,17 @@ export class WorkerFrameSource implements FrameSource {
       timer = setTimeout(() => reject(new Error(t("worker.initTimeout"))), INIT_TIMEOUT_MS);
     });
     try {
-      await Promise.race([
-        this.rpc(
-          "init",
-          { baseUrl: this.baseUrl, s3: parseS3Url(this.baseUrl), sparse: this.sparse, sparseBudgetBytes: this.budgetBytes, indexBytes: own, bundleEntries: this.bundleEntries, videoTrackCount: this.videoTrackCount, videoPages:this.videoPages },
-          [own.buffer],
-        ),
-        timeout,
-      ]);
+      const init = { baseUrl: this.baseUrl, s3: parseS3Url(this.baseUrl), sparse: this.sparse,
+        sparseBudgetBytes: this.budgetBytes, indexBytes: own, bundleEntries: this.bundleEntries,
+        videoTrackCount: this.videoTrackCount, videoPages: this.videoPages };
+      const compiled = compiledReader();
+      const ready = this.rpc("init", {...init, compiled}, [own.buffer]).catch(error => {
+        // Some webviews disallow cloning WebAssembly.Module. A failed
+        // postMessage leaves ownership of the index with the sender.
+        if (!compiled || error?.name !== "DataCloneError" || !own.byteLength) throw error;
+        return this.rpc("init", init, [own.buffer]);
+      });
+      await Promise.race([ready, timeout]);
     } finally {
       clearTimeout(timer);
     }
@@ -240,8 +243,8 @@ export class WorkerFrameSource implements FrameSource {
   async warmVideo(frameIndex: number, through?: number): Promise<void> {
     await this.rpc("warm_video", {frameIndex, through});
   }
-  async video_frame_batch(trackId: number, frameIndex: number, count: number, through?: number): Promise<VideoFramePacket[]> {
-    const r = await this.rpc("video_frame_batch", { trackId, frameIndex, count, through });
+  async video_frame_batch(trackId: number, frameIndex: number, count: number, through?: number, startupThrough?: number): Promise<VideoFramePacket[]> {
+    const r = await this.rpc("video_frame_batch", { trackId, frameIndex, count, through, startupThrough });
     return r.packets as VideoFramePacket[];
   }
   async residentKey(trackId: number, frameIndex: number) {

@@ -20,7 +20,7 @@ import { registerVideoPool, enableSparse, ensureFrameBytes, ensureGopForFrame, w
 import { errorText } from "./netError";
 import { SeriesMemo } from "./seriesMemo";
 import { gpsPage, type GpsRequest } from "./map/gpsDecode";
-import { residentKey, videoSpan } from "./videoSpan";
+import { residentKey, startupCount, videoSpan } from "./videoSpan";
 import { setRangeProgressHook } from "./rangeLoader";
 import { onStoredRange, recordCachedRange } from "./cacheLayer";
 
@@ -95,7 +95,7 @@ self.onmessage = async (e: MessageEvent) => {
         recordCachedRange(e.data.url, e.data.key);
         return;
       case "init": {
-        const mod = await loadXvModule();
+        const mod = await loadXvModule(e.data.compiled);
         pkg = new mod.XvpPackage(e.data.indexBytes as Uint8Array);
         baseUrl = e.data.baseUrl as string;
         if (e.data.s3) {
@@ -147,7 +147,12 @@ self.onmessage = async (e: MessageEvent) => {
         const batch = op === "video_frame_batch";
         const partial = batch && e.data.through == null
           ? span?.batch(e.data.count, p.frame_first(e.data.trackId) + p.frame_count(e.data.trackId)) : undefined;
-        const prefix = batch && e.data.through != null ? span?.through(e.data.through) : partial;
+        const startup = batch && span && e.data.startupThrough != null;
+        const count = startup ? startupCount(p, span, frameIndex, e.data.count,
+          p.frame_first(e.data.trackId) + p.frame_count(e.data.trackId), e.data.startupThrough,
+          p.gop_first_frame(frameIndex) === frameIndex) : e.data.count;
+        const prefix = batch && e.data.through != null
+          ? span?.through(startup ? frameIndex + count - 1 : e.data.through) : partial;
         if (alone) {
           await ensureFrameBytes(p, baseUrl, frameIndex);
         } else if (isSparseEnabled()) {
@@ -195,7 +200,7 @@ self.onmessage = async (e: MessageEvent) => {
           const packets = [{ bytes, exclusive:true, isKey: p.frame_is_keyframe(frameIndex), pts: p.frame_pts(frameIndex) }];
           let total = bytes.length;
           const gop = p.gop_first_frame(frameIndex);
-          const limit = Math.min(p.frame_first(trackId) + p.frame_count(trackId), frameIndex + Math.min(e.data.count, 16));
+          const limit = Math.min(p.frame_first(trackId) + p.frame_count(trackId), frameIndex + Math.min(count, 16));
           for (let i = frameIndex + 1; i < limit && total < 2 * 1024 * 1024; i++) {
             if (p.gop_first_frame(i) !== gop) break;
             const data = read(i);

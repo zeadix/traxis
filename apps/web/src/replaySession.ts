@@ -11,6 +11,33 @@ export function visibleLeaves(tree: MosaicNode<string> | null): string[] {
 // A source owns one startup queue. A broken camera must not starve historical data.
 export class ReplaySession {
   private tracks = new Map<number, TrackViews>();
+  private prefixes?: {pending: number; ready: Promise<void>; release(): void};
+
+  // Only a speculative read waits for sibling cameras. Never delay demand
+  // reads, the decoder or the clock. A failed or stalled track cannot hold
+  // the shared network window open past the startup grace interval.
+  beginPrefix() {
+    if (!this.prefixes) {
+      let resolve!: () => void;
+      const ready = new Promise<void>(r => { resolve = r; });
+      const release = () => {
+        clearTimeout(timer);
+        if (this.prefixes?.ready === ready) this.prefixes = undefined;
+        resolve();
+      };
+      const timer = setTimeout(release, 120);
+      this.prefixes = {pending:0, ready, release};
+    }
+    const batch = this.prefixes;
+    batch.pending++;
+    let done = false;
+    return () => {
+      if (!done && --batch.pending === 0) batch.release();
+      done = true;
+      return batch.ready;
+    };
+  }
+
   track(id: number) {
     let views = this.tracks.get(id);
     if (!views) this.tracks.set(id, views = new TrackViews());

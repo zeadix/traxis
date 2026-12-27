@@ -73,13 +73,16 @@ export interface BundleResource {
   whole?: Uint8Array;
 }
 
-export async function readBundleEntry(url: string, entry: BundleEntry): Promise<Uint8Array> {
+export async function readBundleEntry(url: string, entry: BundleEntry, signal?: AbortSignal): Promise<Uint8Array> {
+  signal?.throwIfAborted();
   if (!entry.len) return new Uint8Array();
   const { offset, len, resource } = entry;
   const end = offset + len;
   if (resource?.whole) return resource.whole.slice(offset, end);
-  const init = { headers: { Range: `bytes=${offset}-${end - 1}` }, version:resource?.version };
-  const resp = (await cachedBytes(url, init)) ?? (await xFetch(url, init));
+  const init = { headers: { Range: `bytes=${offset}-${end - 1}` }, version:resource?.version, signal };
+  const cached = await cachedBytes(url, init);
+  signal?.throwIfAborted();
+  const resp = cached ?? await xFetch(url, init);
   if (!resp.ok) throw httpError(resp.status, url);
   const body = new Uint8Array(await resp.arrayBuffer());
   if (resp.status === 206) return body;

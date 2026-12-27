@@ -124,7 +124,7 @@ function check(name, mode, data) {
   const switching = p.switches?.every(s => s.stages)
     ? p.switches.reduce((ms,s) => ms + (s.stages.gate?.total ?? 0), 0) : undefined;
   return {
-    name, load:data.load[0], first:r.firstMs, all:r.allMs, seconds:+p.advanceS.toFixed(2),
+    name, load:data.load?.[0] ?? "-", first:r.firstMs, all:r.allMs, seconds:+p.advanceS.toFixed(2),
     hz, gap, peak, spread:p.spreadP95ms, rawMaxSpread:Math.round(p.maxSpreadMs),
     maxSpread:p.unwrappedMaxSpreadMs == null ? "-" : Math.round(p.unwrappedMaxSpreadMs),
     lag:p.oldestFrameLagP95ms, maxLag:Math.round(p.unwrappedMaxLagMs ?? p.maxFrameLagMs),

@@ -1,7 +1,7 @@
 // Validate the synthetic 9 × 1080p15 benchmark using the viewer's real XVP
 // frame index. Only counts and digests go into the performance evidence.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,11 +28,18 @@ function annexB(input) {
   return data;
 }
 
-function decode(stream) {
-  const report = execFileSync("ffmpeg", [
-    "-nostdin", "-v", "error", "-xerror", "-threads", "2", "-f", "h264", "-i", "pipe:0",
-    "-vsync", "0", "-threads", "1", "-f", "framehash", "-hash", "sha256", "pipe:1",
-  ], { input: stream, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" });
+async function decode(stream) {
+  // Drain hashes while writing the input. A synchronous pipe can stall once
+  // ffmpeg's stdout and stdin buffers are both full.
+  const report = await new Promise((resolve, reject) => {
+    const child = execFile("ffmpeg", [
+      "-nostdin", "-v", "error", "-xerror", "-threads", "2", "-f", "h264", "-i", "pipe:0",
+      "-vsync", "0", "-threads", "1", "-f", "framehash", "-hash", "sha256", "pipe:1",
+    ], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" },
+    (error, stdout) => error ? reject(error) : resolve(stdout));
+    child.stdin.on("error", reject);
+    child.stdin.end(stream);
+  });
   assert.match(report, /^#dimensions 0: 1920x1080$/m);
   const digests = report.split("\n").filter(line => line.startsWith("0,")).map(line => {
     const [, , , , length, digest] = line.split(/,\s*/);
@@ -77,7 +84,7 @@ try {
       assert.equal(pkg.frame_pts(first + i), pkg.start_time_ns() + Math.round(i * 1e9 / fps));
       nals.push(annexB(pkg.video_frame_alone(first + i)));
     }
-    const digests = decode(Buffer.concat(nals));
+    const digests = await decode(Buffer.concat(nals));
     for (const digest of digests) {
       assert(!pictures.has(digest), "Repeated decoded picture within or across cameras");
       pictures.add(digest);

@@ -1,3 +1,4 @@
+import { PanelBoundary } from "./ui/PanelBoundary";
 import { lazyTool } from "./ui/lazyTool";
 import { isRobotPanel, robotBindings } from "./robot/robotSignals";
 import { useRobotLayout } from "./robot/robotSession";
@@ -34,6 +35,8 @@ const ExtManagerView = lazy(()=>import("./extensions/ExtManagerView").then(m=>({
 const MapPanel = lazy(()=>import("./map/MapPanel"));
 const TrajectoryPanel = lazyTool("TrajectoryPanel", async () => (await import("./TrajectoryPanel")).TrajectoryPanel);
 const BatchConvertPanel = lazyTool("BatchConvertPanel", async () => (await import("./BatchConvertPanel")).BatchConvertPanel);
+type LivePanelProps = NonNullable<Parameters<typeof import("./LivePanel").LivePanel>[0]>;
+const LivePanel = lazyTool<LivePanelProps>("LivePanel", async () => (await import("./LivePanel")).LivePanel);
 const ComparePanel = lazyTool("ComparePanel", async () => (await import("./ComparePanel")).ComparePanel);
 const ReviewPanel = lazy(()=>import("./ReviewPanel"));
 import { AudioPanel } from "./AudioPanel";
@@ -100,7 +103,7 @@ import {
 } from "./extensions/manager";
 import type { ExtDependency } from "./extensions/manifest";
 import type { RegistryEntry } from "./extensions/manager";
-import { LivePanel, type LivePanelStatus } from "./LivePanel";
+import type { LivePanelStatus } from "./LivePanel";
 import { Timeline } from "./Timeline";
 import { PanelMosaic, MaximizePanelButton } from "./PanelMosaic";
 import { TopicsPanel } from "./TopicsPanel";
@@ -1449,11 +1452,13 @@ export function Workspace({
         <div data-panel-id={win.id} data-panel-type={win.type} className="xv-panel-content"
           data-panel-topic={win.bindId != null && (win.type==="video" || win.type==="image")
             ? wallCatalog.byKey.get((win.type==="video"?"v":"i")+win.bindId)?.topic : undefined}>
-          <PanelControlsProvider win={win} packEpoch={packEpoch} bind={onBindChange} set={onSettingChange}>
-            {content}
-          </PanelControlsProvider>
-          {win.type==="video"&&<PluginSurface kind="imageOverlays"
-            timeNs={timeNs} panel="video" source={pkgKey} topic={wallCatalog.byKey.get("v"+win.bindId)?.topic}/>}
+          <PanelBoundary source={pkgKey} binding={win.bindId} kind={win.type}>
+            <PanelControlsProvider win={win} packEpoch={packEpoch} bind={onBindChange} set={onSettingChange}>
+              {content}
+            </PanelControlsProvider>
+            {win.type==="video"&&<PluginSurface kind="imageOverlays"
+              timeNs={timeNs} panel="video" source={pkgKey} topic={wallCatalog.byKey.get("v"+win.bindId)?.topic}/>}
+          </PanelBoundary>
         </div>
       </DockWindow>
     );
@@ -2048,12 +2053,14 @@ export function Workspace({
     <>
       {/* A live XVP index replaces the package. Its socket must outlive the package providers. */}
       {layout && collectIds(layout.outerTree).has(SINGLETON_LIVE) && createPortal(
-          <LivePanel graph={graph}
-            connectReq={liveConnectReq as never}
-            onStatus={onLiveStatus}
-            liveSink={liveSink}
-            onXvpPackage={onXvpPackage}
-          />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
+            <LivePanel graph={graph}
+              connectReq={liveConnectReq as never}
+              onStatus={onLiveStatus}
+              liveSink={liveSink}
+              onXvpPackage={onXvpPackage}
+            />
+          </Suspense>
         ,liveHost)}
     <DeviceProvider key={pkgKey} versions={versions} sample={project}><TelemetryProvider project={project} key={project}>
     {closing && <CloseWorkspace name={tabTitle(closing)} cancel={()=>setClosing(undefined)}

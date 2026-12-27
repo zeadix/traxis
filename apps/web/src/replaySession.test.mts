@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import { toBigEndianLengths } from "./codec-config.ts";
-import { residentKey, videoSpan } from "./videoSpan.ts";
+import { residentKey, startupCount, videoSpan } from "./videoSpan.ts";
 import { readFileSync } from "node:fs";
 import { initSync, XvpPackage } from "./wasm-pkg/xv_wasm.js";
 import {PacketWindow, ReplaySession, visibleLeaves} from "./replaySession.ts";
@@ -177,6 +177,66 @@ test("overlapping clocks share only the current worker request and abandon it on
   assert.equal(window.pending(14), undefined);
   await assert.rejects(window.start(14, async () => { throw Error("expired"); }), /expired/);
   assert.equal(window.pending(14), undefined);
+});
+
+test("a startup prefix may return the first ready delta or extend only inside the same missing pages", () => {
+  const index = {
+    gop_range_for_frame: () => JSON.stringify({path:"a",offset:0,length:256}),
+    gop_first_frame: (i:number) => i < 7 ? 0 : 7,
+    frame_range_for_frame: (i:number) => JSON.stringify({path:"a",offset:32 * i,length:32}),
+  };
+  const missing = (resident:number) => ({
+    missing_pages: (_:string, off:number, len:number) => off + len <= resident ? "[]" : "[1]",
+  });
+  const count = (resident:number, first:number, last=6, end=8) =>
+    startupCount(missing(resident), videoSpan(index, first), first, 3 - first, end, last, first===0);
+  // A flushed decoder first needs the key, then at least one delta.
+  assert.equal(count(64,0), 2);
+  assert.equal(count(64,1), 1);
+  assert.equal(count(96,0), 3);
+  assert.equal(count(96,1), 2);
+  assert.equal(count(160,0), 5);
+  assert.equal(count(160,1), 4);
+  const overlapping = {...index,
+    gop_range_for_frame: () => JSON.stringify({path:"a",offset:0,length:256*1024}),
+    frame_range_for_frame: () => JSON.stringify({path:"a",offset:0,length:256*1024}),
+  };
+  assert.equal(startupCount(missing(Infinity),videoSpan(overlapping,0),0,3,8,6,true),4);
+  assert.equal(count(224,0), 7);
+  assert.equal(count(224,1), 6);
+  assert.equal(count(32,0), 7);
+  assert.equal(count(32,1), 6);
+  assert.equal(count(224,1,7), 2); // would cross the GOP
+  assert.equal(count(224,1,6,6), 2); // would cross the track
+  assert.equal(count(224,0,8), 3); // outside the packet budget
+  const offsets = {...index, frame_range_for_frame: (i:number) => index.frame_range_for_frame(i > 2 ? 9 : i)};
+  assert.equal(startupCount(missing(256),videoSpan(offsets,0),0,3,8,6,true),3);
+});
+
+test("a speculative GOP waits for sibling prefixes, but no camera can block later playback", async () => {
+  const session = new ReplaySession();
+  const finish = session.beginPrefix();
+  const cancel = session.beginPrefix();
+  let released = false;
+  const waiting = finish().then(() => { released = true; });
+  void finish(); // Already released or unmounted
+  await Promise.resolve();
+  assert.equal(released,false);
+  await cancel();
+  await waiting;
+  assert.equal(released,true);
+
+  const first = session.beginPrefix();
+  const stalled = session.beginPrefix();
+  await first(); // shared deadline fires
+  const next = session.beginPrefix(), sibling = session.beginPrefix();
+  released = false;
+  const second = next().then(() => { released=true; });
+  await stalled(); // completion in the old generation cannot release another batch
+  assert.equal(released,false);
+  await sibling();
+  await second;
+  assert.ok(released);
 });
 
 test("wall range covers decode dependencies, respects GOP bounds and rejects damaged offsets", () => {
@@ -495,4 +555,34 @@ test("a canceled probe frees its decoder waiter and cannot delay a later wrap", 
   await ready;
   assert.equal(playbackGate.deferLoop(100,16,1),false);
   playbackGate.reset();
+});
+
+test("a delayed wrap can reuse only a decoded key in the requested GOP", () => {
+  const pending = new DecodeWindow();
+  pending.submit(60,0,()=>{},true);
+  assert.equal(pending.resumeLoop(61,60), undefined);
+  let closed = 0;
+  pending.retain({timestamp:0,close:()=>closed++} as VideoFrame);
+  assert.equal(pending.resumeLoop(60,60), undefined);
+  assert.equal(pending.resumeLoop(61,61), undefined);
+  assert.equal(pending.resumeLoop(77,60), undefined);
+  assert.equal(closed,0);
+  assert.equal(pending.resumeLoop(62,60),0);
+  assert.equal(closed,1);
+  assert.equal(pending.hasLoopKey,false);
+  assert.equal(pending.waitingForLoop,false);
+});
+
+test("the loop key alone can occupy the last HD slot early, within the 220 ms cap", () => {
+  const pending = new DecodeWindow();
+  const pixels = 1920 * 1080;
+  pending.submit(88, 5_866_666, () => {});
+  pending.submit(89, 5_933_333, () => {});
+  assert.equal(pending.canSubmit(90, 6_000_000, 5_800_000, pixels), false);
+  assert.equal(pending.canSubmit(0, 0, 5_800_000, pixels * 4, 5_800_000, 6_000_000), false);
+  assert.equal(pending.canSubmit(0, 0, 5_800_000, pixels, 5_779_999, 6_000_000), false);
+  assert.ok(pending.canSubmit(0, 0, 5_800_000, pixels, 5_800_000, 6_000_000));
+  pending.submit(0, 0, () => {}, true);
+  assert.equal(pending.canSubmit(1, 66_667, 5_800_000, pixels), false);
+  pending.clear();
 });

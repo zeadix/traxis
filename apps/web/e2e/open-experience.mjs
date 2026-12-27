@@ -127,6 +127,58 @@ try {
   });
   check("元数据失败保留原错并取消其他读取，切源时不构造包", recovery.every(Boolean), JSON.stringify(recovery));
 
+  const bundle = await page.evaluate(async () => {
+    const {setResolver} = await import("/src/xfetch.ts");
+    const {openXvpBundle} = await import("/src/loader.ts");
+    const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+    const results = [];
+    try {
+      for (const mode of ["wasm", "fallback", "cancel", "index"]) {
+        const caller = new AbortController();
+        const factory = Promise.withResolvers();
+        const pending = new Map();
+        let constructed = false;
+        setResolver(async (_, {rangeHeader, signal}) => {
+          const job = Promise.withResolvers();
+          pending.set(rangeHeader, {...job, signal});
+          return job.promise;
+        });
+        const opening = openXvpBundle("local:blocked.xvp", factory.promise, caller.signal)
+          .then(pkg => pkg ? "opened" : "fallback", e => e.name === "AbortError" ? "cancel" : e.message);
+        await tick();
+        const probe = pending.get("bytes=-65536");
+        if (!probe || pending.size !== 1) throw Error("Expected one suffix read in parallel with WASM");
+        if (mode === "wasm") factory.reject(Error("wasm"));
+        else {
+          factory.resolve({
+            XvpPackage:class {constructor() { constructed = true; }},
+            bundle_dir: () => JSON.stringify([{name:"index.bin",offset:0,len:2},{name:"manifest.json",offset:3,len:2}]),
+          });
+          if (mode === "fallback") probe.resolve(null);
+          else {
+            const suffix = new Uint8Array(65536);
+            suffix.set([80,75,5,6], suffix.length-22);
+            probe.resolve({ok:true,status:206,length:suffix.length,contentRange:"bytes 65536-131071/131072",
+              arrayBuffer:async () => suffix.buffer});
+            await tick();
+            if (pending.size !== 3) throw Error("Expected both entry reads");
+            if (mode === "cancel") caller.abort();
+            pending.get("bytes=0-1").resolve(mode === "cancel" ?
+              {ok:true,status:206,length:2,contentRange:"bytes 0-1/131072",arrayBuffer:async () => new ArrayBuffer(2)}
+              : null);
+          }
+        }
+        const status = await opening;
+        results.push(!constructed && caller.signal.aborted === (mode === "cancel") &&
+          (mode === "index" ? status.includes("HTTP 404") : status === mode) &&
+          [...pending.values()].every(job => job.signal.aborted === (mode !== "fallback")));
+        for (const job of pending.values()) job.reject(Error("late"));
+      }
+    } finally { setResolver(null); }
+    return results;
+  });
+  check("单文件尾部与 WASM 并行加载，目录回退及中止完整", bundle.every(Boolean), JSON.stringify(bundle));
+
   console.log("页面错误:", errors.length ? errors.slice(0, 2) : "无");
   check("无页面错误", errors.length === 0);
 } finally {

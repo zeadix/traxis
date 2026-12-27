@@ -4,6 +4,7 @@ import { localWords, getLocale, subscribeLang, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { createSampler, type Reading } from "./sample";
+import { createTrace, downloadTrace } from "./trace";
 import words from "./renderWords.json";
 import "./monitor.css";
 
@@ -48,6 +49,7 @@ function move(el: HTMLElement, left: number, top: number) {
 export default memo(function RenderMonitor({ onClose }: { onClose: () => void }) {
   const w = localWords(words[useSyncExternalStore(subscribeLang, getLocale)==="zh"?"zh":"en"]);
   const [rows, setRows] = useState<Reading[]>([]);
+  const [trace] = useState(createTrace);
   const box = useRef<HTMLElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -56,7 +58,14 @@ export default memo(function RenderMonitor({ onClose }: { onClose: () => void })
     // The command palette restores focus during its effect cleanup.
     box.current?.focus({ preventScroll: true });
     let timer: number | undefined;
+    let frameId:number;
+    function watch(now:number) {
+      trace.frame(now);
+      frameId=requestAnimationFrame(watch);
+    }
     function stop() {
+      cancelAnimationFrame(frameId);
+      trace.pause();
       window.clearInterval(timer);
       delete root.dataset.renderMonitor;
     }
@@ -65,8 +74,14 @@ export default memo(function RenderMonitor({ onClose }: { onClose: () => void })
       if (document.hidden) return;
       root.dataset.renderMonitor = "open";
       const sample = createSampler();
-      setRows(sample());
-      timer = window.setInterval(() => setRows(sample()), 1000);
+      function update() {
+        const current=sample();
+        trace.sample(current,performance.now());
+        setRows(current);
+      }
+      update();
+      frameId=requestAnimationFrame(watch);
+      timer = window.setInterval(update, 1000);
     }
     refresh();
     document.addEventListener("visibilitychange", refresh);
@@ -74,7 +89,7 @@ export default memo(function RenderMonitor({ onClose }: { onClose: () => void })
       document.removeEventListener("visibilitychange", refresh);
       stop();
     };
-  }, []);
+  }, [trace]);
 
   useLayoutEffect(() => {
     const el = box.current!;
@@ -121,6 +136,7 @@ export default memo(function RenderMonitor({ onClose }: { onClose: () => void })
         onLostPointerCapture={() => { drag.current = null; }}>
         <Icon name="activity" size={16}/><strong>{w.title}</strong>
         <span>{w.interval}</span>
+        <Button size="sm" variant="ghost" data-export-trace="" onClick={()=>downloadTrace(trace)}>{t("video.export")} JSON</Button>
         <Button variant="ghost" size="sm" icon="close" title={t("device.close")} aria-label={t("device.close")} onClick={onClose}/>
       </header>
       {!rows.length ? <p>{w.empty}</p> : <>

@@ -794,12 +794,13 @@ export function App() {
       const probeBundle = desktopKind === "bundle" ||
         (desktopKind === null && !url.startsWith("local:") && fetchUrl.endsWith(".xvp"));
       let loadedPkg: LoadedPackage;
-      if (converted || probeBundle) {
+      if (converted) {
         const mod = await module;
         controller.signal.throwIfAborted();
-        loadedPkg = converted ? converted.open(mod.XvpPackage) :
-          await openXvpBundle(fetchUrl, mod.XvpPackage, mod.bundle_dir) ??
-          await openXvpDirPackage(fetchUrl, mod.XvpPackage, controller.signal);
+        loadedPkg = converted.open(mod.XvpPackage);
+      } else if (probeBundle) {
+        loadedPkg = await openXvpBundle(fetchUrl, module, controller.signal) ??
+          await openXvpDirPackage(fetchUrl, (await module).XvpPackage, controller.signal);
       } else {
         loadedPkg = await openXvpDirPackage(fetchUrl, module.then(m => m.XvpPackage), controller.signal);
       }

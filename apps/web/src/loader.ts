@@ -11,7 +11,7 @@ import { TAIL_LIMIT } from "./rangeResponse";
 import { readBundleEntry, type BundleResource, ensureDeclared, ensureRanges, readPackBytes, registerBundleEntries, type BundleEntry, type Fault } from "./sparsePack";
 
 export type { BundleEntry } from "./sparsePack";
-import type { XvpPackage } from "./wasm";
+import type { XvModule, XvpPackage } from "./wasm";
 
 export interface PackageInfo {
   url: string;
@@ -140,13 +140,13 @@ function registerPreview(
 // The ZIP directory probe often includes the final manifest in full.
 // Only reuse complete, validated intervals from this specific open. Never
 // transfer the shared tail to the worker or retain a multi-MiB directory.
-async function readMetadata(url: string, entry: BundleEntry, tail?: Uint8Array) {
+async function readMetadata(url: string, entry: BundleEntry, tail?: Uint8Array, signal?: AbortSignal) {
   const total = entry.resource?.version.total;
   if (tail && total !== undefined) {
     const start = entry.offset - (total - tail.length);
     if (start >= 0 && start + entry.len <= tail.length) return tail.slice(start, start + entry.len);
   }
-  return readBundleEntry(url, entry);
+  return readBundleEntry(url, entry, signal);
 }
 
 /**
@@ -155,9 +155,24 @@ async function readMetadata(url: string, entry: BundleEntry, tail?: Uint8Array) 
  */
 export async function openXvpBundle(
   url: string,
-  pkgFactory: new (indexBytes: Uint8Array) => XvpPackage,
-  wasmBundleDir: (tailBytes: Uint8Array) => string,
+  module: XvModule | Promise<XvModule>,
+  signal?: AbortSignal,
 ): Promise<LoadedPackage | null> {
+  const reads = new AbortController();
+  const cancel = () => reads.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, {once:true});
+  try {
+    return await readBundle(url, module, reads.signal);
+  } catch (error) {
+    reads.abort();
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+
+async function readBundle(url: string, module: XvModule | Promise<XvModule>, signal: AbortSignal) {
   // 尾部窗口从 64KiB 起，中央目录没完整落在窗口里就 ×4，最多 8MiB
   let windowSize = 64 * 1024;
   let entries: BundleEntry[] | null = null;
@@ -165,17 +180,30 @@ export async function openXvpBundle(
   let rangeSupported: boolean | undefined;
   /** 尾部探测回了 200（服务器不支持 Range）：手里已经是整个文件 */
   const resource: BundleResource = {version:{}};
-  for (let attempt = 0; entries === null; attempt++) {
-    const init = { headers: { Range: `bytes=-${windowSize}` }, version: resource.version };
-    const resp = (await cachedBytes(url, init)) ?? (await xFetch(url, init));
+  const probe = async (size: number) => {
+    signal.throwIfAborted();
+    const init = { headers: { Range: `bytes=-${size}` }, version: resource.version, signal };
+    const cached = await cachedBytes(url, init);
+    signal.throwIfAborted();
+    const resp = cached ?? await xFetch(url, init);
     if (!resp.ok) {
-      // 首次探测就 404：URL 存在性存疑（目录包恰好叫 .xvp）→ 返回 null 让调用方回退目录加载
-      if (attempt === 0 && resp.status === 404) return null;
+      if (size === 64 * 1024 && resp.status === 404) return null;
       throw httpError(resp.status, url);
     }
     const body = new Uint8Array(await resp.arrayBuffer());
+    signal.throwIfAborted();
     if (resp.networkBytes !== 0) rangeSupported = resp.status === 206;
     if (resp.status === 200) resource.whole = body;
+    return body;
+  };
+  // Transfer the first suffix while the shared WASM module is loading. No
+  // directory requests or second suffix before this response is validated.
+  const [{ XvpPackage: pkgFactory, bundle_dir: wasmBundleDir }, initial] =
+    await Promise.all([module, probe(windowSize)]);
+  signal.throwIfAborted();
+  for (let attempt = 0; entries === null; attempt++) {
+    const body = attempt === 0 ? initial : await probe(windowSize);
+    if (!body) return null;
     // EOCD 签名 PK\x05\x06 必须在尾部（注释通常为空；找不到就不是 bundle）
     const sig = [0x50, 0x4b, 0x05, 0x06];
     let hasEocd = false;
@@ -187,8 +215,8 @@ export async function openXvpBundle(
     }
     if (!hasEocd) return null;
     try {
-      entries = JSON.parse(wasmBundleDir!(body)) as BundleEntry[];
-      if (resp.status === 206 && body.length <= 64 * 1024) tail = body;
+      entries = JSON.parse(wasmBundleDir(body)) as BundleEntry[];
+      if (!resource.whole && body.length <= 64 * 1024) tail = body;
     } catch (e) {
       // 中央目录没完整落在窗口里（pack 多的大包）：加大窗口再取。别的错误（文件损坏）原样抛出
       if (!/not in tail/.test(String(e))) throw e;
@@ -210,9 +238,10 @@ export async function openXvpBundle(
   if (!indexEntry) throw new Error("bundle 里没有 index.bin");
   const manifestEntry = entries.find((e) => e.name === "manifest.json");
   const [indexBytes, manifest] = await Promise.all([
-    readMetadata(url, indexEntry, tail),
-    manifestEntry && readMetadata(url, manifestEntry, tail),
+    readMetadata(url, indexEntry, tail, signal),
+    manifestEntry && readMetadata(url, manifestEntry, tail, signal),
   ]);
+  signal.throwIfAborted();
   const pkg = new pkgFactory(indexBytes);
   if (manifest) pkg.load_manifest?.(manifest);
   registerBundleEntries(pkg, url, entries);

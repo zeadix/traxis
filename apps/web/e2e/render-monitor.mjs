@@ -37,6 +37,15 @@ try {
     return frame && Number(frame[3].textContent) > 0 && Number(frame[4].textContent) >= 0;
   });
   await play.click();
+  const exportEvent=page.waitForEvent("download");
+  await monitor.locator("[data-export-trace]").click();
+  const report=await exportEvent;
+  const bytes=await (await import("node:fs/promises")).readFile(await report.path(),"utf8");
+  assert(!bytes.includes("/sensors/") && !bytes.includes("/samples/drive"));
+  const {samples}=JSON.parse(bytes);
+  assert(samples.length>=2 && samples.length<=60);
+  assert(samples.some(s=>s.maxFrameGapMs>0 && s.surfaces.some(r=>r.fps>0)));
+  await report.delete();
   await monitor.press("Escape");
   await page.locator("html[data-render-monitor]").waitFor({ state: "detached" });
   assert.equal(await monitor.count(), 0);
