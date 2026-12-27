@@ -28,7 +28,13 @@ export interface TopicStyle extends PaintOverride {
   cloud?: CloudStyle;
   rules?: Array<PaintOverride & {field: string; value: string}>;
 }
+export const cloudQualities = ["smooth", "balanced", "highQuality", "customLimit"] as const;
+export const minCloudPoints = 10_000;
+export const maxCloudPoints = 2_000_000;
+export const defaultCloudPoints = 500_000;
 export interface SceneStyle {
+  cloudQuality?: typeof cloudQualities[number];
+  pointLimit?: number;
   mode?: "follow" | "light" | "dark" | "custom" | "original";
   preset?: "standard" | "wireframe" | "mechanical" | "contrast";
   backdrop?: typeof sceneBackdrops[number];
@@ -40,6 +46,15 @@ export interface SceneStyle {
   roles?: Partial<Record<SceneRole, PaintOverride>>;
   topics?: Record<string, TopicStyle>;
   cloud?: CloudStyle;
+}
+/** A rendering budget only. Never changes source colours, source bytes or display resolution. */
+export function pointBudget(style: SceneStyle) {
+  switch (style.cloudQuality) {
+    case "smooth": return 100_000;
+    case "highQuality": return 1_000_000;
+    case "customLimit": return style.pointLimit ?? defaultCloudPoints;
+    default: return defaultCloudPoints;
+  }
 }
 export interface SceneEnvironment extends Record<EnvKey, string> {
   border: string;
@@ -136,9 +151,14 @@ function checkPaint(value: unknown, extra: string[] = []): asserts value is Dict
   choice(value.surface, ["solid", "wire", "outline"]);
 }
 export function parseSceneStyle(value: unknown): SceneStyle {
-  object(value, ["mode", "preset", "backdrop", "gradientStrength", "contrast", "light", "shadow", "environment", "roles", "topics", "cloud"]);
+  object(value, ["cloudQuality", "pointLimit", "mode", "preset", "backdrop", "gradientStrength", "contrast", "light", "shadow", "environment", "roles", "topics", "cloud"]);
   choice(value.mode, ["follow", "light", "dark", "custom", "original"]);
   choice(value.preset, Object.keys(presets));
+  choice(value.cloudQuality, cloudQualities);
+  if (value.pointLimit !== undefined) {
+    if (!Number.isInteger(value.pointLimit) || value.cloudQuality !== "customLimit") throw Error("Invalid point limit");
+    range(value.pointLimit, minCloudPoints, maxCloudPoints);
+  }
   choice(value.backdrop, sceneBackdrops);
   range(value.gradientStrength);
   if (value.contrast !== undefined && typeof value.contrast !== "boolean") throw Error("Invalid contrast");

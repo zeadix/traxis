@@ -14,7 +14,7 @@ try {
   const status={
     topics:["/rgb","/depth"].map((name,i)=>({name,type:"Image",rate:100000,hz:30,
       image:{format:i?"16UC1":"rgb8",width:1920,height:1080,transcodable:i===0}})),
-    control:true,active:false,event:false,device:"synthetic",messages:200,source:"synthetic",
+    control:true,active:false,paused:false,event:false,device:"synthetic",messages:200,source:"synthetic",
     rate:200000,dropped:0,free:1e10,capacity:2e10,encoders:["libx264","mjpeg"],cameraCodecs:["h264","jpeg"],
   };
   await page.route("http://127.0.0.1:9121/v1/**",async route=>{
@@ -30,7 +30,9 @@ try {
     if(cmd.action==="estimate")return route.fulfill({headers,json:{estimate:{rate:250000,remainingSeconds:120,cameras:{}}}});
     if(cmd.action==="start")Object.assign(status,{active:true,selectedTopics:cmd.topics,cameraPolicies:cmd.cameras,writeRate:220000});
     if(cmd.action==="trigger")Object.assign(status,{event:true,eventTopics:cmd.topics});
-    if(cmd.action==="stop")Object.assign(status,{active:false,event:false});
+    if(cmd.action==="pause")Object.assign(status,{paused:true,recordingSeconds:63});
+    if(cmd.action==="resume")Object.assign(status,{paused:false,recordingSeconds:63});
+    if(cmd.action==="stop")Object.assign(status,{active:false,event:false,paused:false});
     return route.fulfill({headers,json:{ok:true}});
   });
   await page.goto(base+"/?pkg=/samples/drive&lang=zh",{waitUntil:"domcontentloaded"});
@@ -60,11 +62,21 @@ try {
   await btn("停止录制").waitFor();
   assert.ok(await inputs.last().isDisabled());
   assert.deepEqual(commands.at(-1),{action:"trigger",topics:["/rgb"]});
+  assert.ok(await btn("暂停录制").isDisabled());
   await dialog.getByText(/事件窗口保存原始消息/).waitFor();
   await btn("停止录制").click();
   await btn("开始录制").click();
   await btn("停止录制").waitFor();
   assert.equal(commands.at(-1).cameras["/rgb"].codec,"h264");
+  await btn("暂停录制").click();
+  await btn("继续录制").waitFor();
+  assert.deepEqual(commands.at(-1),{action:"pause"});
+  assert.equal(await dialog.locator("time").textContent(),"01:03");
+  assert.ok(await btn("保存事件").isDisabled());
+  assert.ok(await inputs.first().isDisabled());
+  await btn("继续录制").click();
+  await btn("暂停录制").waitFor();
+  assert.deepEqual(commands.at(-1),{action:"resume"});
   await btn("停止录制").click();
   await btn("开始录制").waitFor();
   assert.deepEqual(commands.at(-1),{action:"stop"});

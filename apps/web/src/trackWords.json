@@ -1,0 +1,36 @@
+{
+  "zh": {
+    "title": "轨道分析",
+    "capacity": "数据块总大小",
+    "ratio": "块压缩比",
+    "sizes": "压缩前 / 存储后",
+    "blocks": "数据块数",
+    "issues": "仅看提示",
+    "avg": "平均频率",
+    "noMessages": "无消息",
+    "noSpan": "多条消息的时间跨度为零",
+    "noRatio": "缺少压缩信息",
+    "noTopics": "没有关联话题",
+    "invalid": "索引数据不一致",
+    "window": "只统计当前已转换的 XVP 窗口。原始文件的大小和压缩比未知。",
+    "scope": "按 XVP 索引统计，共用轨道的话题合并计算。容量含块头和块内索引。压缩比仅计算块负载，视频按已编码大小计。",
+    "clock": "时长取首尾块的时间差，视频使用 PTS，其他消息使用记录时间。平均频率按消息间隔数除以时长计算。"
+  },
+  "en": {
+    "title": "Track analysis",
+    "capacity": "Block storage",
+    "ratio": "Block compression ratio",
+    "sizes": "Raw / stored payload",
+    "blocks": "Block count",
+    "issues": "With notices only",
+    "avg": "Mean frequency",
+    "noMessages": "No messages",
+    "noSpan": "Multiple messages span zero time",
+    "noRatio": "Compression data unavailable",
+    "noTopics": "No linked topic",
+    "invalid": "Inconsistent index data",
+    "window": "Only the current converted XVP window is included. Source size and compression are unavailable here.",
+    "scope": "Based on the XVP index. Topics sharing a track are counted together. Storage includes block headers and internal indexes. Compression compares payloads only, with video already encoded.",
+    "clock": "Duration spans the first and last blocks using video PTS or message log time. Mean frequency is the number of intervals divided by duration."
+  }
+}

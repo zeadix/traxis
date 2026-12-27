@@ -274,3 +274,52 @@ test("AVC configuration has exact parameter lengths and no phantom PPS or traili
   assert.deepEqual([...videoConfig(input.subarray(0,8)).description],[...header,0]);
   assert.throws(()=>videoConfig(new Uint8Array()));
 });
+
+import { trackAnalysis } from "./trackAnalysis.ts";
+
+test("track overview reads only the index, counts shared tracks once and preserves nanoseconds", () => {
+  const epoch = 1_800_000_000_000_000_001n;
+  const topics = [7,8,9,10].map((id,i)=>({id,topic:"/"+id,encoding:"json",trackId:[4,4,2,-1][i]}));
+  const source = {
+    tracks_json:()=>JSON.stringify([{id:4,kind:"midrate",blocks:1},{id:2,kind:"video",blocks:2}]),
+    track_totals:()=>BigUint64Array.from([
+      4n, 3n, 275n, 600n, 150n, epoch, epoch + 20_000_001n,
+      2n, 6n, 550n, 450n, 450n, epoch, epoch + 500_000_000n,
+    ]),
+    raw_message(){assert.fail("must not read data");},
+  };
+  const result = trackAnalysis(source, topics);
+  assert.equal(result.bytes, 825);
+  assert.equal(result.ratio, 1050/600);
+  assert.deepEqual(result.unassigned,[topics[3]]);
+  assert.deepEqual(result.tracks.map(t=>t.id),[2,4]);
+  assert.equal(result.tracks[0].hz, 10);
+  assert.equal(result.tracks[1].durationNs, 20_000_001n);
+  assert.equal(result.tracks[1].hz, 2e9/20_000_001);
+  assert.equal(result.tracks[1].ratio, 4);
+  assert.deepEqual(result.tracks[1].topics,topics.slice(0,2));
+});
+
+test("track overview distinguishes unknown, empty, zero-span and invalid data", () => {
+  const meta = [0,1,2,3].map(id=>({id,kind:"state",blocks:id===0?0:1}));
+  const source = {
+    tracks_json:()=>JSON.stringify(meta),
+    track_totals:()=>BigUint64Array.from([
+      0n,0n,0n,0n,0n,0n,0n,
+      1n,2n,100n,50n,50n,4n,4n,
+      2n,1n,100n,2n**64n-1n,50n,4n,4n,
+      3n,2n,100n,50n,50n,4n,1n,
+    ]),
+  };
+  const result = trackAnalysis(source, []);
+  assert.equal(result.ratio, undefined);
+  assert.deepEqual(result.tracks.map(r=>r.issues[0]),["noSpan","noRatio","invalid","noBlocks"]);
+  assert.ok(result.tracks.every(r=>r.hz===undefined && r.issues.includes("noTopics")));
+  assert.equal(result.tracks.at(-1).durationNs,undefined);
+  assert.equal(trackAnalysis({...source,tracks_json:()=>"[]"},[]),undefined);
+  assert.equal(trackAnalysis({...source,track_totals:()=>{ throw new Error("closed"); }},[]),undefined);
+  assert.equal(trackAnalysis({tracks_json:()=>"[]"},[]),undefined);
+  const empty = trackAnalysis({tracks_json:()=>"[]",track_totals:()=>new BigUint64Array()},[]);
+  assert.deepEqual(empty.tracks,[]);
+  assert.equal(empty.ratio,undefined);
+});

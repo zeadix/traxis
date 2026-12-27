@@ -17,14 +17,23 @@ page.setDefaultTimeout(12000);
 const errors = [];
 page.on("pageerror", e => errors.push(e.message));
 const requests = [];
+let openingGallery = false;
 let mockTile;
 let tileRequests = 0;
 let providerRequests=0;
 const catalog="https://traxis.zeadix.com/plugins/";
 let snapshots=0;
-await page.route(/^https?:/, route => {
+await page.route(/^https?:/, async route => {
   const req = route.request();
   const target = new URL(req.url());
+  // The desktop build asks for the public samples when its gallery opens.
+  // Only mock that exact, unauthenticated GET before the recording is selected.
+  if (openingGallery && req.method() === "GET" &&
+      req.url() === "https://traxis.zeadix.com/samples/catalog.json") {
+    assert.equal(await req.headerValue("authorization"), null);
+    assert.equal(await req.headerValue("cookie"), null);
+    return route.abort();
+  }
   if(req.url().startsWith(catalog))return route.abort();
   if(target.hostname==="t0.tianditu.gov.cn"){
     assert.equal(target.searchParams.get("tk"),"mock-tdt");
@@ -57,8 +66,10 @@ const primary = drawer.locator('[data-map-source="0"]');
 const compare = drawer.locator('[data-map-source="1"]');
 
 async function openRecording() {
+  openingGallery = true;
   await page.goto(url.href);
   await dismissLaunch(page);
+  openingGallery = false;
   await page.locator(".xv-recording-tools input[type=file]").setInputFiles(path);
   await page.locator(".xv-mcap-nav").waitFor();
   await panel.waitFor();

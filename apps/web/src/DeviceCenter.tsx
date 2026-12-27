@@ -17,6 +17,8 @@ import { recordingBudget, type RecorderStats, type RecorderTopic } from "./recor
 type Props = {onBusyChange:(busy:boolean)=>void; open:(url:string)=>void; live:(url:string)=>void};
 type Device = RecorderStats & {device:string;source:string;active:boolean;event:boolean;control:boolean;live?:string;
   bytes:number;messages:number;free:number;capacity?:number;ramFree?:number;rate:number;dropped:number;load:number;age:number|null;
+  paused?:boolean;recordingSeconds?:number;segments?:number;queuedPeak?:number;queueLimit?:number;
+  keepSegments?:number;removedSegments?:number;protectedSegments?:number;interruptedAtStartup?:number;
   minFree?:number; writeRate?:number|null; encoderQueued?:number; encoderWaits?:number;
   selectedTopics?:string[]; eventTopics?:string[]; topics:RecorderTopic[];cameraCodecs?:string[];encoders?:string[];cameraPolicies?:Policies;estimatedRate?:number|null};
 type Row = {id:string;bytes:string;event:string};
@@ -26,15 +28,17 @@ function saved():string[]{
   try {const v=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(v)?v.filter(s=>typeof s==="string"):[];}
   catch{return [];}
 }
-// The agent's "age" is the last message age, not the recording duration.
-// Show a local timer only for recordings started here and acknowledged by the agent.
-function Elapsed({start}:{start:number}) {
+// "age" measures the last message. Newer agents report actual running time
+// across reconnects and pauses. Fall back to the local start for older agents.
+function Elapsed({start,pausedAt}:{start:number;pausedAt?:number}) {
   const [now,tick]=useState(Date.now);
   useEffect(()=>{
+    if(pausedAt!=null)return;
+    tick(Date.now());
     const id=window.setInterval(()=>tick(Date.now()),1000);
     return ()=>clearInterval(id);
-  },[]);
-  const elapsed=Math.max(0, Math.floor((now-start)/1000));
+  },[pausedAt]);
+  const elapsed=Math.max(0, Math.floor(pausedAt??(now-start)/1000));
   const pair=(n:number)=>String(n).padStart(2,"0");
   return <time>{pair(Math.floor(elapsed/60))}:{pair(elapsed%60)}</time>;
 }
@@ -95,6 +99,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         if(!Array.isArray(s.topics)||!Array.isArray(h))throw Error();
         if(h.some(row=>!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(row?.id)))throw Error();
         if(!s.active)markStart(undefined);
+        else if(Number.isFinite(s.recordingSeconds))markStart(Date.now()-1000*s.recordingSeconds);
         setStatus(s);setRows(h);setError(false);
       }catch{if(!ctl.signal.aborted)setError(true);}
       if(!ctl.signal.aborted)timer=window.setTimeout(poll,2000);
@@ -174,6 +179,8 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const d=status;
   const cw=localWords(cameraWords[getLang()]);
   const active=!!(d?.active||d?.event);
+  const paused=!!(d?.active&&d.paused);
+  const timer=started!=null&&<Elapsed start={started} pausedAt={paused?d?.recordingSeconds:undefined}/>;
   const scope=d?.active?d.selectedTopics??[]:d?.event?d.eventTopics??[]:selected;
   const budget=d && recordingBudget(d.topics,scope,Math.max(0,d.free-(d.minFree??0)),d,active);
   const search=topicSearch(quick);
@@ -186,13 +193,13 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const configured=Object.keys(effective).length>0;
   const predicted=active?d?.writeRate??d?.estimatedRate:configured?estimate?.rate:budget?.rate;
   const remaining=active||!configured?budget?.remaining:estimate?.remainingSeconds;
-  const state=error?l.statusUnknown:active?t("device.active"):d?t("device.idle"):t("device.offline");
+  const state=error?l.statusUnknown:paused?cw.paused:active?t("device.active"):d?t("device.idle"):t("device.offline");
   return <>
-    <div className="xv-device-entry" data-recording={active&&!error} role="group" aria-label={t("device.title")}>
+    <div className="xv-device-entry" data-recording={active&&!paused&&!error} role="group" aria-label={t("device.title")}>
       <Button id="xv-device-open" variant="ghost" aria-label={t("device.title")} title={t("device.title")+" · "+state}
         aria-haspopup="dialog" onClick={()=>show(false)}>
-        {active && !error ? <><i/><span className="xv-record-full">{t("device.active")}</span>
-          <span className="xv-record-compact">{l.recordingShort}</span>{started && <Elapsed start={started}/>}</>
+        {active && !error ? <>{paused?<Icon name="pause"/>:<i/>}<span className="xv-record-full">{state}</span>
+          <span className="xv-record-compact">{paused?cw.paused:l.recordingShort}</span>{timer}</>
           : <><Icon name={error?"warning":"record-device"} size={18}/>{l.device}</>}
       </Button>
       <Button id="xv-device-history" variant="ghost" aria-label={l.history} title={l.history} aria-haspopup="dialog"
@@ -240,6 +247,12 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             <span>{cw.committed}<b>{d?.committed??"—"}</b></span>
             <span>{cw.snapshots}<b>{d?.snapshots??"—"}</b></span>
             <span>{cw.reordered}<b>{d?.reordered??"—"}</b></span>
+            {d?.segments!=null&&<span>{cw.segments}<b>{d.segments}</b></span>}
+            {d?.queuedPeak!=null&&d.queueLimit!=null&&<span>{cw.queuePeak}<b>{mib(d.queuedPeak)} / {mib(d.queueLimit)}</b></span>}
+            {!!d?.keepSegments&&<>
+              <span>{cw.keepSegments}<b>{d.keepSegments}</b></span>
+              <span>{cw.retention}<b>{d.removedSegments} / {d.protectedSegments}</b></span>
+            </>}
           </div>
           <label className="xv-device-line">{t("device.duration")}
             <input type="number" className="xv-input" min="1" disabled={pending||active} value={duration} onChange={e=>setDuration(+e.target.value)}/>
@@ -252,6 +265,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
           <p role="status" data-error={error||!!d?.error||!!controlError}>{controlError || d?.error || (error?t("device.failed"):session&&!d?t("device.wait"):t("device.hint"))}</p>
           {!d&&<details><summary>{cw.setup}</summary><p>{cw.guide}</p></details>}
           {d?.event&&<p>{cw.eventOnly}</p>}
+          {!!d?.interruptedAtStartup&&<p data-error="true">{cw.interrupted} · {d.interruptedAtStartup}</p>}
           {progress!=null&&<div className="xv-device-line">
             <progress max={100} value={progress} aria-label={t("device.download")}/>{progress}%
             <Button onClick={()=>transfer.current?.abort()}>{cw.cancelFile}</Button>
@@ -280,7 +294,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             </div>
             <div className="xv-device-line">
               <input className="xv-input" type="search" value={quick} onChange={e=>setQuick(e.target.value)} placeholder={t("device.search")} aria-label={t("device.search")}/>
-              <Button disabled={!preview||!d?.active||error} icon="video" onClick={()=>{if(d?.live){close();live("ws://"+d.live);}}}>{t("device.preview")}</Button>
+              <Button disabled={!preview||!d?.active||paused||error} icon="video" onClick={()=>{if(d?.live){close();live("ws://"+d.live);}}}>{t("device.preview")}</Button>
             </div>
             <div className="xv-device-list">
               {topics.map(v=>
@@ -297,11 +311,15 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         </section>
       </div>
       <footer className="xv-device-line">
-        <span>{active && started && <Elapsed start={started}/>}
+        <span>{active && timer}
           {!active&&configured&&<small>{cw.cameras} · {Object.keys(effective).length}　{cw.loss}</small>}
         </span>
-        <Button disabled={locked||!d?.active} icon="frames" onClick={()=>void control("split")}>{t("device.split")}</Button>
-        <Button active={d?.event} disabled={locked||!d?.messages} icon="plus" onClick={()=>void control("trigger")}>{t("device.trigger")}</Button>
+        <Button disabled={locked||!d?.active||paused} icon="frames" onClick={()=>void control("split")}>{t("device.split")}</Button>
+        <Button active={d?.event} disabled={locked||!d?.messages||paused} icon="plus" onClick={()=>void control("trigger")}>{t("device.trigger")}</Button>
+        <Button disabled={locked||!d?.active||d?.event||d?.paused==null}
+          icon={paused?"play":"pause"} onClick={()=>void control(paused?"resume":"pause")}>
+          {paused?cw.resume:cw.pause}
+        </Button>
         {active ? <Button className="xv-device-stop" disabled={locked} icon="stop" onClick={()=>void control("stop")}>{t("device.stop")}</Button>
           : <Button variant="primary" disabled={locked||!!invalid||duration<1||size<1||!Number.isInteger(size)||!Number.isInteger(duration)} onClick={()=>void control("start")}>{t("device.start")}</Button>}
       </footer>

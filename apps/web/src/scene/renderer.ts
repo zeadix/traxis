@@ -130,41 +130,8 @@ export interface SceneBuffers {
   radius: number;
 }
 
-/** 从 MVP 提取 6 个视锥平面（Gribb-Hartmann），法线朝内。 */
-export function frustumPlanes(mvp: Mat4): Float32Array {
-  const p = new Float32Array(24);
-  const m = (r: number, c: number) => mvp[c * 4 + r];
-  // 左/右/下/上/近/远
-  const rows: [number, number, number][] = [
-    [3, 0, 1],
-    [3, 0, -1],
-    [3, 1, 1],
-    [3, 1, -1],
-    [3, 2, 1],
-    [3, 2, -1],
-  ];
-  for (let i = 0; i < 6; i++) {
-    const [wr, rr, sign] = rows[i];
-    for (let c = 0; c < 4; c++) p[i * 4 + c] = m(wr, c) + sign * m(rr, c);
-  }
-  return p;
-}
-
-/** AABB 与视锥相交（保守：任一平面外则剔除）。 */
-export function aabbInFrustum(planes: Float32Array, min: [number, number, number], max: [number, number, number]): boolean {
-  for (let i = 0; i < 6; i++) {
-    const a = planes[i * 4];
-    const b = planes[i * 4 + 1];
-    const c = planes[i * 4 + 2];
-    const d = planes[i * 4 + 3];
-    // 取 AABB 上沿法线最远点（positive vertex）
-    const px = a >= 0 ? max[0] : min[0];
-    const py = b >= 0 ? max[1] : min[1];
-    const pz = c >= 0 ? max[2] : min[2];
-    if (a * px + b * py + c * pz + d < 0) return false;
-  }
-  return true;
-}
+import { createPointSelector, type PointDrawStats } from "./pointSelection";
+export { createPointSelector, frustumPlanes, aabbInFrustum, type PointDrawStats } from "./pointSelection";
 
 export interface CameraState {
   yaw: number;
@@ -209,60 +176,6 @@ export function buildCamera(
     view = mat4LookAt(eye, target, [0, 0, 1]);
   }
   return mat4Multiply(proj, view);
-}
-
-/** 最近一次点云绘制统计（LOD 效果，供面板显示）。 */
-export interface PointDrawStats {
-  total: number;
-  drawn: number;
-  chunks: number;
-  visibleChunks: number;
-  /** Original vertex IDs for the last draw. Undefined means no decimation. */
-  indices?: Uint32Array;
-}
-
-/** Compact before upload. Sample across visible points, never skip entire scan
- * strips based on the ordinal of an unrelated (possibly culled) chunk. */
-export function createPointSelector() {
-  let scratch = new Float32Array(0);
-  let sizeScratch = new Float32Array(0);
-  let ids = new Uint32Array(0);
-  return (points: NonNullable<SceneBuffers["points"]>, mvp: Mat4) => {
-    const {vertexCount: total, vertexData, chunks} = points;
-    const planes = frustumPlanes(mvp);
-    const visible = chunks?.length
-      ? chunks.filter(c => aabbInFrustum(planes, c.min, c.max))
-      : [{start: 0, count: total}];
-    const count = visible.reduce((n,c) => n + c.count, 0);
-    const drawn = Math.min(count, Math.max(0, Math.floor(points.budget ?? total)));
-    const stats:PointDrawStats = {total, drawn, chunks: chunks?.length ?? 0, visibleChunks: chunks?.length ? visible.length : 0};
-    const sizes = points.sizes?.length === total ? points.sizes : undefined;
-    if (drawn === total) return {stats, data: vertexData, sizes};
-    if(ids.length<drawn) ids=new Uint32Array(drawn);
-    stats.indices=ids.subarray(0,drawn);
-    if (scratch.length < drawn * 7) scratch = new Float32Array(drawn * 7);
-    if (sizes && sizeScratch.length < drawn) sizeScratch = new Float32Array(drawn);
-    let base = 0, out = 0;
-    for (const chunk of visible) {
-      if (drawn === count) {
-        for(let i=0;i<chunk.count;i++) ids[base+i]=chunk.start+i;
-        scratch.set(vertexData.subarray(chunk.start * 7, (chunk.start + chunk.count) * 7), base * 7);
-        if (sizes) sizeScratch.set(sizes.subarray(chunk.start, chunk.start + chunk.count), base);
-      } else {
-        while (out < drawn) {
-          const idx = Math.floor((out + 0.5) * count / drawn) - base;
-          if (idx >= chunk.count) break;
-          ids[out]=chunk.start+idx;
-          const from = (chunk.start + idx) * 7;
-          for (let k = 0; k < 7; k++) scratch[out * 7 + k] = vertexData[from + k];
-          if (sizes) sizeScratch[out] = sizes[chunk.start + idx];
-          out++;
-        }
-      }
-      base += chunk.count;
-    }
-    return {stats, data: scratch.subarray(0, drawn * 7), sizes: sizes && sizeScratch.subarray(0, drawn)};
-  };
 }
 
 export interface SceneRenderer {
@@ -582,7 +495,7 @@ class GrowBuffer {
   private buf: { destroy(): void } | null = null;
   private cap = 0;
   /** 上次写入的数据引用：场景重建会新建 Float32Array，引用相同 = 数据相同，跳过重传 */
-  private lastData: ArrayBufferView | null = null;
+  private lastData: WeakRef<ArrayBufferView> | null = null;
   constructor(private device: DeviceLike, private usage: number) {}
   ensure(size: number): { buf: { destroy(): void }; write: (data: ArrayBufferView) => void } {
     if (size > this.cap) {
@@ -595,9 +508,9 @@ class GrowBuffer {
     return {
       buf: b,
       write: (data) => {
-        if (data === this.lastData) return; // 同一数组引用：内容未变，跳过重传
+        if (data === this.lastData?.deref()) return; // 同一数组引用：内容未变，跳过重传
         this.device.queue.writeBuffer(b, 0, data);
-        this.lastData = data;
+        this.lastData = new WeakRef(data);
       },
     };
   }
@@ -828,6 +741,21 @@ export async function createSceneRenderer(
 
     // All pipelines share this 80-byte prefix: MVP, CSS viewport, point diameter, light.
     const uniform = device.createBuffer({ size: 80, usage: 0x40 | 0x8 });
+    // Auto layouts are pipeline-specific. Camera movement changes the bytes
+    // in the uniform buffer, not its binding or the text atlas texture.
+    const groups = new Map<ReturnType<DeviceLike["createRenderPipeline"]>, unknown>();
+    function bindGroup(pipeline: ReturnType<DeviceLike["createRenderPipeline"]>) {
+      let group = groups.get(pipeline);
+      if (!group) {
+        group = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [{ binding: 0, resource: { buffer: uniform } }],
+        });
+        groups.set(pipeline, group);
+      }
+      return group;
+    }
+    let textGroup: unknown;
     const uniformData = new Float32Array(20);
     const backdrop = createBackdropMesh();
     const backdropGB = new GrowBuffer(device, VERTEX_CD);
@@ -940,12 +868,6 @@ export async function createSceneRenderer(
           },
         });
 
-        const bindGroup = (pipeline: { getBindGroupLayout(i: number): unknown }) =>
-          device.createBindGroup({
-            layout: pipeline.getBindGroupLayout(0),
-            entries: [{ binding: 0, resource: { buffer: uniform } }],
-          });
-
         const background = backdrop(scene.appearance, camera);
         if (background) {
           const screen = backdropGB.ensure(background.byteLength);
@@ -1051,7 +973,12 @@ export async function createSceneRenderer(
             }
             pass.draw(6, stats.drawn);
           }
-        } else lastPointStats = undefined;
+        } else if (lastPointStats) {
+          selectPoints.clear();
+          pointGB.destroy();
+          sizeGB.destroy();
+          lastPointStats = undefined;
+        }
         drawLines(true);
 
         // 文字（透明后画）
@@ -1061,7 +988,7 @@ export async function createSceneRenderer(
           const b = textGB.ensure(patched.byteLength);
           b.write(patched);
           pass.setPipeline(textPipeline);
-          pass.setBindGroup(0, device.createBindGroup({
+          pass.setBindGroup(0, textGroup ??= device.createBindGroup({
             layout: textPipeline.getBindGroupLayout(0),
             entries: [
               { binding: 0, resource: { buffer: uniform } },
@@ -1081,6 +1008,10 @@ export async function createSceneRenderer(
       },
       destroy() {
         stats.dispose();
+        groups.clear();
+        textGroup = undefined;
+        selectPoints.clear();
+        lastPointStats = undefined;
         lifecycle.notify = undefined;
         lifecycle.lost = true;
         ctx.unconfigure?.();

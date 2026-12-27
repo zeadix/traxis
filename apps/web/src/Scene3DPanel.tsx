@@ -26,7 +26,7 @@ import { appendEnvTriangles } from "./scene/environment";
 import { drawAxisGizmo } from "./scene/axisGizmo";
 import type { DataSource } from "./datasource";
 import { subscribeTheme } from "./theme";
-import { readSceneStyle, type SceneStyle, type CloudStyle } from "./scene/appearance";
+import { defaultCloudPoints, pointBudget, readSceneStyle, type SceneStyle, type CloudStyle } from "./scene/appearance";
 import { sceneAppearance } from "./scene/skinEnvironment";
 import { prof } from "./perf";
 import { EntityStore } from "./scene/store";
@@ -113,9 +113,6 @@ export interface Scene3DPanelProps extends ObjectLink {
   };
 }
 
-/** 点云渲染预算（LOD：超出按块抽稀；GPU 每点 6 顶点）。 */
-const POINT_BUDGET = 500_000;
-
 const EMPTY_SCENE: SceneBuffers = {
   lines: { vertexData: new Float32Array(0), vertexCount: 0, transparent: new Uint8Array(0), transparentCount: 0 },
   triangles: { vertexData: new Float32Array(0), vertexCount: 0, transparent: new Uint8Array(0), transparentCount: 0 },
@@ -144,7 +141,7 @@ function combinePoints(parts: Float32Array[]): NonNullable<SceneBuffers["points"
     }
     base+=part.length;
   }
-  return {vertexData, vertexCount:total/7, chunks, budget:POINT_BUDGET};
+  return {vertexData, vertexCount:total/7, chunks};
 }
 
 // Merge the bounds already computed for culling, without walking every vertex twice.
@@ -467,6 +464,10 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const [localStyle, setLocalStyle] = useState<SceneStyle>({});
   const inputStyle = controls ? controls.win.settings?.sceneStyle : localStyle;
   const style = useMemo(() => readSceneStyle(inputStyle), [inputStyle]);
+  const renderLimit = pointBudget(style);
+  // A smaller display budget must not silently reduce the decoded data used
+  // for clipping, trails or export. Paused scans keep their full precision.
+  const decodeLimit = Math.max(defaultCloudPoints, renderLimit);
   const appearance = useMemo(() => sceneAppearance(style), [style, themeEpoch]);
   const bindingPaint=useMemo(()=>appearance.forTopic(bound?.topic),[appearance,bound?.topic]);
   // Changing a gradient does not invalidate decoded clouds or model geometry.
@@ -1223,7 +1224,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       prev.synthetic===info.synthetic && prev.available===info.available && prev.attitudeMissing===info.attitudeMissing &&
       prev.ids.length===info.ids.length && prev.ids.every((id,i)=>id===info.ids[i])?prev:info);
   };
-  useEffect(()=>{lastSceneSigRef.current="";cloudHistory.current=[];},[clip,cloudFile,pkgUrl,channelId,layerKey,fixedFrame]);
+  useEffect(()=>{lastSceneSigRef.current="";cloudHistory.current=[];},[clip,cloudFile,pkgUrl,channelId,layerKey,fixedFrame,decodeLimit]);
   // The main effect and the synthetic playback listener share the same
   // timestamp, geometry cache and renderer. Direct draws never update React.
   const asyncCloud=useRef<CloudQueue|undefined>(undefined);
@@ -1255,7 +1256,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       };
       const loadCloud = (id: number, topic: string, stamp: number, ros: boolean, multi = false) => {
         if(stamp>timeNs)throw new Error(t("scene.noMessage"));
-        const key = [stamp < 0 ? timeNs : stamp, fixedFrame, !ros && playing, multi, dataEpoch].join("|");
+        const key = [stamp < 0 ? timeNs : stamp, fixedFrame, !ros && playing ? decodeLimit : 0, multi, dataEpoch].join("|");
         const cache = cloudCache.current;
         const hit = cache.get(id);
         const reused = hit?.key === key && hit.inputs.matches(tfFramesRef.current) ? hit : undefined;
@@ -1302,7 +1303,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             if (transform && !mapping) throw new Error(t("scene3d.cloudTf",{frame:m.frameId}));
             if(!multi&&playing&&packed&&m.count>=100000&&typeof m.data!=="string"&&typeof Worker!=="undefined"){
               const queue=asyncCloud.current??=new CloudQueue();
-              if(queue.offer({key:jobKey,job:{message:{...m,data:m.data},budget:POINT_BUDGET,transform:mapping},
+              if(queue.offer({key:jobKey,job:{message:{...m,data:m.data},budget:decodeLimit,transform:mapping},
                 finish:result=>{
                   if (generation !== seekGeneration() || asyncCloud.current !== queue) return;
                   const head = cloudHead.current;
@@ -1311,7 +1312,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
                 }}))throw deferred;
             }
             auto=pickColorMode(m.fields);
-            decoded=decodePointCloud(m,{...auto,retainFields:true,maxPoints:playing?POINT_BUDGET:undefined,
+            decoded=decodePointCloud(m,{...auto,retainFields:true,maxPoints:playing?decodeLimit:undefined,
               resolveFrame:mapping?()=>mapping:undefined});
           }
           frame = {topic, ...auto, vertexData:decoded.vertexData, fields:decoded.fields, range:decoded.range};
@@ -1360,15 +1361,12 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           vertexData: pc.vertexData,
           vertexCount: pc.vertexCount,
           chunks: pc.chunks,
-          budget: POINT_BUDGET,
         };
         if (pc.bounds) unionBounds(buffers, pc.bounds);
         const names = frame.fields?.fields ?? [];
         setFields(prev => prev.length === names.length && prev.every((v,i)=>v.name===names[i].name) ? prev : names.map(f=>({name:f.name})));
         if (channelId !== null) primaryBoundsRef.current = { center: [...buffers.center] as [number, number, number], radius: buffers.radius };
-        const lod = rendererRef.current?.pointStats;
-        const lodNote = lod && lod.drawn < lod.total ? t("scene3d.lodNote", { drawn: lod.drawn.toLocaleString(), total: lod.total.toLocaleString() }) : "";
-        pointStats = t("scene3d.pcStats", { pts: pc.vertexCount.toLocaleString(), dec: pc.totalCount !== pc.vertexCount ? t("scene3d.decimated", { n: pc.totalCount.toLocaleString() }) : "", mode: t(colorLabels[effMode]), field: effField ? `:${effField}` : "", chunks: pc.chunks.length, lod: lodNote });
+        pointStats = t("scene3d.pcStats", { pts: pc.vertexCount.toLocaleString(), dec: pc.totalCount !== pc.vertexCount ? t("scene3d.decimated", { n: pc.totalCount.toLocaleString() }) : "", mode: t(colorLabels[effMode]), field: effField ? `:${effField}` : "", chunks: pc.chunks.length, lod: "" });
         fitCamera(buffers, channelId);
         // U6 跟随：内容移动时镜头目标贴住内容中心（非自车中心系的场景才会看到效果）
         if (followRef.current && !deviceGroup) {
@@ -1396,8 +1394,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         const chunks = buffers.points.chunks!;
         if (count) unionBounds(buffers,chunkBounds(buffers.points));
         if (channelId !== null) primaryBoundsRef.current = { center: [...buffers.center] as [number, number, number], radius: buffers.radius };
-        const lod = rendererRef.current?.pointStats;
-        pointStats = t("scene3d.pc2Stats", { pts: count.toLocaleString(), chunks: chunks.length, lod: lod && lod.drawn < lod.total ? ` · LOD ${lod.drawn.toLocaleString()}` : "" });
+        pointStats = t("scene3d.pc2Stats", { pts: count.toLocaleString(), chunks: chunks.length, lod: "" });
         fitCamera(buffers, channelId);
         sceneRefRaw.current = buffers;
         (window as unknown as { __xvScene?: unknown }).__xvScene = buffers;
@@ -1827,17 +1824,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       }
       const nextLegends = [...keys.values()];
       if(!direct)setLegends(prev => !prev.length && !nextLegends.length || JSON.stringify(prev)===JSON.stringify(nextLegends) ? prev : nextLegends);
+      if (buffers.points) buffers.points.budget = renderLimit;
       buffers.contentKey = contentKey;
       sceneRef.current = withSelectionMarkers(buffers);
-      const renderedStats=t("scene3d.statsRadius", { stats: pointStats, r: buffers.radius.toFixed(1) });
-      if(!direct)setStats(renderedStats);
-      else if(pendingDevice.current)pendingDevice.current.stats=renderedStats;
       {
         // 统计直接从渲染缓冲读取（与后端无关，点云/ROS/SceneUpdate 三条路径统一）
         const inst = (set: { opaque: { count: number }; transparent: { count: number } }) =>
           set.opaque.count + set.transparent.count;
-        const pts = buffers.points;
-        const lod = rendererRef.current?.pointStats;
+        const totalPoints = buffers.points?.vertexCount ?? 0;
         renderInfoRef.current = {
           entities: [...storeByChannel.current.values()].reduce((a, st) => a + st.size(), 0) || storeRef.current.size(),
           channels: (sceneChannels && sceneChannels.length > 0 ? sceneChannels : [channelId]).filter((x) => x !== null).length,
@@ -1852,8 +1846,9 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           texts: buffers.texts.labels.length,
           models: auxCountRef.current.models,
           poses: auxCountRef.current.poses,
-          points: pts?.vertexCount ?? 0,
-          pointsDrawn: lod?.drawn ?? pts?.vertexCount ?? 0,
+          points: totalPoints,
+          // Camera-only redraws can change the visible set between messages.
+          get pointsDrawn() { return rendererRef.current?.pointStats?.drawn ?? totalPoints; },
           radius: buffers.radius,
         };
       }
@@ -1871,8 +1866,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         // 把车模/选中框从画布上抹掉（暂停状态下要等下一次 resize 才回得来）
         (window as unknown as { __xvSceneRef?: unknown }).__xvSceneRef = sceneRef.current;
         prof("3D render", () => r.render(sceneRef.current ?? buffers, { ...cameraRef.current, pointSize }, playing));
-        if (renderInfoRef.current && r.pointStats) renderInfoRef.current.pointsDrawn = r.pointStats.drawn;
+        const lod = r.pointStats;
+        if (lod && lod.drawn < lod.total) {
+          pointStats += t("scene3d.lodNote", {drawn: lod.drawn.toLocaleString(), total: lod.total.toLocaleString()});
+        }
       }
+      const renderedStats = t("scene3d.statsRadius", {stats: pointStats, r: buffers.radius.toFixed(1)});
+      if (!direct) setStats(renderedStats);
+      else if (pendingDevice.current) pendingDevice.current.stats = renderedStats;
     } catch (e) {
       if(e===deferred)return;
       if(direct){lastSceneSigRef.current="";pendingDevice.current=undefined;return;}
@@ -2027,6 +2028,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       data-scene-theme={appearance.environment.mode}
       data-scene-preset={appearance.preset}
       data-scene-background={appearance.environment.backdrop}
+      data-scene-point-limit={renderLimit}
       data-scene-stats={stats}
       data-model-source-active={primary.source} data-model-id={primary.model} data-robot-name={urdf?.name}
       data-robot-joint={robot.selectedJoint || undefined}

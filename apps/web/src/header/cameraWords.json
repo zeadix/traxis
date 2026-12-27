@@ -46,7 +46,15 @@
     "guide": "在设备上配置 TRAXIS_AGENT_TOKEN，启动 traxis-agent manage，允许本应用的来源。连接后选择话题，留空表示全选。图像转码需要设备安装 FFmpeg。",
     "cancelFile": "取消下载",
     "failedFile": "下载未完成。请检查连接和可用空间，并选用新的 .xvp 文件名。",
-    "largeFile": "此浏览器不支持大文件流式保存。超过 128 MiB 请使用桌面端或 pull.py。"
+    "largeFile": "此浏览器不支持大文件流式保存。超过 128 MiB 请使用桌面端或 pull.py。",
+    "pause": "暂停录制",
+    "resume": "继续录制",
+    "paused": "录制已暂停",
+    "segments": "已封存分段",
+    "queuePeak": "采集队列峰值 / 上限",
+    "keepSegments": "循环保留普通分段数",
+    "retention": "已回收 / 已保护",
+    "interrupted": "启动时发现中断的录制。请在设备上停服后运行 traxis-agent recover-all"
   },
   "en": {
     "disk": "Estimated storage",
@@ -95,6 +103,14 @@
     "guide": "Set TRAXIS_AGENT_TOKEN on the device and run traxis-agent manage with the app origin allowed. Select topics after connecting, or leave empty for all. Transcoding requires FFmpeg on the device.",
     "cancelFile": "Cancel download",
     "failedFile": "Download incomplete. Check connection and free space, then choose a new .xvp filename.",
-    "largeFile": "For downloads over 128 MiB, use the desktop app or pull.py in place of this browser."
+    "largeFile": "For downloads over 128 MiB, use the desktop app or pull.py in place of this browser.",
+    "pause": "Pause recording",
+    "resume": "Resume recording",
+    "paused": "Recording paused",
+    "segments": "Sealed segments",
+    "queuePeak": "Ingest queue peak / limit",
+    "keepSegments": "Rolling segment limit",
+    "retention": "Reclaimed / protected",
+    "interrupted": "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all."
   }
 }

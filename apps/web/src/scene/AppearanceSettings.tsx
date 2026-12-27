@@ -7,7 +7,7 @@ import { Button } from "../ui/Button";
 import { Icon, type IconName } from "../ui/Icon";
 import { TopicSelect } from "../ui/TopicSelect";
 import {
-  defaultPair, envKeys, parseSceneStyle, readSceneStyle, resolveBackdrop, sceneBackdrops, sceneRoles,
+  cloudQualities, defaultPair, envKeys, maxCloudPoints, minCloudPoints, pointBudget, parseSceneStyle, readSceneStyle, resolveBackdrop, sceneBackdrops, sceneRoles,
   type CloudStyle, type ColorPair, type PaintOverride, type SceneRole, type SceneStyle, type TopicStyle,
 } from "./appearance";
 import { previewEnvironment } from "./skinEnvironment";
@@ -409,6 +409,24 @@ export default function AppearanceSettings({ value, channels, active, change }: 
       </div>
       {original && <p>{text("originalHint")}</p>}
     </div>
+    <Fold name="cloudDetail" icon="cloud-points" note={text(style.cloudQuality ?? "balanced")}>
+      <label className="sc-row">
+        <span>{text("cloudDetail")}</span>
+        <select className="xv-select" data-scene-quality="" value={style.cloudQuality ?? "balanced"}
+          onChange={e => {
+            const quality = e.target.value as SceneStyle["cloudQuality"];
+            update({cloudQuality: quality === "balanced" ? undefined : quality,
+              pointLimit: quality === "customLimit" ? pointBudget(style) : undefined});
+          }}>
+          {options(cloudQualities)}
+        </select>
+      </label>
+      {style.cloudQuality === "customLimit"
+        ? <Numeric label="pointLimit" value={style.pointLimit} min={minCloudPoints} max={maxCloudPoints}
+            placeholder={String(pointBudget(style))} change={pointLimit => update({pointLimit})}/>
+        : <div className="sc-row"><span>{text("pointLimit")}</span><output>{pointBudget(style).toLocaleString(getLocale())}</output></div>}
+      <p>{text("pointLimitHint")}</p>
+    </Fold>
     {!original && <Fold name="lights" icon="sun">
       <Strength setting="light" value={style.light ?? .7} update={update}/>
       <Strength setting="shadow" value={style.shadow ?? .5} update={update}/>

@@ -1,5 +1,12 @@
 {
   "zh": {
+    "cloudDetail": "点云精度",
+    "smooth": "流畅",
+    "balanced": "均衡",
+    "highQuality": "高画质",
+    "customLimit": "自定义",
+    "pointLimit": "绘制点数上限",
+    "pointLimitHint": "超出上限时均匀抽样显示。Canvas 2D 最多绘制 10 万点。",
     "title": "3D 外观",
     "mode": "主题",
     "follow": "跟随软件",
@@ -130,6 +137,13 @@
     "writeError": "无法导出，请检查浏览器的下载权限。"
   },
   "en": {
+    "cloudDetail": "Point cloud detail",
+    "smooth": "Smooth",
+    "balanced": "Balanced",
+    "highQuality": "High quality",
+    "customLimit": "Custom limit",
+    "pointLimit": "Point limit",
+    "pointLimitHint": "Visible points above the limit are sampled evenly. Canvas 2D supports up to 100,000 points.",
     "title": "3D appearance",
     "mode": "Theme",
     "follow": "Follow app",

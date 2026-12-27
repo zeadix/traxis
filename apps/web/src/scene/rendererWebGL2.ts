@@ -15,6 +15,7 @@ import {glTimer} from "../gpu/media-timer";
  */
 import { buildCamera, createPointSelector, type CameraState, type PointDrawStats, type SceneBuffers, type SceneRenderer } from "./renderer";
 import { replayTiming } from "../perf";
+import { createGlStreams } from "./glStreams";
 import { linkScenePrograms } from "./glPrograms";
 import { deferredSurface } from "./deferredSurface";
 import { createTriangleBatches, createVisibleGrid } from "./renderBatches";
@@ -238,6 +239,36 @@ function softwareWebGL(context?: GL){
   return software;
 }
 
+// Build and deduplicate the CPU mesh only on first use, even if many
+// panels are created. The four immutable meshes contain no recording data.
+const builders = {cube: buildUnitCube, sphere: buildUnitSphere, cylinder: buildUnitCylinder, cone: buildUnitCone};
+type Shape = keyof typeof builders;
+const indexed = new Map<Shape, {vertices: Float32Array; indices: Uint16Array}>();
+function indexedUnit(name: Shape) {
+  const cached = indexed.get(name);
+  if (cached) return cached;
+  const data = builders[name]();
+  // Reuse vertices only when both position and normal match. In particular,
+  // shared box corners with different face normals must remain distinct.
+  const vertices: number[] = [];
+  const indices = new Uint16Array(data.length / 6);
+  const seen = new Map<string, number>();
+  for (let i = 0; i < indices.length; i++) {
+    const vertex = data.subarray(6 * i, 6 * i + 6);
+    const key = vertex.join(",");
+    let index = seen.get(key);
+    if (index === undefined) {
+      index = seen.size;
+      seen.set(key, index);
+      vertices.push(...vertex);
+    }
+    indices[i] = index;
+  }
+  const mesh = {vertices: Float32Array.from(vertices), indices};
+  indexed.set(name, mesh);
+  return mesh;
+}
+
 export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRenderer | null {
   // preserveDrawingBuffer：供 e2e/截图在帧外读取像素（与 Canvas2D 像素断言对齐）
   const mode=new URLSearchParams(location.search).get("msaa");
@@ -247,6 +278,18 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   canvas.dataset.msaa=gl.getContextAttributes()?.antialias?"on":"off";
   canvas.dataset.softwareGl=String(softwareWebGL(gl));
 
+  try {
+    return initRenderer(canvas, gl);
+  } catch (error) {
+    // A failed shader or buffer setup also retires the partially built context.
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    throw error;
+  }
+}
+
+function initRenderer(canvas: HTMLCanvasElement, gl: GL): SceneRenderer {
+  const streams = createGlStreams(gl);
+  const {upload} = streams;
   const programs = linkScenePrograms(gl, [
     [VS_LINE, FS_LINE], [VS_TRI, FS_TRI], [VS_TEXT, FS_TEXT],
     [VS_INST, FS_INST], [VS_POINT, FS_POINT],
@@ -264,7 +307,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   let atlasMapping: { u0: number; v0: number; u1: number; v1: number }[] = [];
-  let textVbo = gl.createBuffer();
+  const textVbo = streams.create();
   let lastLabelHash = "";
   const uLineMvp = gl.getUniformLocation(lineProg, "u_mvp");
   const uLineViewport = gl.getUniformLocation(lineProg, "u_viewport");
@@ -276,69 +319,42 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   const uPointSize = gl.getUniformLocation(pointProg, "u_pointSize");
   const uPointDpr = gl.getUniformLocation(pointProg, "u_dpr");
 
-  // 单位网格（与 WebGPU 同数据）
-  const unit = new Map<string, { vbo: WebGLBuffer; elements: WebGLBuffer; count: number }>();
-  for (const [name, data] of [
-    ["cube", buildUnitCube()],
-    ["sphere", buildUnitSphere()],
-    ["cylinder", buildUnitCylinder()],
-    ["cone", buildUnitCone()],
-  ] as [string, Float32Array][]) {
-    // Reuse vertices only when both position and normal match. In particular,
-    // shared box corners with different face normals must remain distinct.
-    const vertices: number[] = [];
-    const indices = new Uint16Array(data.length / 6);
-    const seen = new Map<string, number>();
-    for (let i = 0; i < indices.length; i++) {
-      const vertex = data.subarray(6 * i, 6 * i + 6);
-      const key = vertex.join(",");
-      let index = seen.get(key);
-      if (index === undefined) {
-        index = seen.size;
-        seen.set(key, index);
-        vertices.push(...vertex);
-      }
-      indices[i] = index;
-    }
-    const vbo = gl.createBuffer()!;
+  const unit = new Map<Shape, {vbo: WebGLBuffer; elements: WebGLBuffer; count: number}>();
+  const instances = new Map<string, WebGLBuffer>();
+  const getUnit = (name: Shape) => {
+    const cached = unit.get(name);
+    if (cached) return cached;
+    const {vertices, indices} = indexedUnit(name);
+    const vbo = streams.create();
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(vertices), gl.STATIC_DRAW);
-    const elements = gl.createBuffer()!;
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    const elements = streams.create();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, elements);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-    unit.set(name, { vbo, elements, count: indices.length });
-  }
-
-  // 动态缓冲（每帧重传；场景缓冲变化频繁，简单优先）
-  const dyn = (n: number) => {
-    const b = gl.createBuffer()!;
-    void n;
-    return b;
+    const mesh = {vbo, elements, count: indices.length};
+    unit.set(name, mesh);
+    return mesh;
   };
+
   // H4：VAO 隔离各管线的属性绑定（WebGL2 属性态是全局的，串用会互相污染）
-  const vaoSeg = gl.createVertexArray()!;
   const vaoTri = gl.createVertexArray()!;
   const vaoBackdrop = gl.createVertexArray()!;
-  const backdropVbo = gl.createBuffer()!;
+  const backdropVbo = streams.create();
   const backdrop = createBackdropMesh();
-  let lastBackdrop: Float32Array | undefined;
   const vaoPoint = gl.createVertexArray()!;
   const vaoText = gl.createVertexArray()!;
   const vaoInst = gl.createVertexArray()!;
 
-  const lineVbo = dyn(0);
-  const widthVbo = dyn(0);
-  const sizeVbo = dyn(0);
-  const lineCornerVbo = dyn(0);
+  const sizeVbo = streams.create();
+  const lineCornerVbo = streams.create();
   {
     // 每段 6 顶点的角标：(-1,-1),(1,-1),(1,1) / (-1,-1),(1,1),(-1,1)
     const corners = new Float32Array([-1, 0, 1, 0, 1, 1, -1, 0, 1, 1, -1, 1]);
     gl.bindBuffer(gl.ARRAY_BUFFER, lineCornerVbo);
     gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
   }
-  const triVbo = dyn(0);
-  const pointVbo = dyn(0);
-  const instVbo = dyn(0);
+  const triVbo = streams.create();
+  const pointVbo = streams.create();
 
   gl.enable(gl.DEPTH_TEST);
   // LEQUAL：贴着表面的线框（选中框/车模外框）不会被共面深度吃掉
@@ -365,26 +381,33 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
 
   // ---- VAO 绑定辅助（仅在创建时设置布局）----
   // 线段 VAO：loc0 角标（静态），loc1..4 段实例（动态）
-  gl.bindVertexArray(vaoSeg);
-  gl.bindBuffer(gl.ARRAY_BUFFER, lineCornerVbo);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
-  gl.enableVertexAttribArray(1);
-  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 56, 0);
-  gl.enableVertexAttribArray(2);
-  gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 56, 12);
-  gl.enableVertexAttribArray(3);
-  gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 56, 28);
-  gl.enableVertexAttribArray(4);
-  gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 56, 40);
-  gl.vertexAttribDivisor(1, 1);
-  gl.vertexAttribDivisor(2, 1);
-  gl.vertexAttribDivisor(3, 1);
-  gl.vertexAttribDivisor(4, 1);
-  gl.bindBuffer(gl.ARRAY_BUFFER, widthVbo);
-  gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, 0);
-  gl.vertexAttribDivisor(5, 1);
+  const lineBatch = () => {
+    const vaoSeg = gl.createVertexArray()!;
+    const lineVbo = streams.create(), widthVbo = streams.create();
+    gl.bindVertexArray(vaoSeg);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineCornerVbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineVbo);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 56, 0);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 56, 12);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 3, gl.FLOAT, false, 56, 28);
+    gl.enableVertexAttribArray(4);
+    gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 56, 40);
+    gl.vertexAttribDivisor(1, 1);
+    gl.vertexAttribDivisor(2, 1);
+    gl.vertexAttribDivisor(3, 1);
+    gl.vertexAttribDivisor(4, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, widthVbo);
+    gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 4, 0);
+    gl.vertexAttribDivisor(5, 1);
+    return {vaoSeg, lineVbo, widthVbo};
+  };
+  // Separate buffers avoid overwriting a static grid whenever an overlay changes.
+  const floorLines = lineBatch(), axes = lineBatch(), baseLines = lineBatch(), overlays = lineBatch();
 
   // 三角 VAO：loc0 pos / loc1 color（步长 28）
   for (const [vao, vbo] of [[vaoTri, triVbo], [vaoBackdrop, backdropVbo]] as const) {
@@ -409,7 +432,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
 
   // 文字 VAO：loc0 world / loc1 uv / loc2 color / loc3 sizePx（步长 44）
   gl.bindVertexArray(vaoText);
-  gl.bindBuffer(gl.ARRAY_BUFFER, textVbo!);
+  gl.bindBuffer(gl.ARRAY_BUFFER, textVbo);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 44, 0);
   gl.enableVertexAttribArray(1);
@@ -426,8 +449,9 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
   const stats = sceneDrawStats(canvas);
   const timer = glTimer(gl, stats.gpu);
   const surface = softwareWebGL() && canvas.dataset.msaa === "off" ? deferredSurface(gl, replayTiming, stats.presented) : null;
+  let disposed = false;
   const render = (scene: SceneBuffers, camera: CameraState, playing = false): void => {
-    if (gl.isContextLost()) return;
+    if (disposed || gl.isContextLost()) return;
     const start = performance.now();
     const dpr = window.devicePixelRatio || 1;
     const W = Math.max(1, Math.floor((canvas.clientWidth || 400) * dpr));
@@ -467,40 +491,34 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
     const cssW = canvas.clientWidth || 400;
     const cssH = canvas.clientHeight || 300;
 
-    const upload = (vbo: WebGLBuffer, data: Float32Array) => {
-      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-    };
-
-    // 线段（line-list 顶点对 → 段实例 [p1,c1,p2,c2]，14 float/段）
-    const toSegments = (vertexData: Float32Array, count: number): Float32Array => {
-      // Each pair is already interleaved in segment instance order.
-      return vertexData.subarray(0, Math.floor(count / 2) * 14);
-    };
-    /** 画一组线段；widthPx 单位是 CSS 像素（视口 uniform 也是 CSS 像素）。depthTest=false 用于覆盖层 */
-    const drawSegs = (segs: Float32Array, widthPx: number, depthTest = true, widths?: Float32Array) => {
-      if (segs.length === 0) return;
+    const drawSegs = (
+      {vaoSeg, lineVbo, widthVbo}: ReturnType<typeof lineBatch>,
+      vertices: Float32Array, first: number, count: number, widthPx: number, depthTest: boolean,
+      widths?: Float32Array,
+    ) => {
+      const segments = Math.floor(count / 2);
+      if (!segments) return;
       gl.useProgram(lineProg);
       gl.uniformMatrix4fv(uLineMvp, false, mvp);
       gl.uniform2f(uLineViewport, cssW, cssH);
       gl.uniform1f(uLineWidth, widthPx);
       if (!depthTest) gl.disable(gl.DEPTH_TEST);
       gl.bindVertexArray(vaoSeg);
-      upload(lineVbo, segs);
-      if (widths?.length === segs.length / 14) {
+      upload(lineVbo, vertices, first * 7, segments * 14);
+      if (widths && widths.length >= first / 2 + segments) {
         gl.enableVertexAttribArray(5);
-        upload(widthVbo, widths);
+        upload(widthVbo, widths, first / 2, segments);
       } else {
         gl.disableVertexAttribArray(5);
       }
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, segs.length / 14);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, segments);
       if (!depthTest) gl.enable(gl.DEPTH_TEST);
     };
 
     // ---- 实例化图元：不透明（写深度）→ 透明（混合、不写深度）----
     const drawInstances = (
       set: { vertexData: Float32Array; count: number },
-      unitName: string,
+      unitName: Shape,
       depthWrite: boolean,
     ) => {
       if (set.count === 0) return;
@@ -514,14 +532,16 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       // 单位网格顶点：pos.xyz + nrm.xyz = 6 float（与 WebGPU 渲染器的 arrayStride 24 一致）。
       // 这里原先按 48 字节、法线偏移 32 去读：每两个顶点丢一个、法线读到别的顶点的位置上去，
       // 盒子 / 球 / 圆柱还能看出个大概，圆锥则把整块画布涂红
-      const mesh = unit.get(unitName)!;
+      const mesh = getUnit(unitName);
       gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
       gl.enableVertexAttribArray(0);
       gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
       gl.enableVertexAttribArray(8);
       gl.vertexAttribPointer(8, 3, gl.FLOAT, false, 24, 12);
-      gl.bindBuffer(gl.ARRAY_BUFFER, instVbo);
-      gl.bufferData(gl.ARRAY_BUFFER, set.vertexData, gl.DYNAMIC_DRAW);
+      const key = unitName + (depthWrite ? "-opaque" : "-transparent");
+      let instVbo = instances.get(key);
+      if (!instVbo) instances.set(key, instVbo = streams.create());
+      upload(instVbo, set.vertexData);
       const offs = [0, 12, 24, 36, 48, 60, 76];
       const sizes = [3, 3, 3, 3, 3, 4, 2];
       for (let i = 0; i < 7; i++) {
@@ -537,10 +557,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       gl.useProgram(triProg);
       gl.uniformMatrix4fv(uTriMvp, false, clipSpace);
       gl.bindVertexArray(vaoBackdrop);
-      if (background !== lastBackdrop) {
-        upload(backdropVbo, background);
-        lastBackdrop = background;
-      }
+      upload(backdropVbo, background);
       gl.depthMask(false);
       gl.drawArrays(gl.TRIANGLES, 0, background.length / 7);
       gl.depthMask(true);
@@ -570,10 +587,10 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       // 网格线不写深度：地面网格不遮挡任何东西（与 2D 的「网格先画」同序），
       // 也避免与共面的坐标轴/场景线比深度时因舍入不一致出现 z-fighting（虚线状断口）
       gl.depthMask(false);
-      drawSegs(grid.vertexData.subarray(0, grid.axisStart * 7), 1, true, grid.widths);
+      drawSegs(floorLines, grid.vertexData, 0, grid.axisStart, 1, true, grid.widths);
       gl.depthMask(true);
       // 坐标轴写深度但与网格比不出冲突（网格没留深度），仍会被实体遮挡
-      drawSegs(grid.vertexData.subarray(grid.axisStart * 7), 1.5);
+      drawSegs(axes, grid.vertexData, grid.axisStart, grid.vertexData.length / 7 - grid.axisStart, 1.5, true);
     }
 
     drawTriangles(opaqueEnd, scene.triangles.vertexCount, false);
@@ -588,7 +605,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
     const overlayVertices = Math.min(scene.overlayLineVertices ?? 0, scene.lines.vertexCount);
     const baseVertices = scene.lines.vertexCount - overlayVertices;
     if (baseVertices > 0) {
-      drawSegs(toSegments(scene.lines.vertexData, baseVertices), 1, true, scene.lines.widths?.subarray(0, baseVertices / 2));
+      drawSegs(baseLines, scene.lines.vertexData, 0, baseVertices, 1, true, scene.lines.widths);
     }
     // ---- 点云（gl.POINTS）----
     const pts = scene.points;
@@ -608,13 +625,15 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       }
       gl.drawArrays(gl.POINTS, 0, stats.drawn);
       lastPointStats = stats;
-    } else {
+    } else if (lastPointStats.total) {
+      selectPoints.clear();
+      streams.empty(pointVbo);
+      streams.empty(sizeVbo);
       lastPointStats = { total: 0, drawn: 0, chunks: 0, visibleChunks: 0 };
     }
 
     if (overlayVertices > 0) {
-      drawSegs(toSegments(scene.lines.vertexData.subarray(baseVertices * 7), overlayVertices), 1, false,
-        scene.lines.widths?.subarray(baseVertices / 2));
+      drawSegs(overlays, scene.lines.vertexData, baseVertices, overlayVertices, 1, false, scene.lines.widths);
     }
 
     // ---- 文字 billboard（图集 R 通道；深度关、混合开）----
@@ -628,8 +647,7 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       gl.depthMask(false);
       gl.bindVertexArray(vaoText);
       const data = textTriangles(scene.texts.vertexData,atlasMapping,scene.appearance?.labelBacking);
-      gl.bindBuffer(gl.ARRAY_BUFFER, textVbo!);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      upload(textVbo, data);
       gl.drawArrays(gl.TRIANGLES, 0, data.length/11);
       gl.depthMask(true);
     }
@@ -645,12 +663,22 @@ export function createSceneRendererWebGL2(canvas: HTMLCanvasElement): SceneRende
       return setTextAtlasImpl(labels);
     },
     destroy(): void {
+      if (disposed) return;
+      disposed = true;
+      stats.dispose();
       timer?.dispose();
       surface?.destroy();
       gl.useProgram(null);
       for (const program of programs) gl.deleteProgram(program);
-      gl.deleteBuffer(backdropVbo);
-      gl.deleteVertexArray(vaoBackdrop);
+      selectPoints.clear();
+      lastPointStats = { total: 0, drawn: 0, chunks: 0, visibleChunks: 0 };
+      gl.bindVertexArray(null);
+      for (const vao of [vaoBackdrop, vaoTri, vaoPoint, vaoText, vaoInst,
+          floorLines.vaoSeg, axes.vaoSeg, baseLines.vaoSeg, overlays.vaoSeg]) gl.deleteVertexArray(vao);
+      gl.deleteTexture(atlasTex);
+      streams.destroy();
+      instances.clear();
+      unit.clear();
       const lose = gl.getExtension("WEBGL_lose_context");
       lose?.loseContext();
     },

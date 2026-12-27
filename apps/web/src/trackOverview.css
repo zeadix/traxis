@@ -1,0 +1,53 @@
+.xv-track-overview {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.xv-track-overview p {
+  font-size: var(--xv-font-size-xs);
+  margin: var(--xv-space-8) 0;
+}
+.xv-track-options, .xv-track-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--xv-space-4) var(--xv-space-8);
+}
+.xv-track-options {
+  padding: var(--xv-space-8) 0;
+}
+.xv-track-options input { flex: 1 1 112px; min-width: 0; }
+.xv-track-options .xv-btn { max-width: 100%; height: auto; white-space: normal; }
+.xv-track-row {
+  padding: var(--xv-space-8) 0;
+  border-top: 1px solid var(--xv-border-subtle);
+}
+.xv-track-row summary { cursor: pointer; }
+.xv-track-row summary::marker { color: var(--xv-accent-strong); }
+.xv-track-row b, .xv-track-row strong { color: var(--xv-text); }
+.xv-track-row dl {
+  padding-inline-start: var(--xv-space-8);
+  border-inline-start: 2px solid var(--xv-accent);
+}
+.xv-track-row progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border: none;
+  background: var(--xv-border-subtle);
+  margin: var(--xv-space-6) 0;
+}
+.xv-track-row progress::-webkit-progress-bar { background: var(--xv-border-subtle); }
+.xv-track-row progress::-webkit-progress-value { background: var(--xv-series-1); }
+.xv-track-row progress::-moz-progress-bar { background: var(--xv-series-1); }
+.xv-track-meta {
+  font-size: var(--xv-font-size-xs);
+  margin-block: var(--xv-space-4);
+}
+.xv-track-notice {
+  display: block;
+  border-inline-start: 2px solid var(--xv-warn);
+  color: var(--xv-text);
+  padding-inline-start: var(--xv-space-6);
+}

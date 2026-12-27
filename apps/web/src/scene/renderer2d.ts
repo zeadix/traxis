@@ -61,6 +61,7 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
     let s = colorStrCache.get(key);
     if (s === undefined) {
       s = `rgb(${ri},${gi},${bi})`;
+      if (colorStrCache.size >= 8192) colorStrCache.clear();
       colorStrCache.set(key, s);
     }
     return s;
@@ -254,7 +255,8 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
         ranges.push([0, n]);
         visibleTotal = n;
       }
-      const step = visibleTotal > MAX_2D_POINTS ? Math.ceil(visibleTotal / MAX_2D_POINTS) : 1;
+      const limit = Math.min(MAX_2D_POINTS, scene.points.budget ?? MAX_2D_POINTS);
+      const step = visibleTotal > limit ? Math.ceil(visibleTotal / limit) : 1;
       const capacity=Math.ceil(visibleTotal/step);
       if(ids.length<capacity)ids=new Uint32Array(capacity);
       let kept=0;
@@ -320,6 +322,9 @@ export function createSceneRenderer2D(canvas: HTMLCanvasElement): SceneRenderer 
       return { dropped: 0, uploaded: false };
     },
     destroy() {
+      stats.dispose();
+      ids = new Uint32Array(0);
+      pointStats = undefined;
       colorStrCache.clear();
       pixels=undefined;
       buffer=undefined;
