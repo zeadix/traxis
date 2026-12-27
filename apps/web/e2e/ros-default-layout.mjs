@@ -6,6 +6,9 @@ const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:518
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 880 } });
+  // Exercise the same local fixtures and storage keys in development and
+  // release builds. An online catalogue can select a versioned R2 URL instead.
+  await page.route("https://traxis.zeadix.com/samples/catalog.json", route => route.abort());
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

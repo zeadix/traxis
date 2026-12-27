@@ -486,12 +486,22 @@ MCAP または ROS 1 bag をドロップするか `Ctrl+O`（macOS は `⌘O`）
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
 target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
-target/release/xvdata validate original.xvp --source recording.mcap
+target/release/xvdata verify original.xvp --source recording.mcap
+target/release/xvdata benchmark original.xvp
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```
 
 [変換した記録を開く](http://localhost:5183/?lang=ja&pkg=http://127.0.0.1:8080)
+
+データソースのトラック分析では、インデックスからメッセージ数、平均周波数、ブロックのサイズと圧縮率を確認できます。分割変換した MCAP の集計対象は現在の区間です。ツールの描画モニターから、トピック名や接続先を含まない直近 60 回分の計測値を JSON で出力できます。
+
+ローカル読み取りの計測には OS のキャッシュを使用します。単一ファイル末尾の中央ディレクトリが切れている場合は、新しいファイルに復元できます。全エントリとデータが正常で、複数世代のディレクトリが追記されていないファイルに限ります。
+
+```sh
+target/release/xvdata repair truncated.xvp -o recovered.xvp
+target/release/xvdata verify recovered.xvp
+```
 
 単一ファイルには `-o recording.xvp --format bundle` を指定します。ROS 2 DB3 は CLI またはデスクトップ版で変換します。CSV、Parquet、Arrow、BLF、ASC、MF4 は `python3 tools/xvimport.py --help` を参照してください。ライブ接続には rosbridge、Foxglove Bridge、XVP ストリームを使用できます。
 

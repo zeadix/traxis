@@ -678,12 +678,22 @@ node e2e/robot-workspaces.mjs
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
 target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
-target/release/xvdata validate original.xvp --source recording.mcap
+target/release/xvdata verify original.xvp --source recording.mcap
+target/release/xvdata benchmark original.xvp
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```
 
 打开[本机录制](http://localhost:5183/?pkg=http://127.0.0.1:8080)，或在「打开 → 打开链接」输入 `http://127.0.0.1:8080`。这里的服务根目录就是 `out`。跨机器部署需要配置 HTTP Range 和跨域访问，详见[部署指南](docs-site/zh/guide/deploy.md)。
+
+打开 **数据源 → 轨道分析**，可以直接从索引查看消息量、平均频率、数据块大小和块压缩比。分窗转换的 MCAP 只统计当前窗口。**工具 → 渲染监控** 可导出最近 60 次采样的 JSON，不包含话题名和源地址。
+
+读取基准保留操作系统缓存。单文件末尾的中央目录截断时，可尝试恢复到新路径。仅支持条目和负载完好、未追加多代目录的包。
+
+```sh
+target/release/xvdata repair truncated.xvp -o recovered.xvp
+target/release/xvdata verify recovered.xvp
+```
 
 | 数据来源 | 打开方式 |
 | --- | --- |

@@ -488,12 +488,22 @@ Drop a local MCAP or ROS 1 bag into the viewer or use `Ctrl+O` (macOS `⌘O`). P
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
 target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
-target/release/xvdata validate original.xvp --source recording.mcap
+target/release/xvdata verify original.xvp --source recording.mcap
+target/release/xvdata benchmark original.xvp
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```
 
 [Open converted recording](http://localhost:5183/?lang=en&pkg=http://127.0.0.1:8080)
+
+Use **Data source → Track analysis** to see message counts, average frequency and stored block sizes without reading the payloads. Compression ratios describe XVP blocks. For a windowed MCAP, the figures cover only the active window. **Tools → Render monitor** exports up to 60 samples of rendering metrics as JSON, without topic names or source URLs.
+
+The benchmark samples local block reads with the OS cache enabled. To recover a truncated directory at the end of a single file, write to a fresh path. Recovery requires intact entries and payloads and rejects appended generations.
+
+```sh
+target/release/xvdata repair truncated.xvp -o recovered.xvp
+target/release/xvdata verify recovered.xvp
+```
 
 Use `-o recording.xvp --format bundle` for one file. For ROS 2 DB3, use the CLI or desktop converter. See `python3 tools/xvimport.py --help` for CSV, Parquet, Arrow, BLF, ASC and MF4. For live data connect rosbridge, Foxglove Bridge or an XVP stream.
 

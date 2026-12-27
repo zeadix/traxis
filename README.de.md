@@ -486,12 +486,22 @@ Ziehen Sie eine MCAP- oder ROS-1-Bag-Datei in den Viewer oder drücken Sie `Ctrl
 cargo build --release -p xv-cli
 target/release/xvdata convert recording.mcap -o out --video --codec avc
 target/release/xvdata convert recording.mcap -o original.xvp --format bundle --compression balanced
-target/release/xvdata validate original.xvp --source recording.mcap
+target/release/xvdata verify original.xvp --source recording.mcap
+target/release/xvdata benchmark original.xvp
 target/release/xvdata validate out
 target/release/xvdata serve out --port 8080
 ```
 
 [Konvertierte Aufzeichnung öffnen](http://localhost:5183/?lang=de&pkg=http://127.0.0.1:8080)
+
+Die Spuransicht im Datenquellenfenster zeigt Nachrichtenanzahl, mittlere Frequenz, Blockgröße und Kompressionsverhältnis direkt aus dem Index. Bei abschnittsweise konvertierten MCAP-Dateien gelten die Werte für den aktuellen Abschnitt. Der Render-Monitor im Werkzeugmenü exportiert bis zu 60 Messungen als JSON ohne Topic-Namen und Quelladressen.
+
+Der lokale Lesetest nutzt den Betriebssystemcache. Bei einem abgeschnittenen Zentralverzeichnis am Dateiende kann eine neue Datei erstellt werden. Alle Einträge und Nutzdaten müssen intakt sein. Dateien mit nachträglich angehängten Verzeichnisgenerationen sind ausgeschlossen.
+
+```sh
+target/release/xvdata repair truncated.xvp -o recovered.xvp
+target/release/xvdata verify recovered.xvp
+```
 
 Mit `-o recording.xvp --format bundle` entsteht eine einzelne Datei. ROS 2 DB3 lässt sich mit CLI oder Desktop-App konvertieren. Für CSV, Parquet, Arrow, BLF, ASC und MF4 siehe `python3 tools/xvimport.py --help`. Live-Daten können über rosbridge, Foxglove Bridge oder einen XVP-Stream eingehen.
 
