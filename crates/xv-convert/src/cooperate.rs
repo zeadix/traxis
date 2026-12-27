@@ -4,7 +4,10 @@
 use std::time::{Duration, Instant};
 
 const SAMPLE: Duration = Duration::from_millis(100);
-const QUANTUM: Duration = Duration::from_millis(7);
+// More frequent, shorter handoffs at safe boundaries. The requested pause
+// fraction is at most 1/(4+1), below the old 2.5/(7+2.5) ceiling.
+const QUANTUM: Duration = Duration::from_millis(4);
+const PAUSE: Duration = Duration::from_millis(1);
 
 // Cumulative nanoseconds runnable but not scheduled, excluding I/O and sleep.
 fn wait_ns() -> Option<u64> {
@@ -42,30 +45,41 @@ impl CpuShare {
         })
     }
 
-    // At message or validation block boundaries only. A large block or delayed callback never
-    // accumulates sleep debt. If stats disappear, resume normal throughput.
+    // No accumulated sleep debt. If scheduler statistics disappear, disable
+    // cooperation for the remainder of this operation.
     pub fn checkpoint(slot: &mut Option<Self>) {
         let Some(state) = slot else { return };
-        let now = Instant::now();
-        if now < state.next {
-            return;
+        let next = state.check_at(Instant::now(), wait_ns, |pause| {
+            std::thread::sleep(pause);
+            Instant::now()
+        });
+        if next.is_none() {
+            *slot = None;
         }
-        let elapsed = now.duration_since(state.sample);
+    }
+
+    fn check_at(
+        &mut self,
+        now: Instant,
+        wait: impl FnOnce() -> Option<u64>,
+        pause: impl FnOnce(Duration) -> Instant,
+    ) -> Option<()> {
+        if now < self.next {
+            return Some(());
+        }
+        let elapsed = now.duration_since(self.sample);
         if elapsed >= SAMPLE {
-            let Some(wait) = wait_ns() else {
-                *slot = None;
-                return;
-            };
-            state.busy = under_load(state.wait, wait, elapsed);
-            state.wait = wait;
-            state.sample = now;
+            let wait = wait()?;
+            self.busy = under_load(self.wait, wait, elapsed);
+            self.wait = wait;
+            self.sample = now;
         }
-        if state.busy {
-            std::thread::sleep(Duration::from_micros(2500));
-            state.next = Instant::now() + QUANTUM;
+        self.next = if self.busy {
+            pause(PAUSE) + QUANTUM
         } else {
-            state.next = now + SAMPLE;
-        }
+            now + SAMPLE
+        };
+        Some(())
     }
 }
 
@@ -76,4 +90,56 @@ fn only_real_scheduler_contention_yields() {
     assert!(!under_load(0, 9_000_000, SAMPLE));
     assert!(under_load(0, 15_000_000, SAMPLE));
     assert!(!under_load(0, 15_000_000, SAMPLE * 2));
+}
+
+#[test]
+fn short_pauses_preserve_budget_and_never_catch_up_after_a_long_cell() {
+    let start = Instant::now();
+    let mut state = CpuShare {
+        wait: 0,
+        sample: start,
+        next: start + SAMPLE,
+        busy: false,
+    };
+    let mut paused = Duration::ZERO;
+    // Model a dense stream of checkpoints without relying on scheduler timing.
+    let mut now = start;
+    while now < start + SAMPLE * 2 {
+        state
+            .check_at(
+                now,
+                || Some(20_000_000),
+                |duration| {
+                    paused += duration;
+                    now + duration
+                },
+            )
+            .unwrap();
+        now += Duration::from_micros(100);
+    }
+    assert!(paused > Duration::ZERO);
+    assert!(paused * 19 <= SAMPLE * 5); // previous upper bound: 2.5 / 9.5
+    let delayed = now + SAMPLE * 3;
+    let resumed = delayed + Duration::from_millis(8);
+    state
+        .check_at(
+            delayed,
+            || Some(120_000_000),
+            |duration| {
+                assert_eq!(duration, PAUSE);
+                resumed
+            },
+        )
+        .unwrap();
+    assert_eq!(state.next, resumed + QUANTUM);
+    state
+        .check_at(
+            resumed,
+            || panic!("resampled early"),
+            |_| panic!("sleep debt"),
+        )
+        .unwrap();
+    assert!(state
+        .check_at(resumed + SAMPLE, || None, |_| panic!("stats unavailable"))
+        .is_none());
 }

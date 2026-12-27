@@ -298,7 +298,34 @@ test("partial pages of the public drive decode to exactly the full GOP packet by
   }
 });
 
-import { DecodeWindow } from "./decodeWindow.ts";
+import { DecodeWindow, largeVideoKey } from "./decodeWindow.ts";
+
+test("only large resident keys get a third HD slot within the normal pressure and time caps", () => {
+  const size = (value:string) => largeVideoKey({frame_range_for_frame(key) {
+    assert.equal(key,30);
+    return value;
+  }},30);
+  assert.equal(size('{"length":65535}'), false);
+  assert.equal(size('{"length":"65536"}'), false);
+  assert.equal(size('{"length":9007199254740992}'), false);
+  assert.equal(size('broken'), false);
+  assert.ok(size('{"length":65536}'));
+  const pending = new DecodeWindow();
+  pending.submit(28, 1_866_666, ()=>{});
+  pending.submit(29, 1_933_333, ()=>{});
+  const hd = 1920*1080;
+  const eligible = (slots:number, pixels=hd, decoded=1_800_000, key=true) =>
+    pending.canSubmit(30, 2_000_000, 1_800_000, pixels, decoded, 0, slots, key);
+  assert.equal(eligible(3,hd,1_800_000,false),false);
+  assert.ok(eligible(3));
+  assert.equal(eligible(2),false);
+  assert.equal(eligible(1),false);
+  assert.equal(eligible(3,0),false);
+  assert.equal(eligible(3,hd*4),false);
+  assert.equal(eligible(3,hd,1_779_999),false);
+  pending.submit(30, 2_000_000, ()=>{});
+  assert.equal(pending.canSubmit(31,2_066_666,1_866_666,hd,1_866_666,0,3,true),false);
+});
 
 test("sustained multi-camera backlog reduces only speculation, with a staged recovery", () => {
   const pressure = new ReplaySession().pressure;

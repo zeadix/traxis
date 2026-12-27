@@ -1,6 +1,6 @@
 import {trackCapture} from "./updateTasks";
 import {useMediaSurface} from "./gpu/useMediaSurface";
-import { DecodeWindow } from "./decodeWindow";
+import { DecodeWindow, largeVideoKey } from "./decodeWindow";
 import { PacketWindow, sessionFor } from "./replaySession";
 import type { XvpPackage } from "./wasm";
 /**
@@ -163,7 +163,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
   };
   const presented = (canvas: HTMLCanvasElement, timestamp:number) => {
     if (!canvas.dataset.ptsUs) setPainted(canvas);
-    if (group.codec) canvas.dataset.mediaCodec = group.codec;
+    if (group.codec && canvas.dataset.mediaCodec !== group.codec) canvas.dataset.mediaCodec = group.codec;
     canvas.dataset.ptsNs = String((sourcePts.get(group)?.get(timestamp) ?? timestamp*1000) - sourceShiftNs);
     canvas.dataset.ptsUs = String(timestamp - sourceShiftNs / 1000);
     if (sourceShiftNs) canvas.dataset.sourcePtsUs = String(timestamp);
@@ -556,14 +556,21 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           }
           if (next >= end) return;
           const groupStart = pkg.gop_first_frame(next);
-          const boundary = !!loopEndUs || groupStart !== first;
+          // A dense wall often has all its keyframes at the same PTS. Once
+          // this decoder has accepted the next resident IDR, the following
+          // tick can feed its first delta before the IDR is due for display.
+          // Never cross a missing key or borrow this path for a loop/seek.
+          const handoff = denseWall && !loop && source.video_frame_batch && groupStart > first;
+          const continuing = handoff && next === groupStart + 1 && lastFrameRef.current === groupStart;
+          const boundary = !!loopEndUs || (groupStart !== first && !continuing);
           if (boundary && (groupStart !== next || !source.residentKey)) return;
+          const largeKey = !!handoff && next === frameIndex + 3 && largeVideoKey(pkg,groupStart);
           const pts = Math.trunc(pkg.frame_pts(next) / 1000);
           // Keep the last few dependencies and the loop IDR on the normal
           // path: there may not be a later tick to prime them before wrap.
           const room = () => decoder.decodeQueueSize <= 2 &&
             ahead.canSubmit(next, pts, wantPtsRef.current, framePixels.current, lastDecodedPtsRef.current,
-              loopEndUs, loop ? 3 : pressure.limit());
+              loopEndUs, loop ? 3 : pressure.limit(), largeKey);
           // Only the final tick can wait for a decoder slot. Earlier ticks
           // may need the clock to consume another surface to make room.
           if (!room() && (!loopEndUs || frameIndex !== lastFrameRef.current ||
@@ -706,10 +713,21 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           // Raise the floor only on an actual paint or precise paused seek.
           if (wrapping) ceiling.current = lastDecodedPtsRef.current = ready.pts;
           if (ready.frame || !playingRef.current) minOutputPtsRef.current = ready.pts;
+          // Feed the wall's decoders before uploading nine HD textures.
+          // Yield only to sibling microtasks in this clock tick, never wait
+          // for I/O or the next animation frame before showing due pixels.
+          const filling = ready.frame && playingRef.current && denseWall && !loopAtRequest
+            ? prepareNext() : undefined;
+          if (filling) await Promise.resolve();
+          if (stale()) {
+            ready.frame?.close();
+            await filling;
+            return;
+          }
           if (ready.frame) group.publish(ready.frame, configRef.current?.codec);
           else if (!playingRef.current) scheduleIdleFlush(myRun, ready.pts);
           settleWhenDrained();
-          await prepareNext();
+          await (filling ?? prepareNext());
           return;
         }
         ready?.frame?.close();

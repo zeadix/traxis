@@ -112,6 +112,23 @@ async function checkBackdrop(theme) {
 
 try {
   await page.goto(PKG, { waitUntil: "domcontentloaded" });
+  check("Readback-friendly atlas retains changing labels and empty masks", await page.evaluate(async () => {
+    const {buildAtlas} = await import("/src/scene/textAtlas.ts");
+    const proto = OffscreenCanvas.prototype;
+    const get = proto.getContext;
+    let readable = 0;
+    proto.getContext = function(kind, options) {
+      if (kind === "2d" && options?.willReadFrequently) readable++;
+      return get.call(this,kind,options);
+    };
+    try {
+      const a = buildAtlas(["12 m"],128,64);
+      const b = buildAtlas(["13 m"],128,64);
+      const empty = buildAtlas([],128,64);
+      return readable === 3 && a.placed === 1 && b.placed === 1 && a.data.some(Boolean)
+        && a.data.some((v,i) => v !== b.data[i]) && !empty.data.some(Boolean);
+    } finally { proto.getContext = get; }
+  }));
   await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120_000 });
   await page.waitForFunction(() =>
     !!window.__xvSceneRef?.appearance && !!window.__xvCamera && document.querySelector("[data-scene-backend]")?.dataset.sceneBackend,

@@ -1,3 +1,15 @@
+import type { XvpPackage } from "./wasm";
+
+// A key larger than a sparse page can occupy the third HD slot one tick
+// early. This only schedules a resident lookup. Missing or malformed size
+// hints must never interfere with ordinary demand decoding.
+export function largeVideoKey(index: Pick<XvpPackage, "frame_range_for_frame">, key: number) {
+  try {
+    const {length} = JSON.parse(index.frame_range_for_frame(key));
+    return Number.isSafeInteger(length) && length >= 64 * 1024;
+  } catch { return false; }
+}
+
 // Per source, count submitted chunks until WebCodecs delivers the matching
 // output. decodeQueueSize alone stops counting once the codec accepts input.
 // Keep only timestamps, never another reference to a chunk or VideoFrame.
@@ -82,11 +94,13 @@ export class DecodeWindow {
 
   get hasLoopKey() { return !!this.pending.at(-1)?.loop; }
 
-  canSubmit(index: number, pts: number, target: number, pixels: number, decoded = target, loopEndUs = 0, maxAhead = 3) {
-    // A late callback or a resident loop IDR can use one more HD surface,
-    // within the same 220 ms horizon. Large frames still get one.
+  canSubmit(index: number, pts: number, target: number, pixels: number, decoded = target,
+    loopEndUs = 0, maxAhead = 3, largeKey = false) {
+    // Only an imminent wrap overrides backpressure. Preserve the 220 ms
+    // horizon and the single-surface limit for large or unknown frames.
+    const hdSlots = largeKey || this.lateUntil > performance.now() ? 3 : 2;
     const limit = pixels > 0 && pixels <= 1920 * 1080
-      ? loopEndUs ? 3 : Math.min(maxAhead, this.lateUntil > performance.now() ? 3 : 2)
+      ? loopEndUs ? 3 : Math.min(maxAhead, hdSlots)
       : 1;
     const tail = this.pending.at(-1);
     // decodeQueueSize falls when the codec accepts input, often long before

@@ -130,7 +130,7 @@ export interface SceneBuffers {
   radius: number;
 }
 
-import { createPointSelector, type PointDrawStats } from "./pointSelection";
+import { createPointSelector, POINT_STRIP, type PointDrawStats } from "./pointSelection";
 export { createPointSelector, frustumPlanes, aabbInFrustum, type PointDrawStats } from "./pointSelection";
 
 export interface CameraState {
@@ -373,9 +373,8 @@ struct VsOut {
   @location(1)       corner : vec2<f32>,
 }
 
-const CORNERS = array<vec2<f32>, 6>(
-  vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
-  vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0),
+const CORNERS = array<vec2<f32>, ${POINT_STRIP.length}>(
+  ${POINT_STRIP.map(([x,y]) => `vec2<f32>(${x}.0, ${y}.0)`).join(", ")}
 );
 
 fn expandPoint(position: vec3<f32>, color: vec4<f32>, vi: u32, size: f32) -> VsOut {
@@ -684,7 +683,7 @@ export async function createSceneRenderer(
         entryPoint: sized ? "vs_sized" : "vs",
         buffers: [
           {
-            // instance 步进：draw(6, N) 时每实例取一个点（否则全部实例读前 6 顶点）
+            // instance 步进：每个点的四个角共享 XYZ 和 RGBA
             stepMode: "instance",
             arrayStride: 28, // xyz + rgba
             attributes: [
@@ -702,7 +701,7 @@ export async function createSceneRenderer(
         entryPoint: "fs",
         targets: [{ format, blend: { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" } } }],
       },
-      primitive: { topology: "triangle-list" },
+      primitive: { topology: "triangle-strip" },
       depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
     });
     const pointPipeline = makePointPipeline(false);
@@ -971,7 +970,7 @@ export async function createSceneRenderer(
               size.write(sizes);
               pass.setVertexBuffer(1, size.buf);
             }
-            pass.draw(6, stats.drawn);
+            pass.draw(POINT_STRIP.length, stats.drawn);
           }
         } else if (lastPointStats) {
           selectPoints.clear();

@@ -1,3 +1,12 @@
+/** Owns the contents of a leaf readout. Reusing the text node keeps every
+ * timestamp change out of subtree childList observers on the workspace. */
+export function updateReadout(el: Element, value: string) {
+  const node = el.firstChild;
+  if (node?.nodeType === 3 && !node.nextSibling) {
+    if (node.nodeValue !== value) node.nodeValue = value;
+  } else if (node || value) el.textContent = value;
+}
+
 /** A redraw of the same input (e.g. orbiting a paused scene) is not new data. */
 export function contentCounter(data: DOMStringMap) {
   let last: string | undefined;

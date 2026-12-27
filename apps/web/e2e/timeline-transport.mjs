@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183";
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({locale: "zh-CN"});
+  const page = await browser.newPage({locale: "zh-CN",deviceScaleFactor:1.25});
   const errors = [];
   page.setDefaultTimeout(12000);
   page.on("pageerror", e => errors.push(e.message));
@@ -46,8 +46,21 @@ try {
     assert.equal(await center.locator("button").count(), 3);
     const step = center.locator("button");
     assert.equal(await readout.textContent(),"19.60s");
+    const digit = await readout.evaluateHandle(el => el.firstChild);
     await step.last().click();
     await readout.filter({hasText:"19.70s"}).waitFor();
+    assert.ok(await readout.evaluate((el,node)=>el.firstChild === node, digit));
+    await digit.dispose();
+    // Fractional device pixels must not repeatedly reallocate the backing store.
+    assert.equal(await tile.locator("canvas.xv-timeline").evaluate(async canvas => {
+      const next = () => new Promise(r=>requestAnimationFrame(r));
+      await next();
+      let writes = 0;
+      const watcher = new MutationObserver(changes => writes += changes.length);
+      watcher.observe(canvas,{attributes:true,attributeFilter:["width","height"]});
+      try { await next(); await next(); return writes; }
+      finally { watcher.disconnect(); }
+    }),0);
     await step.first().click();
     await readout.filter({hasText:"19.60s"}).waitFor();
     await tile.locator(".xv-compact-speed").selectOption("2");

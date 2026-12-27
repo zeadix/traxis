@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EventTrack } from "./EventTrack";
 import type { Annotation } from "./annotations";
 import { frameTimeUs, offsetMs } from "./frameTiming";
+import { updateReadout } from "./gpu/contentFrames";
 import { Icon } from "./ui/Icon";
 import { Button } from "./ui/Button";
 import { getPlayheadValue, setPlayheadValue, subscribePlayhead } from "./playheadStore";
@@ -131,7 +132,7 @@ function PlayheadTime({ startNs, fallback }: { startNs: number; fallback: number
       const el = ref.current;
       if (!el) return;
       const ns = t || fbRef.current;
-      el.textContent = `${((ns - startNs) / 1e9).toFixed(2)}s`;
+      updateReadout(el, `${((ns - startNs) / 1e9).toFixed(2)}s`);
     };
     paint(getPlayheadValue());
     return subscribePlayhead(paint);
@@ -382,10 +383,11 @@ export function Timeline(props: TimelineProps) {
       const dpr = window.devicePixelRatio || 1;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-      }
+      // Canvas dimensions are integers. Fractional zoom otherwise reallocates
+      // the buffer every tick even though its CSS dimensions haven't changed.
+      const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       const ctx = canvas.getContext("2d");
       if (!ctx || w <= 0) {
         raf = requestAnimationFrame(draw);

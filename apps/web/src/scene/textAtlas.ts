@@ -10,7 +10,9 @@ export function buildAtlas(
   const off = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) : document.createElement("canvas");
   off.width = width;
   off.height = height;
-  const ctx = off.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  // Every rebuild immediately reads the mask back for an R8 texture. A GPU
+  // canvas would drain the same command queue as all the camera uploads.
+  const ctx = off.getContext("2d", {willReadFrequently:true}) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   ctx.fillStyle = "rgba(0,0,0,1)";
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = "rgba(255,255,255,1)";

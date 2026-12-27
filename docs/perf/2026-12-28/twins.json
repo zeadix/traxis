@@ -1,0 +1,90 @@
+[
+  {
+    "wallS": 30.821,
+    "hostCpuPercent": 96.08,
+    "runs": [
+      {
+        "binary": "newcli",
+        "wallS": 30.81,
+        "userS": 20.35,
+        "systemS": 0.34,
+        "peakKiB": 42900,
+        "verified": true
+      },
+      {
+        "binary": "candidatecli",
+        "wallS": 28.12,
+        "userS": 19.64,
+        "systemS": 0.36,
+        "peakKiB": 46040,
+        "verified": true
+      }
+    ]
+  },
+  {
+    "wallS": 20.275,
+    "hostCpuPercent": 81.15,
+    "runs": [
+      {
+        "binary": "candidatecli",
+        "wallS": 20.27,
+        "userS": 19.92,
+        "systemS": 0.3,
+        "peakKiB": 44828,
+        "verified": true
+      },
+      {
+        "binary": "newcli",
+        "wallS": 19.63,
+        "userS": 19.25,
+        "systemS": 0.33,
+        "peakKiB": 40784,
+        "verified": true
+      }
+    ]
+  },
+  {
+    "wallS": 16.892,
+    "hostCpuPercent": 60.5,
+    "runs": [
+      {
+        "binary": "candidatecli",
+        "wallS": 16.88,
+        "userS": 16.59,
+        "systemS": 0.27,
+        "peakKiB": 40652,
+        "verified": true
+      },
+      {
+        "binary": "newcli",
+        "wallS": 16.38,
+        "userS": 16.08,
+        "systemS": 0.27,
+        "peakKiB": 44040,
+        "verified": true
+      }
+    ]
+  },
+  {
+    "wallS": 12.157,
+    "hostCpuPercent": 31.07,
+    "runs": [
+      {
+        "binary": "newcli",
+        "wallS": 12.14,
+        "userS": 11.85,
+        "systemS": 0.2,
+        "peakKiB": 43488,
+        "verified": true
+      },
+      {
+        "binary": "candidatecli",
+        "wallS": 12.15,
+        "userS": 11.86,
+        "systemS": 0.21,
+        "peakKiB": 46160,
+        "verified": true
+      }
+    ]
+  }
+]

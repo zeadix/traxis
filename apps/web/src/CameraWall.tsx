@@ -1,4 +1,4 @@
-import {noteMediaContent} from "./gpu/contentFrames";
+import {noteMediaContent, updateReadout} from "./gpu/contentFrames";
 import {PluginSurface} from "./extensions/PluginSurface";
 import {prepareMediaCapture} from "./gpu/video-pipeline";
 import {mediaPreference} from "./gpu/useMediaSurface";
@@ -377,13 +377,13 @@ export function CameraWall({
           text = cell.querySelector("small");
         if (!text) continue;
         if (!el) {
-          for (const field of text.children) field.textContent="";
-          delete text.dataset.rate; delete text.dataset.late; text.title=""; continue;
+          for (const field of text.children) updateReadout(field,"");
+          delete text.dataset.rate; delete text.dataset.late; if (text.title) text.title=""; continue;
         }
         const pts = frameTimeUs(el);
         if (!Number.isFinite(pts)) {
-          text.children[0].textContent=""; text.children[1].textContent=""; text.children[2].textContent="—";
-          delete text.dataset.rate; delete text.dataset.late; text.title=""; state.delete(el); continue;
+          updateReadout(text.children[0],""); updateReadout(text.children[1],""); updateReadout(text.children[2],"—");
+          delete text.dataset.rate; delete text.dataset.late; if (text.title) text.title=""; state.delete(el); continue;
         }
         const now = performance.now(),
           v = state.get(el) ?? { at: now, n: 0, pts: NaN };
@@ -396,11 +396,13 @@ export function CameraWall({
         const delta = offsetMs(pts, getPlayheadValue());
         const size = el instanceof HTMLImageElement ? [el.naturalWidth,el.naturalHeight] : [el.width,el.height];
         const rate = running.current ? (text.dataset.rate ?? "–")+" fps" : t("ux.paused");
-        text.title = pts+" µs · "+rate+" · "+size.join("×")+" · "+t("lab.fpsHint");
-        text.children[2].textContent = (Math.abs(delta)>100?"! Δ ":"Δ ")+delta.toFixed(0)+" ms";
-        text.dataset.late = String(Math.abs(delta)>100);
-        text.children[0].textContent = pts+" µs";
-        text.children[1].textContent = rate;
+        const title = pts+" µs · "+rate+" · "+size.join("×")+" · "+t("lab.fpsHint");
+        if (text.title !== title) text.title = title;
+        const late = Math.abs(delta)>100;
+        updateReadout(text.children[2], (late?"! Δ ":"Δ ")+delta.toFixed(0)+" ms");
+        if (text.dataset.late !== String(late)) text.dataset.late = String(late);
+        updateReadout(text.children[0],pts+" µs");
+        updateReadout(text.children[1],rate);
       }
     }, 220);
     return () => {

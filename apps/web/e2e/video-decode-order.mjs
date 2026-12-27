@@ -13,6 +13,7 @@ const result = await page.evaluate(async () => {
   const { VideoPanel } = await import("/src/VideoPanel.tsx");
   const drawn = [];
   const decoded = [];
+  let observeUpload;
   const failures = [];
   let releaseFrame;
   let waitingForFrame;
@@ -29,7 +30,10 @@ const result = await page.evaluate(async () => {
   let keyInFlight;
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
-    if (this.closest("#video-test") && kind === "2d") return { drawImage: (frame) => drawn.push(frame.timestamp) };
+    if (this.closest("#video-test") && kind === "2d") return { drawImage(frame) {
+      observeUpload?.(frame.timestamp);
+      drawn.push(frame.timestamp);
+    }};
     return originalGetContext.call(this, kind, ...args);
   };
   Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true });
@@ -194,6 +198,58 @@ const result = await page.evaluate(async () => {
     failures.push("out of order catch-up: "+burst);
   if (batches.map(b=>b[0]).join()!=="31,34,37" || batches.some(b=>b[2]!=null))
     failures.push("missing batched dependencies: "+JSON.stringify(batches));
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  // Both lanes can submit the next cached delta before the first HD upload.
+  // No network wait and no need to advance the clock a second time.
+  const dense = {...pkg,seek_video:t=>JSON.stringify({1:t/1e6,2:t/1e6})};
+  const begin = decoded.length;
+  const presented = drawn.length;
+  setPlayheadValue(0);
+  root.render([1,2].map(trackId => React.createElement(VideoPanel, {
+    key:trackId,source:batched,pkg:dense,mediaRenderer:"2d",denseWall:true,
+    wallSource:batched,trackId,frameIndex:0,playing:true,
+  })));
+  await waitFor(()=>decoded.slice(begin).filter(pts=>pts===2000).length===2);
+  observeUpload = pts => {
+    if (pts !== 1000 || decoded.slice(begin).filter(t=>t===3000).length !== 2)
+      failures.push("wall upload blocked sibling decoder "+pts+" / "+decoded.slice(begin));
+  };
+  setPlayheadValue(1e6);
+  await waitFor(()=>drawn.length>=presented+4);
+  observeUpload = undefined;
+  if (drawn.slice(presented).join()!=="0,0,1000,1000") failures.push("wall presented future frames");
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  // Stagger a large resident key and its first delta across two ticks.
+  // A miss may not fetch any part of the next GOP on this path.
+  for (const hit of [false,true]) {
+    const order = decoded.length, before = drawn.length, reads = batches.length;
+    const nextGop = {...batched,
+      async residentKey(track, index) {
+        return hit && index === 10 ? source.delayedKey(track,index) : undefined;
+      },
+      video_frame_batch(track, first, count, through) {
+        return batched.video_frame_batch(track, first, Math.min(count,10-first%10), through);
+      },
+    };
+    const index = {...pkg, frame_range_for_frame:()=>JSON.stringify({length:96*1024})};
+    setPlayheadValue(7e6);
+    root.render(React.createElement(VideoPanel, {key:"handoff",source:nextGop,pkg:index,
+      mediaRenderer:"2d", denseWall:true,wallSource:nextGop,trackId:1,frameIndex:7,playing:true}));
+    await waitFor(()=>decoded.at(-1)===(hit?10000:9000) && drawn.at(-1)===7000);
+    setPlayheadValue(8e6);
+    await waitFor(()=>drawn.at(-1)===8000 && (!hit || decoded.at(-1)===11000));
+    setPlayheadValue(9e6);
+    await waitFor(()=>drawn.at(-1)===9000);
+    const expected = Array.from({length:hit?12:10}, (_,i)=>i*1000);
+    const prefetched = batches.slice(reads).map(([first])=>first).filter(first=>first>=10);
+    if (prefetched.join()!==(hit?"11":"") || decoded.slice(order).join()!==expected.join() ||
+        drawn.slice(before).join()!=="7000,8000,9000")
+      failures.push("incorrect GOP handoff "+hit+" "+decoded.slice(order)+" / "+drawn.slice(before));
+    root.render(null);
+    await waitFor(() => !el.querySelector("canvas"));
+  }
   // Submit the loop IDR after the last delta, but keep its timestamp and
   // surface hidden until the natural wrap. A user rewind must invalidate it.
   const loop = {startNs:0, endNs:10e6, wrapped:false};

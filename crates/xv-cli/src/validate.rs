@@ -185,16 +185,18 @@ pub fn validate_dir(root: &Path) -> Result<ValidateReport, String> {
 /// Native validation never materializes an entire pack or ZIP. A missing file is
 /// a hard failure here; the in-memory partial validator still reports a warning.
 pub fn validate_path(root: &Path, source: Option<&Path>) -> Result<ValidateReport, String> {
+    let mut checkpoint = xv_convert::cpu_checkpoint();
     let pkg = Package::open(root)?;
-    pkg.verify_entries()?;
+    pkg.verify_entries_with(&mut checkpoint)?;
     let manifest = pkg.manifest("")?;
     if let Some(path) = source {
-        let hash = xv_convert::source_sha256(path).map_err(|e| e.to_string())?;
+        let hash = xv_convert::source_sha256_with_checkpoint(path, &mut checkpoint)
+            .map_err(|e| e.to_string())?;
         if manifest["source"]["full_sha256"] != hash {
             return Err("source SHA-256 mismatch or missing".to_string());
         }
     }
-    let mut report = validate_files(&pkg, "", &manifest)?;
+    let mut report = validate_files(&pkg, "", &manifest, &mut checkpoint)?;
     if let Some(tag) = manifest.get("cameraPreview") {
         let sub = pkg.manifest("preview/")?;
         if tag["id"].as_str().is_none_or(str::is_empty)
@@ -203,7 +205,7 @@ pub fn validate_path(root: &Path, source: Option<&Path>) -> Result<ValidateRepor
         {
             return Err("preview identity or time mismatch".to_string());
         }
-        let preview = validate_files(&pkg, "preview/", &sub)?;
+        let preview = validate_files(&pkg, "preview/", &sub, &mut checkpoint)?;
         if !preview.errors.is_empty() || preview.crc_checked != preview.blocks {
             return Err(format!("invalid camera preview: {:?}", preview.errors));
         }
@@ -216,6 +218,7 @@ fn validate_files(
     pkg: &Package,
     prefix: &str,
     manifest: &serde_json::Value,
+    checkpoint: &mut impl FnMut(),
 ) -> Result<ValidateReport, String> {
     if let Some(digest) = manifest["source"]["auxiliary_sha256"].as_str() {
         pkg.auxiliary(prefix, digest)?;
@@ -236,7 +239,7 @@ fn validate_files(
             }
         }
     }
-    validate_with(index, |name, offset, len| {
+    validate_with(index, checkpoint, |name, offset, len| {
         pkg.read(&format!("{prefix}{name}"), Some((offset, len)))
             .map(Some)
     })
@@ -263,7 +266,7 @@ pub fn validate(
     index: PackageIndex,
     packs: &HashMap<String, Vec<u8>>,
 ) -> Result<ValidateReport, String> {
-    validate_with(index, |path, offset, len| {
+    validate_with(index, xv_convert::cpu_checkpoint(), |path, offset, len| {
         let Some(pack) = packs.get(path) else {
             return Ok(None);
         };
@@ -276,6 +279,7 @@ pub fn validate(
 
 fn validate_with(
     index: PackageIndex,
+    mut checkpoint: impl FnMut(),
     mut read: impl FnMut(&str, u64, u64) -> Result<Option<Vec<u8>>, String>,
 ) -> Result<ValidateReport, String> {
     let mut errors: Vec<ValidateError> = Vec::new();
@@ -365,12 +369,9 @@ fn validate_with(
     }
 
     let mut verifier = CellVerifier::default();
-    #[cfg(target_os = "linux")]
-    let mut share = xv_convert::CpuShare::new();
     // 块：pack 引用、时间、CRC（pack 可用时）
     for (bi, b) in index.blocks.iter().enumerate() {
-        #[cfg(target_os = "linux")]
-        xv_convert::CpuShare::checkpoint(&mut share);
+        checkpoint();
         if b.start_time_ns > b.end_time_ns {
             fail!(
                 errors,
@@ -491,7 +492,12 @@ fn validate_with(
                 );
                 continue;
             }
-            if xv_format::crc::extend_payload(0, payload) != header.payload_crc32 {
+            let mut crc = 0;
+            for part in payload.chunks(1024 * 1024) {
+                crc = xv_format::crc::extend_payload(crc, part);
+                checkpoint();
+            }
+            if crc != header.payload_crc32 {
                 fail!(errors, "block.payload_crc", "块 {} 负载 CRC 不匹配", bi);
             }
             crc_checked += 1;
@@ -536,6 +542,11 @@ fn validate_with(
             };
             let mut messages = MessageCheck::default();
             let mut inspect = |bytes: &[u8]| {
+                // Large cells are decoded one bounded slice at a time. Keep
+                // checking even when a previous message prefix was invalid.
+                if bytes.len() >= xv_format::MAX_CELL_UNCOMPRESSED || cell_id.is_multiple_of(64) {
+                    checkpoint();
+                }
                 // Preserve the primary payload CRC error for corrupted messages.
                 if secondary_ok {
                     secondary_ok = messages
@@ -551,9 +562,11 @@ fn validate_with(
             };
             match header.compression {
                 xv_format::types::Compression::None => {
-                    inspect(stored);
+                    for part in stored.chunks(1024 * 1024) {
+                        inspect(part);
+                        crc = xv_format::crc::extend_payload(crc, part);
+                    }
                     decoded = decoded.saturating_add(stored.len() as u64);
-                    crc = xv_format::crc::extend_payload(crc, stored);
                 }
                 xv_format::types::Compression::Zstd | xv_format::types::Compression::ZstdDict => {
                     match verifier.verify(stored, cell.uncompressed_size, crc, inspect) {

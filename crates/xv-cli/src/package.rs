@@ -111,6 +111,9 @@ impl Package {
         self.reader(&name, None)
     }
     pub fn verify_entries(&self) -> Result<(), String> {
+        self.verify_entries_with(|| {})
+    }
+    pub(crate) fn verify_entries_with(&self, mut checkpoint: impl FnMut()) -> Result<(), String> {
         if let Some(entries) = &self.entries {
             let mut buf = vec![0; 256 * 1024];
             for (name, e) in entries {
@@ -122,6 +125,7 @@ impl Package {
                         return Err(format!("incomplete entry {name}"));
                     }
                     crc = xv_format::crc::extend_payload(crc, &buf[..n]);
+                    checkpoint();
                 }
                 if crc != e.crc32 {
                     return Err(format!("bundle CRC mismatch {name}"));

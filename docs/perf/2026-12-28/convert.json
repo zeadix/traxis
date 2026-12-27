@@ -1,0 +1,327 @@
+{
+  "sourceBytes": 100424883,
+  "sourceSha256": "7dba244e9c3810578cc5f81a597980285ae91cf8282a33c63864c0edf220d779",
+  "outputBytes": 70260651,
+  "outputSha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a",
+  "matches": true,
+  "runs": [
+    {
+      "load": [
+        12.35888671875,
+        11.11181640625,
+        7.73388671875
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:28:00.125636+00:00",
+        "elapsedMs": 12308
+      },
+      "hostCpuPercent": 43.93,
+      "binary": "newcli",
+      "elapsed_s": 12.3,
+      "user_s": 12.05,
+      "system_s": 0.22,
+      "peak_RSS_KiB": 41720
+    },
+    {
+      "load": [
+        11.431640625,
+        10.9609375,
+        7.73828125
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:28:13.306529+00:00",
+        "elapsedMs": 13760
+      },
+      "hostCpuPercent": 53.3,
+      "binary": "candidatecli",
+      "elapsed_s": 13.75,
+      "user_s": 13.47,
+      "system_s": 0.26,
+      "peak_RSS_KiB": 44116
+    },
+    {
+      "load": [
+        11.1337890625,
+        10.9150390625,
+        7.7744140625
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:28:27.954179+00:00",
+        "elapsedMs": 13924
+      },
+      "hostCpuPercent": 55.57,
+      "binary": "candidatecli",
+      "elapsed_s": 13.92,
+      "user_s": 13.65,
+      "system_s": 0.25,
+      "peak_RSS_KiB": 41036
+    },
+    {
+      "load": [
+        10.67919921875,
+        10.8349609375,
+        7.79931640625
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:28:42.562648+00:00",
+        "elapsedMs": 12494
+      },
+      "hostCpuPercent": 43.96,
+      "binary": "newcli",
+      "elapsed_s": 12.49,
+      "user_s": 12.2,
+      "system_s": 0.26,
+      "peak_RSS_KiB": 43356
+    },
+    {
+      "load": [
+        10.73486328125,
+        10.8408203125,
+        7.83447265625
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:28:56.381455+00:00",
+        "elapsedMs": 12322
+      },
+      "hostCpuPercent": 42.63,
+      "binary": "candidatecli",
+      "elapsed_s": 12.32,
+      "user_s": 12.08,
+      "system_s": 0.19,
+      "peak_RSS_KiB": 40944
+    },
+    {
+      "load": [
+        9.341796875,
+        10.53515625,
+        7.783203125
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:29:09.505649+00:00",
+        "elapsedMs": 11713
+      },
+      "hostCpuPercent": 34.5,
+      "binary": "newcli",
+      "elapsed_s": 11.71,
+      "user_s": 11.47,
+      "system_s": 0.21,
+      "peak_RSS_KiB": 43528
+    },
+    {
+      "load": [
+        8.330078125,
+        10.248046875,
+        7.732421875
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:29:21.878942+00:00",
+        "elapsedMs": 13450
+      },
+      "hostCpuPercent": 51.68,
+      "binary": "newcli",
+      "elapsed_s": 13.44,
+      "user_s": 13.17,
+      "system_s": 0.25,
+      "peak_RSS_KiB": 44280
+    },
+    {
+      "load": [
+        9.259765625,
+        10.35205078125,
+        7.806640625
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T16:29:36.716553+00:00",
+        "elapsedMs": 17580
+      },
+      "hostCpuPercent": 70.43,
+      "binary": "candidatecli",
+      "elapsed_s": 17.57,
+      "user_s": 17.23,
+      "system_s": 0.29,
+      "peak_RSS_KiB": 41604
+    }
+  ],
+  "binary": {
+    "newcli": "5e4fcead0ce8c88c6e264672b8738dd0a84ca0bcf7d9068f46901dc4da29c903",
+    "candidatecli": "c08a1f49ac5e1c3505f02e2b8a2eec25264dbb2c7c63fa779c79bfd9db415f0d"
+  },
+  "concurrent": {
+    "control": [
+      {
+        "wallS": 28.48,
+        "userS": 15.64,
+        "systemS": 0.29,
+        "peakKiB": 41608
+      },
+      {
+        "wallS": 25.18,
+        "userS": 14.84,
+        "systemS": 0.28,
+        "peakKiB": 43192
+      },
+      {
+        "wallS": 18.21,
+        "userS": 12.54,
+        "systemS": 0.25,
+        "peakKiB": 41208
+      }
+    ],
+    "cloud": [
+      {
+        "wallS": 28.32,
+        "userS": 15.43,
+        "systemS": 0.31,
+        "peakKiB": 42740
+      },
+      {
+        "wallS": 22.41,
+        "userS": 12.93,
+        "systemS": 0.26,
+        "peakKiB": 41136
+      },
+      {
+        "wallS": 17.66,
+        "userS": 11.71,
+        "systemS": 0.25,
+        "peakKiB": 41676
+      }
+    ],
+    "oldcam": [
+      {
+        "wallS": 21.13,
+        "userS": 11.39,
+        "systemS": 0.24,
+        "peakKiB": 43612
+      },
+      {
+        "wallS": 21.88,
+        "userS": 11.5,
+        "systemS": 0.26,
+        "peakKiB": 42672
+      },
+      {
+        "wallS": 25.66,
+        "userS": 14.81,
+        "systemS": 0.29,
+        "peakKiB": 41176
+      }
+    ],
+    "mix": [
+      {
+        "wallS": 23.3,
+        "userS": 12.73,
+        "systemS": 0.25,
+        "peakKiB": 41288
+      },
+      {
+        "wallS": 20.92,
+        "userS": 11.72,
+        "systemS": 0.29,
+        "peakKiB": 45072
+      },
+      {
+        "wallS": 19.59,
+        "userS": 11.16,
+        "systemS": 0.25,
+        "peakKiB": 43700
+      },
+      {
+        "wallS": 23.63,
+        "userS": 11.83,
+        "systemS": 0.24,
+        "peakKiB": 40404
+      }
+    ],
+    "oldcloud": [
+      {
+        "wallS": 20.63,
+        "userS": 11.5,
+        "systemS": 0.22,
+        "peakKiB": 42072
+      },
+      {
+        "wallS": 25.01,
+        "userS": 13.96,
+        "systemS": 0.29,
+        "peakKiB": 41588
+      },
+      {
+        "wallS": 20.58,
+        "userS": 12.07,
+        "systemS": 0.25,
+        "peakKiB": 43268
+      }
+    ],
+    "trace-before": [
+      {
+        "wallS": 27.62,
+        "userS": 14.65,
+        "systemS": 0.34,
+        "peakKiB": 43932
+      }
+    ],
+    "trace-after": [
+      {
+        "wallS": 28.73,
+        "userS": 16.33,
+        "systemS": 0.33,
+        "peakKiB": 42316
+      }
+    ],
+    "cloud2": [
+      {
+        "wallS": 21.94,
+        "userS": 12.66,
+        "systemS": 0.28,
+        "peakKiB": 40516
+      },
+      {
+        "wallS": 20.57,
+        "userS": 12.1,
+        "systemS": 0.28,
+        "peakKiB": 40320
+      },
+      {
+        "wallS": 21.88,
+        "userS": 12.93,
+        "systemS": 0.28,
+        "peakKiB": 41352
+      },
+      {
+        "wallS": 12.48,
+        "userS": 11.51,
+        "systemS": 0.3,
+        "peakKiB": 43248
+      }
+    ],
+    "control2": [
+      {
+        "wallS": 43.01,
+        "userS": 22.2,
+        "systemS": 0.4,
+        "peakKiB": 43616
+      },
+      {
+        "wallS": 37.47,
+        "userS": 23.35,
+        "systemS": 0.41,
+        "peakKiB": 43576
+      }
+    ],
+    "cloud3": [
+      {
+        "wallS": 29.21,
+        "userS": 15.37,
+        "systemS": 0.31,
+        "peakKiB": 44364
+      },
+      {
+        "wallS": 40.49,
+        "userS": 20.09,
+        "systemS": 0.36,
+        "peakKiB": 41296
+      }
+    ]
+  }
+}

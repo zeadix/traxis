@@ -1,5 +1,9 @@
 import type { Mat4, SceneBuffers } from "./renderer";
 
+// WebGPU expands one instance per point. For corners A,B,C,D in counterclockwise
+// order, the strip B,C,A,D emits BCA and ACD, preserving the AC diagonal.
+export const POINT_STRIP = [[1,-1], [1,1], [-1,-1], [-1,1]] as const;
+
 /** 从 MVP 提取 6 个视锥平面（Gribb-Hartmann），法线朝内。 */
 export function frustumPlanes(mvp: Mat4): Float32Array {
   const p = new Float32Array(24);

@@ -89,22 +89,30 @@ function layout(name) {
 
 // 画布接收帧与每次 rAF 读到的末次 PTS 分开记录。同一刷新周期连画多帧只记末帧。
 // 不把解码器输出、浏览器刷新或 Canvas 提交解释成屏幕物理显示。
-// Short Chromium diagnostic only. Sum complete events on the renderer main
-// thread, never persist trace arguments (URLs or payloads). Events nest, so
-// the three totals must not be added together.
+// Short Chromium diagnostic only. Only export allowlisted names and counters,
+// never trace arguments (URLs or payloads). Durations nest, do not sum them.
+// Thread CPU time, when available, distinguishes work from scheduler/GPU waits.
 async function traceCompositor(ctx, page) {
   const client = await ctx.newCDPSession(page);
   const threads = new Map();
-  const events = ["ProxyMain::BeginMainFrame", "Commit", "GLES2::ReadPixels"];
+  const names = new Set(["CrRendererMain", "Compositor", "CrGpuMain", "Media"]);
+  const events = new Set(["ProxyMain::BeginMainFrame", "Commit", "GLES2::ReadPixels",
+    "RasterImplementation::ReadbackImagePixels", "RasterImplementation::WritePixelsYUV",
+    "Layerize", "LocalFrameView::RunPaintLifecyclePhase", "ProxyImpl::ScheduledActionDraw",
+    "CommandBuffer::Flush", "WebGL", "RunTask"]);
   client.on("Tracing.dataCollected", ({ value }) => {
     for (const e of value) {
+      if (e.name !== "thread_name" && (!e.dur || !events.has(e.name))) continue;
       const key = e.pid + "/" + e.tid;
-      if (!threads.has(key)) threads.set(key, { main: false, sums: {} });
+      if (!threads.has(key)) threads.set(key, { sums: {} });
       const thread = threads.get(key);
-      if (e.name === "thread_name") thread.main = e.args?.name === "CrRendererMain";
-      if (!events.includes(e.name) || !e.dur) continue;
+      if (e.name === "thread_name") {
+        if (names.has(e.args?.name)) thread.name = e.args.name;
+        continue;
+      }
       const stats = thread.sums[e.name] ??= { count: 0, totalUs: 0, maxUs: 0 };
       stats.count++;
+      if (Number.isFinite(e.tdur)) stats.cpuUs = (stats.cpuUs ?? 0) + e.tdur;
       stats.totalUs += e.dur;
       stats.maxUs = Math.max(stats.maxUs, e.dur);
     }
@@ -117,7 +125,8 @@ async function traceCompositor(ctx, page) {
     await client.send("Tracing.end");
     await complete;
     await client.detach();
-    return [...threads.values()].filter(t => t.main && t.sums.Commit).map(t => t.sums);
+    return [...threads.values()].filter(t => t.name && Object.keys(t.sums).length)
+      .map(t => ({thread:t.name, ...t.sums}));
   };
 }
 

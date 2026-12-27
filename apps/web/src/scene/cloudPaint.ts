@@ -1,12 +1,12 @@
+import type { CloudGeometry } from "./cloudGeometry";
 import type { CloudStyle, RGBA } from "./appearance.ts";
 import { normalizeChannel, readNumeric, TURBO_LUT, type PointCloudResult, type PointColorMode } from "./pointcloud.ts";
 
 type Palette = NonNullable<CloudStyle["palette"]>;
 type Options = CloudStyle & {tint: RGBA; original: boolean};
 export interface CloudLegend {topic?: string; field: string; palette: Palette; range?: [number, number]}
-export interface CloudFrame {
+export interface CloudFrame extends CloudGeometry {
   topic?: string;
-  vertexData: Float32Array;
   fields?: PointCloudResult["fields"];
   range?: PointCloudResult["range"];
   mode?: PointColorMode;

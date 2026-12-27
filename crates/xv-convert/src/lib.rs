@@ -41,6 +41,17 @@ use xv_format::{BlockRecord, ChannelRecord, GopRecord, PackageIndex, SchemaRecor
 use xv_mcap::{McapMessage, McapMessageRef, McapSummary, MessageStream};
 use xv_plan::{plan as plan_tracks, ChannelStats, PlanOptions};
 
+/// Keep a single scheduling window across all phases of a foreground task.
+/// Compiles to a no-op for platforms without the Linux scheduler counters.
+pub fn cpu_checkpoint() -> impl FnMut() {
+    #[cfg(all(target_os = "linux", feature = "zstd-c"))]
+    let mut share = CpuShare::new();
+    move || {
+        #[cfg(all(target_os = "linux", feature = "zstd-c"))]
+        CpuShare::checkpoint(&mut share);
+    }
+}
+
 /// 输出外壳。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shell {
@@ -273,6 +284,15 @@ impl ConvertSource<'_> {
 pub fn source_sha256(path: &Path) -> std::io::Result<String> {
     digest_reader(std::fs::File::open(path)?)
 }
+
+/// Hash and validate a source without restarting the caller's CPU share window.
+pub fn source_sha256_with_checkpoint(
+    path: &Path,
+    checkpoint: impl FnMut(),
+) -> std::io::Result<String> {
+    digest_reader_with_checkpoint(std::fs::File::open(path)?, checkpoint)
+}
+
 pub fn conversion_recipe(opts: &ConvertOptions) -> String {
     let mut config = opts.clone();
     config.force = false;
@@ -282,7 +302,14 @@ pub fn conversion_recipe(opts: &ConvertOptions) -> String {
     )
 }
 
-fn digest_reader(mut reader: impl Read) -> std::io::Result<String> {
+fn digest_reader(reader: impl Read) -> std::io::Result<String> {
+    digest_reader_with_checkpoint(reader, || {})
+}
+
+fn digest_reader_with_checkpoint(
+    mut reader: impl Read,
+    mut checkpoint: impl FnMut(),
+) -> std::io::Result<String> {
     let mut hash = Sha256::new();
     let mut buf = vec![0; 128 * 1024];
     loop {
@@ -291,6 +318,7 @@ fn digest_reader(mut reader: impl Read) -> std::io::Result<String> {
             break;
         }
         hash.update(&buf[..n]);
+        checkpoint();
     }
     Ok(format!("{:x}", hash.finalize()))
 }
@@ -367,13 +395,21 @@ fn run_pipeline(
 ) -> xv_format::Result<ConvertStats> {
     let identity = original.map(Path::metadata).transpose()?;
     // ================= Pass 1：统计 =================
+    let mut checkpoint = cpu_checkpoint();
     let summary = xv_mcap::read_summary_from(src.reader()?, src.len())?;
     // Indexed browser windows are already bounded. Move the decoded messages
     // into pass 2 so a window is decompressed only once. Large memory imports
     // fall back to the same streaming pass used for files.
     let mut replay = mem_store.map(|_| Vec::new());
     let mut preflight = Preflight::default();
-    let stats = collect_stats(src.reader()?, &summary, &mut replay, opts, &mut preflight)?;
+    let stats = collect_stats(
+        src.reader()?,
+        &summary,
+        &mut replay,
+        opts,
+        &mut preflight,
+        &mut checkpoint,
+    )?;
     let input_count: u64 = stats.values().map(|s| s.message_count).sum();
     if let Some(st) = &summary.statistics {
         if input_count != st.message_count {
@@ -505,11 +541,8 @@ fn run_pipeline(
     // For native MCAP, fold the full source hash into the encoding scan.
     // A normalized ROS import must still hash the original bag/database.
     let mut source_scan = None;
-    #[cfg(all(target_os = "linux", feature = "zstd-c"))]
-    let mut share = CpuShare::new();
     let mut route = |msg: McapMessageRef<'_>| -> xv_format::Result<()> {
-        #[cfg(all(target_os = "linux", feature = "zstd-c"))]
-        CpuShare::checkpoint(&mut share);
+        checkpoint();
         sample(&msg, &mut summaries);
         let McapMessageRef {
             channel_id,
@@ -605,6 +638,10 @@ fn run_pipeline(
                     publish_time_ns,
                     data,
                 })?;
+                // Do not chain inline encoding with the next large input decode.
+                if data.len() >= MAX_CELL_UNCOMPRESSED {
+                    checkpoint();
+                }
             }
             let e = track_stats.entry(track_id).or_insert((0, u64::MAX, 0));
             e.0 += 1;
@@ -811,14 +848,14 @@ fn run_pipeline(
     if mem_store.is_none() {
         stats_out.package_bytes += preflight.auxiliary.iter().map(|r| r.1).sum::<u64>();
     }
-    let mut manifest = build_manifest(&idx, &stats_out, opts, &stats, &summaries);
+    let mut manifest = build_manifest(index_bytes.len(), &stats_out, opts, &stats, &summaries);
     if let Some(pages) = pages {
         manifest.video_pages = pages.finish();
     }
     let digest = if let Some(path) = original {
         let digest = match source_scan {
             Some(scan) => scan.finish(idx.source_file_size)?,
-            None => source_sha256(path)?,
+            None => source_sha256_with_checkpoint(path, &mut checkpoint)?,
         };
         let info = path.metadata()?;
         if !identity
@@ -859,7 +896,7 @@ fn run_pipeline(
 
 /// 手写极简 JSON 序列化（manifest 字段固定，u64 全部十进制字符串）。
 fn build_manifest(
-    idx: &PackageIndex,
+    index_size: usize,
     stats: &ConvertStats,
     opts: &ConvertOptions,
     channels: &BTreeMap<u16, ChannelStats>,
@@ -879,7 +916,7 @@ fn build_manifest(
             auxiliary_sha256: None,
         },
         index: IndexInfo {
-            size: (idx.encode().map(|b| b.len()).unwrap_or(0)).to_string(),
+            size: index_size.to_string(),
         },
         time: TimeInfo {
             start_ns: stats.start_ns.to_string(),
@@ -1091,6 +1128,7 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
     replay: &mut Option<Vec<McapMessage>>,
     opts: &ConvertOptions,
     preflight: &mut Preflight,
+    mut checkpoint: impl FnMut(),
 ) -> xv_format::Result<BTreeMap<u16, ChannelStats>> {
     let mut stats = BTreeMap::new();
     let mut remaining = 16 * 1024 * 1024usize;
@@ -1098,6 +1136,7 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
     let mut values = MessageValues::default();
     let mut stream = MessageStream::open_from(reader)?;
     loop {
+        checkpoint();
         // Native lossless conversion always performs a full validated second
         // scan. Keep complete messages for first samples, video and replay.
         #[cfg(feature = "zstd-c")]
@@ -1683,6 +1722,17 @@ mod tests {
     }
 
     #[test]
+    fn checkpointed_hash_covers_every_partial_buffer() {
+        let input = vec![31; 256 * 1024 + 7];
+        let mut calls = 0;
+        let hash = digest_reader_with_checkpoint(input.as_slice(), || calls += 1).unwrap();
+        assert_eq!(calls, 3);
+        assert_eq!(hash, format!("{:x}", Sha256::digest(&input)));
+        let empty = digest_reader_with_checkpoint(&[][..], || panic!("empty input")).unwrap();
+        assert_eq!(empty, format!("{:x}", Sha256::digest([])));
+    }
+
+    #[test]
     fn manifest_channels_json_contains_paths() {
         let channels: BTreeMap<u16, ChannelStats> = [(
             1u16,
@@ -1697,12 +1747,13 @@ mod tests {
         )]
         .into();
         let m = build_manifest(
-            &xv_format::PackageIndex::default(),
+            123,
             &ConvertStats::default(),
             &ConvertOptions::default(),
             &channels,
             &BTreeMap::new(),
         );
+        assert_eq!(m.index.size, "123");
         let s = serde_json_to_string(&m);
         assert!(s.contains(r#""paths":["a.b","size"]"#), "{s}");
         assert!(s.contains(r#""schema_name":"foxglove.SceneUpdate""#));

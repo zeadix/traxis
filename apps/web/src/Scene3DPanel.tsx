@@ -57,11 +57,12 @@ import type { SceneBuffers } from "./scene/renderer";
 import { createSceneRenderer2D } from "./scene/renderer2d";
 import { createSceneRendererWebGL2 } from "./scene/rendererWebGL2";
 import {
-  CHUNK_POINTS, decodePointCloud, pointsBounds, unpackCloud, needsCloudTransform,
+  decodePointCloud, unpackCloud, needsCloudTransform,
   pickColorMode,
   type PointCloudMessage,
   type PointColorMode,
 } from "./scene/pointcloud";
+import { combinePoints, joinVertices, mapCloud } from "./scene/cloudGeometry";
 import { getSharedDevice } from "./gpu/video-pipeline";
 import { ensurePacksForChannels } from "./loader";
 import { isDeviceScene, isSceneChannel, tfChannelOptions, useTfSelection } from "./panels/registry";
@@ -127,23 +128,6 @@ const EMPTY_SCENE: SceneBuffers = {
   radius: 10,
 };
 
-/** Keep chunk bounds in the same coordinate system as the vertices. */
-function combinePoints(parts: Float32Array[]): NonNullable<SceneBuffers["points"]> {
-  const total = parts.reduce((sum,p)=>sum+p.length,0);
-  const vertexData = parts.length===1 ? parts[0] : new Float32Array(total);
-  const chunks = [];
-  let base = 0;
-  for (const part of parts) {
-    if (parts.length > 1) vertexData.set(part,base);
-    for (let i=0;i<part.length;i+=CHUNK_POINTS*7) {
-      const chunk = part.subarray(i,i+CHUNK_POINTS*7);
-      chunks.push({start:(base+i)/7,count:chunk.length/7,...pointsBounds(chunk)});
-    }
-    base+=part.length;
-  }
-  return {vertexData, vertexCount:total/7, chunks};
-}
-
 // Merge the bounds already computed for culling, without walking every vertex twice.
 function chunkBounds(points: NonNullable<SceneBuffers["points"]>) {
   const min: [number,number,number] = [Infinity,Infinity,Infinity];
@@ -159,7 +143,7 @@ function chunkBounds(points: NonNullable<SceneBuffers["points"]>) {
 // lidar scans, so the previous world positions must never be transformed again.
 type CloudSample = { stamp:number; frame:string; points:Float32Array };
 const recentClouds = new WeakMap<DataSource,Map<number,CloudSample>>();
-function readCloud(ds:DataSource, id:number, time:number, fixed:string, resolve?:FrameResolver, stamp=-1):Float32Array {
+function readCloud(ds:DataSource, id:number, time:number, fixed:string, resolve?:FrameResolver, stamp=-1) {
   const reuse = ds.kind==="xvp" && stamp>=0;
   let cache = reuse ? recentClouds.get(ds) : undefined;
   let sample = cache?.get(id);
@@ -181,18 +165,10 @@ function readCloud(ds:DataSource, id:number, time:number, fixed:string, resolve?
 }
 
 function cloudInFrame(points:Float32Array, frame:string, fixed:string, resolve?:FrameResolver) {
-  if (!fixed || frame===fixed) return points;
+  if (!fixed || frame===fixed) return mapCloud(points);
   const tf=resolve?.(frame);
   if (!tf) throw new Error(t("scene3d.cloudTf",{frame}));
-  const {m,t:o}=tf;
-  const result=points.slice();
-  for(let i=0;i<points.length;i+=7){
-    const x=points[i], y=points[i+1], z=points[i+2];
-    result[i]=m[0]*x+m[1]*y+m[2]*z+o[0];
-    result[i+1]=m[3]*x+m[4]*y+m[5]*z+o[1];
-    result[i+2]=m[6]*x+m[7]*y+m[8]*z+o[2];
-  }
-  return result;
+  return mapCloud(points,tf);
 }
 
 /** 场景中心/半径与点云边界的并集（场景用 AABB 近似 center±radius）。 */
@@ -1293,14 +1269,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             throw new Error(t("scene3d.cloudTf",{frame:ready.frameId}));
           decoded = ready.decoded;
           if (fixedFrame && fixedFrame !== ready.frameId) {
-            const mapped=combinePoints([cloudInFrame(decoded.vertexData,ready.frameId,fixedFrame,resolve)]);
-            decoded={...decoded,vertexData:mapped.vertexData,chunks:mapped.chunks!,bounds:chunkBounds(mapped)};
+            const mapped=cloudInFrame(decoded.vertexData,ready.frameId,fixedFrame,resolve);
+            decoded={...decoded,...mapped,bounds:chunkBounds({...mapped,vertexCount:decoded.vertexCount})};
           }
           frame = {topic, mode:ready.mode, colorField:ready.colorField,
-            vertexData:decoded.vertexData, fields:decoded.fields, range:decoded.range};
+            vertexData:decoded.vertexData, chunks:decoded.chunks, fields:decoded.fields, range:decoded.range};
         } else if (ros) {
           frame = {topic, ros:{id,time:timeNs,stamp},
-            vertexData:readCloud(ds,id,timeNs,fixedFrame,resolve,stamp)};
+            ...readCloud(ds,id,timeNs,fixedFrame,resolve,stamp)};
           ensureFields(frame);
         } else {
           let auto:ReturnType<typeof pickColorMode>;
@@ -1329,7 +1305,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             decoded=decodePointCloud(m,{...auto,retainFields:true,maxPoints:playing?decodeLimit:undefined,
               resolveFrame:mapping?()=>mapping:undefined});
           }
-          frame = {topic, ...auto, vertexData:decoded.vertexData, fields:decoded.fields, range:decoded.range};
+          frame = {topic, ...auto, vertexData:decoded.vertexData, chunks:decoded.chunks, fields:decoded.fields, range:decoded.range};
         }
         const bytes = frame.vertexData.buffer.byteLength + (frame.fields?.view.byteLength ?? 0);
         const entry = {key, inputs:reused?.inputs ?? expanded?.inputs ?? inputs, frame, decoded, bytes};
@@ -1402,8 +1378,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         frames.push(frame);
         const names = frame.fields?.fields ?? [{name:"x"},{name:"y"},{name:"z"}];
         setFields(prev=>prev.length===names.length && prev.every((v,i)=>v.name===names[i].name) ? prev : names.map(f=>({name:f.name})));
-        const verts = frame.vertexData;
-        buffers.points = combinePoints([verts]);
+        buffers.points = combinePoints([frame]);
         const count = buffers.points.vertexCount;
         const chunks = buffers.points.chunks!;
         if (count) unionBounds(buffers,chunkBounds(buffers.points));
@@ -1468,7 +1443,6 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         const perChannel: string[] = [];
         const refs = new CubeLinks();
         const translucent = new CubeLinks();
-        const clouds: Float32Array[] = [];
         let totalEntities = 0;
         let rosError = "";
         let rosChannels = 0;
@@ -1540,14 +1514,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             try {
               if (!fixedFrame) throw new Error(t("scene3d.cloudTf",{frame:short}));
               const {frame} = loadCloud(chId,channel.topic,logTimes[li],true,true);
-              if (frame.vertexData.length) { frames.push(frame); clouds.push(frame.vertexData); }
+              if (frame.vertexData.length) frames.push(frame);
             } catch (e) { rosError ||= visualFeedback(String(e)); }
             continue;
           }
           if (item.cloud) {
             try {
               const {frame} = loadCloud(chId,channel.topic,logTimes[li],false,true);
-              if (frame.vertexData.length) { frames.push(frame); clouds.push(frame.vertexData); }
+              if (frame.vertexData.length) frames.push(frame);
             } catch (e) { rosError ||= visualFeedback(String(e)); }
             continue;
           }
@@ -1710,7 +1684,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             }
           }
         }
-        if (!scenes.length && (clouds.length || cloudFile)) scenes.push(parseSceneUpdate({entities:[]}));
+        if (!scenes.length && (frames.length || cloudFile)) scenes.push(parseSceneUpdate({entities:[]}));
         const scene = prof("3D 场景合并", () => mergeScenes(scenes)); // i18n-ignore：prof 性能诊断标签，只进控制台，不是界面文字
         if (!scene) {
           if(direct){lastSceneSigRef.current="";return;}
@@ -1737,10 +1711,9 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         for (const layer of scenes) {
           if (!layer.markerPoints.length) continue;
           frames.push({topic:layer.markerTopic,vertexData:layer.markerPoints,markerSource:layer.markerSource,marker:true});
-          clouds.push(layer.markerPoints);
         }
-        if (clouds.length) {
-          buffers.points = combinePoints(clouds);
+        if (frames.length) {
+          buffers.points = combinePoints(frames);
           unionBounds(buffers, chunkBounds(buffers.points));
         }
         const s = scene.stats;
@@ -1806,7 +1779,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       if (cloudFile) scans = [...scans, {vertexData:cloudFile}];
       const crop = (p:Float32Array) => cropCloud(p,clip.lo===""?-Infinity:+clip.lo,clip.hi===""?Infinity:+clip.hi,+clip.radius);
       // Export uses the original colors, including clipped and accumulated scans.
-      rawExport.current = () => combinePoints(scans.map(v=>crop(v.markerSource ?? v.vertexData))).vertexData;
+      rawExport.current = () => joinVertices(scans.map(v=>crop(v.markerSource ?? v.vertexData)));
       const keys = new Map<string,CloudLegend>();
       if (scans.length) {
         const parts = scans.map(frame => {
@@ -1818,13 +1791,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           }
           const part = entry.result;
           if (part.legend) keys.set(part.legend.topic ?? "",part.legend);
-          return {vertexData:crop(part.vertexData),size:part.size};
+          const vertexData = crop(part.vertexData);
+          return {vertexData, size:part.size, chunks:vertexData === part.vertexData ? frame.chunks : undefined};
         });
         const filtered = !!(cloudFile || clip.frames>1 || clip.lo || clip.hi || clip.radius);
         if (!filtered && buffers.points && parts.length===1) {
           buffers.points = {...buffers.points, vertexData:parts[0].vertexData};
         } else if (filtered || parts.some((p,i)=>p.vertexData!==scans[i].vertexData)) {
-          buffers.points = combinePoints(parts.map(p=>p.vertexData));
+          buffers.points = combinePoints(parts);
         }
         if (buffers.points && parts.some(p=>p.size != null && p.size !== pointSize)) {
           const sizes = new Float32Array(buffers.points.vertexCount);
