@@ -1,5 +1,7 @@
 """Synthetic recorder probes. Run after cargo build -p xvp-agent."""
+import io
 import json
+import zipfile
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -156,6 +158,68 @@ class RecorderTests(unittest.TestCase):
         path = self.rec.session.path
         self.rec.control(dict(action="split"))
         return path
+
+    def test_archive_worker_matches_ranges_and_keeps_originals(self):
+        from recording_store import FILES, Archiver, archive_segment
+        from service import Handler
+        from virtual_bundle import Bundle
+        dest = self.root/"archive"
+        self.rec.archiver = Archiver(dest, 0, self.rec.retention)
+        self.addCleanup(self.rec.archiver.finish)
+        self.rec.control(dict(action="start"))
+        path = self.seal(1)
+        self.rec.control(dict(action="trigger"))
+        self.rec.control(dict(action="stop"))
+        self.rec.archiver.finish()
+        self.assertEqual(self.rec.status()["archived"],2)
+        self.assertEqual(self.rec.status()["archivePending"],0)
+        archive = dest/path.name
+        self.assertTrue(path.is_dir())
+        with zipfile.ZipFile(archive) as z:
+            self.assertIsNone(z.testzip())
+            self.assertEqual(set(z.namelist()),set(FILES))
+            self.assertEqual(json.loads(z.read("manifest.json"))["shell"],"bundle")
+            self.assertEqual(z.read("recording.json"),(path/"recording.json").read_bytes())
+        body = archive.read_bytes()
+        with self.assertRaises(FileExistsError):
+            archive_segment(path,dest)
+        self.assertEqual(body,archive.read_bytes())
+        view = Bundle(path, FILES)
+        def fetch(**headers):
+            conn = Handler.__new__(Handler)
+            conn.command, conn.headers, conn.wfile = "GET", headers, io.BytesIO()
+            values = {}
+            conn.send_response = lambda code: values.update(code=code)
+            conn.send_header = lambda k,v: values.update({k:v})
+            conn.end_headers = lambda: None
+            conn.stream(view)
+            return values, conn.wfile.getvalue()
+        h, part = fetch(Range="bytes=20-", **{"If-Range":view.etag})
+        self.assertEqual((h["code"], h["ETag"], part), (206,view.etag,body[20:]))
+        h, full = fetch(Range="bytes=20-", **{"If-Range":'"old"'})
+        self.assertEqual((h["code"],full),(200,body))
+        self.assertEqual(fetch(Range="bytes=20-", **{"If-Match":'"old"'})[0]["code"],412)
+        h, _ = fetch(Range=f"bytes={len(body)}-")
+        self.assertEqual((h["code"],h["Content-Range"]),(416,f"bytes */{len(body)}"))
+
+    def test_archive_failure_does_not_allow_retirement_and_can_retry(self):
+        from recording_store import Archiver, archive_segment
+        dest = self.root/"archive"
+        self.rec.retention = Retention(1)
+        self.rec.archiver = Archiver(dest, 1 << 60, self.rec.retention)
+        self.addCleanup(self.rec.archiver.finish)
+        self.rec.control(dict(action="start"))
+        paths = [self.seal(i) for i in (1,2)]
+        self.rec.archiver.finish()
+        self.assertFalse(list(dest.iterdir()))
+        self.assertEqual(self.rec.status()["archiveFailed"],2)
+        self.assertIn("reserve",self.rec.status()["archiveError"])
+        self.assertTrue(all(p.is_dir() for p in paths))
+        subprocess.run([sys.executable,str(ROOT/"tools/agent/traxis_agent.py"),"archive",
+                        str(paths[0]),"-o",str(dest),"--min-free","0"],check=True)
+        self.assertTrue((dest/paths[0].name).is_file())
+        with self.assertRaises(ValueError):
+            archive_segment(self.root/"unknown.xvp",dest)
 
     def test_retention_is_opt_in_and_ignores_existing_and_event_packages(self):
         self.rec.control(dict(action="start"))

@@ -32,6 +32,7 @@ case "$mode" in
     ;;
   *) echo "TRAXIS_MODE must be manage or record" >&2; exit 2 ;;
 esac
+if [[ -n ${TRAXIS_ARCHIVE:-} ]]; then options+=(--archive "$TRAXIS_ARCHIVE"); fi
 if [[ -n ${TRAXIS_TOPICS:-} ]]; then options+=(--topics "$TRAXIS_TOPICS"); fi
 if [[ -n ${TRAXIS_TRIGGER_TOPIC:-} ]]; then options+=(--trigger-topic "$TRAXIS_TRIGGER_TOPIC"); fi
 if [[ -n ${TRAXIS_CONNECT:-} ]]; then options+=(--connect "$TRAXIS_CONNECT"); fi

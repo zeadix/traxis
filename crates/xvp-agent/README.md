@@ -19,6 +19,19 @@ traxis-agent record --source ros2 --topics /tf,/tf_static,/odom \
 - `--pre 30s --post 30s --buffer-bytes 128MB` 控制事件前后窗口与预录字节上限。用 `--trigger-topic /emergency` 按消息到达触发，JSON 话题可加 `--trigger-field state --trigger-value '"stop"'`。连续录制会另存事件。缓存不足、启动不久或提前停止会缩短窗口。分段按近似字节数及到达时间决定，单条大消息不拆分。默认按原始记录时间在 20 ms 内重排，可用 `--reorder-ms 0..1000` 调整。超出窗口且无法按顺序追加的回拨会换段。每段首帧前复用已选择的 tf_static、camera_info 和 robot_description 话题最新可用消息，原始时间与附加快照单独记入 recording.json。队列超限或磁盘触及保留空间时停止并报错。默认保留所有分段。
 - 用 Ctrl+C 或 SIGTERM 正常结束。每段为独立的 XVP 目录包。异常中断后执行 `traxis-agent recover ./captures/原录制.xvp -o ./recovered.xvp`，只向新目录复制日志中完整、CRC 正确的块。用 `xvdata validate ./recovered.xvp` 复核。未刷盘的尾部无法恢复。
 
+### 自动封存独立文件
+
+`record` 和 `manage` 支持可选的 `--archive DIR`，服务使用 `TRAXIS_ARCHIVE`。独立目录必须支持硬链接。每次换段、结束、暂停或保存事件后，单个后台线程按块复制已封存的下载视图。文件同步到磁盘后以原分段名原子发布，不覆盖同名文件。
+
+```bash
+traxis-agent record --source synthetic --seconds 5 --split-duration 2s -o ./captures --archive ./archives
+traxis-agent archive ./captures/已完成分段.xvp -o ./archives
+```
+
+- 默认保留源目录，单文件副本需额外存储，建议使用独立卷。剩余录制时长的速率预测未计入副本。自动回收仅处理已成功复制的普通源目录，单文件需独立管理。
+- `archived`、`archivePending`、`archiveFailed` 和 `archiveError` 报告进程累计完成数、待处理数、失败数和最近错误。任务队列最多等待 8 个分段。队列满、目标卷触及保留空间或源文件发生变化时保留原目录并报错，退出状态非零。正常停服等待队列结束。
+- 意外掉电后，未封存的源目录先执行下文的恢复流程。已有完整源目录可用上面的 `archive` 命令重新封存。崩溃遗留的 `.sealing-*.partial` 不是可交付文件。下载始终使用源目录的同一视图，Range 请求支持 `If-Match` 和 `If-Range`。版本不匹配时前者返回 412，后者返回 200 全量，避免新旧内容拼接。
+
 ### 循环录制与意外中断
 
 长时间挂机时可显式启用 `--keep-segments N`。例如每 10 分钟或 4 GB 分段，保留当前进程最近 36 个已封存的普通分段。

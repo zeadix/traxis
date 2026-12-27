@@ -237,3 +237,37 @@ test("concurrent stale cache misses do not evict a different healthy span", asyn
     globalThis.fetch = originalFetch;
   }
 });
+
+test("range retry is bounded, abortable and respects server backoff", async () => {
+  const orig=globalThis.fetch;
+  let calls=0;
+  const url="https://example.invalid/stream.xvp";
+  const request={headers:{Range:"bytes=3-4"}};
+  try {
+    globalThis.fetch=async(_url,opts)=>{
+      assert.equal(new Headers(opts?.headers).get("range"),request.headers.Range);
+      if (++calls===1) throw new TypeError("disconnected");
+      return new Response(Uint8Array.of(8,9),{status:206,headers:{"Content-Range":"bytes 3-4/16"}});
+    };
+    const resp=await xFetch(url,request);
+    assert.deepEqual([...new Uint8Array(await resp.arrayBuffer())],[8,9]);
+    assert.equal(calls,2);
+    globalThis.fetch=async()=>{calls++;return new Response(null,{status:503});};
+    assert.equal((await xFetch(url,request)).status,503);
+    assert.equal(calls,4);
+    const controller=new AbortController();
+    const pending=xFetch(url,{...request,signal:controller.signal});
+    setTimeout(()=>controller.abort(),10);
+    await assert.rejects(pending,{name:"AbortError"});
+    assert.equal(calls,5);
+    globalThis.fetch=async()=>{calls++;return new Response(null,{status:503,headers:{"Retry-After":"30"}});};
+    assert.equal((await xFetch(url,request)).status,503);
+    assert.equal(calls,6);
+  } finally {globalThis.fetch=orig;}
+});
+
+test("direct streamed reads reject truncation without padding",async()=>{
+  const stream=()=>new ReadableStream<Uint8Array>({start(c){c.enqueue(Uint8Array.of(7));c.enqueue(Uint8Array.of(8));c.close();}});
+  assert.deepEqual([...new Uint8Array(await boundedBody(stream(),2,undefined,2))],[7,8]);
+  await assert.rejects(boundedBody(stream(),3,undefined,3),/Incomplete/);
+});

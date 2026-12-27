@@ -5,6 +5,9 @@ import fcntl
 import json
 import os
 import re
+import queue
+import shutil
+import sys
 import stat
 import subprocess
 import tempfile
@@ -136,12 +139,13 @@ class Retention:
                 if not self.readers[path]:
                     del self.readers[path]
 
-    def sealed_segment(self, path):
+    def sealed_segment(self, path, original=None):
         if not self.keep:
             return
         try:
             signature = fingerprint(path)
-            if not signature or not re.fullmatch(NAME, path.stem):
+            if (not signature or original is not None and signature != original
+                    or not re.fullmatch(NAME, path.stem)):
                 self.protected += 1
                 return
             self.sealed.append((path, signature))
@@ -161,3 +165,101 @@ class Retention:
         except OSError:
             # Preserve the remaining files and rely on the normal low-disk stop.
             self.protected += 1
+
+
+def archive_segment(path, destination, reserve=0):
+    """Publish the download view as a regular file, never replacing an existing target."""
+    from virtual_bundle import Bundle, identity
+
+    if (not complete(path) or not re.fullmatch(NAME, path.stem) or path.suffix != ".xvp"
+            or destination.is_symlink() or path.resolve() in destination.resolve().parents
+            or destination.resolve() == path.resolve()):
+        raise ValueError("expected a sealed managed segment and a separate archive directory")
+    destination.mkdir(parents=True, exist_ok=True)
+    target = destination / path.name
+    if target.is_symlink() or target.exists():
+        raise FileExistsError(f"archive already exists: {target}")
+    snapshot = [identity(path/name) for name in FILES]
+    bundle = Bundle(path, FILES)
+    with tempfile.NamedTemporaryFile(dir=destination, prefix=".sealing-", suffix=".partial") as out:
+        checkpoint = 0
+        for data in bundle.chunks(0, bundle.size):
+            if out.tell() >= checkpoint:
+                if shutil.disk_usage(destination).free - reserve <= bundle.size - out.tell():
+                    raise OSError("archive disk reserve reached")
+                checkpoint = out.tell() + (16 << 20)
+            out.write(data)
+        out.flush()
+        os.fsync(out.fileno())
+        if (out.tell() != bundle.size or not complete(path)
+                or [identity(path/name) for name in FILES] != snapshot):
+            raise OSError("segment changed during archival")
+        # Atomic, no replace. Source and destination may be on different volumes.
+        os.link(out.name, target)
+    sync_dir(destination)
+    return target
+
+
+class Archiver:
+    """One bounded worker. Failed and pending segments are excluded from retention."""
+
+    def __init__(self, destination, reserve, retention):
+        self.destination = destination
+        self.reserve = reserve
+        self.retention = retention
+        self.pending = queue.Queue(maxsize=8)
+        self.thread = None
+        self.lock = threading.Lock()
+        self.submitted = self.completed = self.failed = 0
+        self.error = ""
+
+    def submit(self, path, ordinary):
+        if not self.thread:
+            self.thread = threading.Thread(target=self.run, name="xvp-archive")
+            self.thread.start()
+        with self.lock:
+            self.submitted += 1
+        try:
+            # Remember the original layout before any asynchronous work.
+            original = fingerprint(path) if ordinary and self.retention.keep else None
+            self.pending.put_nowait((path, ordinary, original))
+        except queue.Full:
+            self.failure(path, "archive queue full")
+        except OSError as exc:
+            self.failure(path, exc)
+
+    def failure(self, path, exc):
+        with self.lock:
+            self.failed += 1
+            self.error = f"{path.name}: {exc}"
+            print(self.error, file=sys.stderr, flush=True)
+
+    def run(self):
+        while True:
+            item = self.pending.get()
+            if item is None:
+                return
+            path, ordinary, original = item
+            try:
+                archive_segment(path, self.destination, self.reserve)
+                if ordinary and self.retention.keep:
+                    if original:
+                        self.retention.sealed_segment(path, original)
+                    else:
+                        self.retention.protected += 1
+            except Exception as exc:
+                self.failure(path, exc)
+            else:
+                with self.lock:
+                    self.completed += 1
+
+    def status(self):
+        with self.lock:
+            return dict(archivePending=self.submitted-self.completed-self.failed,
+                        archived=self.completed, archiveFailed=self.failed, archiveError=self.error)
+
+    def finish(self):
+        if self.thread:
+            self.pending.put(None)
+            self.thread.join()
+            self.thread = None

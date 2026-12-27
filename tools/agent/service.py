@@ -1,4 +1,5 @@
 """Loopback-only control. Use an authenticated TLS proxy or SSH tunnel off device."""
+import hashlib
 import hmac
 import json
 import os
@@ -20,7 +21,7 @@ class Handler(BaseHTTPRequestHandler):
         if origin and origin in self.server.rec.cfg.origin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Range")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, Range, If-Range, If-Match")
             self.send_header("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
             self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length, ETag")
         self.send_header("Cache-Control", "no-store")
@@ -42,20 +43,26 @@ class Handler(BaseHTTPRequestHandler):
 
     def stream(self, source):
         if isinstance(source, Bundle):
-            size, chunks = source.size, source.chunks
+            size, chunks, etag = source.size, source.chunks, source.etag
         else:
             signature = identity(source)
             size = signature[-1]
+            etag = '"' + hashlib.sha256(repr(signature).encode()).hexdigest() + '"'
 
             def chunks(start, stop):
                 return read_part(source, signature, start, stop-start)
 
         first, last = 0, size - 1
         requested = self.headers.get("Range")
+        condition = self.headers.get("If-Match")
+        if condition and "*" != condition.strip() and etag not in [t.strip() for t in condition.split(",")]:
+            return self.reply(412, {})
+        if requested and self.headers.get("If-Range", etag) != etag:
+            requested = None
         if requested:
             m = re.fullmatch(r"bytes=([0-9]{0,19})-([0-9]{0,19})", requested)
             if not m or not any(m.groups()):
-                return self.reply(416, {})
+                return self.unsatisfied(size)
             if m[1]:
                 first = int(m[1])
                 if m[2]:
@@ -63,12 +70,11 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 first = max(0, size-int(m[2]))
             if first > last:
-                return self.reply(416, {})
+                return self.unsatisfied(size)
         self.send_response(206 if requested else 200)
         if requested:
             self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
-        if isinstance(source, Bundle):
-            self.send_header("ETag", source.etag)
+        self.send_header("ETag", etag)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(last-first+1))
         self.send_header("Content-Type", "application/octet-stream")
@@ -76,6 +82,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             for chunk in chunks(first, last+1):
                 self.wfile.write(chunk)
+
+    def unsatisfied(self, size):
+        self.send_response(416)
+        self.send_header("Content-Range", f"bytes */{size}")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def control(self, rec):
         if self.path != "/v1/control":

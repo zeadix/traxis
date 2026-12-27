@@ -39,8 +39,11 @@ export function checkLength(actual: number, max: number, expected?: number): voi
 }
 
 /** Enforce limits while reading, including chunked responses without a Content-Length header. */
-export async function boundedBody(body: ReadableStream<Uint8Array>, max: number, onProgress?: (bytes: number) => void) {
+export async function boundedBody(body: ReadableStream<Uint8Array>, max: number, onProgress?: (bytes: number) => void, expected?: number) {
   const reader = body.getReader();
+  // Fill common validated range reads directly. Never allocate from an
+  // unbounded Content-Length, and keep streamed fallback reads incremental.
+  const direct = expected === max && max > 0 && max <= 8 * 1024 * 1024 ? new Uint8Array(max) : null;
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
@@ -50,13 +53,18 @@ export async function boundedBody(body: ReadableStream<Uint8Array>, max: number,
       total += value.byteLength;
       onProgress?.(value.byteLength);
       checkLength(total, max);
-      chunks.push(value);
+      if (direct) direct.set(value, total - value.byteLength);
+      else chunks.push(value);
     }
   } catch (error) {
     void reader.cancel(error).catch(() => {});
     throw error;
   } finally {
     reader.releaseLock();
+  }
+  if (direct) {
+    checkLength(total, max, expected);
+    return direct.buffer;
   }
   const out = new Uint8Array(total);
   let pos = 0;

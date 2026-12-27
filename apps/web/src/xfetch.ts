@@ -105,7 +105,7 @@ export function checkedResponse(resp: XResponse, init?: ByteRequest): XResponse 
     arrayBuffer: async () => {
       const limit = expected ?? max;
       const buf = resp.stream && (Number.isFinite(limit) || init?.onProgress)
-        ? await boundedBody(resp.stream, limit, init?.onProgress) : await resp.arrayBuffer();
+        ? await boundedBody(resp.stream, limit, init?.onProgress, expected) : await resp.arrayBuffer();
       checkLength(buf.byteLength, max, expected);
       init?.signal?.throwIfAborted();
       pinVersion(init?.version, total ?? buf.byteLength, resp.validator);
@@ -129,11 +129,32 @@ export async function xFetch(
     return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0), length: null, contentRange: "" };
   }
   const token = deviceToken(url);
-  const resp = await fetch(url, { method: init?.method ?? "GET", signal: init?.signal,
+  // Retry only idempotent range requests before any body is consumed.
+  // Version errors, authentication failures and cancellations are terminal.
+  const request = () => fetch(url, { method: init?.method ?? "GET", signal: init?.signal,
     headers: token ? {...init?.headers, Authorization:"Bearer "+token} : init?.headers,
     // Chromium can queue independent byte ranges behind one HTTP cache entry
     // when all camera packs share a URL. CacheStorage already keys by interval.
     ...(token ? {redirect:"error" as const} : {}),
     ...(token || init?.headers?.Range ? {cache:"no-store" as const} : {}) });
-  return checkedResponse(httpBytes(resp), init);
+  const range = init?.headers?.Range && (!init.method || init.method === "GET");
+  if (!range) return checkedResponse(httpBytes(await request()), init);
+  let resp: Response;
+  try {
+    resp = await request();
+    if (![408, 502, 503, 504].includes(resp.status) || resp.headers.has("retry-after"))
+      return checkedResponse(httpBytes(resp), init);
+    void resp.body?.cancel().catch(() => {});
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+  }
+  const signal = init?.signal;
+  signal?.throwIfAborted();
+  await new Promise<void>((resolve, reject) => {
+    const cancel = () => { clearTimeout(timer); reject(signal?.reason); };
+    const timer = setTimeout(() => { signal?.removeEventListener("abort", cancel); resolve(); }, 100);
+    signal?.addEventListener("abort", cancel, {once:true});
+  });
+  signal?.throwIfAborted();
+  return checkedResponse(httpBytes(await request()), init);
 }

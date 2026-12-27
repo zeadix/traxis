@@ -23,7 +23,8 @@ from camera_input import inspect_image, static_key
 from camera_policy import estimate, probe_encoders, validate
 from camera_stream import CameraStream
 from sources import SOURCES
-from recording_store import Retention, directory_lock, interrupted, publish_metadata, recover_all
+from recording_store import (Archiver, Retention, archive_segment, directory_lock, interrupted,
+                             publish_metadata, recover_all)
 
 # Only enable a mode once its streaming writer is available.
 WRITABLE = ('raw', 'jpeg', 'h264', 'hevc')
@@ -320,6 +321,8 @@ class Recorder:
         self.running_since = time.monotonic() if self.active else None
         self.elapsed = 0.0
         self.retention = Retention(getattr(cfg, "keep_segments", 0))
+        self.archiver = (Archiver(cfg.archive, cfg.min_free, self.retention)
+                         if getattr(cfg, "archive", None) else None)
         self.recovery_candidates = sum(1 for _ in interrupted(cfg.output))
         self.peak_queued = self.segment_count = 0
         self.selected = []
@@ -437,6 +440,7 @@ class Recorder:
             since = self.running_since
             elapsed = self.elapsed + (max(0, now-since) if since is not None else 0)
             return dict(device=self.cfg.device, source=self.cfg.source, active=self.active, event=bool(self.event),
+                        **(self.archiver.status() if self.archiver else {}),
                         paused=self.paused, recordingSeconds=round(elapsed, 3),
                         queuedPeak=self.peak_queued, queueLimit=self.cfg.queue_bytes, segments=self.segment_count,
                         keepSegments=self.retention.keep, removedSegments=self.retention.removed,
@@ -503,6 +507,9 @@ class Recorder:
             if field == "session":
                 self.waits += segment.waits
                 self.segment_count += 1
+            if self.archiver:
+                self.archiver.submit(segment.path, field == "session")
+            elif field == "session":
                 self.retention.sealed_segment(segment.path)
 
     def pop_ring(self):
@@ -790,8 +797,14 @@ class Recorder:
             try:
                 self.close("session", "error" if self.error else "recordingEnded")
             finally:
-                self.close("event")
-                self.source.join(timeout=6)
+                try:
+                    self.close("event")
+                finally:
+                    self.source.join(timeout=6)
+                    if self.archiver:
+                        self.archiver.finish()
+        if self.archiver and self.archiver.failed:
+            raise RuntimeError("unarchived segments, original directories preserved: " + self.archiver.error)
         if self.error:
             raise RuntimeError(self.error)
         if self.pending_rules:
@@ -802,10 +815,12 @@ class Recorder:
 
 def main():
     parser = argparse.ArgumentParser(description="traxis Agent · XVP recorder")
-    parser.add_argument("mode", choices=["record", "manage", "recover", "recover-all"])
+    parser.add_argument("mode", choices=["record", "manage", "recover", "recover-all", "archive"])
     parser.add_argument("journal", nargs="?")
     parser.add_argument("-o","--output", required=True, type=Path)
     parser.add_argument("--source", choices=SOURCES, default="ros2")
+    parser.add_argument("--archive", type=Path, metavar="DIR",
+                        help="also save sealed segments as individual .xvp files in a separate directory")
     parser.add_argument("--keep-segments", type=int, default=0,
                         help="delete older continuous segments sealed by this process, 0 keeps all (default)")
     parser.add_argument("--topics", type=lambda v:v.split(","))
@@ -829,6 +844,17 @@ def main():
                           ("buffer-bytes","128MB"),("min-free","512MB"),("pre","30s"),("post","30s")):
         parser.add_argument("--"+name, type=quantity, default=default)
     cfg = parser.parse_args()
+    if cfg.archive and (cfg.mode not in ("record", "manage") or cfg.archive.is_symlink()
+                        or cfg.archive.resolve() == cfg.output.resolve()):
+        parser.error("--archive requires a distinct directory for record or manage")
+    if cfg.mode == "archive":
+        if not cfg.journal:
+            parser.error("missing sealed segment directory")
+        try:
+            print(archive_segment(Path(cfg.journal), cfg.output, cfg.min_free))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return 0
     if cfg.mode in ("recover", "recover-all"):
         if not cfg.journal:
             parser.error("missing journal directory")
@@ -858,6 +884,8 @@ def main():
         except (ValueError, OSError) as exc:
             parser.error(str(exc))
     cfg.output.mkdir(parents=True, exist_ok=True)
+    if cfg.archive:
+        cfg.archive.mkdir(parents=True, exist_ok=True)
     with directory_lock(cfg.output.resolve()):
         return supervise(cfg)
 
