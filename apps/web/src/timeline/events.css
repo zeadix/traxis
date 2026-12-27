@@ -36,3 +36,5 @@
 .xv-audit-results > div { border-bottom:1px solid var(--xv-border); padding-bottom:6px; }
 .xv-audit-results > div > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .xv-audit-results button:first-child { min-width:84px; font-family:var(--xv-font-mono); }
+.xv-audit-rule input[type=number] { width:100px; }
+.xv-audit-results small { color:var(--xv-text-dim); white-space:nowrap; }

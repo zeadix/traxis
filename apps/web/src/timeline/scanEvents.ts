@@ -1,4 +1,7 @@
+import { xvpPages, xvpPageCount } from "../xvpSequence";
+import { spatialReader } from "./spatialRead";
 import { mcapOrigin, prepareMcapWindow } from "../convertClient";
+import { ensurePack } from "../loader";
 import { loadXvModule } from "../wasm";
 import { xvpDataSource, type DataSource } from "../datasource";
 import type { ReviewEvent } from "../EventTrack";
@@ -7,11 +10,24 @@ import { t, getLang, localWords } from "../i18n";
 import { locatePack } from "../sparsePack";
 import { xFetch } from "../xfetch";
 import words from "./eventWords.json";
-import { AuditLimit, auditWindows, overlap, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
+import { AuditLimit, auditWindows, matchGroups, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
 
 // Each MCAP page belongs only to this scan. Do not publish it or let
 // navigation and deferred UI queries retain it via the active resolver.
-async function* pages(ds:DataSource, channels:Channel[], signal:AbortSignal) {
+export async function* pages(ds:DataSource, channels:Channel[], signal:AbortSignal) {
+  const sequence=xvpPages(ds.info,signal);
+  if (sequence) {
+    let page=0;
+    const total=xvpPageCount(ds.info);
+    for await (const loaded of sequence) {
+      signal.throwIfAborted();
+      const current=xvpDataSource(loaded.pkg,loaded.info.url,loaded.packPaths,loaded.info,
+        path=>ensurePack(loaded,loaded.info.url,path),{lazy:loaded.pkg.block_lazy===true});
+      const channels=JSON.parse(current.channels_json()) as Channel[];
+      yield {ds:current,channels,page:++page,total};
+    }
+    return;
+  }
   const source = mcapOrigin(ds.info);
   if (!source) {
     yield {ds, channels, page:1, total:1};
@@ -73,7 +89,7 @@ async function* samples(ds:DataSource, channel:Channel, path:string, signal:Abor
 // that channel. Check actual entry lengths first and share the same budget
 // across repeat scans. Do not change the playback package's sparse settings.
 const denseBytes = new WeakMap<object,number>();
-async function prepareDense(ds:DataSource, id:number, signal:AbortSignal) {
+export async function prepareDense(ds:DataSource, id:number, signal:AbortSignal) {
   if (!ds.ensurePack || !ds.pack_paths_for_channels || ds.queryReady || ds.isDerivedChannel?.(id)) return;
   const paths=JSON.parse(ds.pack_paths_for_channels(new Uint16Array([id]))) as string[];
   for (const path of paths) {
@@ -132,7 +148,9 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
     result.total++;
     if (result.events.length<LIMIT) result.events.push(e);
   };
-  const and = request.rules.length===2 && request.combine==="and";
+  const w=localWords(words[getLang()]);
+  const spatial=request.rules.length ? undefined : spatialReader(channels,request.health,w,emit);
+  const and=request.rules.some((r,i)=>i && (r.join??request.combine)==="and");
   const rules = request.rules.map(({id,text})=>{
     const rule=ruleOf(text), channel=channels.find(c=>c.id===id);
     if (!rule || !channel) throw new Error(t("local.invalid"));
@@ -148,6 +166,7 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
   let lastYield = performance.now();
   for await (const part of pages(source,channels,signal)) {
     const ds=part.ds;
+    spatial?.page(ds);
     for (const ch of part.channels) {
       signal.throwIfAborted();
       if (ch.trackId===-1 && ds.kind==="xvp" && !ds.isDerivedChannel?.(ch.id)) continue;
@@ -164,6 +183,13 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
       for (const r of selected.length ? selected : [undefined]) {
         try {
           if (!video) await prepareDense(ds,ch.id,signal);
+          try {
+            await spatial?.read(ds,ch,signal);
+          } catch (error) {
+            signal.throwIfAborted();
+            if (error instanceof AuditLimit) incomplete.add(w.budget);
+            incomplete.add(ch.topic);
+          }
           for await (const batch of samples(ds,ch,r?.path??"__size",signal)) {
             result.inspected += batch.times.length;
             if (r) {
@@ -194,7 +220,13 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
     rule.runs.finish();
     if (!rule.matched) incomplete.add(rule.channel.topic+" · "+rule.path);
   }
-  if (and) overlap(rules[0].rows,rules[1].rows,emit);
+  if (and) matchGroups(request,rules.map(r=>r.rows),emit,()=>incomplete.add(w.cap),LIMIT);
+  try {
+    spatial?.finish();
+  } catch (e) {
+    if (e instanceof AuditLimit) incomplete.add(w.budget);
+    else throw e;
+  }
   result.incomplete=[...incomplete];
   result.events.sort((a,b)=>a.at-b.at);
   return result;

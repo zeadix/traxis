@@ -1,8 +1,8 @@
 import type { ReviewEvent } from "../EventTrack";
 import { finite, median, parseCondition, type Samples } from "../analysis.ts";
 
-export type RuleInput = { id: number; text: string };
-export type ScanRequest = { rules: RuleInput[]; combine: "and" | "or" };
+export type RuleInput = { id: number; text: string; join?: "and" | "or" };
+export type ScanRequest = { rules: RuleInput[]; combine: "and" | "or"; health?: {fixed:string; target:string; ageMs:number} };
 export type Audit = {
   events: ReviewEvent[];
   total: number;
@@ -103,7 +103,7 @@ export function filterEvents(rows: ReviewEvent[], phrase: string) {
 export class AuditLimit extends Error {}
 export type WindowStats = {blocks:number; messages:number; bytes:number};
 export async function* auditWindows(start:number,end:number,stats:(from:number,to:number)=>WindowStats|undefined,
-  signal:AbortSignal) {
+  signal:AbortSignal, target={messages:16384,bytes:16*1024*1024}) {
   const stack=[{from:start,to:end,stagnant:0,parent:undefined as WindowStats|undefined}];
   let budgetAt=performance.now();
   while (stack.length) {
@@ -117,7 +117,7 @@ export async function* auditWindows(start:number,end:number,stats:(from:number,t
     if (size?.blocks===0) continue;
     const unchanged=size && parent && size.blocks===parent.blocks && size.messages===parent.messages &&
       size.bytes===parent.bytes ? stagnant+1 : 0;
-    if (size && (size.messages>16384 || size.bytes>16*1024*1024 || size.blocks>512)) {
+    if (size && (size.messages>target.messages || size.bytes>target.bytes || size.blocks>512)) {
       const middle=from+Math.floor((to-from)/2);
       if (middle>from && middle<to && unchanged<3) {
         stack.push({from:middle,to,parent:size,stagnant:unchanged},{from,to:middle,parent:size,stagnant:unchanged});
@@ -129,4 +129,24 @@ export async function* auditWindows(start:number,end:number,stats:(from:number,t
     }
     yield {from,to};
   }
+}
+
+
+// Evaluate contiguous AND groups before emitting each OR alternative.
+// Every group retains the contributing topic names and its own time range.
+export function matchGroups(request:ScanRequest, rows:ReviewEvent[][], emit:(e:ReviewEvent)=>void,
+  overflow:()=>void, cap=10000) {
+  let group:ReviewEvent[]=[];
+  for (let i=0;i<rows.length;i++) {
+    const current=rows[i].sort((a,b)=>a.from-b.from);
+    if (!i || (request.rules[i].join??request.combine)==="or") {
+      group.forEach(emit);
+      group=current;
+    } else {
+      const next:ReviewEvent[]=[];
+      overlap(group,current,e=>{ if (next.length<cap) next.push(e); else overflow(); });
+      group=next;
+    }
+  }
+  group.forEach(emit);
 }

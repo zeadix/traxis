@@ -2665,5 +2665,21 @@
   "Archive capacity unavailable": "アーカイブ容量を取得できません",
   "Archives removed / protected": "アーカイブの削除数 / 保護数",
   "Enabled": "有効",
-  "Disabled": "無効"
+  "Disabled": "無効",
+  "Check camera calibration and TF age on the recording clock. Leave both frames blank to check each dynamic transform or enter two frames to detect broken paths. Static TF never expires.": "記録時刻でカメラ較正と TF の鮮度を確認します。両欄を空にすると各動的 TF を確認し、2 つの座標系を指定すると経路の切断を検出します。静的 TF は失効しません。",
+  "Fixed frame for diagnosis": "診断の固定座標系",
+  "Target frame for diagnosis": "診断の対象座標系",
+  "TF expiry (ms)": "TF 有効期限 (ms)",
+  "Dynamic TF expired": "動的 TF の期限切れ",
+  "TF path disconnected": "TF 経路が切断",
+  "Cycle in TF path": "TF 経路の循環",
+  "Invalid camera intrinsics": "カメラ内部パラメータが無効",
+  "Missing camera calibration": "カメラ較正なし",
+  "Add signal condition": "信号条件を追加",
+  "Remove signal condition": "信号条件を削除",
+  "Up to 8 conditions. AND is evaluated before OR.": "最大 8 条件。AND を OR より先に評価します。",
+  "Read limit exceeded (65,536 messages or 64 MiB per window, or local pack budget). No partial export was saved.": "読込上限（区間あたり 65,536 件または 64 MiB、またはローカル予算）を超えました。部分保存は行いません。",
+  "This source cannot run the query. Try clearing the expression.": "このソースでは実行できません。式を空にしてください。",
+  "Streaming writes unavailable. The download limit is 64 MiB.": "ストリーム書込み非対応のため 64 MiB までダウンロードできます。",
+  "The data changed. Export stopped. Run the query again.": "データ変更により出力を停止しました。再度クエリを実行してください。"
 }

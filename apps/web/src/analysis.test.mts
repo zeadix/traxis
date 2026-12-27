@@ -373,3 +373,76 @@ test("audit range planning skips empty epochs, partitions dense samples, stops o
   controller.abort();
   await assert.rejects(auditWindows(0,1e9,dense,controller.signal).next(),{name:"AbortError"});
 });
+
+import {matchGroups} from "./timeline/eventAudit.ts";
+import {validCalibration,calibrationIntervals,transformIntervals} from "./timeline/spatialAudit.ts";
+import {queryBatches,recordLine,UnsupportedQuery} from "./timeline/queryStream.ts";
+
+test("signal groups prioritize intersections, retain alternatives and bound intermediate runs",()=>{
+  const request={rules:[{},{},{},{join:"or"},{}],combine:"and"};
+  const range=(from:number,to:number)=>({from,to,at:from,label:"value"});
+  const rows=[[range(0,8)],[range(1,7)],[range(3,9)],[range(20,40)],[range(35,50)]];
+  const matches=[];
+  matchGroups(request,rows,e=>matches.push([e.from,e.to]),()=>assert.fail());
+  assert.deepEqual(matches,[[3,7],[35,40]]);
+  let exceeded=false;
+  matchGroups(request,rows,()=>assert.fail(),()=>{exceeded=true;},0);
+  assert.equal(exceeded,true);
+});
+test("TF expiry, disconnection, cycle, and static anchors follow the record clock",()=>{
+  const w={stale:"old",disconnected:"lost",cycle:"loop"};
+  const rows=[
+    {at:0,parent:"base",child:"camera",fixed:true},
+    ...[1,4,9].map(at=>({at,parent:"map",child:"base",fixed:false})),
+    {at:10,parent:"camera",child:"base",fixed:false},
+    {at:11,parent:"other",child:"base",fixed:false},
+    {at:13,parent:"map",child:"base",fixed:false},
+  ];
+  const results=[];
+  transformIntervals(rows,0,14,3,"map","camera",w,e=>results.push([e.from,e.to,e.label.split(" · ").pop()]));
+  assert.deepEqual(results,[[0,1,"lost"],[7,9,"old"],[10,11,"loop"],[11,13,"lost"]]);
+  const all=[];
+  transformIntervals(rows,0,20,3,"","",w,e=>all.push([e.from,e.to]));
+  assert.deepEqual(all,[[7,9],[16,20]]);
+});
+test("calibration validity starts at first sample and an invalid update revokes it",()=>{
+  const c={width:800,height:600,K:[300,0,400,0,300,300,0,0,1]};
+  assert.ok(validCalibration(c));
+  assert.ok(!validCalibration({...c,K:[0,...c.K.slice(1)]}));
+  assert.ok(!validCalibration({...c,D:[NaN]}));
+  assert.ok(!validCalibration(undefined));
+  const out=[];
+  calibrationIntervals([{at:10,valid:true},{at:12,valid:false},{at:14,valid:true}],"/cam",0,20,
+    {badCalibration:"bad",noCalibration:"missing"},e=>out.push([e.from,e.to,e.label]));
+  assert.deepEqual(out,[[0,10,"/cam · missing"],[12,14,"/cam · bad"]]);
+});
+test("bounded queries preserve duplicate timestamps, raw epoch ns, payload integers and cancellation",async()=>{
+  const origin=1700000000000000000n;
+  const times=[...Array(2500).fill(origin),origin+256n,origin+257n,origin+512n];
+  const ctl=new AbortController();
+  const source={query_messages:(_id:number,a:number,b:number,expr:string,n:number)=>{
+    const all=times.filter(t=>t>=BigInt(a) && t<=BigInt(b));
+    const matched=all.filter(t=>!expr||t!==origin+256n).slice(0,n);
+    return '{"total":'+all.length+',"messages":['+matched.map(t=>'{"t":'+t+',"size":2,"base64":"e30="}').join(",")+']}';
+  }};
+  const found=[];
+  let total=0;
+  for await(const batch of queryBatches(source,1,Number(origin),Number(origin+512n),"x",ctl.signal)) {
+    total+=batch.total;
+    found.push(...batch.rows.map(r=>r.ns));
+  }
+  assert.equal(total,times.length);
+  assert.deepEqual(found,times.filter(t=>t!==origin+256n).map(String));
+  const row={t:0,ns:String(origin+257n),size:2,base64:btoa('{"id":9007199254740993}')};
+  assert.match(recordLine(row,Number(origin),"jsonl"),/1700000000000000257.*9007199254740993/);
+  assert.match(recordLine(row,Number(origin),"csv"),/^1700000000000000257,0.000000257/);
+  const broken={query_messages:()=>JSON.stringify({messages:[]})};
+  await assert.rejects(queryBatches(broken,1,0,1,"x",ctl.signal).next(),UnsupportedQuery);
+  const slow={queryReady:async()=>{ctl.abort();return '{"messages":[]}';}};
+  await assert.rejects(queryBatches(slow,1,0,1,"",ctl.signal).next(),{name:"AbortError"});
+});
+test("query cap never silently truncates an unsplittable timestamp",async()=>{
+  const ds={query_messages:(_id:number,_a:number,_b:number,_expr:string,n:number)=>
+    JSON.stringify({messages:Array(n).fill({t:5,value:2})})};
+  await assert.rejects(queryBatches(ds,1,5,5,"",new AbortController().signal).next(),AuditLimit);
+});

@@ -28,6 +28,24 @@ try {
   const nav=page.locator(".xv-mcap-nav");
   const wait=async n=>page.waitForFunction(n=>document.querySelector(".xv-mcap-nav strong")?.textContent.includes("XVP "+n+"/3"),n);
   const start=()=>page.evaluate(()=>window.__xvPkg.start_time_ns());
+  async function queryAll() {
+    const dock=page.locator("[data-panel-dock]");
+    if(!await dock.isVisible()) await page.locator('[data-window-switch="panels"]').click();
+    await dock.locator('[data-rail-type="query"]').click();
+    const panel=page.locator('[data-panel-type="query"]').last();
+    await panel.locator("select").first().selectOption({label:"/demo"});
+    await panel.locator('input:not([type="search"])').last().press("Enter");
+    const [download]=await Promise.all([
+      page.waitForEvent("download"),
+      panel.getByRole("button",{name:"JSONL",exact:true}).click(),
+    ]);
+    const [meta,...rows]=readFileSync(await download.path(),"utf8").trim().split("\n").map(line=>JSON.parse(line));
+    assert.equal(meta.count,rows.length);
+    assert.ok(rows.length>0);
+    assert.ok(rows.at(-1).t-rows[0].t>5e9);
+    assert.deepEqual(rows.map(r=>r.data.seq),rows.map((_,i)=>i));
+    return rows.length;
+  }
   async function select(files) {
     await page.locator("#xv-open-menu").click();
     const [chooser]=await Promise.all([page.waitForEvent("filechooser"),page.locator("[data-open-sequence]").click()]);
@@ -39,6 +57,7 @@ try {
     await select([...files].reverse());
     await wait(1);
     const first=await start();
+    const localRows=await queryAll();
     await page.locator('button[aria-label="播放"]').first().click();
     await wait(2);
     assert.ok(await start()>first);
@@ -65,12 +84,13 @@ try {
     await wait(1);
     assert.equal(await start(),first);
     assert.ok(hits>=3);
+    assert.equal(await queryAll(),localRows);
     doc.segments[0]="https://invalid.example/a.xvp";
     const prev=hits;
     await page.reload();
     await page.getByText(/检查录制清单/).first().waitFor();
     assert.equal(hits,prev);
     assert.deepEqual(errors,[]);
-    console.log("OK · sealed XVP recording, time order, playback, seek, overlap and HTTP manifest limits");
+    console.log("OK · sealed XVP recording, time order, playback, seek, global local/HTTP JSONL, overlap and HTTP manifest limits");
   } catch(e) {console.error(errors,(await page.locator("body").innerText()).slice(0,900));throw e;}
 } finally {await browser.close();rmSync(dir,{recursive:true,force:true});}

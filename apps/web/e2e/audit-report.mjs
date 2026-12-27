@@ -36,6 +36,13 @@ try {
   await audit();
   assert.match(await dialog.locator(".xv-audit-summary").textContent(),/11283/);
   assert.match(await dialog.textContent(),/\/system\/logs/);
+  assert.doesNotMatch(await dialog.locator(".xv-audit-summary").textContent(),/部分数据无法分析/);
+  await dialog.getByLabel("固定坐标系").fill("map");
+  await dialog.getByLabel("目标坐标系").fill("missing_test_frame");
+  await dialog.locator("[data-audit-run]").click();
+  await dialog.locator(".xv-audit-summary").waitFor();
+  await dialog.getByRole("searchbox").fill("missing_test_frame");
+  assert.match(await dialog.locator(".xv-audit-results").textContent(),/TF 链路断开/);
   await close();
 
   await page.locator("#xv-open-menu").click();

@@ -1,0 +1,14 @@
+{
+  "zh": {
+    "limit": "单个时间段超过读取上限（65,536 条或 64 MiB），或本地包超出内存预算。已停止，未导出部分结果。",
+    "unsupported": "该数据源不支持此查询，请尝试清空表达式。",
+    "blobCap": "此环境不支持流式写入，普通下载上限为 64 MiB。",
+    "changed": "数据已变化，已停止导出，请重新查询。"
+  },
+  "en": {
+    "limit": "Read limit exceeded (65,536 messages or 64 MiB per window, or local pack budget). No partial export was saved.",
+    "unsupported": "This source cannot run the query. Try clearing the expression.",
+    "blobCap": "Streaming writes unavailable. The download limit is 64 MiB.",
+    "changed": "The data changed. Export stopped. Run the query again."
+  }
+}

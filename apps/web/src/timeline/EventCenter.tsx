@@ -26,7 +26,9 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
   const job=useRef<AbortController | null>(null);
   const previous=store.getScan()?.request;
   const [custom,query]=useState(!!previous?.rules.length);
-  const [rules,update]=useState<RuleInput[]>([0,1].map(i=>previous?.rules[i]??{id:-1,text:""}));
+  const [rules,update]=useState<RuleInput[]>(()=>Array.from({length:Math.max(2,previous?.rules.length??0)},
+    (_,i)=>previous?.rules[i]??{id:-1,text:""}));
+  const [health,configure]=useState(previous?.health??{fixed:"",target:"",ageMs:1000});
   const [combine,mode]=useState<ScanRequest["combine"]>(previous?.combine??"and");
   const [running,busy]=useState(false);
   const [progress,setProgress]=useState(0);
@@ -37,7 +39,10 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
   const rows=filterEvents(scan?.events??[],phrase);
   const eligible=channels.filter(ch=>ch.kind!=="video" && ch.kind!=="image");
   const selected=custom ? rules.filter((r,i)=>!i || r.id>=0 || r.text.trim()) : [];
-  const valid=selected.every(r=>eligible.some(ch=>ch.id===r.id) && ruleOf(r.text));
+  const {fixed,target}=health;
+  const valid=custom?selected.every(r=>eligible.some(ch=>ch.id===r.id) && ruleOf(r.text)):
+    (!!fixed.trim()===!!target.trim() && (!fixed.trim() || fixed.trim()!==target.trim()) &&
+      Number.isFinite(health.ageMs) && health.ageMs>=1 && health.ageMs<=3600000);
   const catalog=channels.map(c=>c.topic+" "+(c.schemaName??"")).join("\n");
   useEffect(()=>{
     const el=box.current!;
@@ -61,7 +66,7 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
     setProgress(0);
     fail("");
     try {
-      const next=await scanEvents(ds,channels,{rules:selected,combine},controller.signal,setProgress);
+      const next=await scanEvents(ds,channels,{rules:selected,combine,health:{...health,fixed:fixed.trim(),target:target.trim()}},controller.signal,setProgress);
       controller.signal.throwIfAborted();
       store.setScan(next);
       display(next);
@@ -95,8 +100,17 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
       </div>
       {!custom && <>
         <p>{t("lab.healthHint")}</p>
+        <p>{w.spatial}</p>
+        <div className="xv-audit-rule">
+          <input className="xv-input" value={fixed} disabled={running} aria-label={w.fixed} placeholder={w.fixed}
+            onChange={e=>configure({...health,fixed:e.target.value})}/>
+          <input className="xv-input" value={target} disabled={running} aria-label={w.target} placeholder={w.target}
+            onChange={e=>configure({...health,target:e.target.value})}/>
+          <label>{w.ttl} <input className="xv-input" type="number" value={health.ageMs||""} min={1} max={3600000}
+            disabled={running} onChange={e=>configure({...health,ageMs:Number(e.target.value)})}/></label>
+        </div>
         {/(?:pointcloud|laserscan|posearray)/i.test(catalog) && !/(?:transform|\/tf(?:_static)?\s|tfmessage)/i.test(catalog) && <p>{w.missingTF}</p>}
-        {channels.some(c=>c.kind==="video"||c.kind==="image") && !/camera_?info/i.test(catalog) && <p>{w.missingCamera}</p>}
+        {channels.some(c=>c.kind==="video"||c.kind==="image") && !/camera_?(?:info|calibration|paramsbev)/i.test(catalog) && <p>{w.missingCamera}</p>}
       </>}
       {custom && rules.map((r,i)=><div className="xv-audit-rule" key={i}>
         <TopicSelect className="xv-select" disabled={running} value={r.id} aria-label={t("graph.topic")+" "+(i+1)}
@@ -109,12 +123,23 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
         <datalist id={"xv-audit-fields-"+i}>
           {eligible.find(c=>c.id===r.id)?.paths?.slice(0,300).map(path=><option key={path} value={path+" > "}/>)}
         </datalist>
-        {i===1 && <select className="xv-select" value={combine} aria-label={t("lab.expr")} disabled={running}
-          onChange={e=>mode(e.target.value==="and"?"and":"or")}>
+        {i>0 && <select className="xv-select" value={r.join??combine} aria-label={t("lab.expr")+" "+(i+1)} disabled={running}
+          onChange={e=>{
+            const join=e.target.value==="and"?"and":"or";
+            if (i===1) mode(join);
+            edit(i,{join});
+          }}>
           <option value="and">{w.and}</option>
           <option value="or">{w.or}</option>
         </select>}
+        {rules.length>1 && <Button size="sm" icon="close" variant="ghost" disabled={running}
+          aria-label={w.remove+" "+(i+1)} onClick={()=>update(old=>old.filter((_,j)=>i!==j))}/>}
       </div>)}
+      {custom && <div className="xv-audit-tools">
+        <Button size="sm" disabled={running || rules.length>=8}
+          onClick={()=>update(old=>[...old,{id:-1,text:"",join:combine}])}>{w.add}</Button>
+        <span>{w.order}</span>
+      </div>}
       {running && <progress max={1} value={progress||undefined} aria-label={t("lab.scan")}/>}
       {error && <p role="alert">{error}</p>}
     </form>
@@ -122,7 +147,7 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
       <div className="xv-audit-summary" role="status">
         <span>{w.samples} · {scan.inspected}</span>
         <span>{t("ux.events")} · {rows.length}/{scan.total}</span>
-        <span>{scan.request.rules.length ? scan.request.rules.map(r=>r.text).join(scan.request.combine==="and"?" ∩ ":" ∪ ") : w.health}</span>
+        <span>{scan.request.rules.length ? scan.request.rules.map((r,i)=>(!i?"":(r.join??scan.request.combine)==="and"?" ∩ ":" ∪ ")+r.text).join("") : w.health}</span>
         {scan.total>scan.events.length && <b>{w.cap}</b>}
         {!!scan.incomplete.length && <b>{w.incomplete} · {scan.incomplete.join(", ")}</b>}
       </div>
@@ -136,7 +161,8 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
       <div className="xv-audit-results" tabIndex={0}>
         {rows.slice(0,count).map((r,i)=><div key={i} data-audit-result="">
           <Button size="sm" onClick={()=>jump(r)}>{((r.at-ds.info.startNs)/1e9).toFixed(3)} s</Button>
-          <span>{r.label}</span>
+          <span>{r.label}{r.to!==undefined && r.to>r.from &&
+            <small> · {((r.from-ds.info.startNs)/1e9).toFixed(3)}–{((r.to-ds.info.startNs)/1e9).toFixed(3)} s</small>}</span>
           <Button size="sm" onClick={()=>mark(r.from,r.label,r.to)}>{t("lab.mark")}</Button>
         </div>)}
         {!rows.length && <p>{t("lab.empty")}</p>}

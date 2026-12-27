@@ -18,7 +18,7 @@ const check = (name, ok, detail = "") => {
 };
 
 try {
-  await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
+  await page.goto((process.env.XV_BASE??"http://localhost:5183")+"/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120_000 });
@@ -64,6 +64,9 @@ try {
     return tile?.textContent.match(/命中 ([\d,]+)/)?.[1];
   });
   check("查询有命中", !!matched && matched !== "0", `命中 ${matched} 条`);
+
+  check("预览 500 条，导出覆盖全部记录", Number(matched?.replace(/,/g, ""))===600 &&
+    await page.getByText(/显示前 500/).count()>0);
 
   // ---- 导出 CSV ----
   const csvDl = page.waitForEvent("download", { timeout: 30_000 });

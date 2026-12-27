@@ -2665,5 +2665,21 @@
   "Archive capacity unavailable": "Archivkapazität unbekannt",
   "Archives removed / protected": "Archive entfernt / geschützt",
   "Enabled": "Aktiviert",
-  "Disabled": "Deaktiviert"
+  "Disabled": "Deaktiviert",
+  "Check camera calibration and TF age on the recording clock. Leave both frames blank to check each dynamic transform or enter two frames to detect broken paths. Static TF never expires.": "Kalibrierung und TF-Alter in Aufnahmezeit prüfen. Beide Felder leer lassen, um dynamische Transformationen zu prüfen, oder zwei Frames für die Pfadprüfung angeben. Statische TF veralten nie.",
+  "Fixed frame for diagnosis": "Fester Bezugsrahmen",
+  "Target frame for diagnosis": "Zielrahmen für Diagnose",
+  "TF expiry (ms)": "TF-Ablauf (ms)",
+  "Dynamic TF expired": "Dynamische TF abgelaufen",
+  "TF path disconnected": "TF-Pfad unterbrochen",
+  "Cycle in TF path": "Zyklus im TF-Pfad",
+  "Invalid camera intrinsics": "Ungültige Kameraintrinsik",
+  "Missing camera calibration": "Kamerakalibrierung fehlt",
+  "Add signal condition": "Signalbedingung hinzufügen",
+  "Remove signal condition": "Signalbedingung entfernen",
+  "Up to 8 conditions. AND is evaluated before OR.": "Bis zu 8 Bedingungen. UND vor ODER.",
+  "Read limit exceeded (65,536 messages or 64 MiB per window, or local pack budget). No partial export was saved.": "Leselimit überschritten (65.536 Nachrichten oder 64 MiB pro Fenster oder lokales Paketbudget). Kein Teilexport gespeichert.",
+  "This source cannot run the query. Try clearing the expression.": "Quelle unterstützt diese Abfrage nicht. Ausdruck leeren.",
+  "Streaming writes unavailable. The download limit is 64 MiB.": "Streaming nicht verfügbar. Downloadlimit 64 MiB.",
+  "The data changed. Export stopped. Run the query again.": "Daten geändert. Export gestoppt. Abfrage erneut starten."
 }
