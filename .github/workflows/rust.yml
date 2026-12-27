@@ -71,9 +71,26 @@ jobs:
       - name: Tauri 在 Linux 上的系统依赖
         if: matrix.os == 'ubuntu-latest'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-      # 只做类型检查与测试：安装包的构建与冒烟在打 tag 的发布流水线里（release.yml）
-      - name: cargo check
+      - name: Desktop unit tests
         run: cargo test -p xv-desktop
+
+  desktop-smoke:
+    name: Linux desktop preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth jq
+      - run: pnpm install --frozen-lockfile
+      - run: python3 scripts/restore-fixtures.py
+      - run: bash packaging/desktop-preflight.sh
 
   conformance:
     name: format conformance vectors

@@ -14,7 +14,7 @@ WORKFLOW = ".github/workflows/release.yml"
 REQUIRED = {
     "web": {"typecheck + gates + build", "traxis Pages preview and tutorial links",
             "文档站（生成物一致 + 构建）", *(f"e2e（公开样例）{n}" for n in range(1, 9))},
-    "rust": {"fmt + clippy", "format conformance vectors", "wasm32 check",
+    "rust": {"Linux desktop preflight", "fmt + clippy", "format conformance vectors", "wasm32 check",
              "cargo deny（许可证、安全公告、来源）",
              *(f"{job} ({os_name}-latest)" for job in ("test", "desktop crate")
                for os_name in ("ubuntu", "macos", "windows"))},

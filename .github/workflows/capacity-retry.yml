@@ -1,0 +1,29 @@
+name: Recover unassigned macOS builds
+on:
+  workflow_run:
+    workflows: [rust, release]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+  contents: read
+jobs:
+  retry:
+    if: >-
+      github.repository == 'zeadix/traxis' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Execute only the default branch version of the retry policy.
+      # Do not load files, caches or artifacts from the triggering run.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: packaging
+          persist-credentials: false
+      - run: python3 packaging/capacity_retry.py
+        env:
+          GH_TOKEN: ${{ github.token }}
