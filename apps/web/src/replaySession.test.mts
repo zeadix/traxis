@@ -300,6 +300,66 @@ test("partial pages of the public drive decode to exactly the full GOP packet by
 
 import { DecodeWindow } from "./decodeWindow.ts";
 
+test("sustained multi-camera backlog reduces only speculation, with a staged recovery", () => {
+  const pressure = new ReplaySession().pressure;
+  const other = new ReplaySession().pressure;
+  const lanes = Array.from({length:9}, () => Symbol());
+  const chunk = (timestamp:number) => ({timestamp} as EncodedVideoChunk);
+  let submitted = 0;
+  const decoder = {decode() { ++submitted; }};
+  for (let step = 0; step < 2; step++) {
+    const now = step * 200;
+    for (const lane of lanes) {
+      pressure.submit(lane, decoder, chunk(step * 2), now);
+      pressure.submit(lane, decoder, chunk(step * 2 + 1), now + 10);
+    }
+    for (const lane of lanes) pressure.output(lane, step * 2, now + 165);
+    for (const lane of lanes) pressure.output(lane, step * 2 + 1, now + 175);
+    assert.equal(pressure.limit(now + 180), step ? 1 : 3);
+  }
+  const limit = pressure.limit(400);
+  const pending = new DecodeWindow();
+  pending.noteLate();
+  pending.submit(88,5_866_666,()=>{});
+  assert.equal(pending.canSubmit(89,5_933_333,5_800_000,1920*1080,5_800_000,0,limit),false);
+  assert.equal(pending.canSubmit(0,0,5_800_000,1920*1080,5_800_000,6_000_000,limit),true);
+  assert.equal(pending.canSubmit(0,0,5_800_000,1920*1080,5_800_000,6_100_000,limit),false);
+  // Neither demand work nor another source is stalled by a reduced window.
+  pressure.submit(lanes[0], decoder, chunk(9), 410);
+  assert.equal(submitted,37);
+  assert.equal(other.limit(410),3);
+  assert.equal(pressure.limit(2000),2);
+  assert.equal(pressure.limit(3500),3);
+});
+
+test("slow isolated tracks, paused producers, failures and stale output do not throttle new views", () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes = Array.from({length:9}, () => Symbol());
+  const decoder = {decode() {}};
+  const fail = {decode() { throw Error("decode failed"); }};
+  const packet = (timestamp:number) => ({timestamp} as EncodedVideoChunk);
+  const tick = (ms:number, slow:number) => {
+    for (const lane of lanes) {
+      pressure.submit(lane,decoder,packet(ms),ms);
+      pressure.submit(lane,decoder,packet(ms+1),ms);
+    }
+    for (const lane of lanes.slice(0,slow)) pressure.output(lane,ms,ms+175);
+  };
+  tick(0,1);
+  tick(200,1);
+  assert.equal(pressure.limit(380),3);
+  tick(1500,9);
+  tick(1700,9);
+  assert.equal(pressure.limit(1880),1);
+  for (const lane of lanes) pressure.reset(lane);
+  for (const lane of lanes) {
+    assert.throws(()=>pressure.submit(lane,fail,packet(8),1900),/decode failed/);
+    pressure.output(lane,8,2100);
+    pressure.output(lane,1701,2150);
+  }
+  assert.equal(pressure.limit(2200),3);
+});
+
 test("decoder lookahead respects the clock, surface budget and GOP order", () => {
   const pending = new DecodeWindow();
   const pixels = 1920*1080;

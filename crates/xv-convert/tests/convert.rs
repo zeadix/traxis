@@ -704,3 +704,78 @@ fn embed_only_the_associated_preview_and_never_replace_a_source() {
     assert_eq!(std::fs::read(&bundle).unwrap(), prior);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[cfg(feature = "zstd-c")]
+#[test]
+fn large_single_message_planning_matches_full_decode_and_rejects_corrupt_data() {
+    use xv_format::bytes::{put_str, put_u16, put_u32, put_u64};
+    use xv_mcap::*;
+
+    fn record(buf: &mut Vec<u8>, op: u8, bytes: &[u8]) {
+        buf.push(op);
+        put_u64(buf, bytes.len() as u64);
+        buf.extend_from_slice(bytes);
+    }
+
+    let mut data = MCAP_MAGIC.to_vec();
+    record(&mut data, OP_HEADER, &[0; 8]);
+    let mut channel = Vec::new();
+    put_u16(&mut channel, 7);
+    put_u16(&mut channel, 0);
+    put_str(&mut channel, "/large");
+    put_str(&mut channel, "binary");
+    put_u32(&mut channel, 0);
+    record(&mut data, OP_CHANNEL, &channel);
+    let mut crc_offset = 0;
+    for i in 0..3u32 {
+        let t = 1_000_000_000 + u64::from(i) * 50_000_000;
+        let mut msg = Vec::new();
+        put_u16(&mut msg, 7);
+        put_u32(&mut msg, i);
+        put_u64(&mut msg, t);
+        put_u64(&mut msg, t - 1);
+        msg.resize(msg.len() + 512 * 1024 + i as usize, i as u8);
+        let mut inner = Vec::new();
+        record(&mut inner, OP_MESSAGE, &msg);
+        let frame = zstd::bulk::compress(&inner, 3).unwrap();
+        let mut chunk = Vec::new();
+        put_u64(&mut chunk, t);
+        put_u64(&mut chunk, t);
+        put_u64(&mut chunk, inner.len() as u64);
+        crc_offset = data.len() + 9 + chunk.len();
+        put_u32(&mut chunk, xv_format::crc::extend_payload(0, &inner));
+        put_str(&mut chunk, "zstd");
+        put_u64(&mut chunk, frame.len() as u64);
+        chunk.extend(frame);
+        record(&mut data, OP_CHUNK, &chunk);
+    }
+    record(&mut data, OP_DATA_END, &[0; 4]);
+    let mut footer = vec![0; 20];
+    footer[..8].copy_from_slice(&(data.len() as u64).to_le_bytes());
+    record(&mut data, OP_CHANNEL, &channel);
+    record(&mut data, OP_FOOTER, &footer);
+    data.extend(MCAP_MAGIC);
+
+    let dir = temp_dir("single_message_planning");
+    let src = dir.join("source.mcap");
+    let out = dir.join("lossless");
+    let opts = ConvertOptions::default();
+    std::fs::write(&src, &data).unwrap();
+    let stats = convert_mcap_to_xvp(&src, &out, &opts).unwrap();
+    let (full, expected) = convert_mcap_bytes_to_shell(&data, &opts).unwrap();
+    assert_eq!(stats, expected);
+    for (path, bytes) in full.files {
+        assert_eq!(std::fs::read(out.join(path)).unwrap(), bytes);
+    }
+
+    // The header of the last record is intact. The encoding pass must still
+    // reject a bad chunk CRC and leave no published directory behind.
+    let broken = dir.join("broken.mcap");
+    let rejected = dir.join("rejected");
+    data[crc_offset] ^= 1;
+    std::fs::write(&broken, &data).unwrap();
+    let error = convert_mcap_to_xvp(&broken, &rejected, &opts).unwrap_err();
+    assert!(error.to_string().contains("CRC"), "{error}");
+    assert!(!rejected.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -323,6 +323,21 @@ function entityXform(
   };
 }
 
+// A uniform grid has a single rotation and half extent in world space.
+// Check all dimensions and rotations before using the shared transform.
+// Mixed primitives, including rotated markers, use the normal per-box path.
+function uniformBoxes(cubes: CubePrimitive[]) {
+  if (cubes.length < 64) return false;
+  const size = cubes[0].size;
+  if (!size || !isFinitePt(size)) return false;
+  for (const {size:s, pose} of cubes) {
+    const q = pose?.orientation;
+    if (!s || s.x!==size.x || s.y!==size.y || s.z!==size.z || !pose?.position ||
+        (q && (q.x!==0 || q.y!==0 || q.z!==0 || q.w!==1))) return false;
+  }
+  return true;
+}
+
 // ---------- 推送辅助 ----------
 
 function pushVert(arr: number[], x: number, y: number, z: number, c: Color, light=1) {
@@ -523,6 +538,73 @@ function instSet({data, count}: InstanceBuffer): InstanceSet {
   return { vertexData: data.subarray(0, count * INSTANCE_STRIDE), count };
 }
 
+function appendCubes(
+  entity: SceneEntity, cubes: CubePrimitive[], single: boolean,
+  resolveFrame: FrameResolver | undefined, renderStyle: ScenePaint | undefined,
+  cubeInst: InstBucket, cubeIds: (string | undefined)[], translucentIds: (string | undefined)[],
+  lines: LineWriter, bounds: Bounds, unresolved: Map<string, number>,
+) {
+  // Occupancy grids often share a material across thousands of adjacent
+  // cells. The effective paint depends on this entity, primitive role and
+  // exact source RGBA. Restart the cache for each entity and each parse.
+  const uniform = single && uniformBoxes(cubes);
+  const frame = uniform && entity.frame_id ? resolveFrame?.(entity.frame_id) : undefined;
+  if (uniform && entity.frame_id && unresolved.has(entity.frame_id)) unresolved.set(entity.frame_id, cubes.length);
+  let lastBox: CubePrimitive | undefined;
+  let material: Paint | undefined;
+  for (let i=0; i<cubes.length; i++) {
+    const cube = cubes[i];
+    const color = colorOf(cube.color);
+    const previous = colorOf(lastBox?.color);
+    if (!material || cube.sceneRole !== lastBox?.sceneRole || previous.r !== color.r ||
+        previous.g !== color.g || previous.b !== color.b || previous.a !== color.a) {
+      material = styleOf(renderStyle,entity,cube,"box",color);
+      lastBox = cube;
+    }
+    const c = material;
+    let m: Mat3, off: Vec3;
+    if (uniform) {
+      m = frame?.m ?? IDENTITY;
+      off = cube.pose!.position;
+      if (frame) {
+        off = mat3Vec(m, off);
+        off.x+=frame.t[0]; off.y+=frame.t[1]; off.z+=frame.t[2];
+      }
+    } else {
+      ({m, off} = entityXform(cube.pose, entity.frame_id, resolveFrame));
+    }
+    const s = cube.size ?? { x: 1, y: 1, z: 1 };
+    const face = fill(c);
+    // Avoid geometric growth and repeated copies for a single large
+    // batch. Mixed opacity still goes through the normal bucket routing.
+    if (uniform && i===0) {
+      const first = face.a < ALPHA_THRESHOLD ? cubeInst.transparent : cubeInst.opaque;
+      first.data = new Float32Array(cubes.length * INSTANCE_STRIDE);
+    }
+    (face.a < ALPHA_THRESHOLD ? translucentIds : cubeIds).push(entity.id);
+    pushInstance(cubeInst, m, off, s, face, 1, 1);
+    meshEdges(lines,"cube",m,off,s,c);
+    if (uniform) {
+      // The common extent can be applied once to the extrema of the
+      // centers, before incorporating other primitive types below.
+      trackB(bounds,off);
+      if (i+1 < cubes.length) continue;
+    }
+    // The half extent on each world axis is the sum of the projected
+    // local half axes. This gives the exact bounds of all eight corners.
+    const x = (Math.abs(m[0]*s.x) + Math.abs(m[1]*s.y) + Math.abs(m[2]*s.z)) / 2;
+    const y = (Math.abs(m[3]*s.x) + Math.abs(m[4]*s.y) + Math.abs(m[5]*s.z)) / 2;
+    const z = (Math.abs(m[6]*s.x) + Math.abs(m[7]*s.y) + Math.abs(m[8]*s.z)) / 2;
+    if (uniform) {
+      bounds.minX-=x; bounds.minY-=y; bounds.minZ-=z;
+      bounds.maxX+=x; bounds.maxY+=y; bounds.maxZ+=z;
+    } else {
+      trackB(bounds,{x:off.x-x, y:off.y-y, z:off.z-z});
+      trackB(bounds,{x:off.x+x, y:off.y+y, z:off.z+z});
+    }
+  }
+}
+
 // ---------- 主解析入口 ----------
 
 export interface ParseVisibility {
@@ -644,23 +726,10 @@ export function parseSceneUpdate(
 
   for (const entity of u.entities ?? []) {
     // ---- cubes（实例：单位立方体网格 × 变换）----
-    for (const cube of vis.cubes ? entity.cubes ?? [] : []) {
-      const c = styleOf(renderStyle,entity,cube,"box",colorOf(cube.color));
-      const pose = cube.pose;
-      const { m, off } = entityXform(pose, entity.frame_id, resolveFrame);
-      const s = cube.size ?? { x: 1, y: 1, z: 1 };
-      stats.cubes += 1;
-      const face = fill(c);
-      (face.a < ALPHA_THRESHOLD ? translucentIds : cubeIds).push(entity.id);
-      pushInstance(cubeInst, m, off, s, face, 1, 1);
-      meshEdges(lines,"cube",m,off,s,c);
-      // The half extent on each world axis is the sum of the projected
-      // local half axes. This gives the exact bounds of all eight corners.
-      const x = (Math.abs(m[0]*s.x) + Math.abs(m[1]*s.y) + Math.abs(m[2]*s.z)) / 2;
-      const y = (Math.abs(m[3]*s.x) + Math.abs(m[4]*s.y) + Math.abs(m[5]*s.z)) / 2;
-      const z = (Math.abs(m[6]*s.x) + Math.abs(m[7]*s.y) + Math.abs(m[8]*s.z)) / 2;
-      trackP({x:off.x-x, y:off.y-y, z:off.z-z});
-      trackP({x:off.x+x, y:off.y+y, z:off.z+z});
+    if (vis.cubes && entity.cubes?.length) {
+      appendCubes(entity,entity.cubes,u.entities?.length===1,resolveFrame,renderStyle,
+        cubeInst,cubeIds,translucentIds,lines,bounds,unresolved);
+      stats.cubes += entity.cubes.length;
     }
 
     // ---- spheres（实例：单位球半径 0.5；size = 直径）----

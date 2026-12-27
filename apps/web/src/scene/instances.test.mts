@@ -89,3 +89,66 @@ test("packed point bounds ignore RGBA and isolate invalid coordinates per axis",
     min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity],
   });
 });
+
+test("a 6,400-cell moving ROS grid keeps every solid, bounds, ID and colour without growing the instance array", () => {
+  const width = 80;
+  const cubes = Array.from({length:width*width}, (_,i) => ({
+    size: {x:.5, y:.5, z:.05},
+    color: i%width === 0 || i%width === width-1 || i < width || i >= width*(width-1)
+      ? {r:.92,g:.3,b:.16,a:.9} : {r:.47,g:.56,b:.67,a:.9},
+    pose: {
+      position: {x:(i%width+.5)*.5-20, y:(Math.floor(i/width)+.5)*.5-20, z:0},
+      orientation: {x:0,y:0,z:0,w:1},
+    },
+  }));
+  const entity = {id:"occupancy",frame_id:"map",cubes};
+  const style = resolveSceneStyle({}, "light").forTopic("/map");
+  let paints = 0;
+  const actualStyle = {...style,paint(...args: Parameters<typeof style.paint>) {
+    paints++;
+    return style.paint(...args);
+  }};
+  for (const angle of [.326,-.92]) {
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const transform = () => ({
+      m: Float32Array.of(cos,-sin,0,sin,cos,0,0,0,1),
+      t: [-19.580000000001,8.335,2.772] as [number,number,number],
+    });
+    paints = 0;
+    const grouped = parseSceneUpdate({entities:[entity]},transform,undefined,undefined,actualStyle);
+    // Split at each cell to exercise the ordinary, unbatched transform path.
+    const separate = parseSceneUpdate({entities:cubes.map(cube=>({...entity,cubes:[cube]}))},transform,undefined,undefined,style);
+    assert.deepEqual(grouped, separate);
+    assert.equal(grouped.stats.cubes,6400);
+    const packed=grouped.meshes.cube.transparent.vertexData;
+    assert.equal(packed.buffer.byteLength, 6400*INSTANCE_STRIDE*4);
+    assert.equal(paints,157);
+  }
+  const missing = parseSceneUpdate({entities:[entity]},()=>null);
+  assert.deepEqual(missing.unresolvedFrames,[["map",6400]]);
+  const hidden = parseSceneUpdate({entities:[entity]},()=>null,{cubes:false});
+  assert.equal(hidden.stats.cubes,0);
+  assert.deepEqual(hidden.unresolvedFrames,[]);
+});
+
+test("mixed roles, opacity and wireframes retain their individual box paths", () => {
+  const cubes = Array.from({length:70}, (_,i)=>({
+    sceneRole: i===23 ? "vehicle" as const : "box" as const,
+    size:{x:3,y:2,z:1}, pose:{position:{x:i,y:0,z:-1},orientation:{x:0,y:0,z:0,w:1}},
+    color:{r:.75,g:.75,b:.75,a:i===10 ? .3 : 1},
+  }));
+  const render = () => {
+    const style = resolveSceneStyle({roles:{vehicle:{surface:"wire"},box:{surface:"outline"}}},"dark").forTopic("/vehicles");
+    const entity = {id:"fleet",frame_id:"map",cubes};
+    const grouped = parseSceneUpdate({entities:[entity]},()=>null,undefined,undefined,style);
+    const separate = parseSceneUpdate({entities:cubes.map(cube=>({...entity,cubes:[cube]}))},()=>null,undefined,undefined,style);
+    assert.deepEqual(grouped,separate);
+    assert.equal(grouped.meshes.cube.opaque.count,68);
+    assert.equal(grouped.meshes.cube.transparent.count,2);
+  };
+  render();
+  cubes[64].pose.orientation = {x:0,y:.6,z:0,w:.8};
+  render();
+  cubes[12].size.z = 9;
+  render();
+});

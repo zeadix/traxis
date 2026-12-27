@@ -276,6 +276,7 @@ export function CameraWall({
   const display = win.settings ?? {};
   const fit = display.fit === "none" || display.fit === "cover" ? display.fit : "contain";
   const quality = wallQuality(win);
+  const denseVideo = list.length >= 6 && list.filter(row => sourceOf(row,wallCatalog)?.track != null).length >= 6;
   const openPreview = cameraPreviews.get(pkg);
   const [warming, setWarming] = useState<FrameSource | null>(null);
   const keepPreview = warming !== null && warming === source && playing && quality === "original";
@@ -648,6 +649,7 @@ export function CameraWall({
                   low && !preview ? null : (
                     <VideoPanel
                       mediaRenderer={display.mediaRenderer}
+                      denseWall={denseVideo && !low}
                       wallSource={source}
                       onPlaybackError={low ? previewError : originalError}
                       key={preview && low ? "preview" : "original"}

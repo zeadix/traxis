@@ -3,7 +3,7 @@
  * texture for paused exports. The player owns VideoFrame and ImageBitmap lifetimes.
  */
 import {createMediaGL} from "./media-gl.ts";
-import {dimensions, softwareAdapter, type MediaBackend, type MediaOptions, type MediaPixels,
+import {dimensions, preferWallGL, softwareAdapter, type MediaBackend, type MediaOptions, type MediaPixels,
   type MediaRenderer, type MediaSurface} from "./media.ts";
 import {gpuTimer, type TimerDevice, type TimerEncoder} from "./media-timer.ts";
 export type {MediaBackend, MediaOptions, MediaPixels, MediaRenderer} from "./media.ts";
@@ -130,6 +130,7 @@ export function onSharedDeviceLost(listener: LossListener): () => void {
 }
 
 const softwareDevices = new WeakMap<object, boolean | undefined>();
+const nativeWallDevices = new WeakSet<object>();
 
 export function isSoftwareDevice(device: object): boolean | undefined {
   return softwareDevices.get(device);
@@ -156,6 +157,8 @@ async function requestDevice(): Promise<GPUDeviceLike | null> {
     [info?.vendor,info?.description,info?.architecture].join(" "),
     info?.isFallbackAdapter ?? selected.isFallbackAdapter,
   ));
+  if (isSoftwareDevice(device) === false && preferWallGL(navigator.userAgent, info?.vendor))
+    nativeWallDevices.add(device);
   sharedDevice = device;
   device.lost.then(info => {
     if (sharedDevice !== device) return;
@@ -417,6 +420,25 @@ export async function createMediaRenderer(canvas: HTMLCanvasElement, options: Me
     try { surface?.redraw(); } catch { fail(); }
   }
 
+  // Only claim a GL canvas when the native path is available. If GL is
+  // unavailable or the shared context budget is full, keep using WebGPU.
+  let triedGL = false;
+  if (options.denseWall && options.kind === "video" && backend === "webgpu") {
+    const device = await getSharedDevice();
+    if (signal?.aborted) return null;
+    if (device && nativeWallDevices.has(device)) {
+      await scheduleVideoGL();
+      if (signal?.aborted) return null;
+      triedGL = true;
+      backend = "webgl2";
+      surface = createMediaGL(canvas,options,fail,true);
+      if (disposed || signal?.aborted) {
+        surface?.dispose();
+        return null;
+      }
+      if (!surface) backend = "webgpu";
+    }
+  }
   if (backend === "webgpu") {
     try { surface = await createMediaGPU(canvas,options,fail); }
     catch { /* A rejected probe or shader compilation leaves the canvas unclaimed. */ }
@@ -425,7 +447,7 @@ export async function createMediaRenderer(canvas: HTMLCanvasElement, options: Me
       return null;
     }
   }
-  if (!surface) {
+  if (!surface && !triedGL) {
     backend = "webgl2";
     if (options.kind === "video") {
       await scheduleVideoGL();
@@ -442,6 +464,7 @@ export async function createMediaRenderer(canvas: HTMLCanvasElement, options: Me
   signal?.addEventListener("abort",destroy,{once:true});
   return {
     backend,
+    nativeWall: triedGL && backend === "webgl2",
     get software() { return surface?.software; },
     render(source) {
       if (disposed) return false;

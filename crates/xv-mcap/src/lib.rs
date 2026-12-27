@@ -205,13 +205,85 @@ const REUSE_LIMIT: usize = 4 * 1024 * 1024;
 struct ChunkDecoder {
     #[cfg(feature = "zstd-c")]
     zstd: Option<zstd::bulk::Decompressor<'static>>,
+    #[cfg(feature = "zstd-c")]
+    prefix: Option<zstd::stream::raw::Decoder<'static>>,
+}
+
+/// A planning hint is not a validated message. It must only be used before
+/// a second, full scan via next_ref() that validates every chunk and CRC.
+#[derive(Debug)]
+pub struct MessageHint {
+    pub channel_id: u16,
+    pub log_time_ns: u64,
+    pub data_len: u64,
+}
+
+pub enum PlanningItem<T> {
+    Message(T),
+    Hint(MessageHint),
 }
 
 impl ChunkDecoder {
+    #[cfg(feature = "zstd-c")]
+    fn single_message(
+        &mut self,
+        records: &[u8],
+        expected: u64,
+        allow: &dyn Fn(u16) -> bool,
+    ) -> Option<MessageHint> {
+        use zstd::stream::raw::Operation;
+        use zstd::zstd_safe::{get_frame_content_size, DParameter};
+
+        // Limit this optimization to ordinary, large, known-size frames. Never
+        // allocate a buffer based on a possibly corrupt message length.
+        if !(512 * 1024..=REUSE_LIMIT as u64).contains(&expected)
+            || get_frame_content_size(records).ok().flatten() != Some(expected)
+            || zstd::zstd_safe::find_frame_compressed_size(records) != Ok(records.len())
+        {
+            return None;
+        }
+        if self.prefix.is_none() {
+            let mut decoder = zstd::stream::raw::Decoder::new().ok()?;
+            decoder.set_parameter(DParameter::WindowLogMax(22)).ok()?;
+            self.prefix = Some(decoder);
+        }
+        let decoder = self.prefix.as_mut()?;
+        decoder.reinit().ok()?;
+        // One MCAP record header (9) and one Message header (22).
+        let mut prefix = [0u8; 31];
+        if decoder
+            .run_on_buffers(records, &mut prefix)
+            .ok()?
+            .bytes_written
+            != prefix.len()
+        {
+            return None;
+        }
+        let mut r = Reader::new(&prefix);
+        if r.u8().ok()? != OP_MESSAGE || r.u64().ok()? != expected - 9 {
+            return None;
+        }
+        let message = parse_message(&prefix[9..]).ok()?;
+        allow(message.channel_id).then_some(MessageHint {
+            channel_id: message.channel_id,
+            log_time_ns: message.log_time_ns,
+            data_len: expected - prefix.len() as u64,
+        })
+    }
+
     fn parse_into(&mut self, payload: &[u8], data: &mut Vec<u8>) -> Result<()> {
+        self.read_chunk(payload, data, None).map(|_| ())
+    }
+
+    fn read_chunk(
+        &mut self,
+        payload: &[u8],
+        data: &mut Vec<u8>,
+        _allow: Option<&dyn Fn(u16) -> bool>,
+    ) -> Result<Option<MessageHint>> {
         let mut r = Reader::new(payload);
-        r.u64()?; // start
-        r.u64()?; // end
+        let _start = r.u64()?;
+        let _end = r.u64()?;
         let expected = r.u64()?;
         let crc = r.u32()?;
         let compression = std::str::from_utf8(r.len_prefixed_bytes()?)
@@ -225,8 +297,18 @@ impl ChunkDecoder {
                 "chunk exceeds browser limit".into(),
             ));
         }
-        self.decompress(compression, &payload[r.position()..], expected, data)?;
-        // Native conversion verifies the entire decompressed input on both passes.
+        let records = &payload[r.position()..];
+        #[cfg(feature = "zstd-c")]
+        if compression == "zstd" && _start == _end {
+            if let Some(hint) =
+                _allow.and_then(|allow| self.single_message(records, expected, allow))
+            {
+                data.clear();
+                return Ok(Some(hint));
+            }
+        }
+        self.decompress(compression, records, expected, data)?;
+        // Full reads always check the decompressed payload.
         // Use runtime CPU dispatch there and keep the WASM reader self-contained.
         #[cfg(not(target_arch = "wasm32"))]
         let checksum = crc32fast::hash;
@@ -242,7 +324,7 @@ impl ChunkDecoder {
                 "invalid uncompressed size".into(),
             ));
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -547,26 +629,56 @@ impl<R: Read + Seek> MessageStream<R> {
     /// Borrow from the current chunk until the next read. The owned iterator
     /// below shares this exact path, including CRC and length validation.
     pub fn next_ref(&mut self) -> Result<Option<McapMessageRef<'_>>> {
+        match self.read_next(None)? {
+            Some(PlanningItem::Message(message)) => Ok(Some(message)),
+            None => Ok(None),
+            Some(PlanningItem::Hint(_)) => unreachable!("full reads cannot return hints"),
+        }
+    }
+
+    /// Read a planning hint only for explicitly allowed channels. The caller
+    /// must perform a subsequent complete validated scan before publishing.
+    #[cfg(feature = "zstd-c")]
+    pub fn next_for_plan(
+        &mut self,
+        allow: &dyn Fn(u16) -> bool,
+    ) -> Result<Option<PlanningItem<McapMessageRef<'_>>>> {
+        self.read_next(Some(allow))
+    }
+
+    fn read_next(
+        &mut self,
+        allow: Option<&dyn Fn(u16) -> bool>,
+    ) -> Result<Option<PlanningItem<McapMessageRef<'_>>>> {
         if self.eof {
             return Ok(None);
         }
-        let message = self
-            .next_payload()
-            .and_then(|range| range.map(|r| parse_message(&self.chunk[r])).transpose());
+        let message = self.next_payload(allow).and_then(|item| match item {
+            Some(PlanningItem::Message(range)) => {
+                parse_message(&self.chunk[range]).map(|m| Some(PlanningItem::Message(m)))
+            }
+            Some(PlanningItem::Hint(hint)) => Ok(Some(PlanningItem::Hint(hint))),
+            None => Ok(None),
+        });
         if !matches!(message, Ok(Some(_))) {
             self.eof = true;
         }
         message
     }
 
-    fn next_payload(&mut self) -> Result<Option<std::ops::Range<usize>>> {
+    fn next_payload(
+        &mut self,
+        allow: Option<&dyn Fn(u16) -> bool>,
+    ) -> Result<Option<PlanningItem<std::ops::Range<usize>>>> {
         loop {
             while self.chunk_pos < self.chunk.len() {
                 let mut r = Reader::new(&self.chunk[self.chunk_pos..]);
                 let (op, payload) = inner_record(&mut r)?;
                 self.chunk_pos += r.position();
                 if op == OP_MESSAGE {
-                    return Ok(Some(self.chunk_pos - payload.len()..self.chunk_pos));
+                    return Ok(Some(PlanningItem::Message(
+                        self.chunk_pos - payload.len()..self.chunk_pos,
+                    )));
                 }
             }
             if self.chunk.capacity() > REUSE_LIMIT {
@@ -581,18 +693,22 @@ impl<R: Read + Seek> MessageStream<R> {
                     let len = usize::try_from(len).map_err(|_| FormatError::UnexpectedEof)?;
                     read_into(&mut self.reader, len, &mut self.chunk)?;
                     self.chunk_pos = len;
-                    return Ok(Some(0..len));
+                    return Ok(Some(PlanningItem::Message(0..len)));
                 }
                 OP_CHUNK => {
                     let len = usize::try_from(len).map_err(|_| FormatError::UnexpectedEof)?;
-                    if let Some(payload) = self.reader.buffer().get(..len) {
-                        self.decoder.parse_into(payload, &mut self.chunk)?;
+                    let hint = if let Some(payload) = self.reader.buffer().get(..len) {
+                        let hint = self.decoder.read_chunk(payload, &mut self.chunk, allow)?;
                         self.reader.consume(len);
+                        hint
                     } else {
                         let payload = read_exact(&mut self.reader, len)?;
-                        self.decoder.parse_into(&payload, &mut self.chunk)?;
-                    }
+                        self.decoder.read_chunk(&payload, &mut self.chunk, allow)?
+                    };
                     self.chunk_pos = 0;
+                    if let Some(hint) = hint {
+                        return Ok(Some(PlanningItem::Hint(hint)));
+                    }
                 }
                 OP_DATA_END if len == 4 => {
                     let mut crc = [0; 4];
@@ -706,6 +822,59 @@ mod stream_tests {
         bytes.push(op);
         bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
         bytes.extend(payload);
+    }
+
+    #[cfg(feature = "zstd-c")]
+    #[test]
+    fn hints_are_only_for_opted_in_single_messages_and_never_bypass_full_crc() {
+        fn chunk(inner: &[u8]) -> Vec<u8> {
+            let mut out = vec![0; 16];
+            out.extend_from_slice(&(inner.len() as u64).to_le_bytes());
+            out.extend_from_slice(&xv_format::crc::extend_payload(0, inner).to_le_bytes());
+            xv_format::bytes::put_str(&mut out, "zstd");
+            let frame = zstd::bulk::compress(inner, 3).unwrap();
+            out.extend_from_slice(&(frame.len() as u64).to_le_bytes());
+            out.extend(frame);
+            out
+        }
+        let mut payload = vec![0; 22];
+        payload[..2].copy_from_slice(&42u16.to_le_bytes());
+        payload[6..14].copy_from_slice(&713u64.to_le_bytes());
+        payload.resize(22 + 512 * 1024, 7);
+        let mut one = Vec::new();
+        records(&mut one, OP_MESSAGE, &payload);
+        let mut single = chunk(&one);
+        let mut source = MCAP_MAGIC.to_vec();
+        for _ in 0..3 {
+            records(&mut source, OP_CHUNK, &single);
+        }
+        records(&mut one, OP_MESSAGE, &payload[..22]);
+        records(&mut source, OP_CHUNK, &chunk(&one));
+        records(&mut source, OP_DATA_END, &[0; 4]);
+        let mut reader = MessageStream::open_from(Cursor::new(&source)).unwrap();
+        assert!(
+            matches!(reader.next_for_plan(&|_| false).unwrap(), Some(PlanningItem::Message(m)) if m.data == &payload[22..])
+        );
+        for _ in 0..2 {
+            let Some(PlanningItem::Hint(h)) = reader.next_for_plan(&|id| id == 42).unwrap() else {
+                panic!("expected one header")
+            };
+            assert_eq!(
+                (h.channel_id, h.log_time_ns, h.data_len),
+                (42, 713, 512 * 1024)
+            );
+        }
+        assert!(
+            matches!(reader.next_for_plan(&|_| true).unwrap(), Some(PlanningItem::Message(m)) if m.data == &payload[22..])
+        );
+        assert!(reader.next_ref().unwrap().unwrap().data.is_empty());
+        assert!(reader.next_ref().unwrap().is_none());
+
+        single[24] ^= 1;
+        let mut bad = MCAP_MAGIC.to_vec();
+        records(&mut bad, OP_CHUNK, &single);
+        let mut full = MessageStream::open_from(Cursor::new(bad)).unwrap();
+        assert!(full.next_ref().unwrap_err().to_string().contains("CRC"));
     }
 
     #[test]

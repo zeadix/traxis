@@ -3,6 +3,8 @@ export type MediaPixels = HTMLImageElement | ImageBitmap | VideoFrame;
 export type MediaBackend = "webgpu" | "webgl2";
 export interface MediaOptions {
   kind: "image" | "video";
+  /** Automatic routing only. Never set for manual overrides or fallback attempts. */
+  denseWall?: boolean;
   start?: MediaBackend;
   signal?: AbortSignal;
   /** Called only after a canvas was claimed. Retry on a fresh canvas. */
@@ -14,6 +16,7 @@ export interface MediaOptions {
 }
 export interface MediaRenderer {
   readonly backend: MediaBackend;
+  readonly nativeWall?: boolean;
   readonly software?: boolean;
   render(source: MediaPixels): boolean;
   destroy(): void;
@@ -50,4 +53,12 @@ export function softwareFallback(
 
 export function samplingEnabled() {
   return typeof document !== "undefined" && document.documentElement.dataset.renderMonitor === "open";
+}
+
+// On Chromium/Linux with NVIDIA, importing many decoded external textures in
+// parallel can occupy most of one CPU core. Limit the native GL path to this
+// measured combination, leaving all other devices on the shared GPU device.
+export function preferWallGL(agent: string, vendor?: string) {
+  return /Linux/.test(agent) && !/Android/.test(agent) && /Chrom(?:e|ium)\//.test(agent) &&
+    vendor?.toLowerCase() === "nvidia";
 }

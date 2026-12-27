@@ -4,12 +4,44 @@
  * 独立 2D 小 canvas，与主渲染后端无关（只读相机的 yaw/pitch，正交投影三根轴）。
  * 约定与主画布一致：X 红（车头）、Y 绿、Z 蓝（竖直）。
  */
-import { themeColor } from "../theme";
+import { themeColor } from "../theme.ts";
 import type { SceneEnvironment } from "./appearance";
 
 export interface GizmoCamera {
   yaw: number;
   pitch: number;
+}
+
+// The compass only depends on orientation, viewport and theme. A paused
+// panel with a fixed camera needs no frame callback or canvas layout read.
+export function axisRedraw(
+  current: () => GizmoCamera, draw: (camera: GizmoCamera) => void,
+  request = requestAnimationFrame, cancel = cancelAnimationFrame,
+) {
+  let pending: number | undefined, retired = false;
+  let yaw = NaN, pitch = NaN;
+  function schedule(force = false) {
+    if (retired || pending !== undefined) return;
+    const c = current();
+    if (!force && yaw === c.yaw && pitch === c.pitch) return;
+    pending = request(() => {
+      pending = undefined;
+      if (retired) return;
+      const latest = current();
+      yaw = latest.yaw;
+      pitch = latest.pitch;
+      draw(latest);
+    });
+  }
+  return {
+    changed: () => schedule(),
+    invalidate: () => schedule(true),
+    dispose() {
+      retired = true;
+      if (pending !== undefined) cancel(pending);
+      pending = undefined;
+    },
+  };
 }
 
 const AXES = [
@@ -48,10 +80,9 @@ export function drawAxisGizmo(canvas: HTMLCanvasElement, cam: GizmoCamera, appea
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   if (!w || !h) return;
-  if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-  }
+  const width = Math.floor(w*dpr), height = Math.floor(h*dpr);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -73,6 +104,9 @@ export function drawAxisGizmo(canvas: HTMLCanvasElement, cam: GizmoCamera, appea
   ctx.stroke();
 
   const len = r - 8;
+  ctx.font = `600 9px ${themeColor("--xv-font-ui", "system-ui")}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   for (const a of AXES) {
     const color = appearance?.[`axis${a.label}`] ?? a.color;
     const p = projectAxis(a, cam.yaw, cam.pitch);
@@ -86,9 +120,6 @@ export function drawAxisGizmo(canvas: HTMLCanvasElement, cam: GizmoCamera, appea
     ctx.lineTo(ex, ey);
     ctx.stroke();
     // 轴标签放在端点外一点；深度 < 0（指向远处）时画空心的
-    ctx.font = `600 9px ${themeColor("--xv-font-ui", "system-ui")}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
     const lx = cx + p.x * (len + 6);
     const ly = cy + p.y * (len + 6);
     ctx.globalAlpha = 1;

@@ -1,3 +1,4 @@
+import { DecodePressure } from "./decodeWindow.ts";
 import type { FrameSource, VideoFramePacket } from "./frame-source";
 import type { MosaicNode } from "./dock/types";
 
@@ -10,6 +11,7 @@ export function visibleLeaves(tree: MosaicNode<string> | null): string[] {
 
 // A source owns one startup queue. A broken camera must not starve historical data.
 export class ReplaySession {
+  readonly pressure = new DecodePressure();
   private tracks = new Map<number, TrackViews>();
   private wrap?: LoopPresentation;
 

@@ -23,7 +23,7 @@ import { Icon } from "./ui/Icon";
 import { Button } from "./ui/Button";
 import { EmptyState, ErrorNote } from "./ui/States";
 import { appendEnvTriangles } from "./scene/environment";
-import { drawAxisGizmo } from "./scene/axisGizmo";
+import { axisRedraw, drawAxisGizmo } from "./scene/axisGizmo";
 import type { DataSource } from "./datasource";
 import { subscribeTheme } from "./theme";
 import { defaultCloudPoints, pointBudget, readSceneStyle, type SceneStyle, type CloudStyle } from "./scene/appearance";
@@ -246,22 +246,25 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const rendererRef = useRef<SceneRenderer | null>(null);
   const camKey = `${pkgUrl ?? ""}#${panelId ?? "default"}`;
 
-  const savedCam = useRef(loadCameraState(camKey)).current;
+  const [savedCam] = useState(() => loadCameraState(camKey));
+  const axis = useRef<ReturnType<typeof axisRedraw> | null>(null);
   /** 相机/取景状态落盘（重挂载、关闭重开都不丢视角） */
   const fixedFrameRef = useRef(savedCam?.fixedFrame ?? robotFixedFrame ?? "");
   /** 用户是否手动调整过视角：调整过就永不自动取景（播放/数据到达都不许动镜头） */
   const userMovedRef = useRef(savedCam?.moved ?? false);
   const persistCam = () => {
+    axis.current?.changed();
     saveCameraState(camKey, cameraRef.current, lastFitRef.current, fixedFrameRef.current, userMovedRef.current);
     publishCamera(camKey, cameraRef.current); // U6 相机同步：开启时广播给其他 3D 面板
   };
   // U6 相机同步：收到其他面板的相机 → 套用并重绘（key 相同的是自己，跳过）
-  const [camSync, setCamSync] = useState(isCameraSync());
+  const [camSync, setCamSync] = useState(isCameraSync);
   useEffect(() => {
     if (!camSync) return;
     return subscribeSyncCameras((cam, key) => {
       if (key === camKey) return;
       cameraRef.current = { ...cameraRef.current, ...cam };
+      axis.current?.changed();
       setMode2D(cam.mode2D);
       userMovedRef.current = true;
       const r = rendererRef.current;
@@ -274,25 +277,12 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     savedCam?.camera ?? { yaw: 0.8, pitch: 0.6, dist: 30, mode2D: false },
   );
   const sceneRef = useRef<SceneBuffers | null>(null);
-  const storeRef = useRef(new EntityStore());
   const storeByChannel = useRef(new Map<number, EntityStore>());
   const lastChannelRef = useRef<number | null>(null);
   const [stats, setStats] = useState("");
   const [error, setError] = useState("");
   const [mode2D, setMode2D] = useState(savedCam?.camera.mode2D ?? false);
-  // U5 姿态 Gizmo：独立小 canvas，rAF 里重画（尺寸小，成本可忽略）；相机变化由 ref 直读
   const gizmoRef = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      const c = gizmoRef.current;
-      if (c && !mode2D) drawAxisGizmo(c, cameraRef.current, sceneRef.current?.appearance);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode2D]);
   const [fields, setFields] = useState<{ name: string }[]>([]);
   const [fixedFrame, setFixedFrame] = useState(savedCam?.fixedFrame ?? robotFixedFrame ?? "");
   const objectRefs = useRef(new CubeLinks());
@@ -428,7 +418,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   /** 通道 → (logTime, 已解析的 SceneUpdate)：避免同一消息重复 JSON 解析 */
   const msgCache = useRef(new Map<number, { t: number; update: unknown }>());
   /** 每通道已构建场景缓存：key = logTime|固定帧|主题|可见性|模型版本 */
-  const channelSceneCache = useRef(new Map<number, { key: string; inputs: TransformInputs; scene: NonNullable<ReturnType<typeof storeRef.current.buildScene>> }>());
+  const channelSceneCache = useRef(new Map<number, { key: string; inputs: TransformInputs; scene: NonNullable<ReturnType<EntityStore["buildScene"]>> }>());
   /** 上一次场景输入签名（相同则跳过重建） */
   const lastSceneSigRef = useRef("");
   /** SceneUpdate 专有计数（模型/轴），其它路径置 0 */
@@ -469,6 +459,24 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   // for clipping, trails or export. Paused scans keep their full precision.
   const decodeLimit = Math.max(defaultCloudPoints, renderLimit);
   const appearance = useMemo(() => sceneAppearance(style), [style, themeEpoch]);
+  useEffect(() => {
+    const canvas = gizmoRef.current;
+    if (mode2D || !canvas) return;
+    const redraw = axisRedraw(() => cameraRef.current, cam => drawAxisGizmo(canvas, cam, appearance.environment));
+    axis.current = redraw;
+    const observer = new ResizeObserver(redraw.invalidate);
+    observer.observe(canvas);
+    window.addEventListener("resize", redraw.invalidate);
+    canvas.addEventListener("contextrestored", redraw.invalidate);
+    redraw.invalidate();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", redraw.invalidate);
+      canvas.removeEventListener("contextrestored", redraw.invalidate);
+      redraw.dispose();
+      axis.current = null;
+    };
+  }, [mode2D, appearance]);
   const bindingPaint=useMemo(()=>appearance.forTopic(bound?.topic),[appearance,bound?.topic]);
   // Changing a gradient does not invalidate decoded clouds or model geometry.
   // Auto contrast uses a different reference color when switching to a flat fill.
@@ -542,6 +550,27 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     car: !urdf && !deviceGroup && visibility?.car !== false && primary.source==="auto",
   };
 
+  const visibilityKey = JSON.stringify(vis);
+  // The workspace may pass a fresh array or visibility object for the same
+  // bindings on every tick. Resolve channel type, name and paint per layout,
+  // keeping the original layer order for picking and per-topic statistics.
+  const layerKey = sceneChannels?.join(",");
+  const sceneOptions = useMemo(() => channels.filter(isSceneChannel), [channels]);
+  const layers = useMemo(() => {
+    const byId = new Map(sceneOptions.map(c => [c.id,c]));
+    const ids = sceneChannels?.length ? sceneChannels : [channelId];
+    const entries = ids.map(id => {
+      const channel = id === null ? undefined : byId.get(id);
+      if (!channel || isRobotInput(channel)) return;
+      return {
+        channel, short: channel.topic.split("/").pop() ?? String(id),
+        paint: appearance.forTopic(channel.topic),
+        cloud: channel.kind === "pointcloud" || /pointcloud/i.test(channel.schemaName ?? ""),
+      };
+    });
+    return {ids, entries, cloud: entries.some(item => item?.cloud)};
+  }, [sceneOptions, appearance, layerKey, channelId]);
+
   // 渲染器初始化（共享 device）；设备丢失时自动重建（渲染器内部 onLost 触发）
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -597,7 +626,14 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     // 否则首帧若在 0 尺寸时画的会一直保持空白
     const ro = new ResizeObserver(() => {
       const r = rendererRef.current;
-      if (r && sceneRef.current) r.render(sceneRef.current, cameraRef.current);
+      if (!r || !sceneRef.current) return;
+      // ResizeObserver fires once at attachment too. All three renderers
+      // have already sized the backing store when they submit the first frame.
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.max(1, Math.floor(canvas.clientWidth*dpr)) ||
+          canvas.height !== Math.max(1, Math.floor(canvas.clientHeight*dpr))) {
+        r.render(sceneRef.current, cameraRef.current);
+      }
     });
     ro.observe(canvas);
     return () => {
@@ -726,32 +762,25 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const dataEpoch = localEpoch + (controls?.packEpoch ?? 0);
   useEffect(() => {
     if (!ds || !pkgUrl) return;
-    const sceneCapable = (id: number | null | undefined): id is number => {
-      if (typeof id !== "number") return false;
-      const c = channels.find((x) => x.id === id);
-      return !!c && isSceneChannel(c);
-    };
+    const sceneIds = new Set(sceneOptions.map(c => c.id));
     // 合成清单与场景重建同源（sceneChannels 非空用它，否则落到 [channelId]）
     const synth = sceneChannels && sceneChannels.length > 0 ? sceneChannels : channelId != null ? [channelId] : [];
-    const ids = [...tfIds, ...synth.filter(sceneCapable), ...modelChannels.map(c=>c.id)].filter((x): x is number => typeof x === "number");
+    const ids = [...tfIds, ...synth.filter(id => sceneIds.has(id)), ...modelChannels.map(c=>c.id)].filter((x): x is number => typeof x === "number");
     if (ids.length === 0) return;
     let disposed = false;
     ensurePacksForChannels(ds, pkgUrl, [...new Set(ids)]).then((r) => {
       if (!disposed && r.loadedPacks.length > 0) refresh(n=>n+1);
     });
     return () => { disposed = true; };
-  }, [ds, pkgUrl, tfKey, sceneChannels, channelId, channels, modelChannels]);
+  }, [ds, pkgUrl, tfKey, layerKey, channelId, sceneOptions, modelChannels]);
 
   // TF 快照（声明在场景 effect 之前：同一 playhead 变化先更新变换再重建场景）
   const lastTfSigRef = useRef("");
-  const lastTfKeyRef = useRef<string | null>(null);
   useEffect(() => {
     lastTfSigRef.current = "";
   }, [ds]);
-  /** TF 选择版本号：只在切换 TF 通道（含开关）时递增。
-   *  播放头推进带来的变换变化本来就会随 timeNs 触发场景重建；单纯切换 TF 通道时播放头不动，
-   *  要靠它把变化带给场景 effect——否则场景会沿用旧的坐标系，直到播放头再动。 */
-  const [tfStamp, setTfStamp] = useState(0);
+  // Effects below depend on tfKey directly. The TF effect resolves the new
+  // snapshot first, even when a paused playhead hasn't moved.
   const [layerEpoch, setLayerEpoch] = useState(0);
   const transformRoot = useRef("");
   const [robotWarning, warnRobot] = useState("");
@@ -775,10 +804,6 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       tfFramesRef.current = next;
       tfVersionRef.current += 1;
     };
-    if (lastTfKeyRef.current !== tfKey) {
-      lastTfKeyRef.current = tfKey;
-      setTfStamp((s) => s + 1);
-    }
     if (!ds || tfIds.length === 0) {
       transformRoot.current="";
       updateTransforms(new Map());
@@ -1138,7 +1163,8 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     };
   }, [measureMode, pickCloud, onLinkObject, robot.session, canvasGen,choose,deviceGroup,selectedPart]);
 
-  // 选中变化：重建标记并补渲染（暂停状态下无人触发重绘）
+  // Rebuild both overlays together. Resetting two empty selections at
+  // mount must not submit two identical frames while the GPU initializes.
   useEffect(() => {
     const raw = sceneRefRaw.current;
     if (!raw) return;
@@ -1146,23 +1172,12 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     const r = rendererRef.current;
     if (r) r.render(sceneRef.current, cameraRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected]);
+  }, [selected, measurePts]);
 
-  // 换通道清空选择
   useEffect(() => {
-    setSelected([]);
-    setMeasurePts([]);
+    setSelected(previous => previous.length ? [] : previous);
+    setMeasurePts(previous => previous.length ? [] : previous);
   }, [channelId]);
-
-  // 测量点变化：重建标记并补渲染
-  useEffect(() => {
-    const raw = sceneRefRaw.current;
-    if (!raw) return;
-    sceneRef.current = withSelectionMarkers(raw);
-    const r = rendererRef.current;
-    if (r) r.render(sceneRef.current, cameraRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measurePts]);
 
   // 调试/e2e 钩子：相机状态与投影函数（拾取断言零漂移复用）
   useEffect(() => {
@@ -1171,7 +1186,6 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     w.__xvBuildCamera = buildCamera;
   });
 
-  const layerKey = sceneChannels?.join(",");
   useEffect(()=>{
     // Model generators are only needed for a bound device. Ignore imports
     // that complete after the panel has closed or another source has won.
@@ -1404,10 +1418,10 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         // ---- 多通道合成（Foxglove 式 topic 可见性）----
         // 每个通道按类型分派：JSON 的 SceneUpdate 走实体存储（有增删与生命周期语义），
         // ROS 标准消息走「解码 → 适配器 → 图元」（某一时刻的一帧）。最后统一合并。
-        const list = sceneChannels && sceneChannels.length > 0 ? sceneChannels : [channelId];
+        const list = layers.ids;
         // 一次性取各通道的最新 logTime：签名与下方重建循环共用，避免每个周期
         // 对同一通道查询两遍（多通道播放时的主要重复开销）。
-        const logTimes = list.map((ch) => (ch === null ? -1 : ds.latest_log_time?.(ch, timeNs) ?? -1));
+        const logTimes = layers.entries.map(item => item ? ds.latest_log_time?.(item.channel.id, timeNs) ?? -1 : -1);
         // 输入没变就跳过整次重建（解析+合并+重传 GPU 缓冲）。
         // 播放时 timeNs 每 100ms 变一次，但场景数据未必有新消息。
         // TF 版本号也算输入：带坐标系的图元是在重建时按当时的 TF 换算的，TF 变了而场景通道
@@ -1422,9 +1436,9 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           "|" +
           tfVersionRef.current + "|" + transformRoot.current +
           "|" +
-          JSON.stringify(vis) +
+          visibilityKey +
           "|" +
-          paintKey + "|" + (playing && list.some(id=>channels.some(c=>c.id===id && (c.kind==="pointcloud" || /pointcloud/i.test(c.schemaName ?? ""))))) +
+          paintKey + "|" + (playing && layers.cloud) +
           "|" +
           modelEpoch + "|" + modelKeyPart + "|" + modelChannels.map(c=>{
             const t=ds.latest_log_time?.(c.id,timeNs);
@@ -1450,7 +1464,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         }
         pendingDevice.current=undefined;
         lastSceneSigRef.current = sig;
-        const scenes: NonNullable<ReturnType<typeof storeRef.current.buildScene>>[] = [];
+        const scenes: NonNullable<ReturnType<EntityStore["buildScene"]>>[] = [];
         const perChannel: string[] = [];
         const refs = new CubeLinks();
         const translucent = new CubeLinks();
@@ -1459,13 +1473,10 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         let rosError = "";
         let rosChannels = 0;
         for (let li = 0; li < list.length; li++) {
-          const chId = list[li];
-          if (chId === null) continue;
-          const channel = channels.find((c) => c.id === chId);
-          const short = channel?.topic.split("/").pop() ?? String(chId);
-          // Never feed video bytes, logs or ROS binary payloads to the JSON entity parser.
-          if (!channel || !isSceneChannel(channel) || isRobotInput(channel)) continue;
-          const paint = appearance.forTopic(channel.topic);
+          const item = layers.entries[li];
+          if (!item) continue;
+          const {channel, short, paint} = item;
+          const chId = channel.id;
           if(isDeviceScene(channel)){
             // These are local schematics. Without an explicit transform they
             // must never be superimposed on map/TF/point-cloud coordinates.
@@ -1507,6 +1518,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
                     z+current.target[2]-previous.target[2]];
                 }
               }
+              axis.current?.changed();
               lastWorld.current={view:spatial.view,target:[...current.target]};
             }else if(!focusRobot.current || lastWorld.current){
               lastWorld.current=undefined;
@@ -1532,7 +1544,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             } catch (e) { rosError ||= visualFeedback(String(e)); }
             continue;
           }
-          if (channel.kind==="pointcloud" || /pointcloud/i.test(channel.schemaName ?? "")) {
+          if (item.cloud) {
             try {
               const {frame} = loadCloud(chId,channel.topic,logTimes[li],false,true);
               if (frame.vertexData.length) { frames.push(frame); clouds.push(frame.vertexData); }
@@ -1548,7 +1560,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               rosError ||= t("scene.noMessage");
               continue;
             }
-            const ck = `ros|${logTime < 0 ? timeNs : logTime}|${fixedFrameRef.current || transformRoot.current}|${paintKey}|${JSON.stringify(vis)}|${modelEpoch}|${pose && single}`;
+            const ck = `ros|${logTime < 0 ? timeNs : logTime}|${fixedFrameRef.current || transformRoot.current}|${paintKey}|${visibilityKey}|${modelEpoch}|${pose && single}`;
             const hit = channelSceneCache.current.get(chId);
             let one = !override?.mapEntity && hit?.key === ck && hit.inputs.matches(tfFramesRef.current) ? hit.scene : null;
             if (!one) {
@@ -1624,9 +1636,16 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
             }
             store.apply(update as Parameters<typeof store.apply>[0], logTime);
             if (store.expire(timeNs)) channelSceneCache.current.delete(chId);
+            // Arbitrary JSON is supported, so a topic can start carrying
+            // entities later. Always apply the latest message and expiry
+            // first, then omit empty geometry and retire deleted layers.
+            if (!store.size()) {
+              channelSceneCache.current.delete(chId);
+              continue;
+            }
             // 每通道场景缓存：该通道没有新消息且固定帧/主题/可见性未变时，
             // 跳过整段几何重展开（含 glb 逐顶点重变换）——全选多通道时的主要成本。
-            const ck = `${store.lastAppliedLogTime}|${fixedFrameRef.current}|${paintKey}|${JSON.stringify(vis)}|${modelEpoch}`;
+            const ck = `${store.lastAppliedLogTime}|${fixedFrameRef.current}|${paintKey}|${visibilityKey}|${modelEpoch}`;
             const hit = channelSceneCache.current.get(chId);
             let one = !override?.mapEntity && hit?.key === ck && hit.inputs.matches(tfFramesRef.current) ? hit.scene : null;
             if (!one) {
@@ -1833,7 +1852,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           set.opaque.count + set.transparent.count;
         const totalPoints = buffers.points?.vertexCount ?? 0;
         renderInfoRef.current = {
-          entities: [...storeByChannel.current.values()].reduce((a, st) => a + st.size(), 0) || storeRef.current.size(),
+          entities: [...storeByChannel.current.values()].reduce((a, st) => a + st.size(), 0),
           channels: (sceneChannels && sceneChannels.length > 0 ? sceneChannels : [channelId]).filter((x) => x !== null).length,
           lines: Math.floor(buffers.lines.vertexCount / 2), // 线段数（line-list 每段 2 顶点）
           linePoints: buffers.lines.vertexCount,
@@ -1893,7 +1912,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     return subscribePlayhead(ns=>{
       if(rendererRef.current && deviceLayer.current && !document.hidden)drawScene(ns,true);
     });
-  }, [liveDevice, poseOnly, bindingPaint, modelKeyPart, ds, clip, cloudFile, channelId, layerKey, timeNs, playing, isPointcloud, colorMode, colorField, pointSize, visibility, modelEpoch, paintKey, fixedFrame, tfStamp, robot.positions, robot.jointId, robotSettings, robotMeshes, goals, layerEpoch, urdf, dataEpoch,deviceGroup,selectedPart,lang,spatialKey]);
+  }, [liveDevice, poseOnly, bindingPaint, modelKeyPart, ds, clip, cloudFile, channelId, layers, timeNs, playing, isPointcloud, colorMode, colorField, pointSize, visibilityKey, modelEpoch, paintKey, fixedFrame, tfKey, robot.positions, robot.jointId, robotSettings, robotMeshes, goals, layerEpoch, urdf, dataEpoch,deviceGroup,selectedPart,lang,spatialKey]);
 
   // Resolve by channel and entity identity after every rebuild, including paused seeks.
   useEffect(() => {
@@ -1915,7 +1934,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     } else if (selected.length !== 1 || selected[0].type !== "cube" || !!selected[0].transparent !== translucent || selected[0].index !== index) {
       setSelected([{type:"cube", index, transparent:translucent}]);
     }
-  }, [linkedObject, track, timeNs, channelId, tfStamp, selected, visibility, paintKey]);
+  }, [linkedObject, track, timeNs, channelId, tfKey, selected, visibilityKey, paintKey]);
 
   // U6 对象检查器：selected 变化 → 读实例记录（平移/尺寸/颜色来自实例缓冲，与渲染同源）
   useEffect(() => {
@@ -1945,7 +1964,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       color: hex,
       alpha: src[o + 18],
     });
-  }, [selected, timeNs, tfStamp, paintKey]);
+  }, [selected, timeNs, tfKey, paintKey]);
 
   /** 回中：恢复默认朝向，并把镜头重新对准当前场景内容（不是跳到固定原点）。 */
   /** 回中/初始视角目标：切到车身系（如有），镜头对准固定系原点（主车 + 20×20 网格）。
@@ -1988,7 +2007,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     (window as unknown as { __xvCamera?: unknown }).__xvCamera = { ...cameraRef.current };
   };
 
-  const tfOptions = tfChannelOptions(channels);
+  const tfOptions = useMemo(()=>tfChannelOptions(channels),[channels]);
   const tfStream = tfOptions.find(c => String(c.id) === tfSelection.value);
   const streamLabel = tfSelection.isAll
     ? t("scene3d.tfAllChannels", { n: tfSelection.count })
@@ -2064,7 +2083,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               onTopicSolo?.(id);
             }}>
             <option value="">{t("scene3d.pickSceneChannel")}</option>
-            {channels.filter(isSceneChannel).map(c => (
+            {sceneOptions.map(c => (
               <option key={c.id} value={c.id} data-topic={c.topic} data-schema={c.schemaName}>
                 {c.topic.split("/").pop()}{c.schemaName ? " · " + c.schemaName : ""}
               </option>
@@ -2204,7 +2223,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               frames={tfInfo?.frames??[]} jointNames={Array.from(robot.positions.keys())}
               jointTopics={channels.filter(isJoint).map(c=>c.topic)}
               poseTopics={channels.filter(c=>/PoseStamped|Odometry|TransformStamped/.test(c.schemaName??"") || c.encoding==="json").map(c=>c.topic)}
-              sceneTopics={channels.filter(isSceneChannel).map(c=>c.topic)}
+              sceneTopics={sceneOptions.map(c=>c.topic)}
               recorded={<RobotControls robot={robot} channels={channels}/>}
               onChange={next=>{if(controls)controls.set("models",next);else saveBindings(next);}} />
           </Suspense>}

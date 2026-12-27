@@ -1,3 +1,62 @@
+// Per source, count submitted chunks until WebCodecs delivers the matching
+// output. decodeQueueSize alone stops counting once the codec accepts input.
+// Keep only timestamps, never another reference to a chunk or VideoFrame.
+export class DecodePressure {
+  private lanes = new Map<symbol, {pending:Map<number,number>; slow:number}>();
+  private last = -Infinity;
+  private since = -Infinity;
+  private until = -Infinity;
+
+  submit(view: symbol, decoder: Pick<VideoDecoder,"decode">, chunk: EncodedVideoChunk, now = performance.now()) {
+    let lane = this.lanes.get(view);
+    if (!lane) this.lanes.set(view, lane = {pending:new Map(),slow:-Infinity});
+    // Bound bookkeeping even if a decoder drops malformed or reordered PTS.
+    const pending = lane.pending;
+    if (pending.size >= 16) pending.delete(pending.keys().next().value!);
+    pending.set(chunk.timestamp, now);
+    try { decoder.decode(chunk); }
+    catch (error) {
+      pending.delete(chunk.timestamp);
+      if (!pending.size) this.reset(view);
+      throw error;
+    }
+  }
+
+  output(view: symbol, pts: number, now = performance.now()) {
+    const lane = this.lanes.get(view);
+    const sent = lane?.pending.get(pts);
+    if (!lane || sent === undefined) return;
+    lane.pending.delete(pts);
+    if (this.lanes.size < 6 || now - sent < 150 || now - sent > 1000) return;
+    lane.slow = now;
+    let slow = 0, pending = 1; // include the frame that just completed
+    for (const {pending:queue, slow:at} of this.lanes.values()) {
+      if (now - at <= 250) slow++;
+      for (const [pts, submitted] of queue) {
+        if (now - submitted <= 1000) break;
+        queue.delete(pts);
+      }
+      pending += queue.size;
+    }
+    // A single slow camera or one delayed main-thread turn is not enough.
+    if (slow < 4 || pending < 12) return;
+    if (now - this.last > 400) this.since = now;
+    else if (now - this.since >= 150) this.until = now + 1500;
+    this.last = now;
+  }
+
+  // Drain excess work, then restore the normal window before allowing a
+  // third speculative frame again. Never delay demand or loop preparation.
+  limit(now = performance.now()) {
+    return now < this.until ? 1 : now < this.until + 1500 ? 2 : 3;
+  }
+
+  reset(view: symbol) {
+    this.lanes.delete(view);
+    if (this.lanes.size < 6) this.last = this.since = this.until = -Infinity;
+  }
+}
+
 /** Only the producer owns speculative frames. A decoder callback may arrive
  * before or after the clock requests its PTS. The latter goes to the surface
  * directly, the former stays here until the clock consumes that index.
@@ -23,10 +82,12 @@ export class DecodeWindow {
 
   get hasLoopKey() { return !!this.pending.at(-1)?.loop; }
 
-  canSubmit(index: number, pts: number, target: number, pixels: number, decoded = target, loopEndUs = 0) {
+  canSubmit(index: number, pts: number, target: number, pixels: number, decoded = target, loopEndUs = 0, maxAhead = 3) {
     // A late callback or a resident loop IDR can use one more HD surface,
     // within the same 220 ms horizon. Large frames still get one.
-    const limit = pixels > 0 && pixels <= 1920 * 1080 ? (loopEndUs || this.lateUntil > performance.now() ? 3 : 2) : 1;
+    const limit = pixels > 0 && pixels <= 1920 * 1080
+      ? loopEndUs ? 3 : Math.min(maxAhead, this.lateUntil > performance.now() ? 3 : 2)
+      : 1;
     const tail = this.pending.at(-1);
     // decodeQueueSize falls when the codec accepts input, often long before
     // the output callback. Count overdue frames in the same 220 ms budget.

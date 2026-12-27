@@ -18,6 +18,7 @@ interface Options {
   source: object;
   preference?: unknown;
   wall?: object;
+  denseWall?: boolean;
   // Video consumers receive a clone. Images remain owned by ImageSwap.
   current(): Pixels | undefined;
   displayed(canvas: HTMLCanvasElement, timestamp: number): void;
@@ -31,6 +32,7 @@ function release(frame: Pixels) { if ("close" in frame) frame.close(); }
 export function useMediaSurface(options: Options) {
   const {source, kind, wall} = options;
   const preference = mediaPreference(options.preference);
+  const denseWall = preference === "auto" && options.denseWall === true;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const callbacks = useRef(options);
   useLayoutEffect(() => { callbacks.current = options; });
@@ -41,7 +43,7 @@ export function useMediaSurface(options: Options) {
     if (callbacks.current.source === source && sink.current) sink.current(frame);
     else release(frame);
   }, [source]);
-  const id = useMemo(() => ++nextSurface, [source, preference, kind, wall]);
+  const id = useMemo(() => ++nextSurface, [source, preference, kind, wall, denseWall]);
   const [retry, setRetry] = useState<{id: number; start: Tier; failed: RetryReason}>();
   const attempt = retry?.id === id ? retry : undefined;
   const start = attempt?.start ?? (preference === "auto" ? "webgpu" : preference);
@@ -130,7 +132,7 @@ export function useMediaSurface(options: Options) {
       if (start !== "2d") {
         try {
           gpu = await createMediaRenderer(canvas, {
-            kind, start, signal: abort.signal, onFailure: degrade,
+            kind, start, denseWall: denseWall && !attempt, signal: abort.signal, onFailure: degrade,
             onRestored() {
               if (inactive()) return;
               delete state.mediaGpuMs;
@@ -147,7 +149,7 @@ export function useMediaSurface(options: Options) {
         if (fallback) return degrade(fallback);
         if (gpu?.software != null) state.mediaSoftware = String(gpu.software);
         if (!gpu) state.mediaFallback = budget ? "budget" : "webgl2";
-        else if (gpu.backend !== start) state.mediaFallback = start;
+        else if (gpu.backend !== start && !gpu.nativeWall) state.mediaFallback = start;
       }
       if (!gpu) canvas.addEventListener("contextrestored", repaint, {signal:abort.signal});
       state.mediaBackend = gpu?.backend ?? "2d";
@@ -162,6 +164,6 @@ export function useMediaSurface(options: Options) {
       raster?.dispose();
       gpu?.destroy();
     };
-  }, [canvasKey, id, start, attempt, preference, kind, wall]);
+  }, [canvasKey, id, start, attempt, preference, kind, wall, denseWall]);
   return {canvasRef, canvasKey, present};
 }

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createMediaRenderer, getSharedDevice, isSoftwareDevice, onSharedDeviceLost, prepareMediaCapture} from "./video-pipeline.ts";
-import {dimensions, softwareAdapter} from "./media.ts";
+import {dimensions, preferWallGL, softwareAdapter} from "./media.ts";
 import {gpuTimer, glTimer} from "./media-timer.ts";
 
 const noop = () => {};
@@ -144,6 +144,51 @@ test("multi-camera budget reserves GL contexts and releases slots on teardown", 
     assert.ok(renderers.at(-1));
     assert.equal(budget,1);
   } finally { for (const renderer of renderers) renderer?.destroy(); }
+});
+
+test("only the measured automatic wall selects native GL and a refused context leaves WebGPU available", async () => {
+  const ua = "Mozilla/5.0 (X11; Linux x86_64) Chrome/151.0";
+  assert.ok(preferWallGL(ua,"NVIDIA"));
+  assert.ok(!preferWallGL(ua,"intel"));
+  assert.ok(!preferWallGL(ua));
+  assert.ok(!preferWallGL("Linux Android Chrome/151","nvidia"));
+  assert.ok(!preferWallGL("Linux Firefox/150","nvidia"));
+  assert.ok(!preferWallGL("Windows Chrome/151","nvidia"));
+  const lost = Promise.withResolvers();
+  const device = {lost:lost.promise,createShaderModule:()=>({}),
+    createRenderPipelineAsync:async()=>({getBindGroupLayout:()=>({})})};
+  const before = Object.getOwnPropertyDescriptor(navigator,"userAgent");
+  Object.defineProperty(navigator,"userAgent",{value:ua,configurable:true});
+  navigator.gpu = {
+    requestAdapter:async()=>({info:{vendor:"nvidia"},requestDevice:async()=>device}),
+    getPreferredCanvasFormat:()=>"bgra8unorm",
+  };
+  try {
+    const options = {kind:"video",denseWall:true,onFailure:assert.fail};
+    const {canvas,calls} = fakeGL();
+    const gl = await createMediaRenderer(canvas, options);
+    assert.equal(gl?.backend,"webgl2");
+    assert.deepEqual(calls,["webgl2"]);
+    gl.destroy();
+    for (const denseWall of [false,true]) {
+      const requests = [];
+      const onlyGPU = {getContext(name,attr) {
+        requests.push(name);
+        if (name === "webgl2") { assert.ok(attr.failIfMajorPerformanceCaveat); return null; }
+        return {configure:noop,unconfigure:noop};
+      }};
+      const gpu = await createMediaRenderer(onlyGPU,{...options,denseWall});
+      assert.equal(gpu?.backend,"webgpu");
+      assert.deepEqual(requests,denseWall ? ["webgl2","webgpu"] : ["webgpu"]);
+      gpu.destroy();
+    }
+  } finally {
+    lost.resolve({reason:"destroyed"});
+    await lost.promise;
+    if (before) Object.defineProperty(navigator,"userAgent",before);
+    else delete navigator.userAgent;
+    delete navigator.gpu;
+  }
 });
 
 test("WebGPU requests coalesce, optional timing can fail, and bound failures do not reuse the canvas", async () => {

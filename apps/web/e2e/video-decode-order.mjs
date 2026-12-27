@@ -21,6 +21,7 @@ const result = await page.evaluate(async () => {
   let delayFrame = false;
   let lateFrame;
   let holdLoopKey = false;
+  let deferLoopKey = false, deliverLoopKey;
   let flushFirst = false;
   let delayTail = false, lateTail;
   let busyTail = false, drainTail;
@@ -59,6 +60,9 @@ const result = await page.evaluate(async () => {
           this.decodeQueueSize = 0;
           send();
         };
+      } else if (chunk.timestamp === 0 && deferLoopKey) {
+        deferLoopKey = false;
+        deliverLoopKey = send;
       } else if (chunk.timestamp === 0 && holdLoopKey) holdLoopKey = false;
       else if (delayTail && chunk.timestamp === 9000) lateTail = send;
       else if (chunk.timestamp === 19000) lateFrame = send;
@@ -232,7 +236,23 @@ const result = await page.evaluate(async () => {
   setPlayheadValue(0, true, loop);
   await waitFor(()=>drawn.at(-1) === 0);
   if (decoded[seekStart] !== 0) failures.push("manual rewind reused speculative IDR");
-  // If an IDR is still in flight on wrap, force a clean decoder boundary.
+  // A slightly late key must not cause a second request or paint the
+  // intermediate dependency. A same-index seek must invalidate the wait.
+  for (const seek of [false,true]) {
+    deferLoopKey = true;
+    deliverLoopKey = undefined;
+    setPlayheadValue(8e6, false, loop);
+    await waitFor(()=>deliverLoopKey && drawn.at(-1) === 8000);
+    const since = decoded.length, paints = drawn.length;
+    setPlayheadValue(2e6, false, {...loop, wrapped:true});
+    await new Promise(resolve=>setTimeout(resolve, 0));
+    if (seek) setPlayheadValue(2e6, true);
+    deliverLoopKey();
+    await waitFor(()=>drawn.at(-1) === 2000);
+    if (drawn.slice(paints).join() !== (seek ? "2000" : "0,2000") ||
+        (!seek && decoded.slice(since).includes(0))) failures.push("late loop key or stale seek");
+  }
+  // A dropped IDR must still force a clean decoder boundary.
   holdLoopKey = true;
   setPlayheadValue(8e6, false, loop);
   await waitFor(()=>!holdLoopKey && decoded.at(-1) === 0 && drawn.at(-1) === 8000);

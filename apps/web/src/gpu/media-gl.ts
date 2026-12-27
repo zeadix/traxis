@@ -37,6 +37,7 @@ function attach(gl: GL, program: WebGLProgram, type: number, code: string) {
 
 export function createMediaGL(
   canvas: HTMLCanvasElement, options: MediaOptions, fail: () => void,
+  nativeWall = false,
 ): MediaSurface | null {
   if (live >= MEDIA_GL_LIMIT) {
     options.onBudget?.();
@@ -48,6 +49,7 @@ export function createMediaGL(
     gl = canvas.getContext("webgl2", {
       alpha: image, premultipliedAlpha: true, antialias: false, depth: false, stencil: false,
       preserveDrawingBuffer: false,
+      ...(nativeWall && {failIfMajorPerformanceCaveat:true}),
     });
   } catch { return null; }
   if (!gl) return null;

@@ -1077,6 +1077,14 @@ struct TimeInfo {
     end_ns: String,
 }
 
+fn count_message(stats: &mut ChannelStats, time: u64, len: u64) {
+    stats.message_count += 1;
+    stats.total_bytes += len;
+    stats.first_time_ns = stats.first_time_ns.min(time);
+    stats.last_time_ns = stats.last_time_ns.max(time);
+    stats.max_message_bytes = stats.max_message_bytes.max(len);
+}
+
 fn collect_stats<R: std::io::Read + std::io::Seek>(
     reader: R,
     summary: &McapSummary,
@@ -1089,7 +1097,29 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
     // 消息解成值用（ROS 消息的类型注册表按定义缓存）
     let mut values = MessageValues::default();
     let mut stream = MessageStream::open_from(reader)?;
-    while let Some(m) = stream.next_ref()? {
+    loop {
+        // Native lossless conversion always performs a full validated second
+        // scan. Keep complete messages for first samples, video and replay.
+        #[cfg(feature = "zstd-c")]
+        let next = if !opts.video_enabled && replay.is_none() {
+            match stream.next_for_plan(&|channel| stats.contains_key(&channel))? {
+                Some(xv_mcap::PlanningItem::Hint(h)) => {
+                    count_message(
+                        stats.get_mut(&h.channel_id).unwrap(),
+                        h.log_time_ns,
+                        h.data_len,
+                    );
+                    continue;
+                }
+                Some(xv_mcap::PlanningItem::Message(m)) => Some(m),
+                None => None,
+            }
+        } else {
+            stream.next_ref()?
+        };
+        #[cfg(not(feature = "zstd-c"))]
+        let next = stream.next_ref()?;
+        let Some(m) = next else { break };
         let ch = summary.channels.iter().find(|c| c.id == m.channel_id);
         let sch = ch.and_then(|c| summary.schemas.iter().find(|s| s.id == c.schema_id));
         let chan = ch.ok_or_else(|| {
@@ -1145,11 +1175,7 @@ fn collect_stats<R: std::io::Read + std::io::Seek>(
                 e.scene_bounds = sample_scene_bounds(m.data);
             }
         }
-        e.message_count += 1;
-        e.total_bytes += m.data.len() as u64;
-        e.first_time_ns = e.first_time_ns.min(m.log_time_ns);
-        e.last_time_ns = e.last_time_ns.max(m.log_time_ns);
-        e.max_message_bytes = e.max_message_bytes.max(m.data.len() as u64);
+        count_message(e, m.log_time_ns, m.data.len() as u64);
         if let Some(messages) = replay {
             // Bound both payload and per-message allocations (including empty messages).
             if messages.len() < 65_536 && m.data.len() <= remaining {
