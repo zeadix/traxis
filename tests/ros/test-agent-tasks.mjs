@@ -36,11 +36,16 @@ try{
   await panel.getByLabel("访问令牌").fill(token);
   await click("连接");
   await panel.getByText("/demo",{exact:true}).click();
+  await panel.locator(".xv-device-policy summary").click();
+  await panel.getByText("归档与源分段共用磁盘").waitFor();
   await panel.locator(".xv-record-tasks summary").click();
   await panel.getByLabel("分段秒数").fill("53");
   await panel.getByLabel("任务模板名称").fill("Demo A");
   await click("保存");
   await panel.getByLabel("分段秒数").fill("12");
+  const preset=await page.evaluate(()=>JSON.parse(localStorage.getItem("traxis.recordingPresets"))[0]);
+  assert.equal(preset.servicePolicy.archive,true);
+  assert.equal(JSON.stringify(preset).includes(root),false);
   await click("载入");
   assert.equal(await panel.getByLabel("分段秒数").inputValue(),"53");
   assert.equal(await page.evaluate(key=>JSON.stringify(localStorage).includes(key),token),false);

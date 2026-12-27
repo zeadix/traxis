@@ -3,7 +3,7 @@ export type Codec = "raw"|"jpeg"|"h264"|"hevc";
 export type Policy={codec:Codec; width?:number; height?:number; fps?:number; bitrate?:number;
   quality?:number; gop?:number; crf?:number; encoder?:string; keepOriginal?:boolean};
 export type Policies=Record<string,Policy>;
-export type Estimate={rate:number|null;remainingSeconds:number|null;
+export type Estimate={storageRate?:number|null;rate:number|null;remainingSeconds:number|null;
   cameras:Record<string,{encoder:string; width:number; height:number; fps?:number; rate:number|null}>};
 
 export const presets: Record<"raw"|"hd"|"balanced"|"long"|"frame",Policy>={

@@ -11,7 +11,7 @@ import {downloadRecording} from "./recordingDownload";
 import {isDesktop,saveRecording} from "./tauri-bridge";
 import CameraPolicies from "./CameraPolicies";
 import RecordingTasks from "./RecordingTasks";
-import {validLimits} from "./recorderPresets";
+import {validLimits,validService,type ServicePolicy} from "./recorderPresets";
 import recorderWords from "./header/recorderWords.json";
 import {policyError,selectedPolicies,type Policies,type Estimate} from "./cameraPolicy";
 import cameraWords from "./header/cameraWords.json";
@@ -22,6 +22,8 @@ type Device = RecorderStats & {device:string;source:string;active:boolean;event:
   bytes:number;messages:number;free:number;capacity?:number;ramFree?:number;rate:number;dropped:number;load:number;age:number|null;
   paused?:boolean;recordingSeconds?:number;segments?:number;queuedPeak?:number;queueLimit?:number;
   keepSegments?:number;removedSegments?:number;protectedSegments?:number;interruptedAtStartup?:number;
+  servicePolicy?:ServicePolicy; supportsCameraRetune?:boolean;
+  removedArchives?:number; protectedArchives?:number; storageRate?:number|null;
   supportsTasks?:boolean; reservePaused?:boolean;
   archived?:number; archivePending?:number; archiveFailed?:number; archiveError?:string;
   minFree?:number; writeRate?:number|null; encoderQueued?:number; encoderWaits?:number;
@@ -68,7 +70,12 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const [policies,setPolicies]=useState<Policies>({});
   const [estimate,setEstimate]=useState<Estimate>();
   const [controlError,setControlError]=useState("");
-  const effective=selectedPolicies(policies,selected);
+  const [draftCameras,setDraftCameras]=useState<Policies>();
+  const [policyId,setPolicyId]=useState<string>();
+  const effective=selectedPolicies(draftCameras??policies,draftCameras?status?.selectedTopics??[]:selected);
+  function cancelCameras(){
+    setDraftCameras(undefined);setEstimate(undefined);setControlError("");
+  }
   function editPolicies(next:Policies){
     setPolicies(next);setEstimate(undefined);setControlError("");
   }
@@ -84,7 +91,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const transfer=useRef<AbortController|null>(null);
   const close=()=>dialog.current?.close();
   function disconnect(){
-    editPolicies({});setView(false);setReserve(0);setEditTopics(undefined);
+    cancelCameras();setPolicyId(undefined);editPolicies({});setView(false);setReserve(0);setEditTopics(undefined);
     clearRecording();
     markStart(undefined);
     setSession(undefined);setSelected([]);setStatus(undefined);setRows([]);setError(false);setToken("");
@@ -105,7 +112,11 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         if(ctl.signal.aborted)return;
         if(!Array.isArray(s.topics)||!Array.isArray(h))throw Error();
         if(h.some(row=>!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(row?.id)))throw Error();
-        if(!s.active||s.event||s.paused)setEditTopics(undefined);
+        if(s.servicePolicy!==undefined&&!validService(s.servicePolicy))throw Error();
+        if(!s.active||s.event||s.paused){
+          setEditTopics(undefined);
+          setDraftCameras(undefined);
+        }
         if(!s.active)markStart(undefined);
         else if(Number.isFinite(s.recordingSeconds))markStart(Date.now()-1000*s.recordingSeconds);
         setStatus(s);setRows(h);setError(false);
@@ -120,7 +131,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
     try{
       const url=deviceBase(base.trim());
       setError(false);setStatus(undefined);setRows([]);setSelected([]);markStart(undefined);
-      editPolicies({});setView(false);setReserve(0);setEditTopics(undefined);
+      cancelCameras();setPolicyId(undefined);editPolicies({});setView(false);setReserve(0);setEditTopics(undefined);
       clearRecording();
       setSession({url,token:token.trim()});
       const list=[url,...devices.filter(d=>d!==url)].slice(0,16);
@@ -136,9 +147,10 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         body:JSON.stringify({action,
           ...(action==="start"?{duration,size:size*1048576}:{}),
           ...(action==="trigger"&&!active?{topics:selected}:{}),
-          ...(action==="retune"?{topics:editTopics}:{}),
-          ...((action==="start"||action==="estimate")&&status?.supportsTasks?{reserve:reserve*1048576}:{}),
-          ...(action==="start"||action==="estimate"?{topics:selected,cameras:effective}:{})})});
+          ...(action==="retune"?{topics:editTopics??scope,...(draftCameras?{cameras:effective}:{})}:{}),
+          ...(["start","estimate","retune"].includes(action)?{policyId:policyId??status?.servicePolicy?.id}:{}),
+          ...((action==="start"||action==="estimate")&&status?.supportsTasks?{reserve:active?floor:reserve*1048576}:{}),
+          ...(action==="start"||action==="estimate"?{topics:scope,cameras:effective}:{})})});
       if(!r.ok){
         const reason=await r.json().catch(()=>null);
         setControlError(reason?.error||t("device.failed"));return;
@@ -150,10 +162,11 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
       }
       if(action==="start")markStart(Date.now());
       if(action==="retune"){
-        setSelected(editTopics??[]);
+        setSelected(editTopics??scope);
+        if(draftCameras){editPolicies(effective);cancelCameras();}
         setEditTopics(undefined);
       }
-      if(action==="stop")markStart(undefined);
+      if(action==="stop"){markStart(undefined);cancelCameras();}
       refresh(n=>n+1);
     }catch{setError(true);}finally{setPending(false);}
   }
@@ -198,7 +211,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const timer=started!=null&&<Elapsed start={started} pausedAt={paused?d?.recordingSeconds:undefined}/>;
   const scope=d?.active?d.selectedTopics??[]:d?.event?d.eventTopics??[]:selected;
   const floor=Math.max(d?.minFree??0,!active&&d?.supportsTasks?reserve*1048576:0);
-  const budget=d && recordingBudget(d.topics,scope,Math.max(0,d.free-floor),d,active);
+  const budget=d && recordingBudget(d.topics,scope,Math.max(0,d.free-floor),d,active,floor);
   const checks=editTopics??scope;
   const invalidLimits=!validLimits(duration,size,reserve);
   const search=topicSearch(quick);
@@ -207,9 +220,12 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   useLayoutEffect(()=>onBusyChange(busy),[busy,onBusyChange]);
   const preview=session&&new URL(session.url).hostname==="127.0.0.1"&&d?.live&&/^127\.0\.0\.1:\d{1,5}$/.test(d.live);
   const topics=d?.topics.filter(v=>search.matches(v.name))??[];
-  const invalid=active?null:policyError(effective,d?.topics??[],d?.cameraCodecs??[],d?.encoders??[]);
+  const invalid=active&&!draftCameras?null:policyError(effective,d?.topics??[],d?.cameraCodecs??[],d?.encoders??[]);
   const configured=Object.keys(effective).length>0;
-  const predicted=active?d?.writeRate??d?.estimatedRate:configured?estimate?.rate:budget?.rate;
+  const service=d?.servicePolicy;
+  const mismatch=!!policyId&&service?.id!==policyId;
+  const predicted=active?d?.storageRate??d?.writeRate??d?.estimatedRate:configured?
+    estimate?.storageRate??estimate?.rate:(budget?.rate??0)*(service?.archive?2:1);
   const remaining=active||!configured?budget?.remaining:estimate?.remainingSeconds;
   const state=error?l.statusUnknown:paused?cw.paused:active?t("device.active"):d?t("device.idle"):t("device.offline");
   return <>
@@ -257,7 +273,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             <span>{cw.rate}<b>{budget?.rate?mib(budget.rate)+"/s":"—"}</b></span>
             <span>{cw.written}<b>{d?.writeRate?mib(d.writeRate)+"/s":"—"}</b></span>
             <span>{cw.queued}<b>{d?.encoderQueued!=null?mib(d.encoderQueued)+" / "+(d.encoderWaits??0):"—"}</b></span>
-            <span>{cw.disk}<b>{predicted?(predicted*3600/1e9).toFixed(2)+" GB/h":(!active&&configured)?cw.variable:"—"}</b></span>
+            <span>{service?.archive?rw.includingArchive:cw.disk}<b>{predicted?(predicted*3600/1e9).toFixed(2)+" GB/h":(!active&&configured)?cw.variable:"—"}</b></span>
             <span>{cw.remaining}<b>{remaining!=null?(remaining/3600).toFixed(2)+" h":"—"}</b></span>
             <span>{cw.buffer}<b>{d?.bufferSeconds!=null?d.bufferSeconds.toFixed(2)+" / "+d.preSeconds+" s":"—"}</b></span>
             <span>{cw.capacity}<b>{budget?.seconds!=null?budget.seconds.toFixed(2)+" s":"—"}</b></span>
@@ -267,6 +283,11 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             <span>{cw.reordered}<b>{d?.reordered??"—"}</b></span>
             {d?.segments!=null&&<span>{cw.segments}<b>{d.segments}</b></span>}
             {d?.archived!=null&&<span>{rw.archive}<b>{d.archived} / {d.archivePending} / {d.archiveFailed}</b></span>}
+            {service?.archive&&<>
+              {d?.archiveShared==null?<p data-error="true">{rw.unavailable}</p>:d.archiveShared?<small>{rw.shared}</small>:
+                <span>{rw.separate}<b>{d.archiveFree!=null?mib(d.archiveFree):"—"}</b></span>}
+              {!!service.keepArchives&&<span>{rw.archiveCount}<b>{d?.removedArchives} / {d?.protectedArchives}</b></span>}
+            </>}
             {d?.queuedPeak!=null&&d.queueLimit!=null&&<span>{cw.queuePeak}<b>{mib(d.queuedPeak)} / {mib(d.queueLimit)}</b></span>}
             {!!d?.keepSegments&&<>
               <span>{cw.keepSegments}<b>{d.keepSegments}</b></span>
@@ -309,16 +330,42 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
                 <Button disabled={pending||error} icon="download" onClick={()=>void download(url,row.id+".xvp")}>{t("device.download")}</Button>
               </div>;
             })}
-          </> : view ? <CameraPolicies
+          </> : view ? <>
+            {d?.supportsCameraRetune&&d.active&&!d.event&&!paused&&!editTopics&&
+              <div className="xv-device-line">
+                {!draftCameras?<Button disabled={locked||!d.topics.some(t=>t.image?.transcodable&&(!scope.length||scope.includes(t.name)))}
+                  onClick={()=>{setDraftCameras(d.cameraPolicies??{});setEstimate(undefined);}}>{rw.cameraTune}</Button>:<>
+                  <p>{rw.cameraBoundary}</p>
+                  <Button disabled={pending} onClick={cancelCameras}>{t("demo.cancel")}</Button>
+                  <Button disabled={locked||!!invalid||mismatch} onClick={()=>void control("retune")}>{rw.rotate}</Button>
+                </>}
+              </div>}
+            <CameraPolicies
             topics={d?.topics.filter(t=>!scope.length||scope.includes(t.name))??[]}
-            policies={d?.active?d.cameraPolicies??{}:active?{}:policies} change={editPolicies}
+            policies={draftCameras??(d?.active?d.cameraPolicies??{}:active?{}:policies)}
+            change={draftCameras?next=>{setDraftCameras(next);setEstimate(undefined);setControlError("");}:editPolicies}
             codecs={d?.cameraCodecs??[]} encoders={d?.encoders??[]}
-            disabled={locked||active} check={()=>void control("estimate")} result={active?undefined:estimate} invalid={invalid}
-          /> : <>
+            disabled={locked||(active&&!draftCameras)} check={()=>void control("estimate")} result={active&&!draftCameras?undefined:estimate} invalid={invalid}
+          /></> : <>
+            {service&&<details className="xv-device-policy">
+              <summary>{rw.service}</summary>
+              <p>{rw.serviceHint}</p>
+              <div className="xv-device-storage">
+                <span>{rw.dynamic}<b>{service.dynamic?rw.yes:rw.no}</b></span>
+                <span>{rw.recovery}<b>{service.resumeFree?mib(service.resumeFree):rw.no}</b></span>
+                <span>{rw.retention}<b>{service.keepSegments||l.all} / {service.archive?service.keepArchives||l.all:rw.no}</b></span>
+                {d?.source==="ros2"&&<>
+                  <span>QoS<b>{service.qos} · {service.depth}</b></span>
+                  {Object.entries(service.topicQos).map(([name,spec])=><span key={name}>{name}
+                    <b>{spec.reliability} · {spec.durability} · {spec.depth}</b></span>)}
+                </>}
+              </div>
+            </details>}
+            {mismatch&&<p data-error="true">{rw.mismatch}</p>}
             {d?.supportsTasks&&!active&&<RecordingTasks topics={d.topics} disabled={locked}
-              invalid={!!invalid||invalidLimits} current={{source:d.source,selected,cameras:effective,duration,size,reserve}}
+              invalid={!!invalid||invalidLimits} current={{source:d.source,servicePolicy:service,selected,cameras:effective,duration,size,reserve}}
               apply={task=>{
-                editPolicies(task.cameras);setSelected(task.selected);
+                setPolicyId(task.servicePolicy?.id);editPolicies(task.cameras);setSelected(task.selected);
                 setDuration(task.duration);setSize(task.size);setReserve(task.reserve);
               }}/>}
             <div className="xv-device-stats">
@@ -328,7 +375,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             </div>
             <div className="xv-device-line">
               <input className="xv-input" type="search" value={quick} onChange={e=>setQuick(e.target.value)} placeholder={t("device.search")} aria-label={t("device.search")}/>
-              {d?.supportsTasks&&d.active&&!d.event&&!paused&&!editTopics&&
+              {d?.supportsTasks&&d.active&&!d.event&&!paused&&!editTopics&&!draftCameras&&
                 <Button disabled={locked} onClick={()=>setEditTopics([...scope])}>{rw.tune}</Button>}
               <Button disabled={!preview||!d?.active||paused||error} icon="video" onClick={()=>{if(d?.live){close();live("ws://"+d.live);}}}>{t("device.preview")}</Button>
             </div>
@@ -365,7 +412,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
           {paused?cw.resume:cw.pause}
         </Button>
         {active ? <Button className="xv-device-stop" disabled={locked} icon="stop" onClick={()=>void control("stop")}>{t("device.stop")}</Button>
-          : <Button variant="primary" disabled={locked||!!invalid||invalidLimits} onClick={()=>void control("start")}>{t("device.start")}</Button>}
+          : <Button variant="primary" disabled={locked||!!invalid||invalidLimits||mismatch} onClick={()=>void control("start")}>{t("device.start")}</Button>}
       </footer>
     </dialog>,document.body)}
   </>;

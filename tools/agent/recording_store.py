@@ -203,7 +203,10 @@ def archive_segment(path, destination, reserve=0):
 class Archiver:
     """One bounded worker. Failed and pending segments are excluded from retention."""
 
-    def __init__(self, destination, reserve, retention):
+    def __init__(self, destination, reserve, retention, keep=0):
+        self.keep = keep
+        self.retained = collections.deque()
+        self.removed = self.protected = self.pending_bytes = 0
         self.destination = destination
         self.reserve = reserve
         self.retention = retention
@@ -222,7 +225,11 @@ class Archiver:
         try:
             # Remember the original layout before any asynchronous work.
             original = fingerprint(path) if ordinary and self.retention.keep else None
-            self.pending.put_nowait((path, ordinary, original, max(self.reserve, reserve)))
+            # Stat only. Computing the ZIP CRC here would stall the writer.
+            size = sum((path/name).stat().st_size for name in FILES) + 4096
+            with self.lock:
+                self.pending.put_nowait((path, ordinary, original, max(self.reserve, reserve), size))
+                self.pending_bytes += size
         except queue.Full:
             self.failure(path, "archive queue full")
         except OSError as exc:
@@ -234,14 +241,59 @@ class Archiver:
             self.error = f"{path.name}: {exc}"
             print(self.error, file=sys.stderr, flush=True)
 
+    @staticmethod
+    def signature(path):
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("unexpected archive")
+        return info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
+    def retain(self, target):
+        # Never enumerate the destination or enroll events / historical files.
+        try:
+            self.retained.append((target, self.signature(target)))
+            if len(self.retained) <= self.keep:
+                return
+            path, expected = self.retained.popleft()
+            if self.destination.is_symlink() or self.signature(path) != expected:
+                self.protected += 1
+                return
+            path.unlink()
+            self.removed += 1
+            sync_dir(self.destination)
+        except OSError:
+            self.protected += 1
+
+    def capacity(self, source, free, reserve, rate, opened):
+        # Until publication, budget a complete copy even for the in-flight item.
+        with self.lock:
+            outstanding = self.pending_bytes + opened
+        try:
+            dest = self.destination
+            while not dest.exists() and dest != dest.parent and not dest.is_symlink():
+                dest = dest.parent
+            if not dest.is_dir() or dest.is_symlink():
+                raise OSError("unavailable destination")
+            shared = source.stat().st_dev == dest.stat().st_dev
+            space = shutil.disk_usage(dest).free
+            available = max(0, space - max(reserve, self.reserve) - outstanding)
+            budget = min(available, free-outstanding)//2 if shared else min(available, free)
+        except OSError:
+            space = shared = budget = None
+        return dict(archiveFree=space, archiveShared=shared, archiveOutstanding=outstanding,
+                    storageRate=rate*2 if rate else None,
+                    remainingSeconds=max(0, budget)//rate if rate and budget is not None else None)
+
     def run(self):
         while True:
             item = self.pending.get()
             if item is None:
                 return
-            path, ordinary, original, reserve = item
+            path, ordinary, original, reserve, size = item
             try:
-                archive_segment(path, self.destination, reserve)
+                target = archive_segment(path, self.destination, reserve)
+                if ordinary and self.keep:
+                    self.retain(target)
                 if ordinary and self.retention.keep:
                     if original:
                         self.retention.sealed_segment(path, original)
@@ -252,10 +304,14 @@ class Archiver:
             else:
                 with self.lock:
                     self.completed += 1
+            finally:
+                with self.lock:
+                    self.pending_bytes -= size
 
     def status(self):
         with self.lock:
-            return dict(archivePending=self.submitted-self.completed-self.failed,
+            return dict(removedArchives=self.removed, protectedArchives=self.protected,
+                        archivePending=self.submitted-self.completed-self.failed,
                         archived=self.completed, archiveFailed=self.failed, archiveError=self.error)
 
     def finish(self):

@@ -1,7 +1,38 @@
 import type {Policies} from "./cameraPolicy";
 import type {RecorderTopic} from "./recorderBudget";
 
+export interface ServicePolicy {
+  id:string;
+  dynamic:boolean;
+  resumeFree:number;
+  minFree:number;
+  archive:boolean;
+  keepSegments:number;
+  keepArchives:number;
+  compression:"none"|"zstd";
+  qos:"auto"|"reliable"|"best-effort";
+  depth:number;
+  topicQos:Record<string,{reliability:"reliable"|"best-effort";durability:"transient-local"|"volatile";depth:number}>;
+}
+
+// Treat both local storage and a device's JSON as untrusted. Never persist
+// arbitrary service options, paths or credentials alongside a preset.
+export function validService(p:ServicePolicy|undefined):p is ServicePolicy{
+  if(!p||typeof p!=="object"||Object.keys(p).length!==11||
+    typeof p.id!=="string"||!/^[a-f0-9]{64}$/.test(p.id)||
+    typeof p.dynamic!=="boolean"||typeof p.archive!=="boolean"||
+    ![p.resumeFree,p.minFree,p.keepSegments,p.keepArchives,p.depth].every(x=>Number.isSafeInteger(x)&&x>=0)||
+    (!p.archive&&p.keepArchives>0)||p.depth<1||
+    !["none","zstd"].includes(p.compression)||!["auto","reliable","best-effort"].includes(p.qos)||
+    !p.topicQos||typeof p.topicQos!=="object"||Array.isArray(p.topicQos))return false;
+  const entries=Object.entries(p.topicQos);
+  return entries.length<=4096&&entries.every(([name,r])=>name.startsWith("/")&&r&&
+    Object.keys(r).length===3&&["reliable","best-effort"].includes(r.reliability)&&
+    ["transient-local","volatile"].includes(r.durability)&&Number.isSafeInteger(r.depth)&&r.depth>0);
+}
+
 export interface RecorderPreset {
+  servicePolicy?:ServicePolicy;
   name:string;
   source:string;
   selected:string[];
@@ -33,7 +64,9 @@ export function parsePresets(raw:string):RecorderPreset[]{
         !p.cameras||typeof p.cameras!=="object"||Array.isArray(p.cameras)||
         !Object.values(p.cameras).every((v:any)=>v&&["jpeg","h264","hevc"].includes(v.codec)))continue;
       const {name,source,selected,types,cameras,duration,size,reserve}=p;
-      result.push({name,source,selected,types,cameras,duration,size,reserve});
+      if(p.servicePolicy!==undefined&&!validService(p.servicePolicy))continue;
+      result.push({name,source,selected,types,cameras,duration,size,reserve,
+        ...(p.servicePolicy?{servicePolicy:p.servicePolicy}:{})});
     }
     return result;
   }catch{return [];}

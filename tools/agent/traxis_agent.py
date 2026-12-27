@@ -3,6 +3,7 @@
 import argparse
 import collections
 import datetime
+import hashlib
 import heapq
 import json
 import os
@@ -321,7 +322,7 @@ class Recorder:
         self.running_since = time.monotonic() if self.active else None
         self.elapsed = 0.0
         self.retention = Retention(getattr(cfg, "keep_segments", 0))
-        self.archiver = (Archiver(cfg.archive, cfg.min_free, self.retention)
+        self.archiver = (Archiver(cfg.archive, cfg.min_free, self.retention, getattr(cfg, "keep_archives", 0))
                          if getattr(cfg, "archive", None) else None)
         self.recovery_candidates = sum(1 for _ in interrupted(cfg.output))
         self.peak_queued = self.segment_count = 0
@@ -434,9 +435,31 @@ class Recorder:
         return {k: (dict(v, hz=0, rate=0) if now-v["last"] > 3 else dict(v))
                 for k,v in self.topics.items()}
 
+    def service_policy(self):
+        # Portable contract, never publish filesystem paths or accept service
+        # overrides from HTTP. Send just the revision back on start (64 KiB cap).
+        cfg = self.cfg
+        rules = getattr(cfg, "topic_qos", {})
+        policy = dict(dynamic=bool(getattr(cfg, "dynamic_subscriptions", False)),
+                      resumeFree=getattr(cfg, "resume_free", 0), minFree=cfg.min_free,
+                      archive=bool(self.archiver), keepSegments=self.retention.keep,
+                      keepArchives=self.archiver.keep if self.archiver else 0,
+                      compression=getattr(cfg, "compression", "none"),
+                      qos=getattr(cfg, "qos", "auto"), depth=getattr(cfg, "depth", 50),
+                      topicQos={name:qos_for(cfg, name) for name in rules if cfg.accept(name)})
+        policy["id"] = hashlib.sha256(json.dumps(policy, sort_keys=True).encode()).hexdigest()
+        return policy
+
+    def capacity(self, rate, spare, reserve):
+        if not self.archiver:
+            return dict(storageRate=rate, remainingSeconds=spare//rate if rate else None)
+        opened = sum(s.persisted for s in (self.session, self.event) if s)
+        return self.archiver.capacity(self.cfg.output, spare, reserve, rate, opened)
+
     def status(self):
         disk = shutil.disk_usage(self.cfg.output)
         now = time.monotonic()
+        policy = self.service_policy()
         with self.lock:
             sampled = self.sampled_topics(now)
             topics = list(sampled.values())
@@ -454,7 +477,7 @@ class Recorder:
             current = self.session
             since = self.running_since
             elapsed = self.elapsed + (max(0, now-since) if since is not None else 0)
-            return dict(device=self.cfg.device, source=self.cfg.source, active=self.active, event=bool(self.event),
+            result = dict(device=self.cfg.device, source=self.cfg.source, active=self.active, event=bool(self.event),
                         **(self.archiver.status() if self.archiver else {}),
                         paused=self.paused, recordingSeconds=round(elapsed, 3),
                         queuedPeak=self.peak_queued, queueLimit=self.cfg.queue_bytes, segments=self.segment_count,
@@ -473,9 +496,12 @@ class Recorder:
                         snapshots=self.snapshots, reordered=self.reordered,
                         encoderQueued=current.backlog if current else 0,
                         encoderWaits=self.waits+(current.waits if current else 0),
-                        remainingSeconds=spare//output if output else None,
+                        supportsCameraRetune=True, servicePolicy=policy,
                         preSeconds=self.cfg.pre, bufferLimit=self.cfg.buffer_bytes,
                         bufferSeconds=round(max(0, self.buffer_span-max(0,now-self.last_data)), 3))
+        # Destination may be a slow mounted volume. Keep it outside the ingest lock.
+        result.update(self.capacity(output, spare, result["minFree"]))
+        return result
 
     def credit(self, counts, size):
         with self.lock:
@@ -634,6 +660,9 @@ class Recorder:
         action = cmd["action"]
         if self.paused and action in ("split", "trigger", "retune"):
             raise ValueError("resume the recording first")
+        if action in ("start", "estimate", "retune") and "policyId" in cmd:
+            if cmd["policyId"] != self.service_policy()["id"]:
+                raise ValueError("device service policy changed")
         if action in ('start', 'estimate'):
             if action == 'start' and (self.active or self.event):
                 raise ValueError("already recording")
@@ -649,6 +678,7 @@ class Recorder:
             if action == "estimate":
                 spare = max(0, shutil.disk_usage(self.cfg.output).free-max(self.cfg.min_free, reserve))
                 cmd["estimate"] = estimate(policies, selection, topics, spare)
+                cmd["estimate"].update(self.capacity(cmd["estimate"]["rate"], spare, max(self.cfg.min_free, reserve)))
                 return
             if any(p["codec"] not in WRITABLE for p in policies.values()):
                 raise ValueError("this agent cannot stream the requested camera codec")
@@ -677,13 +707,22 @@ class Recorder:
                                            for name in cmd["topics"]):
                 raise ValueError("unknown topic")
             selection = list(dict.fromkeys(cmd["topics"]))
-            if set(selection) == set(self.selected):
+            policies = self.camera_policies
+            if "cameras" in cmd:
+                with self.lock:
+                    topics = self.sampled_topics(time.monotonic())
+                policies = validate(cmd["cameras"], selection, topics, self.encoders)
+                if any(p["codec"] not in WRITABLE for p in policies.values()):
+                    raise ValueError("this agent cannot stream the requested camera codec")
+            changed = policies != self.camera_policies
+            if not changed and set(selection) == set(self.selected):
                 return
             # Commands and samples share the queue. The reorder heap has
             # drained. Switch scope before closing codecs from the old segment.
             with self.lock:
                 self.selected = selection
-            self.close("session", "topicsChanged")
+                self.camera_policies = policies
+            self.close("session", "cameraPoliciesChanged" if changed else "topicsChanged")
             self.reset_ring()
             self.latest_stamp = None
             self.write_samples = collections.deque([(time.monotonic(), 0)])
@@ -877,6 +916,8 @@ def main():
     parser.add_argument("--source", choices=SOURCES, default="ros2")
     parser.add_argument("--archive", type=Path, metavar="DIR",
                         help="also save sealed segments as individual .xvp files in a separate directory")
+    parser.add_argument("--keep-archives", type=int, default=0,
+                        help="keep N new continuous archives created by this process, 0 keeps all")
     parser.add_argument("--keep-segments", type=int, default=0,
                         help="delete older continuous segments sealed by this process, 0 keeps all (default)")
     parser.add_argument("--topics", type=lambda v:v.split(","))
@@ -905,6 +946,8 @@ def main():
                           ("buffer-bytes","128MB"),("min-free","512MB"),("pre","30s"),("post","30s")):
         parser.add_argument("--"+name, type=quantity, default=default)
     cfg = parser.parse_args()
+    if cfg.keep_archives < 0 or (cfg.keep_archives and not cfg.archive):
+        parser.error("--keep-archives requires --archive and a nonnegative count")
     if cfg.archive and (cfg.mode not in ("record", "manage") or cfg.archive.is_symlink()
                         or cfg.archive.resolve() == cfg.output.resolve()):
         parser.error("--archive requires a distinct directory for record or manage")

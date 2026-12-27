@@ -202,6 +202,100 @@ class RecorderTests(unittest.TestCase):
         h, _ = fetch(Range=f"bytes={len(body)}-")
         self.assertEqual((h["code"],h["Content-Range"]),(416,f"bytes */{len(body)}"))
 
+    def test_archive_retention_is_independent_and_does_not_delete_modified_or_event(self):
+        from recording_store import Archiver
+        dest = self.root/"copies"
+        dest.mkdir()
+        original = dest/"existing.xvp"
+        original.write_text("existing")
+        worker = self.rec.archiver = Archiver(dest, 0, self.rec.retention, keep=1)
+        self.addCleanup(worker.finish)
+        self.rec.control(dict(action="start"))
+        first = self.seal(1)
+        self.rec.control(dict(action="trigger"))
+        self.rec.control(dict(action="stop"))
+        worker.finish()
+        event, = set(dest.iterdir())-{original,dest/first.name}
+        (dest/first.name).write_text("changed")
+        self.rec.control(dict(action="start"))
+        second = self.seal(2)
+        third = self.seal(3)
+        worker.finish()
+        self.assertEqual((worker.removed,worker.protected),(1,1))
+        self.assertFalse((dest/second.name).exists())
+        self.assertTrue(second.is_dir() and first.is_dir() and (dest/third.name).is_file())
+        self.assertEqual((dest/first.name).read_text(),"changed")
+        self.assertTrue(event.is_file() and original.is_file())
+
+    def test_archive_capacity_shared_volume_separate_and_unavailable(self):
+        from recording_store import Archiver
+        dest = self.root/"copies"
+        dest.mkdir()
+        worker = self.rec.archiver = Archiver(dest, 10, self.rec.retention)
+        worker.pending_bytes = 100
+        with patch("recording_store.shutil.disk_usage",return_value=SimpleNamespace(free=1020)):
+            same = worker.capacity(self.root,1000,20,10,200)
+            self.assertTrue(same["archiveShared"])
+            self.assertEqual((same["storageRate"],same["remainingSeconds"]),(20,35))
+            other = SimpleNamespace(stat=lambda:SimpleNamespace(st_dev=-1))
+            self.assertEqual(worker.capacity(other,990,20,10,200)["remainingSeconds"],70)
+            self.assertEqual(worker.capacity(other,500,20,10,200)["remainingSeconds"],50)
+            self.assertEqual(worker.capacity(other,500,20,10,2000)["remainingSeconds"],0)
+            self.assertIsNone(worker.capacity(other,990,20,None,200)["remainingSeconds"])
+        dest.rmdir()
+        dest.write_text("blocked")
+        self.assertIsNone(worker.capacity(self.root,1000,20,10,0)["remainingSeconds"])
+
+    def test_service_policy_guards_tasks_without_exporting_device_paths(self):
+        from recording_store import Archiver
+        self.cfg.qos = "auto"
+        self.cfg.depth = 8
+        self.cfg.topic_qos = {"/tf_static":{"depth":4}}
+        self.cfg.resume_free = 200
+        self.cfg.dynamic_subscriptions = True
+        self.rec.archiver = Archiver(self.root/"private",0,self.rec.retention,keep=3)
+        policy = self.rec.status()["servicePolicy"]
+        self.assertNotIn("private",json.dumps(policy))
+        self.assertEqual(policy["topicQos"]["/tf_static"]["durability"],"transient-local")
+        self.assertEqual(policy["keepArchives"],3)
+        self.assertTrue(policy["dynamic"])
+        self.rec.control(dict(action="estimate",policyId=policy["id"]))
+        self.cfg.resume_free += 1
+        with self.assertRaisesRegex(ValueError,"policy"):
+            self.rec.control(dict(action="start",policyId=policy["id"]))
+        self.assertFalse(self.rec.active)
+
+    def test_camera_retune_checks_before_sealing_and_flushes_old_frames(self):
+        if not {"mjpeg","libx264"}.issubset(self.rec.encoders):
+            self.skipTest("FFmpeg mjpeg and libx264 required")
+        self.push(camera(), 1, ros_image())
+        self.rec.drain()
+        self.rec.control(dict(action="start", topics=["/cam"], cameras={"/cam":{"codec":"jpeg","width":16}}))
+        self.push(camera(), 2, ros_image())
+        self.rec.drain()
+        first = self.rec.session.path
+        def change(**options):
+            self.rec.control(dict(action="retune", topics=["/cam"], cameras={"/cam":options}))
+        with self.assertRaisesRegex(ValueError,"bitrate"):
+            change(codec="h264",bitrate=-1)
+        change(codec="jpeg",width=16)
+        self.assertEqual(self.rec.session.path,first)
+        change(codec="h264",encoder="libx264",width=24,bitrate=250)
+        self.assertFalse(self.rec.ring)
+        self.push(camera(), 300000000, ros_image())
+        self.rec.drain()
+        second = self.rec.session.path
+        self.rec.control(dict(action="retune",topics=["/cam"],cameras={}))
+        self.assertEqual(self.rec.camera_policies,{})
+        for path,codec,width in ((first,"jpeg",16),(second,"h264",24)):
+            meta = json.loads((path/"recording.json").read_bytes())
+            self.assertEqual(meta["endReason"],"cameraPoliciesChanged")
+            camera_meta = meta["cameras"]["/cam"]
+            self.assertEqual((camera_meta["codec"],camera_meta["width"]),(codec,width))
+            if codec == "h264":
+                self.assertEqual(camera_meta["bitrate"],250)
+        self.assertEqual(self.rec.status()["committed"],2)
+
     def test_archive_failure_does_not_allow_retirement_and_can_retry(self):
         from recording_store import Archiver, archive_segment
         dest = self.root/"archive"
@@ -520,7 +614,8 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(data["compression"],"zstd")
         self.assertEqual(data["topics"]["/demo"]["committed"],report["committed"])
         for key, bad in (("TRAXIS_SOURCE","unavailable"),("TRAXIS_MODE","recover"),
-                         ("TRAXIS_KEEP_SEGMENTS","-1")):
+                         ("TRAXIS_KEEP_SEGMENTS","-1"),("TRAXIS_KEEP_ARCHIVES","-1"),
+                         ("TRAXIS_KEEP_ARCHIVES","2"),("TRAXIS_DEPTH","0")):
             result = subprocess.run([wrapper], env={**env,key:bad}, capture_output=True,timeout=5)
             self.assertNotEqual(result.returncode,0)
 

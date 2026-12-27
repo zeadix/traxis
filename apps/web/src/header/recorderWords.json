@@ -11,7 +11,22 @@
     "rotate": "换段并应用",
     "editing": "调整后从新分段录制。取消全部勾选代表录制所有已订阅话题。",
     "auto": "空间恢复后将自动继续录制",
-    "source": "模板与设备来源或话题不匹配"
+    "source": "模板与设备来源或话题不匹配",
+    "cameraTune": "调整相机策略",
+    "cameraBoundary": "换段时应用新编码、分辨率和码率，同时清空事件预录窗口。",
+    "service": "设备服务策略",
+    "serviceHint": "模板保存以下策略，载入时须与设备匹配。请在采集端修改。",
+    "mismatch": "模板的服务策略与当前设备不符，请核对采集端配置。",
+    "dynamic": "动态订阅",
+    "recovery": "自动恢复余量",
+    "retention": "保留普通分段（源 / 归档）",
+    "includingArchive": "写入量（含归档）",
+    "shared": "归档与源分段共用磁盘",
+    "separate": "独立归档盘可用空间",
+    "unavailable": "无法估算归档盘空间",
+    "archiveCount": "归档已回收 / 受保护",
+    "yes": "开启",
+    "no": "关闭"
   },
   "en": {
     "task": "Recording task presets",
@@ -25,6 +40,21 @@
     "rotate": "Apply in a new segment",
     "editing": "Changes start a new segment. Clearing all checks records every subscribed topic.",
     "auto": "Recording resumes automatically when space is available",
-    "source": "Preset source or topics do not match the device"
+    "source": "Preset source or topics do not match the device",
+    "cameraTune": "Change camera settings",
+    "cameraBoundary": "The new segment uses the new camera settings and clears the event prebuffer.",
+    "service": "Device service policy",
+    "serviceHint": "Presets require these settings to match. Edit them on the recorder.",
+    "mismatch": "Preset service policy differs. Check recorder settings.",
+    "dynamic": "Dynamic subscriptions",
+    "recovery": "Auto-resume margin",
+    "retention": "Keep regular segments (source / archive)",
+    "includingArchive": "Storage including archives",
+    "shared": "Archives share the source disk",
+    "separate": "Free space on archive disk",
+    "unavailable": "Archive capacity unavailable",
+    "archiveCount": "Archives removed / protected",
+    "yes": "Enabled",
+    "no": "Disabled"
   }
 }

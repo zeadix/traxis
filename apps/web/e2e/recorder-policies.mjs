@@ -14,7 +14,7 @@ try {
   const status={
     topics:["/rgb","/depth"].map((name,i)=>({name,type:"Image",rate:100000,hz:30,
       image:{format:i?"16UC1":"rgb8",width:1920,height:1080,transcodable:i===0}})),
-    control:true,active:false,paused:false,event:false,device:"synthetic",messages:200,source:"synthetic",
+    supportsCameraRetune:true,control:true,active:false,paused:false,event:false,device:"synthetic",messages:200,source:"synthetic",
     rate:200000,dropped:0,free:1e10,capacity:2e10,encoders:["libx264","mjpeg"],cameraCodecs:["h264","jpeg"],
   };
   await page.route("http://127.0.0.1:9121/v1/**",async route=>{
@@ -29,6 +29,7 @@ try {
     commands.push(cmd);
     if(cmd.action==="estimate")return route.fulfill({headers,json:{estimate:{rate:250000,remainingSeconds:120,cameras:{}}}});
     if(cmd.action==="start")Object.assign(status,{active:true,selectedTopics:cmd.topics,cameraPolicies:cmd.cameras,writeRate:220000});
+    if(cmd.action==="retune")Object.assign(status,{cameraPolicies:cmd.cameras});
     if(cmd.action==="trigger")Object.assign(status,{event:true,eventTopics:cmd.topics});
     if(cmd.action==="pause")Object.assign(status,{paused:true,recordingSeconds:63});
     if(cmd.action==="resume")Object.assign(status,{paused:false,recordingSeconds:63});
@@ -68,6 +69,23 @@ try {
   await btn("开始录制").click();
   await btn("停止录制").waitFor();
   assert.equal(commands.at(-1).cameras["/rgb"].codec,"h264");
+  await btn("相机策略").click();
+  await btn("调整相机策略").click();
+  await panel.locator("summary").first().click();
+  await panel.getByLabel("最大宽度").fill("1");
+  assert.ok(await btn("换段并应用").isDisabled());
+  await panel.getByLabel("最大宽度").fill("640");
+  await panel.getByLabel("目标码率").fill("1234");
+  await btn("检查配置并估算").click();
+  await panel.locator("output").waitFor();
+  await btn("换段并应用").click();
+  await btn("调整相机策略").waitFor();
+  await btn("录制监控").click();
+  const retune=commands.at(-1);
+  assert.equal(retune.action,"retune");
+  assert.deepEqual(retune.topics,["/rgb"]);
+  assert.equal(retune.cameras["/rgb"].width,640);
+  assert.equal(retune.cameras["/rgb"].bitrate,1234);
   await btn("暂停录制").click();
   await btn("继续录制").waitFor();
   assert.deepEqual(commands.at(-1),{action:"pause"});

@@ -2650,5 +2650,20 @@
   "Restore workspace and playback position": "Restaurer l’espace de travail et la position de lecture",
   "Play multiple XVP or MCAP segments…": "Lire plusieurs segments XVP ou MCAP…",
   "XVP indexes changed or channel definitions differ. Open the files separately.": "Index XVP modifiés ou canaux différents. Ouvrez les fichiers séparément.",
-  "Choose 1–256 valid XVP segments or check the recording manifest.": "Choisissez 1 à 256 segments XVP valides ou vérifiez le manifeste."
+  "Choose 1–256 valid XVP segments or check the recording manifest.": "Choisissez 1 à 256 segments XVP valides ou vérifiez le manifeste.",
+  "Change camera settings": "Modifier les paramètres de caméra",
+  "The new segment uses the new camera settings and clears the event prebuffer.": "Le nouveau segment applique les paramètres de caméra et vide le tampon de préenregistrement.",
+  "Device service policy": "Politique du service de l’appareil",
+  "Presets require these settings to match. Edit them on the recorder.": "Ces paramètres doivent correspondre au préréglage. Modifiez-les sur l’enregistreur.",
+  "Preset service policy differs. Check recorder settings.": "La politique du préréglage diffère. Vérifiez l’enregistreur.",
+  "Dynamic subscriptions": "Abonnements dynamiques",
+  "Auto-resume margin": "Marge de reprise automatique",
+  "Keep regular segments (source / archive)": "Segments à conserver (source / archive)",
+  "Storage including archives": "Stockage avec archives",
+  "Archives share the source disk": "Archives sur le disque source",
+  "Free space on archive disk": "Espace libre du disque d’archives",
+  "Archive capacity unavailable": "Capacité d’archive indisponible",
+  "Archives removed / protected": "Archives supprimées / protégées",
+  "Enabled": "Activé",
+  "Disabled": "Désactivé"
 }

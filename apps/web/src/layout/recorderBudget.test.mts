@@ -14,3 +14,12 @@ test("raw camera pre-roll reflects bytes and selection, not only configured seco
   assert.equal(recordingBudget([],[],1,stats,false).remaining,null);
   assert.equal(recordingBudget(topics,[],1,{...stats,remainingSeconds:0},true).remaining,0);
 });
+
+test("archive estimates account for shared disks, backlog, reserve and missing disks",()=>{
+  const topics=[{name:"/a",type:"raw",hz:3,rate:10}];
+  const stats={archiveShared:true,archiveOutstanding:100,archiveFree:1200};
+  assert.equal(recordingBudget(topics,[],1000,stats,false,200).remaining,45);
+  assert.equal(recordingBudget(topics,[],1000,{...stats,archiveShared:false},false,200).remaining,90);
+  assert.equal(recordingBudget(topics,[],1000,{...stats,archiveFree:null},false).remaining,null);
+  assert.equal(recordingBudget(topics,[],1000,{...stats,remainingSeconds:9},true).remaining,9);
+});

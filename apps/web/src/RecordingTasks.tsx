@@ -3,7 +3,7 @@ import {getLang,localWords,t} from "./i18n";
 import words from "./header/recorderWords.json";
 import {Button} from "./ui/Button";
 import type {RecorderTopic} from "./recorderBudget";
-import {matchingPreset,presetKey,savedPresets,type RecorderPreset} from "./recorderPresets";
+import {matchingPreset,presetKey,savedPresets,validService,type RecorderPreset} from "./recorderPresets";
 
 type Props={
   current:Omit<RecorderPreset,"name"|"types">;
@@ -18,7 +18,7 @@ export default function RecordingTasks({current,topics,disabled,invalid,apply}:P
   const [tasks,setTasks]=useState(savedPresets);
   const [draft,setDraft]=useState("");
   const [choice,choose]=useState("");
-  const [message,notify]=useState<"saved"|"failed"|"source">();
+  const [message,notify]=useState<"saved"|"failed"|"source"|"mismatch">();
   const picked=tasks.find(p=>p.name===choice);
   const name=draft.trim();
   function store(next:RecorderPreset[]){
@@ -33,6 +33,7 @@ export default function RecordingTasks({current,topics,disabled,invalid,apply}:P
     const required=new Set([...current.selected,...Object.keys(current.cameras)]);
     const types=Object.fromEntries(topics.filter(t=>required.has(t.name)).map(t=>[t.name,t.type]));
     const next={...current,name,types};
+    if(current.servicePolicy&&!validService(current.servicePolicy)){notify("failed");return;}
     if(!matchingPreset(next,current.source,topics)){notify("source");return;}
     // Device URLs and tokens are deliberately absent from the task.
     if(store([next,...tasks])){
@@ -42,6 +43,7 @@ export default function RecordingTasks({current,topics,disabled,invalid,apply}:P
   }
   function load(){
     if(!picked)return;
+    if(picked.servicePolicy&&picked.servicePolicy.id!==current.servicePolicy?.id){notify("mismatch");return;}
     if(!matchingPreset(picked,current.source,topics)){notify("source");return;}
     notify(undefined);
     apply(picked);

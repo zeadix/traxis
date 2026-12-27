@@ -22,3 +22,13 @@ test("invalid and damaged recorder tasks do not restore stale values",()=>{
   assert.deepEqual(parsePresets("!"),[]);
   assert.deepEqual(parsePresets("[null]"),[]);
 });
+
+test("task policy pins recorder configuration and rejects paths or malformed rules",()=>{
+  const servicePolicy={id:"a".repeat(64),qos:"auto",depth:8,topicQos:{"/tf_static":{
+    reliability:"reliable",durability:"transient-local",depth:2}},
+    dynamic:true,minFree:40,resumeFree:20,keepSegments:1,archive:true,keepArchives:3,compression:"zstd"};
+  const parse=(patch:object)=>parsePresets(JSON.stringify([{...preset,servicePolicy:{...servicePolicy,...patch}}]));
+  assert.deepEqual(parse({})[0].servicePolicy,servicePolicy);
+  for(const patch of [{path:"/tmp"},{id:"stale"},{keepSegments:-1},{archive:false},{dynamic:1},
+    {topicQos:{"/cam":{depth:10,reliability:"reliable",durability:"bad"}}}])assert.deepEqual(parse(patch),[]);
+});

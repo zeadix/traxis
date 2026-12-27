@@ -92,7 +92,7 @@ export default function CameraPolicies({topics,policies,change,encoders,codecs,d
     {Object.keys(policies).length>0&&<p>{w.loss}</p>}
     <div className="xv-device-line">
       <Button disabled={disabled||!!invalid||!inputs.length} onClick={check}>{w.validation}</Button>
-      {result && <output>{result.rate==null?w.variable:(result.rate*3600/1e9).toFixed(2)+" GB/h"}
+      {result && <output>{result.rate==null?w.variable:((result.storageRate??result.rate)*3600/1e9).toFixed(2)+" GB/h"}
         {result.remainingSeconds!=null && " · "+(result.remainingSeconds/3600).toFixed(2)+" h"}</output>}
     </div>
   </section>;

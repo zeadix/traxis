@@ -19,6 +19,7 @@ esac
 set -u
 options=("$mode" --source "$source_kind" --output "${STATE_DIRECTORY:-/var/lib/traxis}"
          --split-duration "${TRAXIS_SPLIT_DURATION:-10m}" --split-size "${TRAXIS_SPLIT_SIZE:-4GB}"
+         --keep-archives "${TRAXIS_KEEP_ARCHIVES:-0}" --qos "${TRAXIS_QOS:-auto}" --depth "${TRAXIS_DEPTH:-50}"
          --min-free "${TRAXIS_MIN_FREE:-512MB}" --keep-segments "${TRAXIS_KEEP_SEGMENTS:-0}"
          --queue-bytes "${TRAXIS_QUEUE_BYTES:-128MB}" --buffer-bytes "${TRAXIS_BUFFER_BYTES:-128MB}"
          --pre "${TRAXIS_PRE:-30s}" --post "${TRAXIS_POST:-30s}"

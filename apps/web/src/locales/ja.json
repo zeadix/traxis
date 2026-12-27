@@ -2650,5 +2650,20 @@
   "Restore workspace and playback position": "前回のワークスペースと再生位置を復元",
   "Play multiple XVP or MCAP segments…": "複数の XVP または MCAP セグメントを連続再生…",
   "XVP indexes changed or channel definitions differ. Open the files separately.": "XVP インデックスが変更されたか、チャンネル定義が異なります。個別に開いてください。",
-  "Choose 1–256 valid XVP segments or check the recording manifest.": "有効な XVP セグメントを 1～256 個選択するか、録画リストを確認してください。"
+  "Choose 1–256 valid XVP segments or check the recording manifest.": "有効な XVP セグメントを 1～256 個選択するか、録画リストを確認してください。",
+  "Change camera settings": "カメラ設定を変更",
+  "The new segment uses the new camera settings and clears the event prebuffer.": "新しいセグメントでカメラ設定を適用し、イベントの事前録画バッファーを消去します。",
+  "Device service policy": "デバイスのサービス設定",
+  "Presets require these settings to match. Edit them on the recorder.": "プリセットと一致する設定が必要です。録画デバイスで変更してください。",
+  "Preset service policy differs. Check recorder settings.": "プリセットとサービス設定が異なります。録画デバイスを確認してください。",
+  "Dynamic subscriptions": "動的サブスクリプション",
+  "Auto-resume margin": "自動再開の余裕",
+  "Keep regular segments (source / archive)": "通常セグメントの保持数（元 / アーカイブ）",
+  "Storage including archives": "アーカイブを含む保存量",
+  "Archives share the source disk": "アーカイブと元データは同じディスクです",
+  "Free space on archive disk": "別のアーカイブディスクの空き容量",
+  "Archive capacity unavailable": "アーカイブ容量を取得できません",
+  "Archives removed / protected": "アーカイブの削除数 / 保護数",
+  "Enabled": "有効",
+  "Disabled": "無効"
 }
