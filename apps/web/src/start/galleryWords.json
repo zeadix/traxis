@@ -81,5 +81,14 @@
   "omni": ["全向底盘运动", "Omnidirectional base"],
   "omniDesc": ["四轮转速 · 运动轨迹 · 姿态", "Wheel speeds · Path · Attitude"],
   "steering": ["转向与变道", "Steering and lane changes"],
-  "steeringDesc": ["方向盘 · 目标与反馈 · 前轮", "Steering · Target vs. feedback · Wheels"]
+  "steeringDesc": ["方向盘 · 目标与反馈 · 前轮", "Steering · Target vs. feedback · Wheels"],
+  "absent": ["在线", "Online"],
+  "ready": ["离线可用", "Available offline"],
+  "damaged": ["离线副本损坏，请重新下载", "Damaged copy. Download again."],
+  "blocked": ["本地存储不可用", "Local storage unavailable"],
+  "sampleStale": ["本地版本不匹配，移除后可打开新版", "Remove the older copy to open the new version"],
+  "sampleError": ["未完成，请检查网络与存储空间", "Check connection and storage, then retry"],
+  "saveCopy": ["下载并校验离线副本", "Download and verify offline copy"],
+  "checkCopy": ["重新校验副本", "Verify offline copy again"],
+  "eraseCopy": ["移除副本", "Remove copy"]
 }

@@ -82,7 +82,7 @@ import {
 import type { McapWindow, McapPosition, ReadProgress } from "./remoteMcap";
 import { prepareMcapWindow, McapPrefetch, releaseMcapWorkers, installMemSourceResolver, type PendingWindow } from "./convertClient";
 import { Workspace, type VideoEntry } from "./Workspace";
-import { createFrameSource, type FrameSource } from "./frame-source";
+import { createFrameSource, WasmFrameSource, type FrameSource } from "./frame-source";
 import { setRangeProgressHook } from "./rangeLoader";
 import { sessionFor } from "./replaySession";
 import { playbackGate, type GateSnapshot } from "./playbackGate";
@@ -667,32 +667,35 @@ export function App() {
         extSourceRef.current = ds;
         await openExtDataSource(extEntry, requested, {
           publish: (m) => {
-            if (extSourceRef.current !== ds || controller.signal.aborted || openSeq !== openSeqRef.current) return;
-            if (!ds.ingest(m) && ds.rejectedCount === 1) toast(t("ext.rejected"), "danger");
+            if (extSourceRef.current !== ds || controller.signal.aborted || openSeq !== openSeqRef.current) return false;
+            const accepted = ds.ingest(m);
+            if (!accepted && ds.rejectedCount === 1) toast(t("ext.rejected"), "danger");
+            return accepted;
           },
           finish: () => {
             if (extSourceRef.current === ds) ds.finish();
           },
         },file);
-        if (openSeq !== openSeqRef.current) return;
+        if (openSeq !== openSeqRef.current || controller.signal.aborted) return;
+        // Global frame offsets are stable only after the source is sealed.
+        if (ds.track_count() && !ds.isFinished) { closeExtSourceSession(); throw Error(t("ext.seal")); }
         frameSourceRef.current?.dispose?.();
-        frameSourceRef.current = null;
-        setFrameSource(null);
-        setFrameState({});
         setBufferedTracks([]);
         setResolver(null);
         disableSparse();
-        lastHitsRef.current = "";
-        const info: PackageInfo = {
-          url: requested,
-          trackCount: 0,
-          channelCount: ds.channel_count(),
-          messageCount: ds.message_count(),
-          startNs: ds.start_time_ns(),
-          endNs: Math.max(ds.end_time_ns(), ds.start_time_ns() + 1),
-          videoTracks: [],
-        };
         const facade = ds as unknown as XvpPackage;
+        const info: PackageInfo = {
+          url: requested, trackCount: ds.track_count(), channelCount: ds.channel_count(),
+          messageCount: ds.message_count(), startNs: ds.start_time_ns(),
+          endNs: Math.max(ds.end_time_ns(), ds.start_time_ns() + 1),
+          videoTracks: ds.videoTracks(),
+        };
+        Object.assign(ds, {info, packPaths: []});
+        const frames = info.trackCount ? new WasmFrameSource(facade) : null;
+        frameSourceRef.current = frames;
+        setFrameSource(frames);
+        lastHitsRef.current = ds.seek_video(info.startNs);
+        setFrameState(JSON.parse(lastHitsRef.current));
         setLoaded({ pkg: facade, info, packPaths: [] });
         (window as unknown as { __xvPkg?: unknown }).__xvPkg = facade;
         setDataSource(ds as unknown as DataSource);

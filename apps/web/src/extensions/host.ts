@@ -39,6 +39,7 @@ export interface ExtSeries {
 
 /** 数据源扩展推来的一条消息 */
 export interface ExtPublished {
+  video?: import("./recordingMedia").VideoSample;
   topic: string;
   schemaName?: string;
   /** 消息编码：json / cdr / ros1 … */
@@ -169,7 +170,7 @@ export class Sandbox {
   private lastSeen = new Map<number, number>();
   private disposed = false;
   peers="";
-  publisher:{publish(m:ExtPublished):void;finish():void}|null=null;
+  publisher:{publish(m:ExtPublished):boolean;finish():void}|null=null;
   get load(){return {pending:this.pending.size,subscriptions:this.subscribed.size,calls:this.calls,ms:this.elapsed,bytes:this.bytes};}
   private calls=0;
   private elapsed=0;
@@ -391,8 +392,7 @@ export class Sandbox {
           return reply(true, { result: null });
         case "dsPublish":
           if(!this.publisher||!isPublished(p))throw Error("Inactive data source");
-          this.publisher.publish(p);
-          return reply(true, { result: null });
+          return reply(true, { result: this.publisher.publish(p) });
         case "dsFinish":
           if(!this.publisher)throw Error("Inactive data source");
           this.publisher.finish();

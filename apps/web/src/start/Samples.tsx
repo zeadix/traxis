@@ -1,5 +1,5 @@
 import {contributions,subscribeExt,extVersion} from "../extensions/manager";
-import {useSyncExternalStore,useLayoutEffect,useRef,useState} from "react";
+import {lazy,Suspense,useSyncExternalStore,useLayoutEffect,useRef,useState} from "react";
 import {isProId} from "../pro/catalog";
 import DeviceCover from "./DeviceCover";
 import {t} from "../i18n";
@@ -19,6 +19,7 @@ export interface GalleryFilter {
 }
 type GalleryProps = LaunchProps & {filter:GalleryFilter; setFilter:(next:GalleryFilter)=>void};
 
+const OfflineCard=lazy(()=>import("./OfflineCard").then(m=>({default:m.OfflineCard})));
 const pageSize=60;
 function SampleCover({sample}: {sample:Sample}) {
   const [failed,setFailed]=useState<string>();
@@ -91,14 +92,20 @@ export default function Samples({samples,status,retry,onOpen,filter,setFilter}:G
         <Button data-launch-clear="" onClick={()=>setFilter({group:"all",query:"",page:0})}>{word("clear")}</Button>
       </div>}
       <div className="xv-launch-cards">
-        {shown.map(s=><Button variant="ghost" key={s.id} data-launch-sample={s.url} data-sample-id={s.id}
+        {shown.map(s=>{
+          const render=(disabled=false)=><Button variant="ghost" key={s.id} disabled={disabled} data-launch-sample={s.url} data-sample-id={s.id}
           className="xv-launch-card" onClick={()=>onOpen({kind:"sample",url:s.url})}>
           <span className="xv-sample-art">
             {s.id.startsWith("ext:")?<Icon name="box" size={40}/>:<SampleCover sample={s}/>}
             <span>{sampleBadge(s)}</span>
           </span>
           <span className="xv-launch-caption"><span><b>{s.name}</b><small>{s.desc}</small></span><Icon name="play" size={28}/></span>
-        </Button>)}
+        </Button>;
+          if(s.id.startsWith("ext:")||!s.url.startsWith("https://traxis.zeadix.com/"))return render();
+          return <Suspense key={s.id+s.url+s.revision} fallback={render(status==="offline")}>
+            <OfflineCard sample={s} offline={status==="offline"}>{render}</OfflineCard>
+          </Suspense>;
+        })}
       </div>
     </div>
     {!!cards.length&&<div className="xv-launch-pager">

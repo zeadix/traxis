@@ -1,3 +1,4 @@
+import type {DerivedView} from "./extensions/derivedSource";
 import { TopicSelect } from "./ui/TopicSelect";
 import { usePanelPackEpoch, usePanelBinding } from "./panels/controls";
 import type { ObjectLink } from "./scene/parse";
@@ -24,7 +25,8 @@ interface RawMessage {
 
 export interface RawPanelProps extends ObjectLink {
   ds: DataSource | null;
-  channels: { id: number; topic: string; kind?: string }[];
+  channels: import("./panels/registry").ChannelLike[];
+  onDerived?:(view:DerivedView)=>void;
   /** 初始绑定通道（工作台播种）；null = 未绑定（面板内选择） */
   channelId: number | null;
   timeNs: number;
@@ -60,7 +62,7 @@ function hexDump(data: Uint8Array, maxRows = 32): string {
   return lines.join("\n");
 }
 
-export function RawPanel({ linkedObject, ds, channels, channelId: initialChannelId, timeNs, settings, onSettingChange }: RawPanelProps) {
+export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: initialChannelId, timeNs, settings, onSettingChange }: RawPanelProps) {
   const dataEpoch = usePanelPackEpoch();
   const [channelId, setChannelId] = usePanelBinding(initialChannelId);
   const [msg, setMsg] = useState<RawMessage | null>(null);
@@ -82,6 +84,31 @@ export function RawPanel({ linkedObject, ds, channels, channelId: initialChannel
   const [original,setOriginal]=useState(false);
   const virtual=contributions("derivedTopics").filter(c=>backgroundOf(c.ext)?.manifest.permissions.includes("data:read"));
   const selected=virtual.find(c=>c.uid===derived&&channels.some(ch=>ch.id===activeChannel&&ch.topic===c.topic));
+  const task=useRef<AbortController | null>(null);
+  const [creating,busy]=useState(false);
+  const [failed,fail]=useState(false);
+  const outputTopic=selected && "/derived/"+selected.uid;
+  const added=!!outputTopic && channels.some(c=>c.topic===outputTopic);
+  const sourceKey=ds?.info??ds;
+  useEffect(()=>{
+    busy(false);fail(false);
+    return ()=>{ task.current?.abort(); task.current=null; };
+  },[sourceKey,derived,activeChannel,revision]);
+  async function share() {
+    if(task.current){task.current.abort();task.current=null;busy(false);return;}
+    if(!ds||!selected||!onDerived||activeChannel===null||!outputTopic||added)return;
+    const owner=backgroundOf(selected.ext);
+    if(!owner)return;
+    const controller=task.current=new AbortController();
+    busy(true);fail(false);
+    try{
+      const {materialize}=await import("./extensions/derivedSource");
+      const view=await materialize(ds,channels,activeChannel,outputTopic,
+        args=>owner.invoke("derive:"+selected.id,args),controller.signal);
+      if(!controller.signal.aborted)onDerived(view);
+    }catch{if(!controller.signal.aborted)fail(true);}
+    finally{if(task.current===controller){task.current=null;busy(false);}}
+  }
   const ticket=useRef(0);
   const lastLogRef = useRef(-1);
   useEffect(() => { if (!ds?.continuousWindow) lastLogRef.current = -1; }, [ds]);
@@ -164,6 +191,9 @@ export function RawPanel({ linkedObject, ds, channels, channelId: initialChannel
           ))}
         {virtual.filter(v=>channels.some(ch=>ch.topic===v.topic)).map(v=><option key={v.uid} value={v.uid}>{v.title} · {v.ext}</option>)}
       </TopicSelect>
+      {selected&&onDerived&&ds?.kind!=="live"&&<Button size="sm" data-share-derived="" disabled={added}
+        title={outputTopic} onClick={share}>{t(added?"ext.shared":creating?"ext.cancel":"ext.materialize")}</Button>}
+      {failed&&<span role="alert">{t("ext.incomplete")}</span>}
       {(contributions("decoders").length>0||extTransforms().length>0)&&!selected&&<label>
         <input type="checkbox" checked={original} onChange={e=>setOriginal(e.target.checked)}/>{t("ext.originalBytes")}</label>}
               <Button

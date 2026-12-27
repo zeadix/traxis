@@ -742,7 +742,7 @@ export async function resolveExtDataSource(url: string): Promise<ExtDataSourceEn
 }
 
 export interface ExtSourceSession {
-  publish(m: ExtPublished): void;
+  publish(m: ExtPublished): boolean;
   finish(): void;
 }
 

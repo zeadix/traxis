@@ -122,6 +122,10 @@ try{
   await page.waitForFunction(()=>document.querySelector("[data-panel-type=raw] pre")?.textContent.includes("unit"));
   await raw.selectOption({label:"/lab/squared · signal-lab"});
   await page.waitForFunction(()=>document.querySelector("[data-panel-type=raw] pre")?.textContent.includes("squared"));
+  await click("[data-share-derived]");
+  await page.waitForFunction(()=>document.querySelector("[data-share-derived]")?.disabled);
+  await raw.selectOption({label:"/derived/signal-lab/squared"});
+  await page.waitForFunction(()=>document.querySelector("[data-panel-type=raw] pre")?.textContent.includes("squared"));
   const background=page.frames().find(f=>f.url().includes("/ext-sandbox/"));
   const result=await background.evaluate(async()=>{
     const [c]=await xvdata.channels();

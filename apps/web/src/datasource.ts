@@ -26,6 +26,7 @@ export interface PreparedImage { image:HTMLImageElement; info:ImageInfo }
 
 export interface DataSource extends XvpPackage {
   kind: DataSourceKind;
+  isDerivedChannel?(id:number):boolean;
   /** 包元信息（轨道/通道/时长/视频轨） */
   info: PackageInfo;
   /** 包内 pack 清单（按需加载用） */

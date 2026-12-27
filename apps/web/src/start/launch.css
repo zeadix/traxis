@@ -275,3 +275,18 @@
   .xv-launch .xv-sample-art > span {padding:2px 4px;right:4px;bottom:4px}
   .xv-launch-gallery-body aside .xv-btn,.xv-launch-gallery-body .xv-launch-sources .xv-btn {font-size:var(--xv-font-size-2xs)}
 }
+
+.xv-cloud-card { display: flex; flex-direction: column; min-width: 0; }
+.xv-cloud-card .xv-launch-card { flex: 1; }
+.xv-sample-download {
+  background: var(--xv-bg-elevated);
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-4);
+  border: 1px solid var(--xv-border);
+  border-top: 0;
+  padding: var(--xv-space-4) var(--xv-space-8);
+  flex-wrap: wrap;
+}
+.xv-sample-download small { flex: 1; overflow-wrap: anywhere; }
+.xv-cloud-card[data-offline-state="ready"] small[role=status] { color: var(--xv-accent-strong); }

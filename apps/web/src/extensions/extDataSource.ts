@@ -2,9 +2,10 @@
  * 扩展提供的数据源（X1.4）：数据源扩展往宿主推消息，这里把它们攒成一个可回放的源。
  *
  * 与 LiveDataSource 的区别：时间用的是消息自带的 logTimeNs（不是到达时刻），全部保留（不是环形缓冲），
- * 所以能拖回去看；面板侧实现 DataSource 的同一个子集。视频 / TF 快照不支持（要 wasm 的包结构）。
+ * 所以能拖回去看；面板侧实现 DataSource 的同一个子集。视频使用独立索引，TF 按选中通道查询。
  * json 通道的消息值直接是解析后的对象；cdr / ros1 在进来时用 wasm 解一次（要带 schema）。
  */
+import {RecordingMedia} from "./recordingMedia.ts";
 import type { XvpPackage } from "../wasm";
 import type { ExtPublished } from "./host";
 
@@ -18,7 +19,6 @@ export interface ExtChannelInfo {
 
 interface ExtMessage {
   tNs: number;
-  base64?: string;
   bytes?: Uint8Array;
   size: number;
   value: unknown;
@@ -32,7 +32,6 @@ function jsonBytes(value: unknown) {
   return utf8.encode(JSON.stringify(value));
 }
 function encoded(m: ExtMessage) {
-  if (m.base64 !== undefined) return m.base64;
   const bytes = m.bytes ?? jsonBytes(m.value);
   let str = "";
   for (let i = 0; i < bytes.length; i += 8192) str += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -70,6 +69,15 @@ export class ExtDataSource {
   private topics = new Map<string, ExtChannelInfo>();
   private messages = new Map<number, ExtMessage[]>();
   private finished = false;
+  private media = new RecordingMedia();
+
+  private noteTransform(topic:string, t:number, value:unknown) {
+    const ch=this.topics.get(topic)!;
+    if (/(^|\/)tf(_static)?$/.test(topic) || /FrameTransform|TFMessage|TransformStamped/.test(ch.schemaName))
+      this.media.transform(ch.id,topic,t,value);
+  }
+
+  videoTracks() {return this.media.info();}
 
   private rejected = new Map<string, Map<RejectReason, number>>();
   rejectedCount = 0;
@@ -126,6 +134,7 @@ export class ExtDataSource {
   ingestJson(topic: string, schemaName: string, logTimeNs: number, value: unknown, size?: number): boolean {
     const list = this.writable({ topic, schemaName, logTimeNs, encoding: "json" });
     if (!list) return false;
+    this.noteTransform(topic,logTimeNs,value);
     list.push({ tNs: logTimeNs, size: size ?? jsonBytes(value).length, value });
     this.version++;
     return true;
@@ -139,6 +148,7 @@ export class ExtDataSource {
     if (channel && (channel.encoding !== m.encoding || channel.schemaName !== (m.schemaName ?? ""))) return false;
     const list = this.writable(m);
     if (!list) return false;
+    this.noteTransform(m.topic,m.logTimeNs,value);
     list.push({ tNs: m.logTimeNs, size: bytes.byteLength, bytes, value });
     this.version++;
     return true;
@@ -146,6 +156,15 @@ export class ExtDataSource {
 
   /** 扩展推来一条消息。时间早于同一话题上一条的会被丢掉（协议里的约定）。返回是否收下了。 */
   ingest(m: ExtPublished): boolean {
+    const video = m.encoding==="xvp-avc" || m.encoding==="xvp-hevc";
+    if (!!m.video!==video || (video && m.base64.length>16*1024*1024)) {
+      this.reject(m.topic,"ext.invalid");
+      return false;
+    }
+    if (video && this.media.usage + Math.floor(m.base64.length*3/4) - (m.base64.endsWith("==")?2:m.base64.endsWith("=")?1:0) > this.media.limit) {
+      this.reject(m.topic, "ext.full");
+      return false;
+    }
     let bin: string;
     try { bin = atob(m.base64); }
     catch { this.reject(m.topic, "ext.invalid"); return false; }
@@ -153,6 +172,18 @@ export class ExtDataSource {
     if (!list) return false;
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if(m.video){
+      const id=this.channelIdOf(m.topic)!;
+      if(!this.media.add(id,m.encoding,m.video,bytes)){
+        if(!list.length){
+          this.topics.delete(m.topic);
+          this.channels.delete(id);
+          this.messages.delete(id);
+        }
+        this.reject(m.topic, "ext.invalid");
+        return false;
+      }
+    }
     let value: unknown = null;
     if (m.encoding === "json") {
       try {
@@ -167,13 +198,15 @@ export class ExtDataSource {
         value = null;
       }
     }
-    list.push({ tNs: m.logTimeNs, base64: m.base64, bytes, size: bytes.length, value });
+    this.noteTransform(m.topic,m.logTimeNs,value);
+    list.push({ tNs: m.logTimeNs, bytes, size: bytes.length, value });
     this.version++;
     return true;
   }
 
   /** 扩展推完了 */
   finish(): void {
+    this.media.finish();
     this.finished = true;
     this.version++;
   }
@@ -217,6 +250,11 @@ export class ExtDataSource {
       startNs = Math.min(startNs, list[0].tNs);
       endNs = Math.max(endNs, list[list.length - 1].tNs);
     }
+    for (const track of this.media.info()) {
+      const first=this.media.first(track.id);
+      startNs=Math.min(startNs,this.media.pts(first));
+      endNs=Math.max(endNs,this.media.pts(first+track.frames-1));
+    }
     return Number.isFinite(startNs) ? { startNs, endNs } : { startNs: 0, endNs: 0 };
   }
 
@@ -226,13 +264,14 @@ export class ExtDataSource {
     const items = [...this.channels.values()].map((c) => {
       const list = this.messages.get(c.id) ?? [];
       const paths = numericPathsOf(list[list.length - 1]?.value);
-      const rec = isSceneSchema(c.schemaName) ? "scene3d" : isLogSchema(c.schemaName) ? "log" : paths.length > 0 ? "plot" : "raw";
+      const video=this.media.has(c.id);
+      const rec = video ? "video" : isSceneSchema(c.schemaName) ? "scene3d" : isLogSchema(c.schemaName) ? "log" : paths.length > 0 ? "plot" : "raw";
       return JSON.stringify({
         id: c.id,
         topic: c.topic,
         encoding: c.encoding,
-        trackId: 0,
-        kind: "state",
+        trackId: video ? c.id : 0,
+        kind: video ? "video" : "state",
         schemaName: c.schemaName,
         count: list.length,
         paths,
@@ -251,7 +290,7 @@ export class ExtDataSource {
     return this.range().endNs;
   }
   track_count(): number {
-    return 0;
+    return this.media.count;
   }
   channel_count(): number {
     return this.channels.size;
@@ -262,7 +301,7 @@ export class ExtDataSource {
     return n;
   }
   tracks_json(): string {
-    return "[]";
+    return JSON.stringify(this.media.info());
   }
   pack_paths_json(): string {
     return "[]";
@@ -295,30 +334,14 @@ export class ExtDataSource {
   frame_range_for_frame(): string {
     return "{}";
   }
-  seek_video(): string {
-    return "{}";
-  }
-  frame_count(): number {
-    return 0;
-  }
-  frame_first(): number {
-    return 0;
-  }
-  frame_pts(): number {
-    return 0;
-  }
-  frame_is_keyframe(): boolean {
-    return false;
-  }
-  gop_first_frame(): number {
-    return 0;
-  }
-  video_frame(): Uint8Array {
-    return new Uint8Array(0);
-  }
-  video_extradata(): Uint8Array {
-    return new Uint8Array(0);
-  }
+  seek_video(time:number): string {return this.media.seek(time);}
+  frame_count(track:number): number {return this.media.length(track);}
+  frame_first(track:number): number {return this.media.first(track);}
+  frame_pts(i:number): number {return this.media.pts(i);}
+  frame_is_keyframe(i:number): boolean {return i>=0 && this.media.key(i)===i;}
+  gop_first_frame(i:number): number {return this.media.key(i);}
+  video_frame(track:number,i:number): Uint8Array {return this.media.frame(track,i);}
+  video_extradata(track:number): Uint8Array {return this.media.config(track);}
   block_messages_json(): string {
     return "[]";
   }
@@ -354,11 +377,11 @@ export class ExtDataSource {
   pointcloud_message(): string {
     return unsupported();
   }
-  tf_snapshot(): string {
-    return unsupported();
+  tf_snapshot(id:number,time:number,fixed:string,_blocks:number): string {
+    return this.media.snapshot(Uint16Array.of(id),time,fixed);
   }
-  tf_snapshot_multi(): string {
-    return unsupported();
+  tf_snapshot_multi(ids:Uint16Array,time:number,fixed:string,_blocks:number): string {
+    return this.media.snapshot(ids,time,fixed);
   }
   ros_pointcloud2_vertices(): Uint8Array {
     return new Uint8Array(0);

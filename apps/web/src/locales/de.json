@@ -2596,5 +2596,18 @@
   "No matching device or duplicate ID": "Kein passendes Gerät oder doppelte ID",
   "Follow map view in snapshot": "Kartenausschnitt im Standbild folgen",
   "View center": "Kartenmitte",
-  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "Beim Verschieben oder Zoomen werden Kartenmitte und Schlüssel über den lokalen Dienst höchstens alle 10 Sekunden an den Anbieter gesendet. Kosten möglich."
+  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "Beim Verschieben oder Zoomen werden Kartenmitte und Schlüssel über den lokalen Dienst höchstens alle 10 Sekunden an den Anbieter gesendet. Kosten möglich.",
+  "Add as workspace topic": "Als Arbeitsbereichsthema hinzufügen",
+  "Added to workspace": "Zum Arbeitsbereich hinzugefügt",
+  "Could not build topic. Requires 1–10,000 unique timestamps and up to 16 MiB of output.": "Thema erfordert 1–10.000 eindeutige Zeitstempel und maximal 16 MiB Ausgabe.",
+  "Video sources must call finishSource before open returns.": "Videoquellen müssen finishSource vor Ende von open aufrufen.",
+  "Online": "Online",
+  "Available offline": "Offline verfügbar",
+  "Damaged copy. Download again.": "Beschädigte Kopie. Erneut herunterladen.",
+  "Local storage unavailable": "Lokaler Speicher nicht verfügbar",
+  "Remove the older copy to open the new version": "Alte Kopie entfernen, um die neue Version zu öffnen",
+  "Check connection and storage, then retry": "Verbindung und Speicher prüfen, dann erneut versuchen",
+  "Download and verify offline copy": "Offline-Kopie herunterladen und prüfen",
+  "Verify offline copy again": "Offline-Kopie erneut prüfen",
+  "Remove copy": "Kopie entfernen"
 }

@@ -13,7 +13,7 @@
  *   缓存条目有大小上限）。
  */
 import { FALLBACK_LIMIT, pinVersion, RangeIntegrityError, type ByteVersion } from "./rangeResponse.ts";
-import { xFetch, checkedResponse, type ByteRequest, type XResponse } from "./xfetch.ts";
+import { xFetch, checkedResponse, readSavedSample, sampleHost, type ByteRequest, type XResponse } from "./xfetch.ts";
 import { httpError } from "./netError.ts";
 
 const CACHE_NAME = "xvp-packs-v1";
@@ -232,6 +232,10 @@ export async function cachedBytes(
   // local:/mem:/s3: 为 resolver 专属 scheme（缓存层直接放行给 xFetch；s3 的签名在其 resolver 内做）
   if (disable || url.includes("/v1/files/") || url.startsWith("local:") || url.startsWith("mem:") || url.startsWith("s3:") || (init?.method && init.method !== "GET")) {
     return null;
+  }
+  if(url.startsWith(sampleHost)){
+    const stored=await readSavedSample(url,init);
+    if(stored)return stored;
   }
   const range = rangeOf(init);
   const key = keyUrl(url, range);

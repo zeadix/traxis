@@ -1,3 +1,4 @@
+import type {DerivedView} from "./extensions/derivedSource";
 import { PanelBoundary } from "./ui/PanelBoundary";
 import { lazyTool } from "./ui/lazyTool";
 import { isRobotPanel, robotBindings } from "./robot/robotSignals";
@@ -299,11 +300,24 @@ function deskKey(key: string, mode?: DeskMode) {
 
 export function Workspace({
   onShowLaunch, onPickFile, onConnectSource, onShowGuide, projectName, projectLocation, desktop, sample, sampleStart, tutorial, previewLayout,
-  pkgKey, pkg, channels, timeNs, t0, t1, frameSource, videoEntries, onSeek, onPacksReady,
+  pkgKey, pkg, channels:sourceChannels, timeNs, t0, t1, frameSource, videoEntries, onSeek, onPacksReady,
   loaded, compare, versions=[], offsetVersion, liveConnectReq, onLiveStatus, liveSink,
   keyframeTimes = [], playing = false, onTogglePlay, onReplay, loop = false, onToggleLoop, speed = 1, onSpeedChange,
-  loopRegion = null, onLoopRegionChange, onStep, bufferedTracks, dataSource, lang = "zh", onXvpPackage,
+  loopRegion = null, onLoopRegionChange, onStep, bufferedTracks, dataSource:baseSource, lang = "zh", onXvpPackage,
 }: WorkspaceProps) {
+  const extRevision = useSyncExternalStore(subscribeExt, extVersion, extVersion);
+  const derivedScope=useMemo(()=>({}),[pkgKey,pkg,extRevision]);
+  const [derived,setGenerated]=useState<{derivedScope:object; views:DerivedView[]}>();
+  const generated=useMemo(()=>derivedScope===derived?.derivedScope?derived.views:[],[derivedScope,derived]);
+  const dataSource=useMemo(()=>generated.reduce((ds,view)=>ds&&view.attach(ds),baseSource),[generated,baseSource]);
+  const channels=useMemo(()=>generated.length?[...sourceChannels,...generated.map(v=>v.channel)]:sourceChannels,
+    [sourceChannels,generated]);
+  useEffect(()=>{setGenerated(old=>old?.derivedScope===derivedScope?old:undefined);},[derivedScope]);
+  const onDerived=useCallback((view:DerivedView)=>setGenerated(old=>{
+    const list=old?.derivedScope===derivedScope?old.views:[];
+    return list.some(v=>v.channel.id===view.channel.id||v.channel.topic===view.channel.topic)
+      ?old:{derivedScope,views:[...list,view]};
+  }),[derivedScope]);
   const project = dataSource?.kind === "ext" && dataSource.baseUrl === pkgKey ? demoId(pkgKey) : undefined;
   /** W3：布局状态带撤销 / 重做。所有写入口都走 setLayout——它先按变化的种类决定这次进不进历史 */
   // Mosaic may remount a tile during rearrangement. Keep the WebSocket session
@@ -447,7 +461,7 @@ export function Workspace({
   useEffect(() => {
     (window as unknown as { __xvVars?: unknown }).__xvVars = vars;
   }, [vars]);
-  const extRevision = useSyncExternalStore(subscribeExt, extVersion, extVersion);
+
   const panelLibrary = useMemo(() => buildPanelLibrary(project, channels),
     [project, channels, lang, extRevision]);
 
@@ -1311,7 +1325,7 @@ export function Workspace({
         }
         case "raw":
           return (
-            <RawPanel linkedObject={linkedObject}
+            <RawPanel onDerived={onDerived} linkedObject={linkedObject}
               ds={dataSource ?? null} channels={channels} channelId={win.bindId} timeNs={timeNs}
               settings={win.settings ?? EMPTY_PANEL_SETTINGS} onSettingChange={(k, v) => onSettingChange(win.id, k, v)}
             />
@@ -1463,7 +1477,7 @@ export function Workspace({
         </div>
       </DockWindow>
     );
-  }, [extRevision,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
+  }, [extRevision,onDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
 
   /**
    * 把标签组里「当前活动 tab」拆成独立窗格：摘出该 key，与剩余组横向并列。

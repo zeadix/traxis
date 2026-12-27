@@ -5,6 +5,10 @@
 
 export const STRINGS = {
   zh: {
+    "ext.materialize": "添加为工作区话题",
+    "ext.shared": "已添加到工作区",
+    "ext.incomplete": "无法生成完整话题。需 1 至 10000 条时间唯一的消息，输出上限 16 MiB。",
+    "ext.seal": "视频数据源需要在打开完成前调用 finishSource。",
     "ext.rejected": "扩展数据有未接收的消息。请查看诊断面板。",
     "ext.rejections": "{topic} 未接收 {count} 条（{reason}）",
     "ext.orderError": "时间倒退",
@@ -1865,6 +1869,10 @@ export const STRINGS = {
   },
 
   en: {
+    "ext.materialize": "Add as workspace topic",
+    "ext.shared": "Added to workspace",
+    "ext.incomplete": "Could not build topic. Requires 1–10,000 unique timestamps and up to 16 MiB of output.",
+    "ext.seal": "Video sources must call finishSource before open returns.",
     "ext.rejected": "Some extension messages were rejected. See Diagnostics.",
     "ext.rejections": "{topic} rejected {count} ({reason})",
     "ext.orderError": "Timestamp regression",

@@ -39,7 +39,10 @@ export interface ExtensionApi3 {
   /** 登记一个数据源：地址栏里以 `<id>:` 开头的地址交给它。probe 返回真值表示认这个地址；open 里用 publishMessage 往宿主推消息、推完调 finishSource */
   registerDataSource(id: string, def: { probe?: (filename: string) => boolean; open: (url: string, file?: File) => void | Promise<void> }): void;
   /** 数据源往宿主推一条消息（负载 base64）；时间早于同一话题上一条的会被丢掉 */
-  publishMessage(m: { topic: string; schemaName?: string; encoding: string; logTimeNs: number; base64: string; schema?: string }): Promise<unknown>;
+  publishMessage(m: { topic: string; schemaName?: string; encoding: string; logTimeNs: number; base64: string; schema?: string;
+    /** xvp-avc / xvp-hevc, little-endian length-prefixed NALs. In presentation order,
+     * configuration on the first keyframe only. false means the sample was rejected. */
+    video?: {key:boolean; ptsNs:number; configBase64?:string} }): Promise<boolean>;
   /** 数据源推完了：宿主把它冻结成可回放的源 */
   finishSource(): Promise<unknown>;
   /** 订阅事件：source（数据源换了）、time（播放头）、message（订阅的通道有新消息）、resize、theme；返回退订函数 */

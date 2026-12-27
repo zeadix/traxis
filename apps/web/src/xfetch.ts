@@ -115,10 +115,21 @@ export function checkedResponse(resp: XResponse, init?: ByteRequest): XResponse 
 }
 
 /** 与 fetch 同形；有 resolver 且 URL 是本地源（local: 开头）时由 resolver 应答。 */
+export const sampleHost="https://traxis.zeadix.com/";
+export async function readSavedSample(url:string,init?:ByteRequest) {
+  const {sampleResponse}=await import("./start/offline.ts");
+  const stored=await sampleResponse(url,init);
+  return stored&&checkedResponse(stored,init);
+}
+
 export async function xFetch(
   url: string,
   init?: ByteRequest,
 ): Promise<XResponse> {
+  if(url.startsWith(sampleHost)){
+    const stored=await readSavedSample(url,init);
+    if(stored)return stored;
+  }
   const res = activeResolver();
   // resolver 专属 scheme：local:/mem:（F2/F3）与 s3:（V2 对象存储直连，SigV4 签名在其 resolver 内做）
   if (res !== null && /^(local:|mem:|s3:)/.test(url)) {

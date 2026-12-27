@@ -276,7 +276,7 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
           ? (JSON.parse(ds.channel_window_stats_json(s.channelId, t0, t1)) as { blocks: number; bytes: number })
           : null;
       const maxBlocks = fullOf.includes(s.id) ? 0 : overviewBlocks(stats);
-      if (!worker) {
+      if (!worker || ds.isDerivedChannel?.(s.channelId)) {
         return JSON.parse(ds.numeric_series(s.channelId, t0, t1, s.path, filter, maxBlocks)) as SeriesData;
       }
       const prep = (await worker.rpc("prep_series", { channelId: s.channelId })) as { missing: string[] };

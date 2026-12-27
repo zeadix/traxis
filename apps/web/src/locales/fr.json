@@ -2596,5 +2596,18 @@
   "No matching device or duplicate ID": "Appareil introuvable ou identifiant dupliqué",
   "Follow map view in snapshot": "Synchroniser l’image avec la vue de la carte",
   "View center": "Centre de la vue",
-  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "Le déplacement ou le zoom transmet le centre de la vue et la clé au fournisseur via le service local, au plus une fois toutes les 10 secondes. Des frais peuvent s’appliquer."
+  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "Le déplacement ou le zoom transmet le centre de la vue et la clé au fournisseur via le service local, au plus une fois toutes les 10 secondes. Des frais peuvent s’appliquer.",
+  "Add as workspace topic": "Ajouter comme sujet de l’espace de travail",
+  "Added to workspace": "Ajouté à l’espace de travail",
+  "Could not build topic. Requires 1–10,000 unique timestamps and up to 16 MiB of output.": "Le sujet requiert 1 à 10 000 horodatages uniques et une sortie de 16 Mio maximum.",
+  "Video sources must call finishSource before open returns.": "Les sources vidéo doivent appeler finishSource avant le retour de open.",
+  "Online": "En ligne",
+  "Available offline": "Disponible hors ligne",
+  "Damaged copy. Download again.": "Copie endommagée. Téléchargez-la à nouveau.",
+  "Local storage unavailable": "Stockage local indisponible",
+  "Remove the older copy to open the new version": "Supprimez l’ancienne copie pour ouvrir la nouvelle version",
+  "Check connection and storage, then retry": "Vérifiez la connexion et le stockage puis réessayez",
+  "Download and verify offline copy": "Télécharger et vérifier la copie hors ligne",
+  "Verify offline copy again": "Vérifier à nouveau la copie hors ligne",
+  "Remove copy": "Supprimer la copie"
 }

@@ -146,7 +146,12 @@ export function useSamples(requested:boolean){
         }
       } catch { /* malformed cached metadata */ }
     }
-    return localSamples();
-  },[remote,lang]);
+    const fallback=localSamples();
+    if(status==="offline" && catalog===official){
+      // Offline copies survive clearing the metadata cache independently.
+      return fallback.map(row=>row.telemetry?row:{...row,url:new URL(row.url,official).href,revision:"0.2.0"});
+    }
+    return fallback;
+  },[remote,lang,status]);
   return {samples,status,retry:()=>retry(n=>n+1)};
 }

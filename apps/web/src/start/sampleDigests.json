@@ -1,0 +1,328 @@
+{
+  "images-ros2": {
+    "revision": "0.2.0",
+    "path": "/ros-samples/images-ros2",
+    "files": [
+      {
+        "path": "/ros-samples/images-ros2/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/ros-samples/images-ros2/index.bin",
+        "bytes": 2521,
+        "sha256": "917addaeeed9916517054ca8bfd683976fa4c1ce38b724fb9d4659913af65793"
+      },
+      {
+        "path": "/ros-samples/images-ros2/manifest.json",
+        "bytes": 3511,
+        "sha256": "b4b008f74140a5518d9b52856e3ea23e9686df938cc9d2465937187fed1387ae"
+      },
+      {
+        "path": "/ros-samples/images-ros2/tracks/track-000-pack-00000.bin",
+        "bytes": 802,
+        "sha256": "fc097b258290067578308bb4f85f1d857aac1e85e344d41514ce4e5495309146"
+      }
+    ]
+  },
+  "markers-ros2": {
+    "revision": "0.2.0",
+    "path": "/ros-samples/markers-ros2",
+    "files": [
+      {
+        "path": "/ros-samples/markers-ros2/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/ros-samples/markers-ros2/index.bin",
+        "bytes": 2828,
+        "sha256": "ea5c7d2db1fe937de3474a404f4a3c1c2c94494dd8b51c6eb5a802c0c766342f"
+      },
+      {
+        "path": "/ros-samples/markers-ros2/manifest.json",
+        "bytes": 3410,
+        "sha256": "b3d9d1484490411968ef8b16011a47d274f2e7f1f869d9ca390eda7bdc3aaebf"
+      },
+      {
+        "path": "/ros-samples/markers-ros2/tracks/track-000-pack-00000.bin",
+        "bytes": 382,
+        "sha256": "2a406d1cf9a7d3ece4944a852df7247af463c57a1ddc7772b723fa0d20e948f0"
+      }
+    ]
+  },
+  "misc-ros2-bundle": {
+    "revision": "0.2.0",
+    "path": "/ros-samples/misc-ros2.xvp",
+    "files": [
+      {
+        "path": "/ros-samples/misc-ros2.xvp",
+        "bytes": 14512,
+        "sha256": "7597ed5c05bcad1a1baab87161a3b60cd10bd05834fe459931c46185f50f1d2f"
+      }
+    ]
+  },
+  "misc-ros2": {
+    "revision": "0.2.0",
+    "path": "/ros-samples/misc-ros2",
+    "files": [
+      {
+        "path": "/ros-samples/misc-ros2/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/ros-samples/misc-ros2/index.bin",
+        "bytes": 5027,
+        "sha256": "ee0ea61d16fd59dfe30fecf6435a4ee788f35749cf4d8bcfe0ec53acea48da13"
+      },
+      {
+        "path": "/ros-samples/misc-ros2/manifest.json",
+        "bytes": 7306,
+        "sha256": "b30ae6567c319ea9b9df72d90a48645589cd6034526a4e9d0fab7440218c9ce6"
+      },
+      {
+        "path": "/ros-samples/misc-ros2/tracks/track-000-pack-00000.bin",
+        "bytes": 1715,
+        "sha256": "b98307ed76ef29d743149564f957148dba92e3ed8d531940dbf9f763ee04c664"
+      }
+    ]
+  },
+  "simple-ros1": {
+    "revision": "0.2.0",
+    "path": "/ros-samples/simple-ros1",
+    "files": [
+      {
+        "path": "/ros-samples/simple-ros1/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/ros-samples/simple-ros1/index.bin",
+        "bytes": 1127,
+        "sha256": "6db2b14df1491f3b67f9536869c6a68e3534023a5652040a6553069c24bb9c8b"
+      },
+      {
+        "path": "/ros-samples/simple-ros1/manifest.json",
+        "bytes": 1713,
+        "sha256": "ac3f9504958ea1371eee121e9231db92477ed233a1b2c172887cd56bcb798606"
+      },
+      {
+        "path": "/ros-samples/simple-ros1/tracks/track-000-pack-00000.bin",
+        "bytes": 21537,
+        "sha256": "16c50a17db8d4802d579fd8d0d47ed96ca98ebfab41a3953499e42a263440bda"
+      }
+    ]
+  },
+  "simple-ros2": {
+    "revision": "0.2.0",
+    "path": "/ros-samples/simple-ros2",
+    "files": [
+      {
+        "path": "/ros-samples/simple-ros2/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/ros-samples/simple-ros2/index.bin",
+        "bytes": 408,
+        "sha256": "6d9331982091b40b22734d939116e0a3470ce85cffd7ab8d896d60cb3cc7ef10"
+      },
+      {
+        "path": "/ros-samples/simple-ros2/manifest.json",
+        "bytes": 761,
+        "sha256": "726fc9ce9e552b5df73d925c83d6b45ef8a260e411b3c28cc50f1ed59bfd2d61"
+      },
+      {
+        "path": "/ros-samples/simple-ros2/tracks/track-000-pack-00000.bin",
+        "bytes": 13735,
+        "sha256": "ad72e5023bf2271fb0b1da3b4ae2642d1028c9c30f4a2aa5d2eaedaa3bada441"
+      }
+    ]
+  },
+  "amr": {
+    "revision": "0.2.0",
+    "path": "/samples/amr",
+    "files": [
+      {
+        "path": "/samples/amr/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/amr/index.bin",
+        "bytes": 6807,
+        "sha256": "d36eacfab67f92be86cfe8736d23765fbdb41084431910a5ad9df588bb38fc3d"
+      },
+      {
+        "path": "/samples/amr/manifest.json",
+        "bytes": 24127,
+        "sha256": "86d6fea6c2ce0db545b3e9d7ef3338f33024aa77d6a7b0055fa221b9e17bd484"
+      },
+      {
+        "path": "/samples/amr/robot.urdf",
+        "bytes": 4070,
+        "sha256": "6201f6b2a66e008f77182d602c4bf1d9b714bb68ea8fd35303720ad68f1c3ed7"
+      },
+      {
+        "path": "/samples/amr/tracks/track-000-pack-00000.bin",
+        "bytes": 909741,
+        "sha256": "20a3ed90580ddb9f73abb35b2410745001512834715e1f8bf5fbf3593c30c1ca"
+      }
+    ]
+  },
+  "arm": {
+    "revision": "0.2.0",
+    "path": "/samples/arm",
+    "files": [
+      {
+        "path": "/samples/arm/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/arm/index.bin",
+        "bytes": 3295,
+        "sha256": "76b7a167f9106077750496cdf5bc0a15a9841c8e0b5586181ab5524d10ba1de4"
+      },
+      {
+        "path": "/samples/arm/manifest.json",
+        "bytes": 14411,
+        "sha256": "c72add9c9ebd10847a23bffb14ab6ff8f686d73c4cb05f94442087dd946d5385"
+      },
+      {
+        "path": "/samples/arm/robot.urdf",
+        "bytes": 10233,
+        "sha256": "f2840ec8692c7ee9e09863f7e93baa0cead0244c909cd7952cb6b2b0f8bf6588"
+      },
+      {
+        "path": "/samples/arm/tracks/track-000-pack-00000.bin",
+        "bytes": 557078,
+        "sha256": "38ed16659984394fe0469cffa696c259b6c50d2a37f24d889df565dc809e1f0f"
+      }
+    ]
+  },
+  "drive": {
+    "revision": "0.2.0",
+    "path": "/samples/drive",
+    "files": [
+      {
+        "path": "/samples/drive/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/drive/index.bin",
+        "bytes": 34161,
+        "sha256": "776c6bc429c1c7dfcc81eef80a43c8d8f0f9c3f5866c49784167cdf9e4679659"
+      },
+      {
+        "path": "/samples/drive/layout.json",
+        "bytes": 3483,
+        "sha256": "0d02ee980de21331bbe55242d0f27aa70bce96c63fff4ab4f2ce3aa4418a52fa"
+      },
+      {
+        "path": "/samples/drive/manifest.json",
+        "bytes": 47700,
+        "sha256": "b19feaa1ee763ddb898f76fb35578e69bd224226db9b0ed01ce3df775602c886"
+      },
+      {
+        "path": "/samples/drive/tracks/track-000-pack-00000.bin",
+        "bytes": 1898664,
+        "sha256": "5750620cfb7c16b0204727600f1a5b8d4b9a45354d43559ffbb05490ac809c79"
+      },
+      {
+        "path": "/samples/drive/tracks/track-001-pack-00000.bin",
+        "bytes": 24674,
+        "sha256": "64add21c60330f23088eec0dcb3359df5fb5d5f3c57f6425ef4d9844c5ff8e89"
+      },
+      {
+        "path": "/samples/drive/tracks/track-002-pack-00000.bin",
+        "bytes": 252696,
+        "sha256": "fcfd48ccd8203d918b7216349ba79dd18535eaa9989eb682b8e4ce94e91f9c18"
+      },
+      {
+        "path": "/samples/drive/tracks/track-003-pack-00000.bin",
+        "bytes": 54376,
+        "sha256": "e841453d1b75a3f412f19743e4849098bf07d45559e0b557e730aa28a701edc1"
+      },
+      {
+        "path": "/samples/drive/tracks/track-004-pack-00000.bin",
+        "bytes": 255047,
+        "sha256": "30f8f9ecd7b8078224f69cb07558e3938033e055d9a3dafeb96be9e7b4d2621a"
+      },
+      {
+        "path": "/samples/drive/tracks/track-005-pack-00000.bin",
+        "bytes": 4083210,
+        "sha256": "3aaf00388ded45b158f20488968c501ef1322d985a44d3acaa72955f44f0e3cb"
+      }
+    ]
+  },
+  "grasp": {
+    "revision": "0.2.0",
+    "path": "/samples/grasp",
+    "files": [
+      {
+        "path": "/samples/grasp/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/grasp/index.bin",
+        "bytes": 5335,
+        "sha256": "5d0c9e1df7b9671fd500bd4e3559330489bd216634f639d3b59d9845f045df23"
+      },
+      {
+        "path": "/samples/grasp/manifest.json",
+        "bytes": 20940,
+        "sha256": "736a4705e6aa95a368e323be6e8225c2c3106268c138f73b41b70abc862619ef"
+      },
+      {
+        "path": "/samples/grasp/robot.urdf",
+        "bytes": 10677,
+        "sha256": "06111c0a4a71e26bc37fc3f78a412d7a383ad410e1fb3dbdd58f2f194094aef4"
+      },
+      {
+        "path": "/samples/grasp/tracks/track-000-pack-00000.bin",
+        "bytes": 519803,
+        "sha256": "1ac00786a4ab7b2fc5dfdce57553a1ac36071eb1835eee1572af716bfe47a79e"
+      },
+      {
+        "path": "/samples/grasp/tracks/track-001-pack-00000.bin",
+        "bytes": 1173846,
+        "sha256": "fe03e5e3d34ff2833e0e6ddf7f8e238f0fea98f3a5e7fb8de75c34d650fcdbeb"
+      }
+    ]
+  },
+  "humanoid": {
+    "revision": "0.2.0",
+    "path": "/samples/humanoid",
+    "files": [
+      {
+        "path": "/samples/humanoid/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/humanoid/index.bin",
+        "bytes": 4443,
+        "sha256": "a708673fee5b1d0a9c225c2e3aee64a99591556cc6494650c4e0df07e84f3fc5"
+      },
+      {
+        "path": "/samples/humanoid/manifest.json",
+        "bytes": 20125,
+        "sha256": "4b3fbd21f2f9bdeb9330b3e125f67fa88e21bd55c123ac1897a400d518bc851e"
+      },
+      {
+        "path": "/samples/humanoid/robot.urdf",
+        "bytes": 12661,
+        "sha256": "be1fcec778f698e30284ccad3a5956bc269e934ceb9e8461797b526f45ed6dee"
+      },
+      {
+        "path": "/samples/humanoid/tracks/track-000-pack-00000.bin",
+        "bytes": 1220791,
+        "sha256": "bd27aeb4b36b4ced98b19868c706d8d4b55df5a92173d539256a86c6abd35a13"
+      }
+    ]
+  }
+}

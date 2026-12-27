@@ -144,6 +144,11 @@ export function onRetryAll(fn: () => void): () => void {
  */
 export async function probeRangeSupport(url: string): Promise<boolean | null> {
   try {
+    if (url.startsWith("https://traxis.zeadix.com/")) {
+      const {sampleResponse}=await import("./start/offline.ts");
+      const local=await sampleResponse(url,{headers:{Range:"bytes=0-0"}});
+      if(local)return local.status===206;
+    }
     const token = deviceToken(url);
     const resp = await fetch(url, { headers: { Range: "bytes=0-0", ...(token ? {Authorization:"Bearer "+token} : {}) },
       ...(token ? {redirect:"error" as const} : {}), cache: "no-store" });

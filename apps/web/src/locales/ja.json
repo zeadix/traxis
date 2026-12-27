@@ -2596,5 +2596,18 @@
   "No matching device or duplicate ID": "対象デバイスなし、または ID が重複しています",
   "Follow map view in snapshot": "地図の表示範囲にスナップショットを合わせる",
   "View center": "表示の中心",
-  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "移動やズーム時に表示中心とキーをローカルサービス経由で地図提供者に送信します。最大 10 秒に 1 回、料金が発生する場合があります。"
+  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "移動やズーム時に表示中心とキーをローカルサービス経由で地図提供者に送信します。最大 10 秒に 1 回、料金が発生する場合があります。",
+  "Add as workspace topic": "ワークスペースにトピックを追加",
+  "Added to workspace": "ワークスペースに追加しました",
+  "Could not build topic. Requires 1–10,000 unique timestamps and up to 16 MiB of output.": "トピックには 1～10,000 件の重複しない時刻と 16 MiB 以下の出力が必要です。",
+  "Video sources must call finishSource before open returns.": "動画ソースは open が戻る前に finishSource を呼び出してください。",
+  "Online": "オンライン",
+  "Available offline": "オフラインで利用可能",
+  "Damaged copy. Download again.": "保存データが破損しています。再ダウンロードしてください。",
+  "Local storage unavailable": "ローカルストレージを使用できません",
+  "Remove the older copy to open the new version": "以前のコピーを削除すると新しいバージョンを開けます",
+  "Check connection and storage, then retry": "接続と空き容量を確認して再試行してください",
+  "Download and verify offline copy": "オフライン版をダウンロードして検証",
+  "Verify offline copy again": "オフライン版を再検証",
+  "Remove copy": "コピーを削除"
 }

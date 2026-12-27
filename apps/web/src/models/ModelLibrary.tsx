@@ -210,7 +210,7 @@ export function ModelLibrary({binding,options,choose}:{
       <label className="xv-model-line"><input type="checkbox" data-model-persist="" checked={persist}
         disabled={!saved||loading} onChange={e=>remember(e.target.checked)}/>{label("rememberFile")}</label>
       {saved?.filter(id=>!options.some(m=>m.id===id)).map(id=><div className="xv-model-line" key={id}>
-        <Button size="sm" data-model-restore={id} disabled={loading} onClick={()=>void load(id)}>{id.slice(0,12)}.glb</Button>
+        <Button size="sm" data-model-restore={id} disabled={loading} onClick={()=>void load(id)}>{id.slice(0,12)+".glb"}</Button>
         <RemoveLocal id={id} saved refresh={update}/>
       </div>)}
     </>}
