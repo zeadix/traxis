@@ -1,0 +1,90 @@
+{
+  "sourceSha256": "bf9765b9eee2cf2e491ff395883a794fb1abfbb57f7147733a958f6f07d17b44",
+  "indexSha256": "a0f456327d7b425f33aaa02c77b08bab9d1c5ec2cbfcc6c1fc9104f1b6e1087d",
+  "stateTrack": 10,
+  "codec": "avc",
+  "width": 1920,
+  "height": 1080,
+  "fps": 15,
+  "framesPerCamera": 210,
+  "videoBytes": 25842238,
+  "videoPackMbps": 14.766993142857144,
+  "uniqueDecodedFrames": 1890,
+  "uniqueFullPages": 389,
+  "duplicateFullPages": 0,
+  "sharedPageHints": 0,
+  "tracks": [
+    {
+      "id": 0,
+      "topic": "/sensors/cameras/front_right/raw_image",
+      "packBytes": 1083803,
+      "packSha256": "93b77195376c1a391820ea87648f2c1bf6b0d82c24a973fd92115c7107077f37",
+      "decodedFrames": 210,
+      "sequenceSha256": "ca82abcf3b0bf650a863e3c966b7d05628d1ec5d0e3f061df8df067f5ceefd1f"
+    },
+    {
+      "id": 1,
+      "topic": "/sensors/cameras/front_left/raw_image",
+      "packBytes": 7210369,
+      "packSha256": "02a1174d87c4f20636337f079b5ad5fda9f6fbd544481eb014648f932c9048d9",
+      "decodedFrames": 210,
+      "sequenceSha256": "1ab3499785298df358df9ef0ee55f5365126f6fb018ec91e29ac8d2e16d00ca4"
+    },
+    {
+      "id": 2,
+      "topic": "/sensors/cameras/rear_right/raw_image",
+      "packBytes": 1564239,
+      "packSha256": "51c9a3aa3c8beb695857149a03c4937f2c919d2468733667d0ea920ff861402b",
+      "decodedFrames": 210,
+      "sequenceSha256": "a01a08d4d1ef07f8c0d4e6b53e942b116013a1964d8b1fe829a6d5e8ecfdece8"
+    },
+    {
+      "id": 3,
+      "topic": "/sensors/cameras/rear_left/raw_image",
+      "packBytes": 777716,
+      "packSha256": "3e97a3ffaaaa2c5d81d5b2014b76face6d24bdef9a6abf43915f61378150a3d2",
+      "decodedFrames": 210,
+      "sequenceSha256": "26bcad2d41c9043b903848b0b839002a1260fff732bc3d690502438f58641ce1"
+    },
+    {
+      "id": 4,
+      "topic": "/sensors/cameras/front/raw_image",
+      "packBytes": 7018768,
+      "packSha256": "c25a0a099d4a1ab0129aa3fd404bae2482f8313ec4f793fc537e5eabda135907",
+      "decodedFrames": 210,
+      "sequenceSha256": "ad65548db2a37ba08d96ae94cbdb68937570f1b5f135f7ea73091273a1a24777"
+    },
+    {
+      "id": 5,
+      "topic": "/sensors/cameras/right/raw_image",
+      "packBytes": 783838,
+      "packSha256": "11cc7c4b6cc2860020d1eadfa275b3cbcb901be9cce841daf7f03b854806e3b3",
+      "decodedFrames": 210,
+      "sequenceSha256": "6fa6facbebb31c58ef2b409fb72712bd82f19c020e0a9982edff620127a834df"
+    },
+    {
+      "id": 6,
+      "topic": "/sensors/cameras/rear/raw_image",
+      "packBytes": 700046,
+      "packSha256": "df1595e8f9e06f32feecbaaee8b5f2d5783d491b311a07a786c687a6451905e6",
+      "decodedFrames": 210,
+      "sequenceSha256": "e3c471265fcbf2142b9361eb73e307ac9e2025680b4e91f70144f5718fd72b38"
+    },
+    {
+      "id": 7,
+      "topic": "/sensors/cameras/left/raw_image",
+      "packBytes": 1369990,
+      "packSha256": "651c84edb183332e6af589f92c7260a56915ee22e848c7249a66e3e4377ec5ca",
+      "decodedFrames": 210,
+      "sequenceSha256": "ee622c1f685685aded73275f921965644433ab2b41ec34043d2b4bc46c3f96cf"
+    },
+    {
+      "id": 8,
+      "topic": "/sensors/cameras/roof/raw_image",
+      "packBytes": 5333469,
+      "packSha256": "5fd3558eec94aed20fdc89d43f2240a05c9f99a39ca9d4e57897ddc10b294a47",
+      "decodedFrames": 210,
+      "sequenceSha256": "303e7b51214d5d9615c270e4d0447c8b28a3411d1ce6c4fe8ba97762b9a1f4d6"
+    }
+  ]
+}

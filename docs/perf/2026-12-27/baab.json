@@ -1,0 +1,77 @@
+{
+  "sourceBytes": 100424883,
+  "sourceSha256": "7dba244e9c3810578cc5f81a597980285ae91cf8282a33c63864c0edf220d779",
+  "outputBytes": 70260651,
+  "outputSha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a",
+  "matches": true,
+  "runs": [
+    {
+      "load": [
+        2.6611328125,
+        5.99267578125,
+        11.25
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T13:30:49.987868+00:00",
+        "elapsedMs": 9441
+      },
+      "hostCpuPercent": 6.11,
+      "binary": "matchcli",
+      "elapsed_s": 9.43,
+      "user_s": 9.26,
+      "system_s": 0.15,
+      "peak_RSS_KiB": 41084
+    },
+    {
+      "load": [
+        2.4853515625,
+        5.8447265625,
+        11.14501953125
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T13:30:59.955379+00:00",
+        "elapsedMs": 9492
+      },
+      "hostCpuPercent": 6.26,
+      "binary": "basecli",
+      "elapsed_s": 9.48,
+      "user_s": 9.32,
+      "system_s": 0.15,
+      "peak_RSS_KiB": 59732
+    },
+    {
+      "load": [
+        2.64501953125,
+        5.76708984375,
+        11.0625
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T13:31:09.978147+00:00",
+        "elapsedMs": 9802
+      },
+      "hostCpuPercent": 9.19,
+      "binary": "basecli",
+      "elapsed_s": 9.79,
+      "user_s": 9.62,
+      "system_s": 0.15,
+      "peak_RSS_KiB": 59336
+    },
+    {
+      "load": [
+        2.4716796875,
+        5.6259765625,
+        10.95947265625
+      ],
+      "timing": {
+        "startedAt": "2026-12-27T13:31:20.368523+00:00",
+        "elapsedMs": 9585
+      },
+      "hostCpuPercent": 8.61,
+      "binary": "matchcli",
+      "elapsed_s": 9.58,
+      "user_s": 9.4,
+      "system_s": 0.14,
+      "peak_RSS_KiB": 42824
+    }
+  ]
+}

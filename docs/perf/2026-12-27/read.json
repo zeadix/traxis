@@ -1,0 +1,87 @@
+{
+  "sample": "synthetic nine distinct AVC",
+  "sourceBytes": 27941501,
+  "sha256": "9df20e357fe6dddab25c2282deba556c7a9640a2917c5971c0da8d0828fb8162",
+  "testRemovedTailBytes": 235,
+  "recoveredEqual": true,
+  "runs": [
+    {
+      "blocks": 85,
+      "bundle": false,
+      "index_ready_ns": 204773,
+      "open_ns": 18397,
+      "read_max_ns": 107964,
+      "read_p50_ns": 34620,
+      "read_p95_ns": 41115,
+      "sample_bytes": 3519013,
+      "sample_count": 64,
+      "tracks": 11,
+      "version": 1
+    },
+    {
+      "blocks": 85,
+      "bundle": true,
+      "index_ready_ns": 268942,
+      "open_ns": 92473,
+      "read_max_ns": 79407,
+      "read_p50_ns": 28993,
+      "read_p95_ns": 34611,
+      "sample_bytes": 3519013,
+      "sample_count": 64,
+      "tracks": 11,
+      "version": 1
+    },
+    {
+      "blocks": 85,
+      "bundle": false,
+      "index_ready_ns": 218404,
+      "open_ns": 18177,
+      "read_max_ns": 109226,
+      "read_p50_ns": 37801,
+      "read_p95_ns": 48639,
+      "sample_bytes": 3519013,
+      "sample_count": 64,
+      "tracks": 11,
+      "version": 1
+    },
+    {
+      "blocks": 85,
+      "bundle": true,
+      "index_ready_ns": 296407,
+      "open_ns": 111254,
+      "read_max_ns": 99600,
+      "read_p50_ns": 29748,
+      "read_p95_ns": 45635,
+      "sample_bytes": 3519013,
+      "sample_count": 64,
+      "tracks": 11,
+      "version": 1
+    },
+    {
+      "blocks": 85,
+      "bundle": false,
+      "index_ready_ns": 197962,
+      "open_ns": 13745,
+      "read_max_ns": 100862,
+      "read_p50_ns": 32440,
+      "read_p95_ns": 43650,
+      "sample_bytes": 3519013,
+      "sample_count": 64,
+      "tracks": 11,
+      "version": 1
+    },
+    {
+      "blocks": 85,
+      "bundle": true,
+      "index_ready_ns": 242748,
+      "open_ns": 87241,
+      "read_max_ns": 75909,
+      "read_p50_ns": 24759,
+      "read_p95_ns": 40692,
+      "sample_bytes": 3519013,
+      "sample_count": 64,
+      "tracks": 11,
+      "version": 1
+    }
+  ]
+}
