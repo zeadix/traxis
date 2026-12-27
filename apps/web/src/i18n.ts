@@ -5,6 +5,12 @@
 
 export const STRINGS = {
   zh: {
+    "ext.rejected": "扩展数据有未接收的消息。请查看诊断面板。",
+    "ext.rejections": "{topic} 未接收 {count} 条（{reason}）",
+    "ext.orderError": "时间倒退",
+    "ext.full": "已达通道容量上限",
+    "ext.invalid": "格式或时间无效",
+    "ext.closed": "数据源已结束",
     "ext.origin":"安装来源",
     "ext.denyOrigin":"停用并阻止此来源",
     "ext.allowOrigin":"解除来源限制",
@@ -1859,6 +1865,12 @@ export const STRINGS = {
   },
 
   en: {
+    "ext.rejected": "Some extension messages were rejected. See Diagnostics.",
+    "ext.rejections": "{topic} rejected {count} ({reason})",
+    "ext.orderError": "Timestamp regression",
+    "ext.full": "Channel capacity reached",
+    "ext.invalid": "Invalid format or time",
+    "ext.closed": "Source already finished",
     "ext.origin":"Installed from",
     "ext.denyOrigin":"Disable and block this source",
     "ext.allowOrigin":"Unblock source",

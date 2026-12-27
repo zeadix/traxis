@@ -2550,5 +2550,11 @@
   "Ingest queue peak / limit": "File d’entrée, pic / limite",
   "Rolling segment limit": "Limite de conservation des segments",
   "Reclaimed / protected": "Supprimés / protégés",
-  "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all.": "Enregistrements interrompus détectés au démarrage. Arrêtez le service sur l’appareil avant de lancer traxis-agent recover-all."
+  "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all.": "Enregistrements interrompus détectés au démarrage. Arrêtez le service sur l’appareil avant de lancer traxis-agent recover-all.",
+  "Some extension messages were rejected. See Diagnostics.": "Messages d’extension rejetés. Voir le diagnostic.",
+  "{topic} rejected {count} ({reason})": "{topic} a rejeté {count} messages ({reason})",
+  "Timestamp regression": "Horodatage antérieur",
+  "Channel capacity reached": "Canal saturé",
+  "Invalid format or time": "Format ou heure invalide",
+  "Source already finished": "Source terminée"
 }

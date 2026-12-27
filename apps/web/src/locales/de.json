@@ -2550,5 +2550,11 @@
   "Ingest queue peak / limit": "Eingangspuffer Spitze / Limit",
   "Rolling segment limit": "Anzahl aufbewahrter Segmente",
   "Reclaimed / protected": "Gelöscht / geschützt",
-  "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all.": "Beim Start wurden unterbrochene Aufnahmen gefunden. Vor traxis-agent recover-all den Dienst auf dem Gerät stoppen."
+  "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all.": "Beim Start wurden unterbrochene Aufnahmen gefunden. Vor traxis-agent recover-all den Dienst auf dem Gerät stoppen.",
+  "Some extension messages were rejected. See Diagnostics.": "Erweiterungsnachrichten abgewiesen. Siehe Diagnose.",
+  "{topic} rejected {count} ({reason})": "{topic} hat {count} abgewiesen ({reason})",
+  "Timestamp regression": "Zeitstempel rückläufig",
+  "Channel capacity reached": "Kanal voll",
+  "Invalid format or time": "Format oder Zeit ungültig",
+  "Source already finished": "Quelle bereits beendet"
 }

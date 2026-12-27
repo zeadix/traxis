@@ -459,7 +459,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           if (period > 0 && readMs > period) ahead.noteLate();
           for (let i = at + 1; i <= received; i++) {
             const pts = Math.trunc(pkg.frame_pts(i) / 1000);
-            if (!ahead.canSubmit(i, pts, target, framePixels.current, target, 0, pressure.limit()) || decoder.decodeQueueSize > 2) return;
+            if (!ahead.canSubmit(i, pts, target, framePixels.current, target, 0, pressure.speculativeLimit()) || decoder.decodeQueueSize > 2) return;
             const packet = packets.take(i);
             if (!packet) return;
             const chunk = videoChunk(packet, rememberPts(packet.pts));
@@ -570,7 +570,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           // path: there may not be a later tick to prime them before wrap.
           const room = () => decoder.decodeQueueSize <= 2 &&
             ahead.canSubmit(next, pts, wantPtsRef.current, framePixels.current, lastDecodedPtsRef.current,
-              loopEndUs, loop ? 3 : pressure.limit(), largeKey);
+              loopEndUs, loop ? 3 : pressure.speculativeLimit(), largeKey);
           // Only the final tick can wait for a decoder slot. Earlier ticks
           // may need the clock to consume another surface to make room.
           if (!room() && (!loopEndUs || frameIndex !== lastFrameRef.current ||
@@ -770,7 +770,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           const start = pkg && delta > 1 ? Math.max(prevFrame + 1, pkg.gop_first_frame(frameIndex)) : prevFrame + 1;
           // If the reduced window ran dry, keep the same compressed batch
           // as ordinary lookahead. Only the first packet goes to the codec.
-          const refill = start === frameIndex && playingRef.current && !wrapping && pressure.limit() === 1;
+          const refill = start === frameIndex && playingRef.current && !wrapping && pressure.speculativeLimit() === 1;
           const through = pkg && (refill || start < frameIndex || !playingRef.current || wrapping) && source.video_frame_batch;
           // If a pending batch starts here, consume it first. Fanning out all
           // dependencies now would duplicate its remaining worker reads.

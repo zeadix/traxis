@@ -63,6 +63,27 @@ export class DecodePressure {
     return now < this.until ? 1 : now < this.until + 1500 ? 2 : 3;
   }
 
+  // A stalled decoder cannot report slow output until the backlog drains.
+  // Count outstanding requests before reserving extra speculative surfaces.
+  // Demand, seek, loop priming and other sources are never blocked here.
+  speculativeLimit(now = performance.now()) {
+    const normal = this.limit(now);
+    if (normal === 1 || this.lanes.size < 6) return normal;
+    let waiting = 0, late = 0;
+    for (const {pending} of this.lanes.values()) {
+      let slow = false;
+      for (const time of pending.values()) {
+        const elapsed = now - time;
+        if (elapsed > 1000) continue;
+        waiting++;
+        if (elapsed >= 100) slow = true;
+      }
+      if (slow) late++;
+      if (late >= 4 && waiting >= 12) return 1;
+    }
+    return normal;
+  }
+
   reset(view: symbol) {
     this.lanes.delete(view);
     if (this.lanes.size < 6) this.last = this.since = this.until = -Infinity;

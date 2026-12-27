@@ -1,3 +1,4 @@
+import type { ExtDataSource } from "./extensions/extDataSource";
 /**
  * Diagnostics 面板（对标 Foxglove Diagnostics）：按级别聚合日志/状态消息，
  * 统计各通道 error/warn/info 数量并可下钻。
@@ -72,6 +73,7 @@ export function DiagnosticsPanel({ ds, channels, timeNs, onSeek }: DiagnosticsPa
     return () => clearTimeout(timer);
   }, [ds, selectable, timeNs, dataEpoch]);
 
+  const rejected = ds?.kind === "ext" ? (ds as unknown as ExtDataSource).rejectionStats?.() ?? [] : [];
   const totals = rows.reduce(
     (acc, r) => ({ error: acc.error + r.error, warn: acc.warn + r.warn, info: acc.info + r.info }),
     { error: 0, warn: 0, info: 0 },
@@ -87,6 +89,11 @@ export function DiagnosticsPanel({ ds, channels, timeNs, onSeek }: DiagnosticsPa
         <span style={{ color: "var(--xv-text-faint)" }}>{scan ? t("diag.scanning") : t("diag.channelsWithData", { count: rows.length })}</span>
       </div>
       <div style={{ flex: 1, overflowY: "auto", fontSize: "var(--xv-font-size-xs)", fontFamily: "var(--xv-font-mono)" }}>
+        {rejected.map(({topic, reason, count}) => (
+          <div key={JSON.stringify([topic,reason])} className="xv-warn">
+            {t("ext.rejections", {topic, reason:t(reason), count})}
+          </div>
+        ))}
         {rows.map((r) => (
           <div
             key={r.channelId}

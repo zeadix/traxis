@@ -730,3 +730,26 @@ test("a natural lap presents sibling cameras together, with no frame losses or l
   leaveA();
   assert.equal(alive,0);
 });
+
+test("cold startup prioritizes the first delta if the next one needs a separate page", () => {
+  const index = {
+    gop_range_for_frame: () => JSON.stringify({path:"a",offset:0,length:400}),
+    gop_first_frame: () => 0,
+    frame_range_for_frame:(i:number) => JSON.stringify({path:"a",offset:100*i,length:100}),
+    missing_pages: (_:string, off:number, len:number) => off+len > 200 ? "[1,2]" : "[1]",
+  };
+  assert.equal(startupCount(index,videoSpan(index,0),0,3,4,3,true),2);
+  assert.equal(startupCount(index,videoSpan(index,1),1,2,4,3,false),1);
+});
+
+test("multiple stalled decoders cap lookahead before output callbacks begin", () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes = Array.from({length:6}, () => Symbol());
+  for (const lane of lanes) for (const timestamp of [0,1])
+    pressure.submit(lane, {decode() {}}, {timestamp} as EncodedVideoChunk, 0);
+  assert.equal(pressure.speculativeLimit(90),3);
+  assert.equal(pressure.speculativeLimit(120),1);
+  assert.equal(pressure.speculativeLimit(1100),3);
+  for (const lane of lanes) pressure.reset(lane);
+  assert.equal(pressure.speculativeLimit(1200),3);
+});

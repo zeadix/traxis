@@ -2550,5 +2550,11 @@
   "Ingest queue peak / limit": "受信キューのピーク / 上限",
   "Rolling segment limit": "循環保存のセグメント数",
   "Reclaimed / protected": "削除済み / 保護済み",
-  "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all.": "起動時に未完了の録画が見つかりました。端末のサービスを停止してから traxis-agent recover-all を実行してください。"
+  "Interrupted recordings found on startup. Stop the device service before using traxis-agent recover-all.": "起動時に未完了の録画が見つかりました。端末のサービスを停止してから traxis-agent recover-all を実行してください。",
+  "Some extension messages were rejected. See Diagnostics.": "拡張機能の一部のメッセージを拒否しました。診断をご確認ください。",
+  "{topic} rejected {count} ({reason})": "{topic} で {count} 件を拒否（{reason}）",
+  "Timestamp regression": "時刻の逆行",
+  "Channel capacity reached": "チャンネル上限",
+  "Invalid format or time": "形式または時刻が無効",
+  "Source already finished": "データソース終了済み"
 }

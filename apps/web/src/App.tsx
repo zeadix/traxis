@@ -664,7 +664,8 @@ export function App() {
         extSourceRef.current = ds;
         await openExtDataSource(extEntry, requested, {
           publish: (m) => {
-            if (extSourceRef.current === ds) ds.ingest(m);
+            if (extSourceRef.current !== ds || controller.signal.aborted || openSeq !== openSeqRef.current) return;
+            if (!ds.ingest(m) && ds.rejectedCount === 1) toast(t("ext.rejected"), "danger");
           },
           finish: () => {
             if (extSourceRef.current === ds) ds.finish();

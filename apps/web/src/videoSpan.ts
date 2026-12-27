@@ -59,7 +59,9 @@ export function startupCount(
   const required = missing(wanted);
   if (required !== "[]") {
     const early = span.batch(minimum, trackEnd);
-    if (early && missing(early) === "[]") return minimum;
+    // Even if the first delta is cold, a later delta may require another
+    // page. Do not make the first display wait on that second request.
+    if (early && missing(early) !== required) return minimum;
   }
   // A later frame can straddle the next page. Send the longest usable
   // prefix of the current pages, even when the full batch does not fit.

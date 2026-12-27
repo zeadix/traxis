@@ -58,6 +58,8 @@ export function pathValue(value: unknown, path: string): unknown {
 const isSceneSchema = (n: string) => /SceneUpdate|Marker|PointCloud2|Pose|Odometry|Path|Polygon/i.test(n);
 const isLogSchema = (n: string) => /Log$|foxglove\.Log|TextAnnotation/i.test(n);
 
+type RejectReason = "ext.orderError" | "ext.invalid" | "ext.full" | "ext.closed";
+
 export class ExtDataSource {
   readonly kind = "ext" as const;
   readonly baseUrl: string;
@@ -68,6 +70,24 @@ export class ExtDataSource {
   private topics = new Map<string, ExtChannelInfo>();
   private messages = new Map<number, ExtMessage[]>();
   private finished = false;
+
+  private rejected = new Map<string, Map<RejectReason, number>>();
+  rejectedCount = 0;
+  rejectionStats() {
+    return Array.from(this.rejected, ([topic, counts]) =>
+      Array.from(counts, ([reason, count]) => ({topic, reason, count}))).flat();
+  }
+
+  private reject(topic: string, reason: RejectReason): undefined {
+    this.rejectedCount++;
+    // Do not allow invalid publishers to create an unbounded error log.
+    if (this.rejected.size >= 256 && !this.rejected.has(topic)) topic = "…";
+    let counts = this.rejected.get(topic);
+    if (!counts) this.rejected.set(topic, counts = new Map());
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    this.version++;
+    return undefined;
+  }
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
@@ -83,18 +103,21 @@ export class ExtDataSource {
   }
 
   private writable(m: Omit<ExtPublished, "base64">) {
-    if (!Number.isFinite(m.logTimeNs)) return;
+    if (this.finished) return this.reject(m.topic, "ext.closed");
+    if (!m.topic || !m.encoding || !Number.isFinite(m.logTimeNs)) return this.reject(m.topic, "ext.invalid");
     let ch = this.topics.get(m.topic);
     if (!ch) {
       ch = { id: this.channels.size + 1, topic: m.topic, encoding: m.encoding, schemaName: m.schemaName ?? "", schema: m.schema };
       this.channels.set(ch.id, ch);
       this.topics.set(ch.topic, ch);
       this.messages.set(ch.id, []);
-    } else if (m.schema && !ch.schema) ch.schema = m.schema;
+    } else if (ch.encoding !== m.encoding || (m.schemaName && ch.schemaName && m.schemaName !== ch.schemaName)
+      || (ch.schema && m.schema && ch.schema !== m.schema)) return this.reject(m.topic, "ext.invalid");
+    else if (m.schema && !ch.schema) ch.schema = m.schema;
     const list = this.messages.get(ch.id)!;
     const last = list[list.length - 1];
-    if (last && m.logTimeNs < last.tNs) return;
-    if (list.length >= MAX_PER_CHANNEL) return;
+    if (last && m.logTimeNs < last.tNs) return this.reject(m.topic, "ext.orderError");
+    if (list.length >= MAX_PER_CHANNEL) return this.reject(m.topic, "ext.full");
     return list;
   }
 
@@ -123,9 +146,11 @@ export class ExtDataSource {
 
   /** 扩展推来一条消息。时间早于同一话题上一条的会被丢掉（协议里的约定）。返回是否收下了。 */
   ingest(m: ExtPublished): boolean {
+    let bin: string;
+    try { bin = atob(m.base64); }
+    catch { this.reject(m.topic, "ext.invalid"); return false; }
     const list = this.writable(m);
     if (!list) return false;
-    const bin = atob(m.base64);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     let value: unknown = null;
@@ -168,6 +193,18 @@ export class ExtDataSource {
       const mid = (lo + hi + 1) >> 1;
       if (list[mid].tNs <= tNs) lo = mid;
       else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  // Subtracting one nanosecond is a no-op for many epoch timestamps.
+  // Find the first equal entry even when there are repeated timestamps.
+  private lowerBound(list: ExtMessage[], time: number) {
+    let lo = 0, hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (list[mid].tNs < time) lo = mid + 1;
+      else hi = mid;
     }
     return lo;
   }
@@ -307,11 +344,10 @@ export class ExtDataSource {
   channel_window_stats_json(channelId: number, t0: number, t1: number): string {
     let n = 0;
     let bytes = 0;
-    for (const m of this.messages.get(channelId) ?? []) {
-      if (m.tNs >= t0 && m.tNs <= t1) {
-        n++;
-        bytes += m.size;
-      }
+    const list = this.messages.get(channelId) ?? [];
+    for (let i = this.lowerBound(list, t0); i < list.length && list[i].tNs <= t1; i++) {
+      n++;
+      bytes += list[i].size;
     }
     return JSON.stringify({ blocks: n ? 1 : 0, bytes, messages: n });
   }
@@ -366,7 +402,7 @@ export class ExtDataSource {
   /** [t0, t1] 内按路径取数；filter 不支持（扩展的数据源没有表达式求值器），传了按没传处理 */
   numeric_series(channelId: number, t0: number, t1: number, path: string, _filter: string): string {
     const list = this.messages.get(channelId) ?? [];
-    const from = Math.max(0, this.latestIndex(channelId, t0 - 1) + 1);
+    const from = this.lowerBound(list, t0);
     const times: number[] = [];
     const values: number[] = [];
     let min = Number.POSITIVE_INFINITY;
@@ -375,7 +411,7 @@ export class ExtDataSource {
     for (let i = from; i < list.length; i++) {
       const m = list[i];
       if (m.tNs > t1) break;
-      const v = pathValue(m.value, path);
+      const v = path === "__size" ? m.size : pathValue(m.value, path);
       if (typeof v !== "number" || !Number.isFinite(v)) continue;
       times.push(m.tNs);
       values.push(v);
@@ -409,7 +445,7 @@ export class ExtDataSource {
 
   query_messages(channelId: number, t0: number, t1: number, _filter: string, limit: number): string {
     const list = this.messages.get(channelId) ?? [];
-    const from = Math.max(0, this.latestIndex(channelId, t0 - 1) + 1);
+    const from = this.lowerBound(list, t0);
     const out: unknown[] = [];
     for (let i = from; i < list.length && out.length < limit; i++) {
       const m = list[i];
