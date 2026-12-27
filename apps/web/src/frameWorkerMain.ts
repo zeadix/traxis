@@ -109,7 +109,7 @@ self.onmessage = async (e: MessageEvent) => {
         if (e.data.bundleEntries) registerBundleEntries(pkg, baseUrl, e.data.bundleEntries as BundleEntry[]);
         if (e.data.sparse) {
           enableSparse();
-          registerVideoPool(pkg,VideoPagePool.create(e.data.videoPages));
+          registerVideoPool(pkg,VideoPagePool.create(e.data.videoPages), Number(e.data.sparseBudgetBytes) || SPARSE_BUDGET_DEFAULT);
           // 滑动窗口预算：主线程按 URL 覆盖 / 设备分档算好传进来
           pkg.set_sparse_budget(Number(e.data.sparseBudgetBytes) || SPARSE_BUDGET_DEFAULT);
           // N4：预取窗口的字节上限按视频轨数均分

@@ -753,3 +753,13 @@ test("multiple stalled decoders cap lookahead before output callbacks begin", ()
   for (const lane of lanes) pressure.reset(lane);
   assert.equal(pressure.speculativeLimit(1200),3);
 });
+
+test("dense wall rotates early key reservations without touching other sessions", () => {
+  const pressure=new ReplaySession().pressure;
+  const lanes=Array.from({length:9},()=>Symbol());
+  for(const lane of lanes) pressure.submit(lane,{decode() {}},{timestamp:0} as EncodedVideoChunk,0);
+  assert.equal(lanes.filter(l=>pressure.earlyKey(l,0)).length,5);
+  assert.ok(lanes.every(l=>pressure.earlyKey(l,0)!==pressure.earlyKey(l,1e6)));
+  for(const l of lanes.slice(4)) pressure.reset(l);
+  assert.ok(lanes.slice(0,4).every(l=>pressure.earlyKey(l,0)));
+});

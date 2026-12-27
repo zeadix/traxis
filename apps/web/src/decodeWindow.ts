@@ -84,6 +84,19 @@ export class DecodePressure {
     return normal;
   }
 
+  // Reserve early IDR decoding for a rotating half of a dense wall.
+  // Other lanes start one sample later and all retain the same deadline.
+  // A backlog always wins over a third speculative surface.
+  earlyKey(view:symbol, pts:number) {
+    if (this.lanes.size<6) return true;
+    let rank=0;
+    for (const lane of this.lanes.keys()) {
+      if(lane===view)return (rank+Math.floor(pts/1e6))%2===0;
+      rank++;
+    }
+    return false;
+  }
+
   reset(view: symbol) {
     this.lanes.delete(view);
     if (this.lanes.size < 6) this.last = this.since = this.until = -Infinity;

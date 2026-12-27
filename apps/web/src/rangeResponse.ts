@@ -39,8 +39,9 @@ export function checkLength(actual: number, max: number, expected?: number): voi
 }
 
 /** Enforce limits while reading, including chunked responses without a Content-Length header. */
-export async function boundedBody(body: ReadableStream<Uint8Array>, max: number, onProgress?: (bytes: number) => void, expected?: number) {
-  const reader = body.getReader();
+export async function boundedBody(body: ReadableStream<Uint8Array>, max: number, onProgress?: (bytes: number) => void, expected?: number,
+  resume?: (received:number)=>Promise<ReadableStream<Uint8Array>>) {
+  let reader = body.getReader();
   // Fill common validated range reads directly. Never allocate from an
   // unbounded Content-Length, and keep streamed fallback reads incremental.
   const direct = expected === max && max > 0 && max <= 8 * 1024 * 1024 ? new Uint8Array(max) : null;
@@ -48,7 +49,19 @@ export async function boundedBody(body: ReadableStream<Uint8Array>, max: number,
   let total = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      let item;
+      try {
+        item=await reader.read();
+      } catch (e) {
+        if (!(e instanceof TypeError) || !resume || !total || total>=max) throw e;
+        // A clean but truncated 206 is an integrity error, never a retry.
+        const tail=await resume(total);
+        resume=undefined;
+        reader.releaseLock();
+        reader=tail.getReader();
+        continue;
+      }
+      const { done, value } = item;
       if (done) break;
       total += value.byteLength;
       onProgress?.(value.byteLength);

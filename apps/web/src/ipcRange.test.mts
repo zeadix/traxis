@@ -271,3 +271,38 @@ test("direct streamed reads reject truncation without padding",async()=>{
   assert.deepEqual([...new Uint8Array(await boundedBody(stream(),2,undefined,2))],[7,8]);
   await assert.rejects(boundedBody(stream(),3,undefined,3),/Incomplete/);
 });
+
+test("a broken range resumes exactly once at the first missing byte, only on the same strong ETag", async () => {
+  const orig=globalThis.fetch;
+  try {
+    for(const mode of ["ok","closed","weak","changed","size","short","whole","aborted"]) {
+      const signal=new AbortController();
+      const progress:number[]=[];
+      let calls=0;
+      globalThis.fetch=async(_url,opts)=>{
+        const headers=new Headers(opts?.headers);
+        if(++calls===1) return new Response(new ReadableStream({
+          start(c){c.enqueue(Uint8Array.of(4,5));},
+          pull(c){if(mode==="closed") c.close();else c.error(new TypeError("disconnected"));}
+        }),{status:206,headers:{"Content-Range":"bytes 4-7/8",etag:mode==="weak"?'W/"v"':'"v"'}});
+        assert.equal(headers.get("range"),"bytes=6-7");
+        assert.equal(headers.get("if-range"),'"v"');
+        return new Response(mode==="short"?Uint8Array.of(6):Uint8Array.of(6,7),{
+          status:mode==="whole"?200:206,headers:{etag:mode==="changed"?'"x"':'"v"',
+            "Content-Range":mode==="size"?"bytes 6-7/9":"bytes 6-7/8"}});
+      };
+      const version={};
+      const response=await xFetch("https://example.invalid/test",{headers:{Range:"bytes=-4"},version,
+        signal:signal.signal,onProgress(n){progress.push(n);if(mode==="aborted")signal.abort();}});
+      if(mode==="ok") {
+        assert.deepEqual([...new Uint8Array(await response.arrayBuffer())],[4,5,6,7]);
+        assert.deepEqual(progress,[2,2]);
+        assert.deepEqual(version,{total:8,validator:'"v"'});
+      } else {
+        await assert.rejects(response.arrayBuffer());
+        assert.deepEqual(version,{});
+      }
+      assert.equal(calls,mode==="weak"||mode==="closed"||mode==="aborted"?1:2,mode);
+    }
+  } finally {globalThis.fetch=orig;}
+});

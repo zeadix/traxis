@@ -11,6 +11,16 @@ export class VideoPagePool {
   private pending = new Map<string,Verified>();
   private ready = new Map<string,Uint8Array>();
 
+  private maxCached = MAX_CACHED;
+
+  // Verified pages are an auxiliary cache. Keep them within 1/64 of
+  // this source's sparse budget, also on memory-constrained devices.
+  setBudget(bytes:number) {
+    if(!Number.isFinite(bytes))return;
+    this.maxCached=Math.max(0,Math.min(MAX_CACHED,Math.floor(bytes/(64*SIZE))));
+    while(this.ready.size>this.maxCached)this.ready.delete(this.ready.keys().next().value!);
+  }
+
   static create(hints: unknown) {
     if (!globalThis.crypto?.subtle || !hints || typeof hints !== "object" || Array.isArray(hints)) return;
     const pool = new VideoPagePool();
@@ -41,7 +51,8 @@ export class VideoPagePool {
       if (page.length !== SIZE) return null;
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",page));
       if (!digest.every((b,i) => b === parseInt(key.slice(2*i,2*i+2),16))) return null;
-      if (this.ready.size >= MAX_CACHED) this.ready.delete(this.ready.keys().next().value!);
+      if (!this.maxCached) return page;
+      if (this.ready.size >= this.maxCached) this.ready.delete(this.ready.keys().next().value!);
       this.ready.set(key,page);
       return page;
     }).catch(() => null).finally(() => this.pending.delete(key));
@@ -69,6 +80,10 @@ export class VideoPagePool {
       if (!key) continue;
       const match = this.pending.get(key) ?? this.ready.get(key);
       if (!match) continue;
+      if (match instanceof Uint8Array) {
+        this.ready.delete(key);
+        this.ready.set(key,match);
+      }
       direct(next,p);
       next=p+SIZE;
       pieces.push({start:p,end:next,result:Promise.resolve(match),shared:true});

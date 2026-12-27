@@ -384,7 +384,7 @@ function capture({comparePixels, switchQuality}) {
 function summarize() {
   const rows = window.samples.slice(1);
   const spanS = (rows.at(-1)[0] - rows[0][0]) / 1000;
-  const p95 = (xs) => Math.round(xs.toSorted((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1]);
+  const p95 = (xs) => xs.toSorted((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1] ?? null;
   const gaps = (ts) => ts.slice(1).map((v, i) => v - ts[i]);
   const tracks = Object.keys(window.draws).map((id, i) => {
     const pts = rows.map((r) => r[i + 1]);
@@ -400,9 +400,9 @@ function summarize() {
       // Measure the actual rAF-to-rAF presentation gap, including the initial
       // transition from pause. Keep startup, steady state and loop gaps visible.
       longestGaps:changes.slice(1).map((time,j) => ({
-        atMs:Math.round(changes[j]-rows[0][0]), ms:Math.round(time-changes[j]),
+        atMs:Math.round(changes[j]-rows[0][0]), ms:time-changes[j],
       })).sort((a,b) => b.ms-a.ms).slice(0,3),
-      maxGapMs:Math.round(Math.max(...gaps(changes))),
+      maxGapMs:Math.max(...gaps(changes)),
       gapP95ms: p95(gaps(changes)),
     };
   });

@@ -81,3 +81,16 @@ test("page ownership stays local to one recording, with bounded eviction and ori
   await pool.read(b,65*page,65*page+2,fetch);
   assert.deepEqual(calls,[[page,2*page-1],[65*page,66*page-1],[65*page+1,66*page],[65*page,65*page+2]]);
 });
+
+test("an auxiliary cache can shrink while retaining only the most recently used page",async()=>{
+  const k2=createHash("sha256").update(data.subarray(page*2,page*3)).digest("hex");
+  const pool=VideoPagePool.create({...hints,[k2]:[[a,2],[b,2]]})!;
+  await pool.read(a,page,3*page-1,read);
+  await pool.read(b,page,3*page-1,async()=>assert.fail());
+  await pool.read(b,page,2*page-1,async()=>assert.fail());
+  pool.setBudget(64*page);
+  await pool.read(a,page,2*page-1,async()=>assert.fail());
+  let calls=0;
+  await pool.read(a,2*page,3*page-1,async(x,y)=>{calls++;return read(x,y);});
+  assert.equal(calls,1);
+});

@@ -564,8 +564,9 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           const continuing = handoff && next === groupStart + 1 && lastFrameRef.current === groupStart;
           const boundary = !!loopEndUs || (groupStart !== first && !continuing);
           if (boundary && (groupStart !== next || !source.residentKey)) return;
-          const largeKey = !!handoff && next === frameIndex + 3 && largeVideoKey(pkg,groupStart);
           const pts = Math.trunc(pkg.frame_pts(next) / 1000);
+          const largeKey = !!handoff && next === frameIndex + 3 &&
+            pressure.earlyKey(view,pts) && largeVideoKey(pkg,groupStart);
           // Keep the last few dependencies and the loop IDR on the normal
           // path: there may not be a later tick to prime them before wrap.
           const room = () => decoder.decodeQueueSize <= 2 &&

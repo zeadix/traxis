@@ -84,7 +84,8 @@ export function httpBytes(resp: Response): XResponse {
 }
 
 /** Shared by HTTP, local resolvers and persistent cache. Validate before any cache write. */
-export function checkedResponse(resp: XResponse, init?: ByteRequest): XResponse {
+type Resume = (received:number)=>Promise<ReadableStream<Uint8Array>>;
+export function checkedResponse(resp: XResponse, init?: ByteRequest, resume?:Resume): XResponse {
   if (!resp.ok || init?.method === "HEAD") return resp;
   const range = init?.headers?.Range;
   let extent;
@@ -105,7 +106,7 @@ export function checkedResponse(resp: XResponse, init?: ByteRequest): XResponse 
     arrayBuffer: async () => {
       const limit = expected ?? max;
       const buf = resp.stream && (Number.isFinite(limit) || init?.onProgress)
-        ? await boundedBody(resp.stream, limit, init?.onProgress, expected) : await resp.arrayBuffer();
+        ? await boundedBody(resp.stream, limit, init?.onProgress, expected, resume) : await resp.arrayBuffer();
       checkLength(buf.byteLength, max, expected);
       init?.signal?.throwIfAborted();
       pinVersion(init?.version, total ?? buf.byteLength, resp.validator);
@@ -140,10 +141,10 @@ export async function xFetch(
     return { ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0), length: null, contentRange: "" };
   }
   const token = deviceToken(url);
-  // Retry only idempotent range requests before any body is consumed.
+  // One retry per idempotent range request, including a partial-body resume.
   // Version errors, authentication failures and cancellations are terminal.
-  const request = () => fetch(url, { method: init?.method ?? "GET", signal: init?.signal,
-    headers: token ? {...init?.headers, Authorization:"Bearer "+token} : init?.headers,
+  const request = (headers=init?.headers) => fetch(url, { method: init?.method ?? "GET", signal: init?.signal,
+    headers: token ? {...headers, Authorization:"Bearer "+token} : headers,
     // Chromium can queue independent byte ranges behind one HTTP cache entry
     // when all camera packs share a URL. CacheStorage already keys by interval.
     ...(token ? {redirect:"error" as const} : {}),
@@ -153,6 +154,31 @@ export async function xFetch(
   let resp: Response;
   try {
     resp = await request();
+    // Only splice byte representations with a strong entity tag. Never
+    // resume a compressed stream, an authentication failure or a full 200.
+    const tag=resp.headers.get("etag");
+    if (resp.status===206 && tag && /^"[^"]*"$/.test(tag) && !resp.headers.has("content-encoding")) {
+      const original=httpBytes(resp);
+      return checkedResponse(original,init,async received=>{
+        init?.signal?.throwIfAborted();
+        const {from,to,total}=rangeExtent(init!.headers!.Range,original.contentRange);
+        const Range="bytes="+(from+received)+"-"+to;
+        const tail=await request({...init?.headers,Range,"If-Range":tag});
+        try {
+          init?.signal?.throwIfAborted();
+          if (tail.status!==206 || !tail.body || tail.headers.get("etag")!==tag ||
+              tail.headers.has("content-encoding")) throw new RangeIntegrityError("Recording changed during resume");
+          const rest=rangeExtent(Range,tail.headers.get("content-range")??"");
+          if (rest.total!==total) throw new RangeIntegrityError("Recording length changed during resume");
+          const length=tail.headers.get("content-length");
+          if(length!==null) checkLength(Number(length),rest.bytes,rest.bytes);
+          return tail.body;
+        } catch(error) {
+          void tail.body?.cancel().catch(()=>{});
+          throw error;
+        }
+      });
+    }
     if (![408, 502, 503, 504].includes(resp.status) || resp.headers.has("retry-after"))
       return checkedResponse(httpBytes(resp), init);
     void resp.body?.cancel().catch(() => {});

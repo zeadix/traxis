@@ -24,8 +24,11 @@ import { httpError } from "./netError";
 
 import type { VideoPagePool } from "./videoPagePool";
 const videoPools = new WeakMap<XvpPackage,VideoPagePool>();
-export function registerVideoPool(pkg:XvpPackage, pool:VideoPagePool | undefined) {
-  if (pool) videoPools.set(baseOf(pkg),pool);
+export function registerVideoPool(pkg:XvpPackage, pool:VideoPagePool | undefined, budget=sparseBudgetBytes()) {
+  if (pool) {
+    pool.setBudget(budget);
+    videoPools.set(baseOf(pkg),pool);
+  }
 }
 
 const PAGE = 256 * 1024;
