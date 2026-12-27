@@ -10,13 +10,13 @@ const num = (n, len = 8) => {
 const str = (s) => cat(num(Buffer.byteLength(s), 4), Buffer.from(s));
 const record = (op, ...parts) => cat(num(op, 1), num(cat(...parts).length), ...parts);
 const magic = Buffer.from([137, 77, 67, 65, 80, 48, 13, 10]);
-export function sparse(total, write) {
+export function sparse(total, write, seconds = 0, topic = "/speed") {
   const header = cat(magic, record(1, str(""), str("xv-range-test")));
-  const channel = record(4, num(1, 2), num(0, 2), str("/speed"), str("json"), num(0, 4));
+  const channel = record(4, num(1, 2), num(0, 2), str(topic), str("json"), num(0, 4));
   const chunks = [],
     indexes = [];
   for (let i = 0; i < 130; i++) {
-    const time = num(1_700_000_000_000_000_000n + BigInt(i) * 1000000000n);
+    const time = num(1_700_000_000_000_000_000n + BigInt(i+seconds) * 1000000000n);
     const msg = record(5, num(1, 2), num(i, 4), time, time, Buffer.from(JSON.stringify({ speed: i })));
     const chunk = record(6, time, time, num(msg.length), num(0, 4), str(""), num(msg.length), msg);
     chunks.push(chunk);

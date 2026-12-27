@@ -1,0 +1,174 @@
+import { mcapOrigin, prepareMcapWindow } from "../convertClient";
+import { loadXvModule } from "../wasm";
+import { xvpDataSource, type DataSource } from "../datasource";
+import type { ReviewEvent } from "../EventTrack";
+import { series, type Channel } from "../review";
+import { t } from "../i18n";
+import { overlap, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
+
+// Each MCAP page belongs only to this scan. Do not publish it or let
+// navigation and deferred UI queries retain it via the active resolver.
+async function* pages(ds:DataSource, channels:Channel[], signal:AbortSignal) {
+  const source = mcapOrigin(ds.info);
+  if (!source) {
+    yield {ds, channels, page:1, total:1};
+    return;
+  }
+  const mod = await loadXvModule();
+  for (let index = 0;;) {
+    signal.throwIfAborted();
+    const cursor = await prepareMcapWindow(source,{index},signal);
+    const window = cursor.info;
+    if (!window || window.first!==index || window.next<=index) throw new Error(t("local.invalid"));
+    const loaded = cursor.open(mod.XvpPackage);
+    try {
+      const current = xvpDataSource(loaded.pkg,cursor.base,loaded.packPaths,loaded.info);
+      const channels = JSON.parse(current.channels_json()) as Channel[];
+      yield {ds:current,channels,page:window.next,total:window.total};
+    } finally {
+      (loaded.pkg as {free?:()=>void}).free?.();
+    }
+    if (window.next>=window.total) break;
+    index = window.next;
+  }
+}
+
+// Bound each query, keep equal timestamps on the same side of a boundary.
+// Pad reads before filtering because epoch ns are rounded by the JS API.
+async function* samples(ds:DataSource, channel:Channel, path:string, signal:AbortSignal) {
+  const track = channel.trackId;
+  const {startNs,endNs} = ds.info;
+  if (channel.kind==="video" && track!=null && track>=0) {
+    const first=ds.frame_first(track), end=first+ds.frame_count(track);
+    for (let i=first;i<end;i+=4096) {
+      signal.throwIfAborted();
+      const times = Array.from({length:Math.min(end-i,4096)},(_,j)=>ds.frame_pts(i+j));
+      yield {times,values:[]};
+    }
+    return;
+  }
+  const width = 30e9;
+  for (let from = startNs;;) {
+    signal.throwIfAborted();
+    const to = Math.min(from+width,endNs);
+    const left = Math.max(0,from-4096), right=to+4096;
+    const stats = ds.channel_window_stats_json?.(channel.id,left,right);
+    if (!stats || JSON.parse(stats).blocks) {
+      const result=await series(ds,channel.id,left,right,path);
+      signal.throwIfAborted();
+      const times:number[]=[], values:(number|null)[]=[];
+      for (let i=0;i<result.times.length;i++) {
+        const at=result.times[i];
+        if ((from!==startNs && at<from) || (to!==endNs && at>=to)) continue;
+        times.push(at);
+        values.push(result.values[i]);
+      }
+      yield {times,values};
+    }
+    if (to===endNs) break;
+    from=to;
+  }
+}
+
+type Line = {t:number;level?:string;text:string};
+// log_messages returns adjacent blocks, sometimes including messages after
+// the cursor. Account by timestamp AND occurrence, not by the log text.
+async function logs(ds:DataSource,ch:Channel,times:number[],signal:AbortSignal,emit:(e:ReviewEvent)=>void) {
+  const pending = new Map<number,number>();
+  for (const time of times) pending.set(time,(pending.get(time)??0)+1);
+  const argsFor = (time:number)=>[ch.id,time,4096] as const;
+  for (const time of pending.keys()) {
+    signal.throwIfAborted();
+    const args = argsFor(time);
+    const raw = ds.queryReady ? await ds.queryReady("log_messages",[...args]) : ds.log_messages?.(...args);
+    if (!raw) return false;
+    const {messages} = JSON.parse(String(raw)) as {messages:Line[]};
+    for (const m of messages) {
+      const n = pending.get(m.t);
+      if (!n) continue;
+      if (n===1) pending.delete(m.t);
+      else pending.set(m.t,n-1);
+      if (m.level ? !/^(?:warn(?:ing)?|error|fatal)$/i.test(m.level) : !/\b(warn(?:ing)?|error|fatal)\b/i.test(m.text)) continue;
+      emit({kind:"log",from:m.t,at:m.t,original:m.t,clock:"log",label:ch.topic+" · "+m.text.slice(0,1024)});
+    }
+    if (pending.has(time)) return false;
+    await pause();
+  }
+  return !pending.size;
+}
+
+const pause = () => new Promise<void>(resolve=>setTimeout(resolve,0));
+const LIMIT = 10000;
+export async function scanEvents(source:DataSource, channels:Channel[], request:ScanRequest,
+  signal:AbortSignal, progress:(n:number)=>void):Promise<Audit> {
+  const result: Audit = {request,events:[],total:0,inspected:0,incomplete:[]};
+  const incomplete = new Set<string>();
+  const emit = (e:ReviewEvent)=>{
+    result.total++;
+    if (result.events.length<LIMIT) result.events.push(e);
+  };
+  const and = request.rules.length===2 && request.combine==="and";
+  const rules = request.rules.map(({id,text})=>{
+    const rule=ruleOf(text), channel=channels.find(c=>c.id===id);
+    if (!rule || !channel) throw new Error(t("local.invalid"));
+    const rows: ReviewEvent[]=[];
+    const runs=signalRuns(rule,channel.topic+" · "+text,e=>{
+      if (!and) emit(e);
+      else if (rows.length<LIMIT) rows.push(e);
+      else incomplete.add(channel.topic);
+    });
+    return {id,path:rule.name,runs,rows,matched:false,channel};
+  });
+  const clocks = new Map<number,ReturnType<typeof timingAudit>>();
+  let lastYield = performance.now();
+  for await (const part of pages(source,channels,signal)) {
+    const ds=part.ds;
+    for (const ch of part.channels) {
+      signal.throwIfAborted();
+      if (ch.trackId===-1 && ds.kind==="xvp") continue;
+      const selected = rules.filter(r=>r.id===ch.id);
+      if (rules.length && !selected.length) continue;
+      const video = ch.kind==="video" && ch.trackId!=null && ch.trackId>=0;
+      if (!clocks.has(ch.id)) clocks.set(ch.id,timingAudit((at,type,delta)=>{
+        const name = t(type==="gap"?"lab.gap":type==="duplicate"?"lab.duplicate":"lab.reverse");
+        emit({from:at,at,original:at,kind:"health",clock:video?"PTS":"log",
+          label:ch.topic+" · "+name+" · "+(delta/1e6).toFixed(3)+" ms"});
+      }));
+      const wantsLogs = !rules.length && (ch.recommendedPanel==="log" ||
+        /(?:^|[./])(?:log|logs|rosout|rosout_agg)$/i.test(ch.topic) || /(?:^|[./])Log$/.test(ch.schemaName??""));
+      for (const r of selected.length ? selected : [undefined]) {
+        try {
+          for await (const batch of samples(ds,ch,r?.path??"__size",signal)) {
+            result.inspected += batch.times.length;
+            if (r) {
+              if (batch.values.some(v=>typeof v==="number")) r.matched=true;
+              r.runs.read(batch);
+            } else {
+              clocks.get(ch.id)!(batch.times);
+              if (wantsLogs && !(await logs(ds,ch,batch.times,signal,emit))) incomplete.add(ch.topic);
+            }
+            if (performance.now()-lastYield>=12) {
+              await pause();
+              signal.throwIfAborted();
+              lastYield=performance.now();
+            }
+          }
+        } catch {
+          signal.throwIfAborted();
+          r?.runs.finish();
+          incomplete.add(ch.topic);
+        }
+      }
+    }
+    progress(part.page/part.total);
+  }
+  signal.throwIfAborted();
+  for (const rule of rules) {
+    rule.runs.finish();
+    if (!rule.matched) incomplete.add(rule.channel.topic+" · "+rule.path);
+  }
+  if (and) overlap(rules[0].rows,rules[1].rows,emit);
+  result.incomplete=[...incomplete];
+  result.events.sort((a,b)=>a.at-b.at);
+  return result;
+}

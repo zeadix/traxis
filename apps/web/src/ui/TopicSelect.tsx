@@ -223,7 +223,7 @@ function useTopicList(anchor: HTMLSelectElement | HTMLInputElement | null, optio
         </div>
       </div>
       {!results.length && <div className="xv-topic-none" role="status">{t("topics.none")}</div>}
-    </div>, document.fullscreenElement ?? anchor.closest(".xv-app") ?? document.body
+    </div>, anchor.closest("dialog[open]") ?? document.fullscreenElement ?? anchor.closest(".xv-app") ?? document.body
   );
   return {bindings,menu};
 }

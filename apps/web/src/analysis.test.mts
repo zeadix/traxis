@@ -323,3 +323,33 @@ test("track overview distinguishes unknown, empty, zero-span and invalid data", 
   assert.deepEqual(empty.tracks,[]);
   assert.equal(empty.ratio,undefined);
 });
+
+import {filterEvents, overlap, ruleOf, signalRuns, timingAudit} from "./timeline/eventAudit.ts";
+test("recording diagnostics span windows and identify repeated or regressing timestamps separately",()=>{
+  const rows: unknown[]=[];
+  const scan=timingAudit((...row)=>rows.push(row));
+  scan([0,10,20,30]);
+  scan([]);
+  scan([60,70,70,69]);
+  assert.deepEqual(rows,[[60,"gap",30],[70,"duplicate",0],[69,"reverse",-1]]);
+});
+test("event rules retain runs across pages and only join actual common intervals",()=>{
+  assert.equal(ruleOf(" > 12"),undefined);
+  assert.equal(ruleOf("bad field"),undefined);
+  const one: any[]=[], two: any[]=[], result: any[]=[];
+  const a=signalRuns(ruleOf("speed > 30 for 2 s")!,"/speed",v=>one.push(v));
+  const b=signalRuns(ruleOf("force <= 2")!,"/pedal",v=>two.push(v));
+  a.read({times:[0,1e9,2e9],values:[10,50,35]});
+  a.read({times:[3e9,4e9,5e9],values:[39,null,55]});
+  a.finish();
+  b.read({times:[2e9,3e9,4e9],values:[2,1,3]});
+  b.finish();
+  overlap(one,two,e=>result.push(e));
+  assert.equal(one.length,1);
+  assert.equal(result.length,1);
+  assert.equal(result[0].from,2e9);
+  assert.equal(result[0].at,2e9);
+  assert.equal(result[0].to,3e9);
+  assert.equal(filterEvents(result,"  SPEED   pedal ").length,1);
+  assert.equal(filterEvents(result,"other").length,0);
+});

@@ -1,3 +1,4 @@
+import sequenceWords from "../timeline/sequenceWords.json";
 import { type ChangeEvent, type RefObject } from "react";
 import { Button } from "../ui/Button";
 import { localWords, t, getLang, type StringKey } from "../i18n";
@@ -70,6 +71,9 @@ export function OpenMenu({page, show, fileInput, sourceInput, onFile, onOpen, on
     <div className="xv-source-pop" id="xv-source-list" role="group" aria-label={t("app.open")} hidden={page!=="open"}>
       <Button className="xv-recording-open" icon="folder-open" aria-keyshortcuts="Control+O Meta+O"
         title={t("local.pick")} onClick={()=>open({kind:"file"})}>{t("local.open")}<kbd>Ctrl O</kbd></Button>
+      <Button icon="layers" data-open-sequence="" onClick={()=>{show();fileInput.current?.click();}}>
+        {localWords(sequenceWords[getLang()]).open}
+      </Button>
       {isDesktop() && <Button icon="activity" title={t("local.pick")}
         onClick={()=>{show();fileInput.current?.click();}}>{t("local.protocol")}</Button>}
       <Button icon="box" disabled={!canDirectory} title={t(canDirectory?"app.openLocalDirTitle":"app.localDirUnsupported")}

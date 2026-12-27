@@ -730,7 +730,7 @@ export function App() {
     /** 桌面上打开的是什么：单文件包走 E5 的条目读，其余走目录包 */
     let desktopKind: DesktopPathKind | null = null;
     try {
-      if (isDesktop() && !/^(?:https?|s3):/i.test(url) && !bundledSample(url)) {
+      if (!file && isDesktop() && !/^(?:https?|s3):/i.test(url) && !bundledSample(url)) {
         // R5：桌面先问这个路径是什么。录制先原生抽成按源内容和转换设置隔离的缓存包。
         // 转出来的目录包由 pkgUrl 那个 effect 去开——这里不接着往下走，免得同一个包加载两遍；
         // 状态里已经是它了（没有 effect 会来接手）才自己往下开

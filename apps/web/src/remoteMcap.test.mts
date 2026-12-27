@@ -122,3 +122,49 @@ test("paged local summary handles split headers, reports exact bytes and reuses 
   const reopened = await readMcapWindow(other, { index: 128 }, signal);
   assert.equal(reopened.info.received, last);
 });
+
+import {selectLog} from "./pro/formats/extensions.ts";
+import {SequenceError} from "./mcapSequence.ts";
+
+// Vary channel and timestamps in the generated index and messages.
+function segment(seconds: number, topic = "/speed") {
+  const bytes = Buffer.alloc(30000);
+  sparse(bytes.length, (head: Buffer, tail: Buffer, offset: number) => {
+    head.copy(bytes);
+    tail.copy(bytes, offset);
+  },seconds,topic);
+  return new File([bytes], seconds + ".mcap");
+}
+test("MCAP selection builds a shared clock in recording order, including cross-file seek and rewind", async () => {
+  const early = segment(0), late = segment(130);
+  const file = selectLog([late, early])!.file;
+  const signal = new AbortController().signal;
+  const first = await readMcapWindow(file, {seconds: 0}, signal);
+  assert.equal(first.info.total, 260);
+  assert.equal(first.info.duration, 259);
+  assert.equal(first.info.originNs, 1_700_000_000_000_000_000);
+  assert.equal(first.info.sourceSize, early.size + late.size);
+  const span = await readMcapWindow(file, {index: 128}, signal, true);
+  assert.equal(span.info.next, 192);
+  assert.equal(span.info.nextNs - first.info.originNs, 192e9);
+  assert.ok(Buffer.from(span.bytes).indexOf('{"speed":129}') < Buffer.from(span.bytes).indexOf('{"speed":0}'));
+  const end = await readMcapWindow(file, {seconds:259}, signal);
+  assert.equal(end.info.first, 259);
+  const before = await readMcapWindow(file, {index:130,backward:true}, signal);
+  assert.equal(before.info.first, 67);
+  assert.equal(before.info.to, 130);
+  const replay = await readMcapWindow(file, {index:0}, signal);
+  assert.deepEqual(replay.bytes, first.bytes);
+});
+test("incompatible or overlapping MCAP segments and cancelled reads never expose a partial recording", async () => {
+  const a = segment(0);
+  for (const [other, code] of [[segment(129), "overlap"], [segment(130, "/power"), "incompatible"]] as const) {
+    const f = selectLog([a,other])!.file;
+    await assert.rejects(readMcapWindow(f,{index:0},new AbortController().signal),
+      err => err instanceof SequenceError && err.code === code);
+  }
+  const controller = new AbortController();
+  await assert.rejects(readMcapWindow(selectLog([a, segment(130)])!.file,{index:0},controller.signal,false,
+    () => controller.abort()), {name:"AbortError"});
+  assert.equal(selectLog([a,new File([], "other.bag")]),undefined);
+});

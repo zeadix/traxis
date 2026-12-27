@@ -315,7 +315,8 @@ export function Workspace({
   });
   const attachLive=useCallback((node:HTMLDivElement|null)=>{if(node)node.append(liveHost);},[liveHost]);
   const [graph] = useState(() => new TopicGraph());
-  const eventStore=useMemo(()=>createEventStore(),[pkgKey,pkg]);
+  const recordingKey = dataSource?.recordingIdentity ?? pkg;
+  const eventStore=useMemo(()=>createEventStore(),[pkgKey,recordingKey]);
   const [linkedObject, onLinkObject] = useState<ObjectRef | null>(null);
   useEffect(() => {
     if (!dataSource?.continuousWindow) onLinkObject(null);
@@ -1543,7 +1544,7 @@ export function Workspace({
   const timelineContent = (
     <div className="xv-timeline-content" data-fixed-height-content>
       <PluginSurface kind="timelineTracks" panel="timeline" source={pkgKey} timeNs={timeNs} start={timelineView?.a??t0} end={timelineView?.b??t1}/>
-      <Timeline key={pkgKey} markEvent={(ns,note,end)=>addAnnotation(ns,note,undefined,end)}
+      <Timeline key={pkgKey} source={dataSource} channels={channels} markEvent={(ns,note,end)=>addAnnotation(ns,note,undefined,end)}
         startNs={t0}
         endNs={t1}
         playheadNs={timeNs}

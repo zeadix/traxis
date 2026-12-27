@@ -2568,5 +2568,21 @@
   "Apply in a new segment": "新しい区間に適用",
   "Changes start a new segment. Clearing all checks records every subscribed topic.": "変更すると新しい区間を開始します。選択をすべて外すと購読中の全トピックを録画します。",
   "Recording resumes automatically when space is available": "空き容量が回復すると録画を自動再開します",
-  "Preset source or topics do not match the device": "プリセットのソースまたはトピックが機器と一致しません"
+  "Preset source or topics do not match the device": "プリセットのソースまたはトピックが機器と一致しません",
+  "Play multiple MCAP segments…": "複数の MCAP セグメントを連続再生…",
+  "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.": "各セグメントに MCAP チャンクインデックスとチャンネル定義が必要です。インデックスのないファイルは個別に開いてください。",
+  "The recording times overlap. Remove duplicate files or open them separately.": "記録時間が重複しています。重複したファイルを外すか、個別に開いてください。",
+  "The MCAP profiles, channels or message definitions differ. Open these files separately.": "MCAP プロファイル、チャンネル、メッセージ定義が異なります。ファイルを個別に開いてください。",
+  "Global events and diagnostics": "全体のイベントと診断",
+  "Scan the recording without opening other panels. Remote data is read in batches. Events use recording time and videos use PTS.": "他のパネルを開かずに記録全体を調べます。リモートデータは分割して読み込みます。イベントには記録時刻、動画には PTS を使用します。",
+  "Check timing and warning logs": "時間間隔と警告ログを確認",
+  "Field condition, e.g. speed > 30 for 2 s": "フィールド条件の例 speed > 30 for 2 s",
+  "Both at once": "両方同時に該当",
+  "Either condition": "どちらかに該当",
+  "Samples inspected": "検査したサンプル",
+  "Some data could not be analyzed. Check topics, fields and read limits.": "一部のデータを分析できませんでした。トピック、フィールド、読み取り制限をご確認ください。",
+  "Only the first 10,000 matches are retained": "最初の 10,000 件のみ保持",
+  "Spatial data found without a standard TF topic": "標準 TF トピックのない空間データがあります",
+  "Images found without a standard camera calibration topic": "標準カメラキャリブレーショントピックのない画像があります",
+  "Search events, topics or logs": "イベント、トピック、ログを検索"
 }

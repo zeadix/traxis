@@ -2568,5 +2568,21 @@
   "Apply in a new segment": "Im neuen Segment anwenden",
   "Changes start a new segment. Clearing all checks records every subscribed topic.": "Änderungen starten ein neues Segment. Ohne Auswahl werden alle abonnierten Themen aufgezeichnet.",
   "Recording resumes automatically when space is available": "Die Aufnahme wird bei genügend Speicher automatisch fortgesetzt",
-  "Preset source or topics do not match the device": "Quelle oder Themen der Vorlage passen nicht zum Gerät"
+  "Preset source or topics do not match the device": "Quelle oder Themen der Vorlage passen nicht zum Gerät",
+  "Play multiple MCAP segments…": "Mehrere MCAP-Segmente abspielen…",
+  "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.": "Jedes Segment benötigt einen MCAP-Chunk-Index und Kanaldefinitionen. Öffnen Sie nicht indizierte Dateien einzeln.",
+  "The recording times overlap. Remove duplicate files or open them separately.": "Die Aufnahmezeiten überschneiden sich. Entfernen Sie doppelte Dateien oder öffnen Sie sie einzeln.",
+  "The MCAP profiles, channels or message definitions differ. Open these files separately.": "MCAP-Profile, Kanäle oder Nachrichtendefinitionen unterscheiden sich. Öffnen Sie die Dateien einzeln.",
+  "Global events and diagnostics": "Globale Ereignisse und Diagnose",
+  "Scan the recording without opening other panels. Remote data is read in batches. Events use recording time and videos use PTS.": "Die Aufzeichnung ohne weitere Panels durchsuchen. Externe Daten werden in Blöcken gelesen. Ereignisse verwenden die Aufnahmezeit, Videos die PTS.",
+  "Check timing and warning logs": "Zeitabstände und Warnmeldungen prüfen",
+  "Field condition, e.g. speed > 30 for 2 s": "Feldbedingung, z. B. speed > 30 for 2 s",
+  "Both at once": "Beide gleichzeitig",
+  "Either condition": "Eine der Bedingungen",
+  "Samples inspected": "Geprüfte Messwerte",
+  "Some data could not be analyzed. Check topics, fields and read limits.": "Einige Daten konnten nicht analysiert werden. Prüfen Sie Themen, Felder und Lesegrenzen.",
+  "Only the first 10,000 matches are retained": "Nur die ersten 10.000 Treffer werden gespeichert",
+  "Spatial data found without a standard TF topic": "Räumliche Daten ohne Standard-TF-Topic gefunden",
+  "Images found without a standard camera calibration topic": "Bilder ohne Standard-Topic für Kamerakalibrierung gefunden",
+  "Search events, topics or logs": "Ereignisse, Themen oder Protokolle suchen"
 }

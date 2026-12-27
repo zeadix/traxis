@@ -1,11 +1,21 @@
+import { mcapParts, SequenceError } from "./mcapSequence";
+import { t, getLang, localWords } from "./i18n";
+import words from "./timeline/sequenceWords.json";
 import type { McapPosition, McapSource, McapWindow, ReadProgress, TfContext, TfSample } from "./remoteMcap";
-import { t } from "./i18n";
+
 import { buildLoadedPackage } from "./loader";
 import type { XvModule } from "./wasm";
 
 /** 内存源注册表（base → 相对路径 → 字节）；单活跃源，与桌面/本地目录 resolver 同位 */
 let memFiles: Map<string, Uint8Array> | null = null;
 let memBase = "";
+
+// An event scan opens private, bounded windows without installing a resolver,
+// altering the playback head or exporting a URL to the report.
+const windowOrigins = new WeakMap<object, McapSource>();
+export function mcapOrigin(info: object) {
+  return windowOrigins.get(info);
+}
 
 /** resolver 挂钩（App 的 openPackage 在加载前调用；desktop/mem 互斥，同一位） */
 export function installMemSourceResolver(
@@ -67,7 +77,7 @@ export function installMemSourceResolver(
 // Keep layout keys stable while paging without persisting the source URL or its token.
 function windowKey(source: McapSource) {
   const url = typeof source === "string" ? source.split(/[?#]/, 1)[0]
-    : JSON.stringify([source.name,source.size,source.lastModified]);
+    : JSON.stringify((mcapParts(source) ?? [source]).map(f => [f.name, f.size, f.lastModified]).flat());
   let hash = 0xcbf29ce484222325n;
   for (const c of url)
     hash = BigInt.asUintN(64, (hash ^ BigInt(c.codePointAt(0)!)) * 0x100000001b3n);
@@ -149,6 +159,8 @@ export async function prepareMcapWindow(
   } catch (error) {
     signal.throwIfAborted();
     if (typeof url === "string" || speculative) throw error;
+    if (error instanceof SequenceError) throw new Error(localWords(words[getLang()])[error.code]);
+    if (error instanceof MissingIndex && mcapParts(url)) throw new Error(localWords(words[getLang()]).index);
     if (error instanceof OversizedChunk) throw new Error(t("local.bigChunk"));
     if (!(error instanceof MissingIndex)) {
       if (error instanceof RangeError || (error instanceof Error && error.message.startsWith("Invalid MCAP")))
@@ -183,6 +195,7 @@ export async function prepareMcapWindow(
       pkg.load_manifest?.(required("manifest.json"));
       for (const {id, time, bytes} of history) pkg.add_tf_history?.(id, time, bytes);
       const loaded = buildLoadedPackage(pkg, base);
+      if (info) windowOrigins.set(loaded.info, url);
       // Indexed windows are already bounded and resident in memory. Attach
       // their packs before publishing so panels never render an empty package.
       // Whole-file imports (including bags) retain on-demand pack loading.

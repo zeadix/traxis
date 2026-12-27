@@ -1,0 +1,30 @@
+{
+  "zh": {
+    "title": "全局事件与诊断",
+    "explain": "按需扫描整段录制，无需打开其他面板。网络数据会分批读取。结果按记录时间排列，视频使用 PTS。",
+    "health": "检查时间间隔和警告日志",
+    "expression": "字段条件，例如 speed > 30 for 2 s",
+    "and": "同时满足",
+    "or": "任一满足",
+    "samples": "已检查采样",
+    "incomplete": "部分数据无法分析，请检查话题、字段或读取限制",
+    "cap": "仅保留前 10,000 个匹配结果",
+    "missingTF": "检测到空间数据，未发现标准 TF 话题",
+    "missingCamera": "检测到图像，未发现标准相机标定话题",
+    "filter": "搜索事件、话题或日志"
+  },
+  "en": {
+    "title": "Global events and diagnostics",
+    "explain": "Scan the recording without opening other panels. Remote data is read in batches. Events use recording time and videos use PTS.",
+    "health": "Check timing and warning logs",
+    "expression": "Field condition, e.g. speed > 30 for 2 s",
+    "and": "Both at once",
+    "or": "Either condition",
+    "samples": "Samples inspected",
+    "incomplete": "Some data could not be analyzed. Check topics, fields and read limits.",
+    "cap": "Only the first 10,000 matches are retained",
+    "missingTF": "Spatial data found without a standard TF topic",
+    "missingCamera": "Images found without a standard camera calibration topic",
+    "filter": "Search events, topics or logs"
+  }
+}

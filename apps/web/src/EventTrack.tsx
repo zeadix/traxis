@@ -1,8 +1,10 @@
-import {createContext,useContext,useEffect,useMemo,useState,useSyncExternalStore} from "react";
+import {lazy,Suspense,createContext,useContext,useEffect,useMemo,useState,useSyncExternalStore} from "react";
 import type {Annotation} from "./annotations";
 import type {TimelineProps} from "./Timeline";
 import {Button} from "./ui/Button";
 import {t} from "./i18n";
+
+const EventCenter = lazy(() => import("./timeline/EventCenter"));
 
 export interface ReviewEvent {
   at:number;
@@ -23,6 +25,8 @@ export function clockLabel(clock?:string) {
 export function createEventStore(){
   const groups=new Map<symbol, ReviewEvent[]>();
   const listeners=new Set<()=>void>();
+  const scanId=Symbol();
+  let scan: import("./timeline/eventAudit").Audit | undefined;
   let revision=0;
   return {
     update(id:symbol,items?:ReviewEvent[]){
@@ -31,6 +35,11 @@ export function createEventStore(){
       revision++;
       listeners.forEach(fn=>fn());
     },
+    setScan(result?: import("./timeline/eventAudit").Audit) {
+      scan = result;
+      this.update(scanId, result?.events);
+    },
+    getScan:()=>scan,
     read:()=>Array.from(groups.values()).flat(),
     subscribe(fn:()=>void){ listeners.add(fn);return ()=>{listeners.delete(fn);}; },
     version:()=>revision,
@@ -47,6 +56,7 @@ export function useReviewEvents(events:ReviewEvent[]){
 export function EventTrack({player,annotations,mark}:{player:TimelineProps;annotations:Annotation[];mark:(ns:number,note:string,end?:number)=>void}){
   const store=useContext(EventContext)!;
   const version=useSyncExternalStore(store.subscribe,store.version);
+  const [center,openCenter]=useState(false);
   const [filter,setFilter]=useState("all");
   const [saved,remember]=useState<{at:number;loop?:boolean;region:TimelineProps["loopRegion"]}>();
   const [previewing,preview]=useState(false);
@@ -111,6 +121,12 @@ export function EventTrack({player,annotations,mark}:{player:TimelineProps;annot
       <rect className="xv-event-focus" x={Math.max(0,Math.min(510,(current.at-left)*512/Math.max(1,right-left)-1))} width={2} height={14}/>
     </svg>}
     <div className="xv-event-track" data-event-track="">
+    <Button size="sm" icon="search" disabled={!player.source || !player.channels?.length || player.source.kind==="live"}
+      data-event-center="" onClick={()=>openCenter(true)}>{t("lab.scan")}</Button>
+    {center && player.source && player.channels && <Suspense fallback={null}>
+      <EventCenter ds={player.source} channels={player.channels} store={store} close={()=>openCenter(false)}
+        jump={row=>{go(row);openCenter(false);}} mark={mark}/>
+    </Suspense>}
     <select className="xv-select" aria-label={t("ux.events")} value={filter} onChange={e=>{setFilter(e.target.value);select(undefined);}}>
       <option value="all">{t("ux.fit")}</option>
       {(["signals","health","log","annotations"] as const).map(k=><option key={k} value={k}>{kind(k)}</option>)}

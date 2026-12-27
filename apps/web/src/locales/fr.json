@@ -2568,5 +2568,21 @@
   "Apply in a new segment": "Appliquer dans un nouveau segment",
   "Changes start a new segment. Clearing all checks records every subscribed topic.": "Les changements démarrent un segment. Tout décocher enregistre tous les sujets abonnés.",
   "Recording resumes automatically when space is available": "L’enregistrement reprendra automatiquement dès que l’espace sera suffisant",
-  "Preset source or topics do not match the device": "La source ou les sujets du préréglage ne correspondent pas à l’appareil"
+  "Preset source or topics do not match the device": "La source ou les sujets du préréglage ne correspondent pas à l’appareil",
+  "Play multiple MCAP segments…": "Lire plusieurs segments MCAP…",
+  "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.": "Chaque segment nécessite un index de blocs MCAP et des définitions de canaux. Ouvrez les fichiers sans index séparément.",
+  "The recording times overlap. Remove duplicate files or open them separately.": "Les périodes se chevauchent. Supprimez les doublons ou ouvrez les fichiers séparément.",
+  "The MCAP profiles, channels or message definitions differ. Open these files separately.": "Les profils MCAP, canaux ou définitions de messages diffèrent. Ouvrez ces fichiers séparément.",
+  "Global events and diagnostics": "Événements globaux et diagnostic",
+  "Scan the recording without opening other panels. Remote data is read in batches. Events use recording time and videos use PTS.": "Analyse de l’enregistrement sans ouvrir d’autres panneaux. Les données distantes sont lues par lots. Les événements utilisent le temps d’enregistrement et les vidéos utilisent les PTS.",
+  "Check timing and warning logs": "Vérifier les intervalles et les alertes des journaux",
+  "Field condition, e.g. speed > 30 for 2 s": "Condition de champ, p. ex. speed > 30 for 2 s",
+  "Both at once": "Les deux simultanément",
+  "Either condition": "L’une ou l’autre",
+  "Samples inspected": "Échantillons inspectés",
+  "Some data could not be analyzed. Check topics, fields and read limits.": "Analyse incomplète. Vérifiez les sujets, les champs et les limites de lecture.",
+  "Only the first 10,000 matches are retained": "Seules les 10 000 premières correspondances sont conservées",
+  "Spatial data found without a standard TF topic": "Données spatiales trouvées sans sujet TF standard",
+  "Images found without a standard camera calibration topic": "Images trouvées sans sujet standard d’étalonnage de caméra",
+  "Search events, topics or logs": "Rechercher des événements, des sujets ou des journaux"
 }

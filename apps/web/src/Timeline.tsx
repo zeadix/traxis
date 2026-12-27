@@ -41,6 +41,8 @@ import {
 } from "./timeline/math";
 
 export interface TimelineProps {
+  source?: import("./datasource").DataSource;
+  channels?: import("./panels/registry").ChannelLike[];
   startNs: number;
   endNs: number;
   playheadNs: number;
