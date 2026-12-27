@@ -722,7 +722,7 @@ export function parseSceneUpdate(
 
   // One path for model and per-vertex triangles. Stroke a shared indexed edge
   // once so semi-transparent meshes do not acquire darker interior seams.
-  function faces(base: Paint, count: number, indices?: number[] | Uint32Array, colors?: Paint[], light?:Float32Array) {
+  function faces(base: Paint, count: number, indices?: number[] | Uint32Array, colors?: Paint[]|((index:number)=>Paint), light?:Float32Array, skipInvisible=false) {
     const edges = base.surface === "wire" || base.surface === "outline";
     const seen = edges && indices?.length ? new Set<number>() : undefined;
     const baseStroke = edges ? stroke(base) : base;
@@ -735,7 +735,10 @@ export function parseSceneUpdate(
       lines.segment(a,b,ca===base ? baseStroke : stroke(ca),cb===base ? baseStroke : stroke(cb));
     }
     return (pa: Vec3,pb: Vec3,pc: Vec3,ia: number,ib: number,ic: number) => {
-      const ca=colors?.[ia] ?? base, cb=colors?.[ib] ?? base, cc=colors?.[ic] ?? base;
+      const ca=typeof colors==="function"?colors(ia):colors?.[ia]??base;
+      const cb=typeof colors==="function"?colors(ib):colors?.[ib]??base;
+      const cc=typeof colors==="function"?colors(ic):colors?.[ic]??base;
+      if(skipInvisible&&ca.a===0&&cb.a===0&&cc.a===0)return;
       trackP(pa); trackP(pb); trackP(pc);
       if (base.surface === "wire") {
         trackB(wireBounds,pa); trackB(wireBounds,pb); trackB(wireBounds,pc);
@@ -978,6 +981,7 @@ export function parseSceneUpdate(
         light=new Float32Array(mesh.vertexCount);
         light.fill(1);
         for(const group of mesh.groups??[]){
+          if(group.unlit)continue;
           const rough=group.roughness??1,metal=group.metallic??0;
           const shine=(1-rough)*(.08+.16*metal);
           for(let j=group.start;j<group.start+group.count;j++){
@@ -992,13 +996,17 @@ export function parseSceneUpdate(
           }
         }
       }
-      let face = faces(c,mesh.vertexCount,idx,undefined,light);
+      const rgba=!model.color&&mesh.colors;
+      const paintVertex=rgba?(i:number)=>styleOf(renderStyle,entity,model,"mesh",{
+        r:rgba[4*i],g:rgba[4*i+1],b:rgba[4*i+2],a:rgba[4*i+3],
+      }):undefined;
+      let face = faces(c,mesh.vertexCount,idx,paintVertex,light,true);
       let group = 1;
       const n = idx?.length ?? mesh.vertexCount;
       for (let i=0;i+2<n;i+=3) {
-        if (!model.color && mesh.groups?.[group]?.start===i) {
+        if (!paintVertex && !model.color && mesh.groups?.[group]?.start===i) {
           const [r,g,b,a]=mesh.groups[group++].color;
-          face=faces(styleOf(renderStyle,entity,model,"mesh",{r,g,b,a}),mesh.vertexCount,idx,undefined,light);
+          face=faces(styleOf(renderStyle,entity,model,"mesh",{r,g,b,a}),mesh.vertexCount,idx,undefined,light,true);
         }
         const ia=idx?.[i] ?? i, ib=idx?.[i+1] ?? i+1, ic=idx?.[i+2] ?? i+2;
         if (Math.max(ia,ib,ic)>=mesh.vertexCount) continue;

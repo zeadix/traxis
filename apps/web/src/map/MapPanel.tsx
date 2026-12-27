@@ -118,14 +118,15 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
   const options=useMemo<TileOptions>(()=>({
     kind:enabled && fitted ? (isProvider(kind)?tdt&&ready&&valid?"custom":"none":kind):"none",
     template:tdt?base:template, labels:tdt?labels:undefined,files,
+    reuse:s.mapTileCache!==false,
     opacity:typeof s.mapOpacity==="number" ? s.mapOpacity/100 : .9,
-  }),[enabled,!!fitted,kind,template,files,s.mapOpacity,tdt,ready,valid,base,labels]);
+  }),[enabled,!!fitted,kind,template,files,s.mapOpacity,s.mapTileCache,tdt,ready,valid,base,labels]);
   const [tiles]=useState(()=>new TileLayer());
   const [tileError,report]=useState(false);
   const [revision,redraw]=useReducer((n:number)=>n+1,0);
   useEffect(()=>subscribeTheme(()=>redraw()),[]);
   useEffect(()=>()=>tiles.dispose(),[tiles]);
-  useEffect(()=>{allow("");},[request]);
+  useEffect(()=>{allow("");changeTk("");},[request,ds]);
   useEffect(()=>{
     if(!layers) return;
     const close=(e:PointerEvent)=>{
@@ -296,7 +297,7 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
       {win.type==="version" ? <Suspense fallback={t("map.loading")}>
         <MapSettings win={win} set={set} bind={bind} channels={channels}/>
       </Suspense> : <BaseOptions win={win} set={set}/>}
-      {provider&&<ProviderSettings key={provider+":"+rows[0].ch?.id} preview={layers?null:canvas.current?.parentElement} provider={provider} installed={ready} point={!lost?current:undefined}
+      {provider&&<ProviderSettings source={ds} settings={s} set={set} key={provider+":"+rows[0].ch?.id} preview={layers?null:canvas.current?.parentElement} provider={provider} installed={ready} point={!lost?current:undefined}
         center={fitted?view:undefined} zoom={view.zoom} tk={tk} setTk={v=>{changeTk(v);allow("");}} imagery={imagery} setImagery={setImagery}/>}
       {remote && <>
         <p>{kind==="satellite" ? t("map.nasa")+" " : ""}{valid||tdt ? t("map.consent") : t("map.badUrl",{z:"{z}",x:"{x}",y:"{y}"})}</p>

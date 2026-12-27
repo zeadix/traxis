@@ -21,15 +21,19 @@ const snapshot=()=>p.evaluate(()=>{
 const card=id=>by('card="'+id+'"');
 function syntheticGlb(){
   const json=Buffer.from(JSON.stringify({
-    asset:{version:"2.0"},buffers:[{byteLength:36}],bufferViews:[{buffer:0,byteLength:36}],
-    accessors:[{bufferView:0,count:3,type:"VEC3",componentType:5126}],
-    meshes:[{primitives:[{attributes:{POSITION:0}}]}],nodes:[{mesh:0},{mesh:0,translation:[1,0,0]}],scenes:[{nodes:[0,1]}],
+    asset:{version:"2.0"},buffers:[{byteLength:84}],bufferViews:[{buffer:0,byteLength:84}],
+    accessors:[{bufferView:0,count:3,type:"VEC3",componentType:5126},
+      {bufferView:0,byteOffset:36,count:3,type:"VEC3",componentType:5126},
+      {bufferView:0,byteOffset:72,count:3,type:"VEC4",componentType:5121,normalized:true}],
+    meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1,COLOR_0:2}}]}],nodes:[{mesh:0},{mesh:0,translation:[2,0,0],scale:[-1,1,1]}],scenes:[{nodes:[0,1]}],
   }));
   const len=(json.length+3)&~3;
-  const buf=Buffer.alloc(28+len+36,32);
+  const buf=Buffer.alloc(28+len+84,32);
   [0x46546c67,2,buf.length,len,0x4e4f534a].forEach((n,i)=>buf.writeUInt32LE(n,i*4));
-  json.copy(buf,20);buf.writeUInt32LE(36,len+20);buf.writeUInt32LE(0x004e4942,len+24);
+  json.copy(buf,20);buf.writeUInt32LE(84,len+20);buf.writeUInt32LE(0x004e4942,len+24);
   [0,0,0,0,1,0,1,0,1].forEach((n,i)=>buf.writeFloatLE(n,len+28+i*4));
+  [0,1,0,0,1,0,0,1,0].forEach((n,i)=>buf.writeFloatLE(n,len+64+i*4));
+  buf.set([255,0,0,255,0,255,0,255,0,0,255,255],len+100);
   return buf;
 }
 try{
@@ -91,6 +95,13 @@ try{
   await by("apply").click();
   await by('source-active="local"').waitFor();
   await p.waitForFunction(n=>window.__xvScene.triangles.vertexCount===n+6,hidden[2]);
+  const imported=await p.evaluate(async()=>{
+    if(!document.querySelector('script[src*="/@vite/client"]'))return null;
+    const {localMesh,localModels}=await import("/src/models/assets.ts");
+    const mesh=localMesh(localModels()[0].id);
+    return {normals:Array.from(mesh.normals.slice(0,3),x=>x||0),color:[...mesh.colors.slice(0,4)],indices:[...mesh.indices]};
+  });
+  if(imported)assert.deepEqual(imported,{normals:[0,0,1],color:[1,0,0,1],indices:[0,1,2,3,5,4]});
   assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Private test/);
   await p.reload();
   await by("warning").waitFor();

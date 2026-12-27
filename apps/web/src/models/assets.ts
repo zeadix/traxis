@@ -56,11 +56,16 @@ export async function importLocal(file:File,expected?:string):Promise<ModelSpec>
     // Centre the base at the mounting point and use metres in ROS coordinates.
     const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
     const p=mesh.positions;
-    let budget=p.byteLength+mesh.indices.byteLength;
-    for(const row of library.values())budget+=row.mesh.positions.byteLength+row.mesh.indices.byteLength;
+    const cost=(m:GltfMesh)=>m.positions.byteLength+m.indices.byteLength+
+      (m.normals?.byteLength??0)+(m.colors?.byteLength??0);
+    let budget=cost(mesh);
+    for(const row of library.values())budget+=cost(row.mesh);
     if(mesh.triangleCount>120000 || budget>96*1024*1024)throw Error("GLB budget");
     for(let i=0;i<p.length;i+=3){
       const y=p[i+1];p[i+1]=-p[i+2];p[i+2]=y;
+      if(mesh.normals){
+        const n=mesh.normals,ny=n[i+1];n[i+1]=-n[i+2];n[i+2]=ny;
+      }
       for(let a=0;a<3;a++){
         min[a]=Math.min(min[a],p[i+a]);max[a]=Math.max(max[a],p[i+a]);
       }

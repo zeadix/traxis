@@ -5,7 +5,7 @@ import {Button} from "../ui/Button";
 import {obj,num,str} from "../robot/robotData";
 import {fields as robot} from "./robot/samples";
 import {fields as nav} from "./nav/samples";
-import {channelsFor,devices,fields,partMapping,scope,usable} from "./signals";
+import {channelsFor,devices,fields,memberChoices,partMapping,scope,usable} from "./signals";
 import {isProId} from "./catalog";
 import DeviceCover from "../start/DeviceCover";
 import {label as l,profileName,type Word} from "./labels";
@@ -21,6 +21,29 @@ const extras:Record<string,Word[]>={
   R3:["contactThresholdN","contactHysteresisN"],R5:["contactThresholdN","contactHysteresisN"],
   R4:["contactThresholdN","contactHysteresisN"], C3:["rcChannels","rcMin","rcMid","rcMax","rcDead"], M3:["aisExpiry"],
 };
+function MemberPicker({panel,channel,set}:{panel:string;channel:ChannelLike;set:Props["set"]}){
+  const {readers}=useDevices();
+  const [choices,update]=useState<ReturnType<typeof memberChoices>>();
+  return <>
+    <Button size="sm" type="button" data-discover-members="" onClick={event=>{
+      const row=readers.get(panel)?.();
+      if(!row||row.channel.id!==channel.id||row.channel.topic!==channel.topic||
+        row.channel.schemaName!==channel.schemaName||row.channel.encoding!==channel.encoding)return update([]);
+      const fields=new FormData(event.currentTarget.form!);
+      update(memberChoices(row,String(fields.get("arrayPath")??"").trim(),String(fields.get("idPath")??"").trim()));
+    }}>{l("inspectMembers")}</Button>
+    {choices&&(!choices.length?<small role="status">{l("noMembers")}</small>:
+      <TopicSelect className="xv-select" data-member-choice="" value="" aria-label={l("pickMember")} onChange={e=>{
+        const choice=choices[Number(e.target.value)];
+        if(choice&&e.target.value!=="")set("deviceMember",choice);
+      }}>
+        <option value="" disabled>{l("pickMember")} ({choices.length})</option>
+        {choices.map((choice,i)=><option key={i} value={i} data-schema={choice.arrayPath+" · "+choice.idPath}
+          data-topic={choice.id}>{choice.arrayPath} · {choice.idPath} = {choice.id}</option>)}
+      </TopicSelect>)}
+  </>;
+}
+
 export default function Settings({win:original,channels:main,set,bind}:Props){
   const {versions}=useDevices();
   const {win,channels,version,name}=comparison(versions,original,main);
@@ -91,6 +114,8 @@ export default function Settings({win:original,channels:main,set,bind}:Props){
             schema:selected.schemaName??"",encoding:selected.encoding});
         }}>
           <small>{l("memberHint")}</small>
+          {selected&&<MemberPicker key={JSON.stringify([name,selected.id,selected.topic,selected.schemaName,selected.encoding])}
+            panel={win.id} channel={selected} set={set}/>}
           {(["arrayPath","idPath","id"] as const).map((k,i)=><label key={k}>
             {l(i===0?"deviceArray":i===1?"memberKey":"memberId")}
             <input name={k} className="xv-input" disabled={!selected} required maxLength={i===2?256:512}

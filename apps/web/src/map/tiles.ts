@@ -3,6 +3,7 @@ import { mapProjection, validCoord, type MapView } from "./geo.ts";
 export type TileKind = "none" | "standard" | "dark" | "satellite" | "custom" | "local";
 export interface TileOptions {
   kind: TileKind;
+  reuse?:boolean;
   template?: string;
   files?: Map<string, File>;
   opacity?: number;
@@ -54,6 +55,8 @@ interface Tile {
   controller?:AbortController;
   bitmap?:ImageBitmap;
   retryAt?:number;
+  noStore?:boolean;
+  idleOwner?:Listener;
 }
 
 // Deduplicate image decoding and fetches across panels. A file's identity,
@@ -82,11 +85,12 @@ function trim() {
   }
 }
 
-async function decode(key:Source,signal:AbortSignal) {
+async function decode(key:Source,signal:AbortSignal,entry:Tile) {
   let blob: Blob;
   if (typeof key==="string") {
     const response=await fetch(key,{signal,credentials:"omit",referrerPolicy:"strict-origin",redirect:"error"});
     if (!response.ok || Number(response.headers.get("Content-Length"))>8*1024*1024) throw Error();
+    entry.noStore=/\b(?:private|no-store|no-cache|max-age\s*=\s*0)\b/i.test(response.headers.get("Cache-Control")??"");
     blob=await response.blob();
   } else blob=key;
   if (signal.aborted || blob.size>8*1024*1024) throw Error();
@@ -107,7 +111,7 @@ function pump() {
     const controller=new AbortController();
     entry.controller=controller;
     active++;
-    void decode(key,controller.signal).then(bitmap=>{
+    void decode(key,controller.signal,entry).then(bitmap=>{
       if (controller.signal.aborted) bitmap.close();
       else entry.bitmap=bitmap;
     },()=>{entry.retryAt=Date.now()+30_000;}).finally(()=>{
@@ -131,21 +135,22 @@ function acquire(key:Source,notify:Listener) {
       queue.add(key);
     }
   }
+  entry.idleOwner=undefined;
   entry.users.add(notify);
   cache.set(key,entry);
   return entry;
 }
-function release(key:Source,notify:Listener) {
+function release(key:Source,notify:Listener,reuse:boolean) {
   const entry=cache.get(key);
   if (!entry?.users.delete(notify) || entry.users.size) return;
-  // File handles must be released on directory replacement. Network images
-  // remain in the bounded LRU during pans while another tile is visible.
-  if (entry.controller || queue.has(key) || typeof key!=="string" || key.startsWith("https://t0.tianditu.gov.cn/")) {
+  // Never retain token-bearing URLs or private/no-store responses off screen.
+  const sensitive=typeof key==="string"&&(key.includes("?")||key.startsWith("https://t0.tianditu.gov.cn/"));
+  if (!reuse || !entry.bitmap || entry.noStore || sensitive || entry.controller || queue.has(key)) {
     queue.delete(key);
     entry.controller?.abort();
     entry.bitmap?.close();
     cache.delete(key);
-  }
+  } else entry.idleOwner=notify;
 }
 
 const levels=new WeakMap<Map<string,File>,number[]>();
@@ -166,10 +171,21 @@ export class TileLayer {
   private visible=new Set<Source>();
   private redraw?: Listener;
   private readonly notify=()=>this.redraw?.();
-  private update(keys:Set<Source>) {
+  private scope?:string|Map<string,File>;
+  private update(keys:Set<Source>,scope?:string|Map<string,File>) {
+    const reuse=scope!==undefined&&scope===this.scope;
+    // Release this panel's idle entries immediately when replacing the file
+    // directory, opting out or closing. Other panels keep their visible tiles.
+    if(!reuse&&this.scope!==undefined){
+      for(const [key,tile] of cache)if(tile.idleOwner===this.notify){
+        tile.bitmap?.close();
+        cache.delete(key);
+      }
+    }
+    this.scope=scope;
     let released=false;
     for (const old of this.visible) if (!keys.has(old)) {
-      release(old,this.notify);
+      release(old,this.notify,reuse&&keys.size>0);
       released=true;
     }
     this.visible=keys;
@@ -253,7 +269,7 @@ export class TileLayer {
       }
     } finally {
       ctx.restore();
-      this.update(keys);
+      this.update(keys,options.reuse===false?undefined:local?files:template);
     }
     return status;
   }

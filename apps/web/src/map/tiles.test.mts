@@ -126,7 +126,7 @@ test("bounded concurrency and immediate cancellation on source changes",async t=
   assert.ok(requests.mock.calls.every(r=>r.arguments[1]?.signal?.aborted));
 });
 
-import {movedView,snapshot,wmts} from "./providers.ts";
+import {movedView,snapshot,snapshotLimits,wmts} from "./providers.ts";
 
 test("provider-specific coordinate systems and WMTS layers",()=>{
   const point={lat:39.9,lon:116.4};
@@ -152,4 +152,59 @@ test("metered snapshot follow ignores jitter, honors zoom and wraps across the d
   assert.equal(movedView(p,{...p,lat:41}),true);
   assert.equal(movedView(p,{...p,zoom:11}),true);
   assert.equal(movedView(undefined,{...p,lat:NaN}),false);
+});
+
+test("snapshot preferences have hard request bounds, with independent movement thresholds",()=>{
+  assert.deepEqual(snapshotLimits({mapSnapshotDelay:0,mapSnapshotDistance:-1,mapSnapshotLimit:Infinity}),
+    {interval:10,distance:32,limit:20});
+  assert.deepEqual(snapshotLimits({mapSnapshotDelay:60,mapSnapshotDistance:128,mapSnapshotLimit:5}),
+    {interval:60,distance:128,limit:5});
+  const p={lat:0,lon:0,zoom:10}, q={...p,lon:.1};
+  assert.equal(movedView(p,q,32),true);
+  assert.equal(movedView(p,q,128),false);
+});
+
+test("revisiting local tiles reuses bitmaps, opt-out and directory changes release them",async t=>{
+  const io=mockBitmaps(t);
+  t.mock.method(globalThis,"fetch",async()=>assert.fail("unexpected network"));
+  const ctx=fakeCanvas(),layer=new TileLayer();
+  const source=()=>localTiles([1,2].map(i=>new File(["local"],"2/"+i+"/1.png")));
+  const files=source(), opts={kind:"local",files} as const;
+  const other={...view,lon:45};
+  layer.draw(ctx,view,128,128,opts,noop);
+  await tick();
+  layer.draw(ctx,other,128,128,opts,noop);
+  await tick();
+  assert.equal(layer.draw(ctx,view,128,128,opts,noop).drawn,1);
+  assert.equal(io.closed(),0);
+  layer.draw(ctx,view,128,128,{...opts,reuse:false},noop);
+  assert.equal(io.closed(),1);
+  layer.draw(ctx,other,128,128,{...opts,reuse:false},noop);
+  await tick();
+  assert.equal(io.closed(),2);
+  layer.draw(ctx,other,128,128,{...opts,files:source()},noop);
+  await tick();
+  assert.equal(io.closed(),3);
+  layer.dispose();
+  assert.equal(io.closed(),4);
+});
+
+test("no-store or keyed tiles are released on pan",async t=>{
+  const io=mockBitmaps(t);
+  t.mock.method(globalThis,"fetch",async (url:string)=>new Response(new Blob(["tile"]),
+    url.includes("?")?{}:{headers:{"Cache-Control":"no-store"}}));
+  const ctx=fakeCanvas(),layer=new TileLayer();
+  const opts={kind:"custom",template} as const;
+  layer.draw(ctx,view,128,128,opts,noop);
+  await tick();
+  layer.draw(ctx,{...view,lon:45},128,128,opts,noop);
+  await tick();
+  assert.equal(io.closed(),1);
+  const keyed={...opts,template:template+"?token=synthetic"};
+  layer.draw(ctx,view,128,128,keyed,noop);
+  await tick();
+  layer.draw(ctx,{...view,lon:45},128,128,keyed,noop);
+  await tick();
+  assert.equal(io.closed(),3);
+  layer.dispose();
 });

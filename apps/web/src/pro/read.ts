@@ -1,9 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {DataSource} from "../datasource";
 import {message,type Channel} from "../review";
-import {obj,num,previousNs,sampleCursor} from "../robot/robotData";
+import {obj,num,sampleCursor} from "../robot/robotData";
 import {memberRows,merge,type ValueAt} from "./signals";
-import type {Signals,Point} from "./types";
+import type {Signals} from "./types";
+import type {Packet,Stamp} from "./historyBatch";
+import {createHistoryReader} from "./historyReader";
 
 export const noSettings:Signals=Object.freeze({});
 type Readable=DataSource & {decodedAt?:(channel:number,time:number)=>unknown};
@@ -43,7 +45,24 @@ export function snapshot(ds:Readable|undefined,channels:Channel[],at:number,maxA
   return values;
 }
 
-type Stamp = Point & {ns:number};
+// WASM and live sources own their cursors. Only byte retrieval stays here;
+// history JSON parsing, reassembly, expiry and mapping run in bounded batches.
+function historyPacket(ds:Readable,ch:Channel,at:number):Packet|undefined {
+  try {
+    const hit=sampleCursor(ds,ch.id,at);
+    if(!hit)return;
+    const {ns,cursor}=hit;
+    const saved=decoded.get(ds)?.get(ch.id)?.get(ns);
+    if(saved||ds.decodedAt)return {channel:ch,ns,type:"decoded",value:saved??obj(ds.decodedAt!(ch.id,cursor))};
+    if(ch.encoding.toLowerCase()==="json"){
+      const bytes=ds.raw_message_bytes?.(ch.id,cursor);
+      if(bytes)return {channel:ch,ns,type:"json",bytes:bytes.byteLength===bytes.buffer.byteLength?bytes:new Uint8Array(bytes)};
+      return {channel:ch,ns,type:"base64",text:ds.raw_message(ch.id,cursor)};
+    }
+    if(ds.ros_decode_message)return {channel:ch,ns,type:"ros",text:ds.ros_decode_message(ch.id,cursor)};
+  }catch{return;}
+}
+
 type Series = {identity:object; points:Stamp[]; full:boolean};
 // Rewind each channel at its own sample boundaries. Carry only past, unexpired
 // values into the union of timestamps, never the next sample from a slow stream.
@@ -52,47 +71,28 @@ export function useSeries(ds:Readable|undefined,channels:Channel[],primary:numbe
   const maxAge=Math.max(0,num(settings.maxAge)??2)*1e9;
   const identity=useMemo(()=>({}),[ds,channels,primary,settings,t0]);
   const [series,publish]=useState<Series>();
-  const prev=useRef<Series|undefined>(undefined);
+  const reader=useRef<ReturnType<typeof createHistoryReader>|undefined>(undefined);
   const current=useMemo(()=>{
     const values=memberRows(snapshot(ds,channels,at,maxAge),settings.deviceMember,primary);
     return {values,data:merge(values,settings,primary)};
   },[identity,at]);
   useEffect(()=>{
     if(!needHistory||!ds?.latest_log_time||!channels.length)return;
-    const start=Math.max(t0,at-10e9);
-    const keep=prev.current?.identity===identity && prev.current.full ? prev.current.points : [];
-    const backwards:Stamp[]=[];
-    const active=channels.map(ch=>read(ds,ch,at));
-    let timer=0;
-    const collect=()=>{
-      const until=performance.now()+3;
-      let full=true;
-      while(backwards.length<1200){
-        let ns=-1;
-        for(const row of active)if(row && row.ns>ns)ns=row.ns;
-        if(ns<start)break;
-        if(keep.length && ns===keep.at(-1)!.ns){
-          for(let i=keep.length-1;i>=0 && keep[i].ns>=start && backwards.length<1200;i--)backwards.push(keep[i]);
-          break;
-        }
-        const rows=memberRows(active.filter((v):v is ValueAt=>!!v&&ns-v.ns<=maxAge),settings.deviceMember,primary);
-        const data=rows.length===1 && !settings.mapping && !settings.partNames && rows[0].channel.schemaName?.startsWith("traxis.pro.")
-          ?rows[0].value:merge(rows,settings,primary);
-        backwards.push({t:(ns-t0)/1e9,ns,data});
-        for(let i=0;i<active.length;i++)if(active[i]?.ns===ns){
-          const next=read(ds,channels[i],previousNs(ns));
-          active[i]=next && next.ns<ns?next:undefined;
-        }
-        if(performance.now()>=until){full=false;timer=requestAnimationFrame(collect);break;}
-      }
-      const item={identity,points:backwards.slice().reverse(),full};
-      prev.current=item;
-      publish(item);
+    const currentReader=createHistoryReader({
+      t0, maxAge, primary,
+      channels:channels.map(({id,topic,encoding,schemaName})=>({id,topic,encoding,schemaName})),
+      settings:{mapping:settings.mapping,partNames:settings.partNames,deviceMember:settings.deviceMember},
+      read:(ch,ns)=>historyPacket(ds,ch,ns),
+      publish:(points,full)=>publish({identity,points,full}),
+    });
+    reader.current=currentReader;
+    return ()=>{
+      currentReader.dispose();
+      reader.current=undefined;
     };
-    collect();
-    return ()=>cancelAnimationFrame(timer);
-  },[identity,at,needHistory]);
+  },[identity,needHistory]);
+  useEffect(()=>{reader.current?.seek(at);},[identity,at,needHistory]);
   const history=useMemo(()=>series?.identity===identity
     ?series.points.filter(p=>p.ns<=at&&p.ns>=at-10e9):[],[identity,at,series]);
-  return {...current,history};
+  return {...current,history,complete:series?.identity===identity&&series.full};
 }

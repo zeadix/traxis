@@ -2681,5 +2681,14 @@
   "Read limit exceeded (65,536 messages or 64 MiB per window, or local pack budget). No partial export was saved.": "読込上限（区間あたり 65,536 件または 64 MiB、またはローカル予算）を超えました。部分保存は行いません。",
   "This source cannot run the query. Try clearing the expression.": "このソースでは実行できません。式を空にしてください。",
   "Streaming writes unavailable. The download limit is 64 MiB.": "ストリーム書込み非対応のため 64 MiB までダウンロードできます。",
-  "The data changed. Export stopped. Run the query again.": "データ変更により出力を停止しました。再度クエリを実行してください。"
+  "The data changed. Export stopped. Run the query again.": "データ変更により出力を停止しました。再度クエリを実行してください。",
+  "Minimum request interval": "最短リクエスト間隔",
+  "View movement threshold": "表示位置の移動しきい値",
+  "Request limit per activation": "有効化ごとの上限",
+  "Automatic requests this session": "今回の自動リクエスト",
+  "Request limit reached. Automatic updates stopped.": "上限に達したため自動更新を停止しました。",
+  "Reuse recent tiles in memory": "最近のタイルをメモリで再利用",
+  "Find devices in current message": "現在のメッセージからデバイスを検索",
+  "Bind a device ID": "デバイス ID を割り当てる",
+  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "一意のデバイス ID がありません。配列のパスと ID フィールドを入力して再試行するか、手動で割り当ててください。"
 }

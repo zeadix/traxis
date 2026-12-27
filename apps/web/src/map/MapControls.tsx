@@ -1,7 +1,8 @@
 import {isProvider,providers,type Provider} from "./providers";
 import {contributions,subscribeExt,extVersion} from "../extensions/manager";
 import { useMemo,useSyncExternalStore } from "react";
-import { t } from "../i18n";
+import { getLang,localText,t } from "../i18n";
+import words from "./providerWords.json";
 import { channelCandidates, type ChannelLike, type PanelInstance } from "../panels/registry";
 import { TopicSelect } from "../ui/TopicSelect";
 import { coordSystems, system, type MapRow } from "./config";
@@ -68,6 +69,11 @@ export function BaseOptions({win,set}:Pick<MapControlsProps,"win"|"set">) {
     {kind!=="none" && (!isProvider(kind)||kind==="tianditu") && <label className="xv-settings-row"><span>{t("map.opacity")}</span>
       <input type="range" min={0} max={100} step={5} value={typeof s?.mapOpacity==="number"?s.mapOpacity:90}
         onChange={e=>set("mapOpacity",Number(e.target.value))}/>
+    </label>}
+    {kind!=="none"&&!isProvider(kind)&&<label className="xv-settings-row">
+      <span>{getLang()==="zh"?words.cache[0]:localText(words.cache[1])}</span>
+      <input type="checkbox" data-map-cache="" checked={s?.mapTileCache!==false}
+        onChange={e=>set("mapTileCache",e.target.checked)}/>
     </label>}
     {toggles.map(([key,label])=><label key={key} className="xv-settings-row">
       {t(label)}<input type="checkbox" checked={s?.[key]!==false} onChange={e=>set(key,e.target.checked)}/>

@@ -5,7 +5,7 @@ import type {ChannelLike,PanelInstance} from "../panels/registry";
 import type {DataSource} from "../datasource";
 import {Button} from "../ui/Button";
 import {list,num,obj,str} from "../robot/robotData";
-import {channelsFor,devices,scope,motors} from "./signals";
+import {channelsFor,devices,scope,memberGroup,motors} from "./signals";
 import {label as l,profileName} from "./labels";
 import {read,useSeries,noSettings} from "./read";
 import {useDevices} from "./context";
@@ -98,7 +98,7 @@ function Actuators(props:ProProps){
 
 export default function Panel(props:Props){
   const {t0,t1,timeNs,en,onSeek,set}=props;
-  const {active,choose,versions}=useDevices();
+  const {active,choose,versions,readers}=useDevices();
   const {win,channels,version,name,delta}=useMemo(()=>comparison(versions,props.win,props.channels),[versions,props.win,props.channels]);
   const target=version?.pkg;
   const [status,report]=useState({failed:false,epoch:0});
@@ -123,9 +123,19 @@ export default function Panel(props:Props){
     },()=>{if(!disposed)report(s=>({...s,failed:true}));});
     return ()=>{disposed=true;};
   },[target,ids,delta,timeOK,props.playing?undefined:timeNs]);
+  // Only inspect the original unfiltered message on explicit request. This
+  // avoids re-rendering the settings pane on each high-rate sample.
+  useEffect(()=>{
+    if(!ds||win.bindId==null||kind==="C1")return;
+    const channel=pool.find(ch=>ch.id===win.bindId);
+    if(!channel)return;
+    const preview=()=>read(ds,channel,timeNs-delta);
+    readers.set(win.id,preview);
+    return ()=>{if(readers.get(win.id)===preview)readers.delete(win.id);};
+  },[ds,win.id,win.bindId,kind,pool,timeNs,delta,readers]);
   const group=pool.length?scope(pool[0]):"";
   const member=obj(settings.deviceMember);
-  const ownerGroup=owner+(settings.deviceMember?JSON.stringify([group,member.topic,member.arrayPath,member.idPath,member.id]):group);
+  const ownerGroup=owner+memberGroup(group,settings.deviceMember);
   const {data,history,values}=useSeries(ds??undefined,pool,win.bindId,settings,t0-delta,timeNs-delta,historyKinds.has(kind)||settings.contactThresholdN!=null);
   const api:ProProps={kind,data,history,t:(timeNs-t0)/1e9,duration:(t1-t0)/1e9,en,settings,live:ds?.kind==="live",
     selected:active[ownerGroup]??"",select:id=>choose(ownerGroup,id),set,seek:seconds=>{

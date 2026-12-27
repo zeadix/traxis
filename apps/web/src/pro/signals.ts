@@ -251,3 +251,54 @@ export function motors(data:Signals){
   return [];
 }
 export function sampleGroup(id:string){return isProId(id)?proProjects[id].group:undefined;}
+
+export type MemberChoice = {arrayPath:string; idPath:string; id:string; topic:string; schema:string; encoding:string};
+
+/** Suggest only individually unique IDs. Never use a row number as a device
+ * identity. A user-entered array/key pair also supports vendor-specific fields. */
+export function memberChoices(row?:ValueAt,arrayPath="",idPath=""):MemberChoice[] {
+  if(!row)return [];
+  const choices:MemberChoice[]=[];
+  let budget=16384;
+  const scan=(path:string,entries:unknown[])=>{
+    if(!path||path.length>512||!entries.length||entries.length>4096)return;
+    const candidates=idPath?[idPath]:["id","device_id","deviceId","device.id","sysid","system_id","serial","serial_number","name"];
+    for(const key of candidates){
+      if(key.length>512||entries.length>budget)break;
+      budget-=entries.length;
+      const counts=new Map<string,number>();
+      for(const entry of entries){
+        const value=pick(entry,key);
+        if(typeof value!=="string"&&!Number.isSafeInteger(value))continue;
+        const id=String(value);
+        if(!id||id.length>256||id.trim()!==id)continue;
+        counts.set(id,(counts.get(id)??0)+1);
+      }
+      for(const [id,count] of counts){
+        if(count!==1)continue;
+        choices.push({arrayPath:path,idPath:key,id,topic:row.channel.topic,
+          schema:row.channel.schemaName??"",encoding:row.channel.encoding});
+        if(choices.length>=512)return;
+      }
+      if(counts.size)break; // Never sidestep a repeated ID by using a display name.
+    }
+  };
+  const walk=(value:unknown,prefix:string,depth:number)=>{
+    if(Array.isArray(value))return scan(prefix,value);
+    if(depth>=5||!value||typeof value!=="object")return;
+    for(const key in value){
+      if(--budget<0||choices.length>=512)return;
+      if(!Object.hasOwn(value,key)||!key||key.includes("."))continue;
+      walk((value as Signals)[key],prefix?prefix+"."+key:key,depth+1);
+    }
+  };
+  if(arrayPath)scan(arrayPath,list(pick(row.value,arrayPath)));
+  else walk(row.value,"",0);
+  return choices;
+}
+
+// Keep limb selections and event links scoped to the exact bound device.
+export function memberGroup(group:string,raw:unknown) {
+  const member=obj(raw);
+  return raw?JSON.stringify([group,member.topic,member.schema,member.encoding,member.arrayPath,member.idPath,member.id]):group;
+}

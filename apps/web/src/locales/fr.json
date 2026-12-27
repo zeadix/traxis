@@ -2681,5 +2681,14 @@
   "Read limit exceeded (65,536 messages or 64 MiB per window, or local pack budget). No partial export was saved.": "Limite de lecture dépassée (65 536 messages ou 64 Mio par fenêtre, ou budget local). Aucun export partiel enregistré.",
   "This source cannot run the query. Try clearing the expression.": "Cette source ne gère pas la requête. Effacez l’expression.",
   "Streaming writes unavailable. The download limit is 64 MiB.": "Écriture en flux indisponible. Limite de téléchargement de 64 Mio.",
-  "The data changed. Export stopped. Run the query again.": "Données modifiées. Export arrêté. Relancez la requête."
+  "The data changed. Export stopped. Run the query again.": "Données modifiées. Export arrêté. Relancez la requête.",
+  "Minimum request interval": "Intervalle minimal",
+  "View movement threshold": "Seuil de déplacement de la vue",
+  "Request limit per activation": "Limite par activation",
+  "Automatic requests this session": "Requêtes automatiques de cette session",
+  "Request limit reached. Automatic updates stopped.": "Limite atteinte. Actualisation automatique arrêtée.",
+  "Reuse recent tiles in memory": "Réutiliser les tuiles récentes en mémoire",
+  "Find devices in current message": "Rechercher les appareils dans le message actuel",
+  "Bind a device ID": "Associer un identifiant d’appareil",
+  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "Aucun identifiant unique. Saisissez le chemin du tableau et le champ d’identifiant pour réessayer ou effectuez l’association manuellement."
 }

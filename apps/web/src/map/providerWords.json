@@ -1,5 +1,11 @@
 {
   "auto": ["静态图跟随地图视野", "Follow map view in snapshot"],
   "view": ["视野中心", "View center"],
-  "cost": ["移动或缩放时自动将视野中心和密钥经本机服务发给地图商，最多每 10 秒一次，可能计费。", "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply."]
+  "cost": ["移动或缩放时自动将视野中心和密钥经本机服务发给地图商，最多每 10 秒一次，可能计费。", "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply."],
+  "interval": ["最短请求间隔", "Minimum request interval"],
+  "distance": ["视野移动阈值", "View movement threshold"],
+  "limit": ["每次开启的请求上限", "Request limit per activation"],
+  "used": ["本次自动请求", "Automatic requests this session"],
+  "exhausted": ["已达到请求上限，自动跟随已停止。", "Request limit reached. Automatic updates stopped."],
+  "cache": ["在内存中复用最近的瓦片", "Reuse recent tiles in memory"]
 }

@@ -2681,5 +2681,14 @@
   "Read limit exceeded (65,536 messages or 64 MiB per window, or local pack budget). No partial export was saved.": "Leselimit überschritten (65.536 Nachrichten oder 64 MiB pro Fenster oder lokales Paketbudget). Kein Teilexport gespeichert.",
   "This source cannot run the query. Try clearing the expression.": "Quelle unterstützt diese Abfrage nicht. Ausdruck leeren.",
   "Streaming writes unavailable. The download limit is 64 MiB.": "Streaming nicht verfügbar. Downloadlimit 64 MiB.",
-  "The data changed. Export stopped. Run the query again.": "Daten geändert. Export gestoppt. Abfrage erneut starten."
+  "The data changed. Export stopped. Run the query again.": "Daten geändert. Export gestoppt. Abfrage erneut starten.",
+  "Minimum request interval": "Mindestintervall",
+  "View movement threshold": "Schwelle für Kartenbewegung",
+  "Request limit per activation": "Anfragelimit pro Aktivierung",
+  "Automatic requests this session": "Automatische Anfragen dieser Sitzung",
+  "Request limit reached. Automatic updates stopped.": "Anfragelimit erreicht. Automatische Aktualisierung gestoppt.",
+  "Reuse recent tiles in memory": "Letzte Kacheln im Speicher behalten",
+  "Find devices in current message": "Geräte in der aktuellen Nachricht suchen",
+  "Bind a device ID": "Geräte-ID verknüpfen",
+  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "Keine eindeutigen Geräte-IDs. Geben Sie den Array-Pfad und das ID-Feld ein und versuchen Sie es erneut oder verknüpfen Sie das Gerät manuell."
 }

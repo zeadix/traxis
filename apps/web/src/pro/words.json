@@ -107,5 +107,8 @@
   "deviceArray": ["设备数组路径", "Device array path"],
   "memberKey": ["设备 ID 字段", "Device ID field"],
   "memberId": ["匹配的设备 ID", "Matching device ID"],
+  "inspectMembers": ["读取当前消息中的设备", "Find devices in current message"],
+  "pickMember": ["选择设备 ID 并绑定", "Bind a device ID"],
+  "noMembers": ["未找到唯一设备 ID。可填写数组路径和 ID 字段后重试，或手动绑定。", "No unique device IDs. Enter the array path and ID field to retry or bind manually."],
   "memberMissing": ["无匹配设备或 ID 重复", "No matching device or duplicate ID"]
 }

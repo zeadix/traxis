@@ -37,7 +37,7 @@ function glb(cyclic=false, normals=false){
     bufferViews:[{buffer:0,byteLength:40}],
     accessors:[{bufferView:0,componentType:5126,byteOffset:4,count:3,type:"VEC3"}],
     meshes:[{primitives:[0,1].map(material=>({attributes:{POSITION:0,...(normals?{NORMAL:0}:{})},material}))}],
-    materials:[{pbrMetallicRoughness:{baseColorFactor:[1,0,0,1]}},{pbrMetallicRoughness:{baseColorFactor:[0,1,0,.5]}}],
+    materials:[{pbrMetallicRoughness:{baseColorFactor:[1,0,0,1]}},{alphaMode:"BLEND",pbrMetallicRoughness:{baseColorFactor:[0,1,0,.5]}}],
     scenes:[{nodes:[0]}],nodes:[{mesh:0,translation:[10,0,0],children:[1]},{mesh:0,scale:[2,1,1],children:cyclic?[0]:[]},{mesh:0}],
   };
   const data=Buffer.from(JSON.stringify(json));
@@ -102,4 +102,42 @@ test("GLB node normals are transformed without applying translation",()=>{
   assert.ok(plain.triangles.vertexData.some(Number.isFinite));
   const explicit=parseSceneUpdate({entities:[{models:[{color:{r:1,g:0,b:0,a:1}}]}]},undefined,undefined,()=>mesh);
   assert.equal(explicit.triangles.vertexData[10],1);
+});
+
+function colorMesh({mode,normalized=true,invalid=false}:{mode?:string;normalized?:boolean;invalid?:boolean}={}){
+  const json=Buffer.from(JSON.stringify({
+    asset:{version:"2.0"},buffers:[{byteLength:48}],bufferViews:[{buffer:0,byteLength:48}],
+    accessors:[
+      {bufferView:0,count:3,type:"VEC3",componentType:5126},
+      {bufferView:0,count:3,type:"VEC4",componentType:5121,normalized,byteOffset:36},
+    ],
+    meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:0,COLOR_0:1},material:0},
+      {attributes:{POSITION:0},material:1}]}],
+    materials:[{alphaMode:mode,pbrMetallicRoughness:{baseColorFactor:[1,.5,.25,.75]},
+      extensions:{KHR_materials_unlit:{}}},{alphaMode:"MASK",pbrMetallicRoughness:{baseColorFactor:[0,1,0,.1]}}],
+    nodes:[{mesh:0,scale:[-1,2,1],rotation:invalid?[0,0,0,0]:[0,0,0,1]}],scenes:[{nodes:[0]}],
+  }));
+  const len=(json.length+3)&~3;
+  const buf=Buffer.alloc(28+len+48,32);
+  [0x46546c67,2,buf.length,len,0x4e4f534a].forEach((n,i)=>buf.writeUInt32LE(n,i*4));
+  json.copy(buf,20);buf.writeUInt32LE(48,len+20);buf.writeUInt32LE(0x004e4942,len+24);
+  [1,0,0,0,1,0,0,0,1].forEach((n,i)=>buf.writeFloatLE(n,len+28+i*4));
+  buf.set([255,0,0,0,0,255,0,255,0,0,255,128],len+64);
+  return buf;
+}
+
+test("mirrored GLB honors unlit vertex factors and opacity modes, respecting explicit override",()=>{
+  const mesh=parseGlb(colorMesh())!;
+  assert.deepEqual([...mesh.indices],[0,2,1,3,5,4]);
+  assert.deepEqual([...mesh.colors!.subarray(0,12)],[1,0,0,1,0,.5,0,1,0,0,.25,1]);
+  const original=parseSceneUpdate({entities:[{models:[{}]}]},undefined,undefined,()=>mesh);
+  assert.equal(original.triangles.vertexCount,3,"fully masked material excluded");
+  assert.deepEqual([...original.triangles.vertexData.slice(3,7)],[1,0,0,1]);
+  assert.equal(original.triangles.transparentCount,0);
+  const override=parseSceneUpdate({entities:[{models:[{color:{r:.5,g:.25,b:1,a:1}}]}]},undefined,undefined,()=>mesh);
+  assert.deepEqual([...override.triangles.vertexData.slice(3,7)],[.5,.25,1,1]);
+  const blend=parseGlb(colorMesh({mode:"BLEND"}))!;
+  assert.ok(Math.abs(blend.colors![11]-.75*128/255)<1e-6);
+  assert.equal(parseGlb(colorMesh({normalized:false})),null);
+  assert.equal(parseGlb(colorMesh({invalid:true})),null);
 });
