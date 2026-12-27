@@ -3,10 +3,13 @@
 const sequences = new WeakMap<File, readonly File[]>();
 
 export function mcapSequence(files: File[]): File {
-  const file = new File(files, files[0].name.replace(/\.mcap$/i, "") + " (×" + files.length + ").mcap", {
-    lastModified: Math.max(...files.map(f => f.lastModified)),
+  // Canonicalize the composite identity for saved annotations and layouts.
+  // Chunk playback order still comes exclusively from MCAP recording times.
+  const parts = files.slice().sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:a.size-b.size || a.lastModified-b.lastModified);
+  const file = new File(parts, parts[0].name.replace(/\.mcap$/i, "") + " (×" + files.length + ").mcap", {
+    lastModified: parts.reduce((last,f)=>Math.max(last,f.lastModified),0),
   });
-  sequences.set(file, files.slice());
+  sequences.set(file, parts);
   return file;
 }
 
@@ -15,7 +18,7 @@ export function mcapParts(file: File) {
 }
 
 export class SequenceError extends Error {
-  readonly code: "incompatible" | "overlap" | "index";
+  readonly code: "incompatible" | "overlap" | "index" | "budget";
   constructor(code: SequenceError["code"]) {
     super("MCAP sequence: " + code);
     this.code = code;

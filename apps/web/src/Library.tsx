@@ -10,8 +10,14 @@ import { layoutToShareParam, type WorkspaceLayoutV2 } from "./panels/registry";
 import { loadAnnotations, type Annotation } from "./annotations";
 import { type ReviewProps, download, downloadCsv, htmlReport } from "./review";
 import { Button } from "./ui/Button";
-import { t } from "./i18n";
+import { getLang, localWords, t } from "./i18n";
+import { isDesktop } from "./tauri-bridge";
+import { groupEvent, groupKey, inGroup, readGroups, saveGroups } from "./library/groups";
+import { LocalGroups } from "./library/LocalGroups";
+import words from "./library/groupWords.json";
+import "./library/groups.css";
 import { shareable, parseCatalog, catalogVersion, catalogEvents, type CatalogEvent, type Entry } from "./catalog";
+const canShare = (url:string)=>shareable(url) && (!isDesktop() || /^https?:\/\//i.test(url));
 const storage = "xv-review-library-v1";
 function read(): Entry[] {
   try {
@@ -38,6 +44,27 @@ export function Library({
     [filter, search] = usePanelText("filter"),
     [tag, describe] = useState(() => entries.find((e) => e.url === url)?.tag ?? ""),
     [status, show] = useState("");
+  const w=localWords(words[getLang()]);
+  const [groups,reload]=useState(readGroups);
+  const [project,group]=useState("");
+  const [stars,favorite]=useState(false);
+  const [selected,choose]=useState(new Set<string>());
+  const indexed=useMemo(()=>new Set(entries.map(e=>e.url)),[entries]);
+  const projects=useMemo(()=>[...new Set(entries.map(e=>groups.get(e.url)?.project).filter((v):v is string=>!!v))].sort(),
+    [entries,groups]);
+  useEffect(()=>{
+    const refresh=(event:Event)=>{
+      if (event instanceof StorageEvent && event.key!=null && event.key!==storage && event.key!==groupKey) return;
+      reload(readGroups());
+      list(read());
+    };
+    window.addEventListener(groupEvent,refresh);
+    window.addEventListener("storage",refresh);
+    return ()=>{window.removeEventListener(groupEvent,refresh);window.removeEventListener("storage",refresh);};
+  },[]);
+  useEffect(()=>{
+    if (project.startsWith("project:") && !projects.includes(project.slice(8))) group("");
+  },[project,projects]);
   const [sharing,previewShare]=useState<{href:string;time:number;loop?:number[];fields:string[];quality:string[]}>();
   useEffect(()=>previewShare(undefined),[url]);
   function snapshot(){
@@ -81,6 +108,8 @@ export function Library({
     },
     [url],
   );
+  const targets=useMemo(()=>[current,...entries.filter(e=>e.url!==url)]
+    .filter(e=>inGroup(groups,e.url,project,stars)),[current,entries,url,groups,project,stars]);
   async function scan() {
     if (running) {
       seq.current++;
@@ -97,13 +126,12 @@ export function Library({
     warn([]);
     report([]);
     const result: Hit[] = [];
-    const targets = [current, ...entries.filter((e) => e.url !== url)];
     for (const entry of targets) {
       let version: Version | undefined;
       if (token !== seq.current) return;
       try {
         if (entry.url !== url) {
-          if (!shareable(entry.url)) throw Error(t("lab.localOnly"));
+          if (!canShare(entry.url)) throw Error(t("lab.localOnly"));
           version = await openVersion(entry.url, true, () => {});
         }
         const source = version?.pkg ?? ds;
@@ -135,28 +163,32 @@ export function Library({
     if (token === seq.current) busy(false);
   }
   const rows = useMemo(() => {
-    if (hits) return hits;
+    if (hits) return hits.filter(hit=>inGroup(groups,hit.entry.url,project,stars));
     const query = filter.trim().toLowerCase().split(/\s+/);
     const search = topicSearch(filter);
-    return [current, ...entries.filter((e) => e.url !== url)].flatMap((entry) => {
+    return targets.flatMap((entry) => {
       const events = catalogEvents(entry.events, entry.url === url ? annotations : loadAnnotations(entry.url));
       const topicMatch = entry.topics.some(search.matches);
       return (events.length ? events : [undefined])
         .map((event) => ({ entry, event }))
         .filter(({ event }) => {
           if (topicMatch) return true;
-          const text = [entry.url, entry.tag, event?.note, ...entry.topics].join(" ").toLowerCase();
+          const text = [entry.url, entry.tag, groups.get(entry.url)?.project, event?.note, ...entry.topics].join(" ").toLowerCase();
           return query.every((word) => text.includes(word));
         });
     });
-  }, [current, entries, url, annotations, filter, hits]);
+  }, [targets, groups, url, annotations, filter, hits, project, stars]);
+  const visible=useMemo(()=>[...new Set(rows.map(r=>r.entry.url).filter(url=>indexed.has(url)))],[rows,indexed]);
   function save(items: Entry[]) {
     try {
       localStorage.setItem(storage, JSON.stringify(items));
       list(items);
+      window.dispatchEvent(new Event(groupEvent));
       show(t("lab.saved"));
+      return true;
     } catch (err) {
       show(String(err));
+      return false;
     }
   }
   function link(e: Entry, ns: number, end?: number) {
@@ -172,7 +204,7 @@ export function Library({
   }
   function exportCatalog() {
     const recordings = [current, ...entries.filter((e) => e.url !== url)]
-      .filter((e) => shareable(e.url))
+      .filter((e) => canShare(e.url))
       .map((entry) => ({
         ...entry,
         events: catalogEvents(entry.events, entry.url === url ? annotations : loadAnnotations(entry.url)).filter(
@@ -212,6 +244,11 @@ export function Library({
     report(undefined);
     stage(undefined);
   }
+  function remove(keys:Set<string>) {
+    const ok=save(entries.filter(e=>!keys.has(e.url)));
+    if (ok) {report(undefined);choose(new Set());}
+    return ok;
+  }
   const labels = [t("lab.source"), t("lab.tag"), "start_ns", "end_ns", t("lab.note")];
   const result = rows.map(({ entry: e, event: a }) => [
     e.url.split(/[?#]/)[0].replace(/(https?:\/\/)[^/]*@/, "$1"),
@@ -235,8 +272,8 @@ export function Library({
         </Button>
         <Button
           size="sm"
-          disabled={!shareable(url)}
-          title={!shareable(url)?t("ux.shareBlocked"):undefined} onClick={()=>sharing?previewShare(undefined):snapshot()}
+          disabled={!canShare(url)}
+          title={!canShare(url)?t("ux.shareBlocked"):undefined} onClick={()=>sharing?previewShare(undefined):snapshot()}
         >
           {t("lab.share")}
         </Button>
@@ -314,6 +351,7 @@ export function Library({
           onChange={(e) => {
             report(undefined);
             search(e.target.value);
+            choose(new Set());
           }}
         />
         <span>{rows.length}</span>
@@ -324,6 +362,9 @@ export function Library({
           HTML
         </Button>
       </div>
+      <LocalGroups projects={projects} project={project} stars={stars} running={running} visible={visible}
+        groups={groups} selected={selected} choose={choose} status={show} remove={remove}
+        filter={(value,only)=>{group(value);favorite(only);choose(new Set());report(undefined);warn([]);}}/>
       <form
         className="xv-lab-bar"
         onSubmit={(e) => {
@@ -377,12 +418,26 @@ export function Library({
           <tbody>
             {rows.slice(0, 500).map(({ entry: e, event: a }, i) => (
               <tr key={i}>
-                <td title={e.url}>{e.url.split("/").pop()}</td>
+                <td title={e.url}>
+                  <label className="xv-record-name">
+                    {indexed.has(e.url)&&<input type="checkbox" checked={selected.has(e.url)} disabled={running}
+                      onChange={ev=>{
+                        const next=new Set(selected);
+                        if (ev.target.checked) next.add(e.url);
+                        else next.delete(e.url);
+                        choose(next);
+                      }}/>}
+                    {e.url.split("/").pop()}
+                  </label>
+                  <small className="xv-record-meta">
+                    {[groups.get(e.url)?.project,groups.get(e.url)?.favorite?w.star:""].filter(Boolean).join(" · ")}
+                  </small>
+                </td>
                 <td>{e.tag}</td>
                 <td>
                   <Button
                     size="sm"
-                    disabled={e.url !== url && !shareable(e.url)}
+                    disabled={e.url !== url && !canShare(e.url)}
                     onClick={() =>
                       e.url === url
                         ? seek?.(a?.timeNs ?? e.start)
@@ -407,7 +462,7 @@ export function Library({
                     )}
                 </td>
                 <td>
-                  {shareable(e.url) && (
+                  {canShare(e.url) && (
                     <Button
                       size="sm"
                       onClick={() => window.open(link(e, a?.timeNs ?? e.start, a?.t1Ns), "_blank", "noopener")}
@@ -416,7 +471,11 @@ export function Library({
                     </Button>
                   )}
                   {entries.some((v) => v.url === e.url) && (
-                    <Button size="sm" onClick={() => save(entries.filter((v) => v.url !== e.url))}>
+                    <Button size="sm" disabled={running} onClick={()=>{
+                      if (!remove(new Set([e.url]))) return;
+                      try {saveGroups([e.url],{project:"",favorite:false});}
+                      catch {show(w.fail);}
+                    }}>
                       {t("lab.unindex")}
                     </Button>
                   )}

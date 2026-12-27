@@ -96,3 +96,37 @@ export function filterEvents(rows: ReviewEvent[], phrase: string) {
     return terms.every(term=>label.includes(term));
   });
 }
+
+// Block statistics count whole blocks (including neighboring channels).
+// Descend only into occupied, expensive windows. A long empty span must
+// never cause a loop proportional to the absolute timestamp or elapsed days.
+export class AuditLimit extends Error {}
+export type WindowStats = {blocks:number; messages:number; bytes:number};
+export async function* auditWindows(start:number,end:number,stats:(from:number,to:number)=>WindowStats|undefined,
+  signal:AbortSignal) {
+  const stack=[{from:start,to:end,stagnant:0,parent:undefined as WindowStats|undefined}];
+  let budgetAt=performance.now();
+  while (stack.length) {
+    if (performance.now()-budgetAt>=10) {
+      await new Promise<void>(resolve=>setTimeout(resolve,0));
+      budgetAt=performance.now();
+    }
+    signal.throwIfAborted();
+    const {from,to,parent,stagnant}=stack.pop()!;
+    const size=stats(Math.max(0,from-4096),to+4096);
+    if (size?.blocks===0) continue;
+    const unchanged=size && parent && size.blocks===parent.blocks && size.messages===parent.messages &&
+      size.bytes===parent.bytes ? stagnant+1 : 0;
+    if (size && (size.messages>16384 || size.bytes>16*1024*1024 || size.blocks>512)) {
+      const middle=from+Math.floor((to-from)/2);
+      if (middle>from && middle<to && unchanged<3) {
+        stack.push({from:middle,to,parent:size,stagnant:unchanged},{from,to:middle,parent:size,stagnant:unchanged});
+        continue;
+      }
+      // A single very dense block (or many identical timestamps) may not
+      // split any further. Fail visibly instead of sampling or allocating it.
+      if (size.messages>65536 || size.bytes>64*1024*1024) throw new AuditLimit();
+    }
+    yield {from,to};
+  }
+}

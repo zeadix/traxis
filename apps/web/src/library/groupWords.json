@@ -1,0 +1,30 @@
+{
+  "zh":{
+    "manage":"管理本地记录",
+    "all":"所有项目",
+    "none":"未分类",
+    "favorites":"只看收藏",
+    "star":"收藏",
+    "unstar":"取消收藏",
+    "name":"项目名称",
+    "assign":"移入项目",
+    "detach":"移出项目",
+    "hint":"勾选已收录的记录以批量管理。项目和收藏仅保存在本机，不随清单分享。",
+    "remove":"确认从本机索引移除所选记录？原始文件和独立标注会保留。",
+    "fail":"无法保存本机项目和收藏，请检查存储空间。"
+  },
+  "en":{
+    "manage":"Manage local recordings",
+    "all":"All projects",
+    "none":"Uncategorized",
+    "favorites":"Favorites only",
+    "star":"Favorite",
+    "unstar":"Unfavorite",
+    "name":"Project name",
+    "assign":"Move to project",
+    "detach":"Remove from project",
+    "hint":"Select indexed recordings for bulk changes. Projects and favorites stay on this device and are excluded from shared catalogs.",
+    "remove":"Remove selected recordings from the local index? Files and separate annotations will be kept.",
+    "fail":"Could not save local projects and favorites. Check available storage."
+  }
+}

@@ -83,7 +83,7 @@ import { MarkdownPanel } from "./MarkdownPanel";
 import { VariablesPanel } from "./VariablesPanel";
 import { useVariables } from "./variables";
 import { useAnnotations } from "./annotations";
-import { AnnotationsPanel } from "./AnnotationsPanel";
+const AnnotationsPanel = lazyTool("AnnotationsPanel", async () => (await import("./AnnotationsPanel")).AnnotationsPanel);
 import { CommandPalette, type Command } from "./CommandPalette";
 import { TFWindow } from "./TFWindow";
 import { DataSourcePanel } from "./DataSourcePanel";
@@ -122,7 +122,6 @@ import { getNodeAtPath, mergeWithLeaf } from "./dock/tree";
 import { activeId, activateWorkspace, newWorkspace, closeWorkspace, workspaceTree, workspaceIds, reconcileOuter,
   removeWindow, revealUtility, separateWorkspaceTabs, singleWorkspace, updateWorkspace } from "./dock/workspaces";
 import { ShellMenus, ShellSearch, WindowRail, windowIcons, CloseWorkspace, type Menu, type Action } from "./dock/Shell";
-import { downloadReport } from "./report";
 import { ConfigWindow } from "./ViewsContent";
 import { SettingsDrawer } from "./SettingsDrawer";
 import {
@@ -1705,7 +1704,7 @@ export function Workspace({
     if (id === SINGLETON_ANNOTATIONS) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<><PanelGuide id={id} locale={lang}/><WindowControls /></>}>
-          <AnnotationsPanel key={pkgKey} status={saveStatus}
+          <Suspense fallback={null}><AnnotationsPanel key={pkgKey} status={saveStatus}
             annotations={annotations}
             startNs={t0}
             timeNs={timeNs}
@@ -1714,8 +1713,9 @@ export function Workspace({
             onSeek={(t) => onSeek?.(t)}
             onAddHere={(note) => addAnnotation(timeNs, note)}
             onAddInterval={(fromNs, toNs, note) => addAnnotation(fromNs, note, undefined, toNs)}
-            onExportReport={() =>
-              downloadReport({
+            onExportReport={(options) =>
+              void import("./report").then(({downloadReport})=>downloadReport({
+                ...options,
                 pkgUrl: pkgKey,
                 startNs: t0,
                 endNs: t1,
@@ -1725,9 +1725,9 @@ export function Workspace({
                 annotations,
                 layout,
                 generatedAt: new Date().toLocaleString(),
-              })
+              })).catch(()=>toast(t("app.toolFailed"),"danger"))
             }
-          />
+          /></Suspense>
         </DockWindow>
       );
     }

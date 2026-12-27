@@ -1,0 +1,15 @@
+.xv-report-controls { font-size:var(--xv-font-size-xs); }
+.xv-report-controls details { margin-bottom:6px; }
+.xv-report-controls summary { cursor:pointer; color:var(--xv-text-mid); padding-block:4px; }
+.xv-report-controls :is(input, textarea) { max-width:100%; }
+.xv-report-controls details > :is(input, textarea) { width:100%; box-sizing:border-box; margin-block:4px; }
+.xv-report-controls textarea.xv-input { min-height:62px; resize:vertical; }
+.xv-report-controls p { color:var(--xv-text-dim); }
+.xv-report-controls p[role=alert] { color:var(--xv-danger); }
+.xv-report-controls label, .xv-report-controls details div, .xv-report-controls span {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px;
+}
+.xv-report-controls img { max-width:72px; max-height:56px; }

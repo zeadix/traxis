@@ -4,7 +4,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e).slice(0, 140)));
-await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
+await page.goto((process.env.XV_BASE??"http://localhost:5183")+"/?pkg=/samples/drive&theme=dark&lang=zh", { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
 await page.waitForTimeout(1500);
 
@@ -31,7 +31,29 @@ const r = await page.evaluate(async () => {
     layout,
     generatedAt: "2026-11-09 12:00:00",
   });
+  const redacted = buildReportHtml({
+    pkgUrl: "/samples/private-recording", layout, startNs: 1000, endNs: 1000001000,
+    channelCount: 1, messageCount: 4, trackCount: 1,
+    annotations:[{id:"a",timeNs:1000,note:"private annotation",createdAt:123}],
+    includeAnnotations:false,includeLayout:false,includeSource:false,
+    conclusion: "sample <script>alert(1)</script>",
+    scan:{total:2,inspected:4,partial:true},
+    images:["data:image/svg+xml,<svg onload=alert(1)>","https://example.invalid/leak"],
+    events:[{kind:"health",from:1000,at:1000,label:"first <img src=x>",clock:"log",original:1000}],
+  });
+  window.__TAURI_INTERNALS__={};
+  const local=buildReportHtml({
+    pkgUrl:"/home/example-private/run.xvp",layout:null,startNs:1,endNs:2,
+    channelCount:1,messageCount:1,trackCount:1,annotations:[]
+  });
+  delete window.__TAURI_INTERNALS__;
+  const doc=new DOMParser().parseFromString(redacted,"text/html");
   return {
+    private: !local.includes("example-private") && !/private-recording|private annotation|plot-1/.test(redacted) && !doc.querySelector("a[href]"),
+    safe: !doc.querySelector("img,script") && !redacted.includes("example.invalid") &&
+      doc.body.textContent.includes("sample <script>alert(1)</script>"),
+    events: doc.body.textContent.includes("first <img src=x>") && doc.body.textContent.includes("1/2") &&
+      doc.body.textContent.includes("扫描未覆盖全部数据") && doc.querySelectorAll("svg rect").length===64,
     length: html.length,
     hasTitle: html.includes("审查报告"),
     hasDuration: html.includes("29.98s"),
@@ -52,7 +74,7 @@ const r = await page.evaluate(async () => {
 console.log("报告:", JSON.stringify(r, null, 1));
 console.log("JS 错误:", errors.length ? errors.slice(0, 2) : "无");
 const ok =
-  r.hasTitle && r.hasDuration && r.hasMessageCount && r.hasAnnotation1 && r.hasAnnotation2 &&
+  r.private && r.safe && r.events && r.hasTitle && r.hasDuration && r.hasMessageCount && r.hasAnnotation1 && r.hasAnnotation2 &&
   r.hasPosition && r.hasBrand && r.hasShareLink && r.escaped && r.hasLayoutJson && r.timeLabels && errors.length === 0;
 console.log(ok ? "OK 审查报告导出（内容+转义+分享链接）通过" : "FAIL");
 await browser.close();

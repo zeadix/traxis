@@ -93,7 +93,6 @@ export class ExtDataSource {
     let counts = this.rejected.get(topic);
     if (!counts) this.rejected.set(topic, counts = new Map());
     counts.set(reason, (counts.get(reason) ?? 0) + 1);
-    this.version++;
     return undefined;
   }
 

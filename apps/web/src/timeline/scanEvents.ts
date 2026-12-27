@@ -3,8 +3,11 @@ import { loadXvModule } from "../wasm";
 import { xvpDataSource, type DataSource } from "../datasource";
 import type { ReviewEvent } from "../EventTrack";
 import { series, type Channel } from "../review";
-import { t } from "../i18n";
-import { overlap, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
+import { t, getLang, localWords } from "../i18n";
+import { locatePack } from "../sparsePack";
+import { xFetch } from "../xfetch";
+import words from "./eventWords.json";
+import { AuditLimit, auditWindows, overlap, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
 
 // Each MCAP page belongs only to this scan. Do not publish it or let
 // navigation and deferred UI queries retain it via the active resolver.
@@ -47,26 +50,48 @@ async function* samples(ds:DataSource, channel:Channel, path:string, signal:Abor
     }
     return;
   }
-  const width = 30e9;
-  for (let from = startNs;;) {
-    signal.throwIfAborted();
-    const to = Math.min(from+width,endNs);
+  const stats = (from:number,to:number) => {
+    const raw=ds.channel_window_stats_json?.(channel.id,from,to);
+    return raw && JSON.parse(raw);
+  };
+  for await (const {from,to} of auditWindows(startNs,endNs,stats,signal)) {
     const left = Math.max(0,from-4096), right=to+4096;
-    const stats = ds.channel_window_stats_json?.(channel.id,left,right);
-    if (!stats || JSON.parse(stats).blocks) {
-      const result=await series(ds,channel.id,left,right,path);
-      signal.throwIfAborted();
-      const times:number[]=[], values:(number|null)[]=[];
-      for (let i=0;i<result.times.length;i++) {
-        const at=result.times[i];
-        if ((from!==startNs && at<from) || (to!==endNs && at>=to)) continue;
-        times.push(at);
-        values.push(result.values[i]);
-      }
-      yield {times,values};
+    const result=await series(ds,channel.id,left,right,path);
+    signal.throwIfAborted();
+    const times:number[]=[], values:(number|null)[]=[];
+    for (let i=0;i<result.times.length;i++) {
+      const at=result.times[i];
+      if ((from!==startNs && at<from) || (to!==endNs && at>=to)) continue;
+      times.push(at);
+      values.push(result.values[i]);
     }
-    if (to===endNs) break;
-    from=to;
+    yield {times,values};
+  }
+}
+
+// On local non-sparse XVP an uncached series implicitly loads every pack for
+// that channel. Check actual entry lengths first and share the same budget
+// across repeat scans. Do not change the playback package's sparse settings.
+const denseBytes = new WeakMap<object,number>();
+async function prepareDense(ds:DataSource, id:number, signal:AbortSignal) {
+  if (!ds.ensurePack || !ds.pack_paths_for_channels || ds.queryReady || ds.isDerivedChannel?.(id)) return;
+  const paths=JSON.parse(ds.pack_paths_for_channels(new Uint16Array([id]))) as string[];
+  for (const path of paths) {
+    signal.throwIfAborted();
+    if (ds.has_pack(path)) continue;
+    const target=locatePack(ds,ds.baseUrl,path);
+    const n=target.len??(await xFetch(target.url,{method:"HEAD",signal})).length;
+    signal.throwIfAborted();
+    if (ds.has_pack(path)) continue;
+    const used=denseBytes.get(ds.info)??0;
+    if (n===null || n<=0 || !Number.isSafeInteger(n) || used+n>128*1024*1024) throw new AuditLimit();
+    denseBytes.set(ds.info,used+n);
+    try {
+      await ds.ensurePack(path);
+    } catch (e) {
+      denseBytes.set(ds.info,(denseBytes.get(ds.info)??n)-n);
+      throw e;
+    }
   }
 }
 
@@ -125,7 +150,7 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
     const ds=part.ds;
     for (const ch of part.channels) {
       signal.throwIfAborted();
-      if (ch.trackId===-1 && ds.kind==="xvp") continue;
+      if (ch.trackId===-1 && ds.kind==="xvp" && !ds.isDerivedChannel?.(ch.id)) continue;
       const selected = rules.filter(r=>r.id===ch.id);
       if (rules.length && !selected.length) continue;
       const video = ch.kind==="video" && ch.trackId!=null && ch.trackId>=0;
@@ -138,6 +163,7 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
         /(?:^|[./])(?:log|logs|rosout|rosout_agg)$/i.test(ch.topic) || /(?:^|[./])Log$/.test(ch.schemaName??""));
       for (const r of selected.length ? selected : [undefined]) {
         try {
+          if (!video) await prepareDense(ds,ch.id,signal);
           for await (const batch of samples(ds,ch,r?.path??"__size",signal)) {
             result.inspected += batch.times.length;
             if (r) {
@@ -153,8 +179,9 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
               lastYield=performance.now();
             }
           }
-        } catch {
+        } catch (error) {
           signal.throwIfAborted();
+          if (error instanceof AuditLimit) incomplete.add(localWords(words[getLang()]).budget);
           r?.runs.finish();
           incomplete.add(ch.topic);
         }

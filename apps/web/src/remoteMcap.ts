@@ -160,6 +160,13 @@ export async function readMcapWindow(url: McapSource, position: McapPosition, si
   const prefix = speculative && local && cached?.url === url ? cached.localHeader : undefined;
   const header = prefix?.[0] ?? await range(0, 17);
   valid(sourceSize >= 54 && MAGIC.every((v, i) => header[i] === v) && header[8] === 1 && size(header, 9) <= 65536);
+  // Cap cumulative object/array allocations for the composite index. A large
+  // file with few chunks stays cheap. Segment bytes never count as index data.
+  const segments = typeof url === "string" ? undefined : mcapParts(url);
+  let sequenceBudget = 128 * MiB;
+  function reserveIndex(n:number) {
+    if (segments && (sequenceBudget -= n) < 0) throw new SequenceError("budget");
+  }
   type ReadRange = typeof range;
   async function parseIndex(sourceSize: number, range: ReadRange): Promise<Index> {
     const tail = await range(sourceSize - 37, 37);
@@ -194,6 +201,7 @@ export async function readMcapWindow(url: McapSource, position: McapPosition, si
       }
       const p = i + 9, end = i + length;
       if (op === 3 || op === 4) {
+        reserveIndex(256);
         metadataBytes += length;
         valid(metadataBytes <= LIMIT);
         metadata.push(summary.slice(i, end));
@@ -208,6 +216,7 @@ export async function readMcapWindow(url: McapSource, position: McapPosition, si
         valid(end - p >= 64);
         const offsets = view(summary).getUint32(p + 32, true);
         valid(offsets % 10 === 0 && offsets <= end - p - 64);
+        reserveIndex(256 + offsets * 2);
         const c: Chunk = {
           start: u64(summary, p),
           end: u64(summary, p + 8),
@@ -266,16 +275,17 @@ export async function readMcapWindow(url: McapSource, position: McapPosition, si
     return data;
   }
   async function collectIndex(): Promise<Index> {
-    const parts = typeof url === "string" ? undefined : mcapParts(url);
+    const parts = segments;
     if (!parts) return parseIndex(sourceSize, range);
     // The selected order only determines physical byte offsets. Sort by
     // recorded time, never by filename, mtime or the picker selection order.
     let offset = 0;
-    const segments: Index[] = [];
+    const indexes: Index[] = [];
     const same = (a: Uint8Array, b: Uint8Array) =>
       a.length === b.length && a.every((v, i) => v === b[i]);
     let profile: Uint8Array | undefined;
     for (const part of parts) {
+      reserveIndex(4096);
       const physical = (pos: number, n: number) => {
         valid(pos >= 0 && pos + n <= part.size);
         return range(offset + pos, n);
@@ -291,27 +301,28 @@ export async function readMcapWindow(url: McapSource, position: McapPosition, si
       if (profile && !same(profile, name)) throw new SequenceError("incompatible");
       profile ??= name;
       const segment = await parseIndex(part.size, physical);
-      const expected = segments[0]?.metadata;
+      const expected = indexes[0]?.metadata;
       if (expected) {
         // Schema and channel IDs are referenced from inside compressed chunks.
         // Refuse to remap, reinterpret or silently drop differing definitions.
         if (expected.length !== segment.metadata.length ||
             !expected.every((m, i) => same(m, segment.metadata[i]))) throw new SequenceError("incompatible");
         segment.metadata = expected;
+        segment.schemas = indexes[0].schemas;
       }
       for (const c of segment.chunks) c.offset += offset;
-      segments.push(segment);
+      indexes.push(segment);
       offset += part.size;
     }
-    segments.sort((a,b) => a.chunks[0].start < b.chunks[0].start ? -1 : 1);
-    const first = segments[0];
+    indexes.sort((a,b) => a.chunks[0].start < b.chunks[0].start ? -1 : 1);
+    const first = indexes[0];
     const origin = first.chunks[0].start;
     const chunks: Chunk[] = [];
     const counts = new Map<number, number>();
     const tfChunks = new Map<number, number[]>();
-    const counted = segments.every(s => s.counts.size);
+    const counted = indexes.every(s => s.counts.size);
     let end = -1n;
-    for (const segment of segments) {
+    for (const segment of indexes) {
       if (segment.chunks[0].start <= end) throw new SequenceError("overlap");
       if (counted) for (const [id,n] of segment.counts) {
         const count = (counts.get(id) ?? 0) + n;

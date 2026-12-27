@@ -1,0 +1,28 @@
+{
+  "zh": {
+    "options":"报告内容",
+    "conclusion":"分析结论",
+    "share":"包含可分享的数据地址和跳转链接",
+    "hint":"全局事件来自本次录制最近一次已完成的扫描。导出前请检查日志、截图和标注中的敏感信息。",
+    "images":"添加截图",
+    "invalid":"最多 6 张 PNG、JPEG 或 WebP，每张不超过 8 MiB。请检查图片是否有效。",
+    "distribution":"事件在整段录制中的分布",
+    "remove":"移除截图",
+    "omitted":"数据地址已隐藏",
+    "scope":"导出事件 / 已匹配事件",
+    "partial":"扫描未覆盖全部数据，请检查工作台中的提示。"
+  },
+  "en": {
+    "options":"Report contents",
+    "conclusion":"Findings",
+    "share":"Include shareable data addresses and seek links",
+    "hint":"Global events come from the latest completed scan of this recording. Review logs, screenshots and notes for sensitive information before export.",
+    "images":"Attach screenshots",
+    "invalid":"Use up to 6 valid PNG, JPEG or WebP images of 8 MiB each or less.",
+    "distribution":"Event distribution across the recording",
+    "remove":"Remove screenshot",
+    "omitted":"Data address hidden",
+    "scope":"Exported events / matches",
+    "partial":"The scan did not cover all data. Check the warnings in the viewer."
+  }
+}

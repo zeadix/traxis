@@ -5,6 +5,12 @@
 
 export const STRINGS = {
   zh: {
+    "team.history": "历史版本",
+    "team.revoke": "撤销共享",
+    "team.revokeConfirm": "从团队索引移除此记录？本地文件和历史版本不受影响。",
+    "team.restore": "恢复整个索引",
+    "team.restoreConfirm": "恢复为第 {revision} 版（{count} 条记录）？当前版本将保留在历史中。",
+    "team.none": "尚无历史版本",
     "ext.materialize": "添加为工作区话题",
     "ext.shared": "已添加到工作区",
     "ext.incomplete": "无法生成完整话题。需 1 至 10000 条时间唯一的消息，输出上限 16 MiB。",
@@ -1869,6 +1875,12 @@ export const STRINGS = {
   },
 
   en: {
+    "team.history": "Revision history",
+    "team.revoke": "Revoke sharing",
+    "team.revokeConfirm": "Remove this entry from the team index? Local files and history will remain.",
+    "team.restore": "Restore full index",
+    "team.restoreConfirm": "Restore revision {revision} ({count} recordings)? The current index will stay in history.",
+    "team.none": "No revisions yet",
     "ext.materialize": "Add as workspace topic",
     "ext.shared": "Added to workspace",
     "ext.incomplete": "Could not build topic. Requires 1–10,000 unique timestamps and up to 16 MiB of output.",

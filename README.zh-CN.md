@@ -737,7 +737,11 @@ target/release/xvdata serve drive-web --port 8081
 
 清空标注需确认，删除后可撤销。浏览器缓存和写回文件分别提示。若写回失败，请从标注窗口导出 JSON。若提示未能保存，请在关闭页面前立即导出。
 
-团队索引手动同步记录元数据和标注，不上传录像。可用 `python3 scripts/team-index.py /path/to/index.sqlite` 启动本机服务，将同站点的 `/team/recordings.json` 代理至 `127.0.0.1:8765` 的同一路径。代理负责鉴权并保留 `ETag` 和 `If-Match`。服务只保存最新索引，请单独备份，勿直接暴露到公网。
+记录库可按本地项目分组、收藏和批量移除索引。移除不删除原始文件。团队索引只手动同步记录元数据和标注，项目分组、收藏和录像仍留在本机。分享 HTML 报告前可筛选事件、填写结论和添加截图。请检查截图中的敏感信息。
+
+用 `python3 scripts/team-index.py /path/to/index.sqlite` 启动仅供本机使用的服务。未配置角色时，本机访问具有管理员权限。多人使用时请加 `--roles /path/to/roles.json`，例如 `{"alex":"editor","lee":"reader","sam":"admin"}`。编辑者可追加记录和标注，管理员可移除记录和恢复最近 32 个历史版本。移除某个用户的角色后，其下次请求即被拒绝。
+
+同站点代理负责鉴权，将 `/team/recordings.json` 连同查询参数转发到 `127.0.0.1:8765`，保留 `ETag` 和 `If-Match`。代理必须覆盖客户端传入的 `X-Traxis-User` 和 `X-Traxis-Proxy`，分别写入已验证的用户 ID 和与服务环境变量 `TRAXIS_TEAM_PROXY_SECRET` 一致的随机密钥（至少 32 个 ASCII 字符）。不要向浏览器下发密钥。使用 `python3 scripts/team-index.py /path/to/index.sqlite --backup /new/snapshot.sqlite` 备份到新文件。
 
 ### [插件商店](https://traxis.zeadix.com/zh/plugins/)
 

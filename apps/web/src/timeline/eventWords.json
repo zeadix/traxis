@@ -11,7 +11,8 @@
     "cap": "仅保留前 10,000 个匹配结果",
     "missingTF": "检测到空间数据，未发现标准 TF 话题",
     "missingCamera": "检测到图像，未发现标准相机标定话题",
-    "filter": "搜索事件、话题或日志"
+    "filter": "搜索事件、话题或日志",
+    "budget": "部分话题超过扫描内存预算，结果不完整。请按需读取 XVP 或缩小数据范围。"
   },
   "en": {
     "title": "Global events and diagnostics",
@@ -25,6 +26,7 @@
     "cap": "Only the first 10,000 matches are retained",
     "missingTF": "Spatial data found without a standard TF topic",
     "missingCamera": "Images found without a standard camera calibration topic",
-    "filter": "Search events, topics or logs"
+    "filter": "Search events, topics or logs",
+    "budget": "Some topics exceeded the scan memory budget. Results are incomplete. Use range-based XVP or a smaller recording."
   }
 }

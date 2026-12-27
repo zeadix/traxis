@@ -168,3 +168,13 @@ test("incompatible or overlapping MCAP segments and cancelled reads never expose
     () => controller.abort()), {name:"AbortError"});
   assert.equal(selectLog([a,new File([], "other.bag")]),undefined);
 });
+
+import {mcapParts} from "./mcapSequence.ts";
+test("a different picker order retains the same composite metadata for layouts and annotations",()=>{
+  const a=segment(0), b=segment(130);
+  const one=selectLog([a,b])!.file;
+  const two=selectLog([b,a])!.file;
+  assert.equal(one.name,two.name);
+  assert.deepEqual(mcapParts(one),mcapParts(two));
+  assert.equal(mcapParts(one)?.[0],mcapParts(two)?.[0]);
+});

@@ -154,6 +154,26 @@ try {
   assert.equal(writes[0][0], '"v1"');
   assert.equal(writes[1][1].recordings.length, 1);
   assert.ok(writes[1][1].recordings[0].events.length > 0);
+  await page.unroute("**/team/recordings.json");
+  const restore=[];
+  await page.route("**/team/recordings.json*",route=>{
+    const req=route.request();
+    if(req.method()==="PUT"){
+      restore.push([req.headers()["if-match"],req.postDataJSON().recordings]);
+      return route.fulfill({status:204});
+    }
+    const query=new URL(req.url()).search;
+    if(query==="?history")return route.fulfill({json:[{id:1,saved:"2026-01-01 00:00:00"}]});
+    if(query==="?revision=1")return route.fulfill({json:{format:"xvdata-recordings/1",recordings:[]}});
+    return route.fulfill({json:writes[1][1],headers:{ETag:'"v2"', "X-Traxis-Role":"admin"}});
+  });
+  await team.getByRole("button",{name:/读取团队|Read team/}).click();
+  await team.getByRole("button",{name:/历史版本|Revision history/}).click();
+  await team.locator("select").selectOption("1");
+  page.once("dialog",d=>d.accept());
+  await team.getByRole("button",{name:/恢复整个索引|Restore full index/}).click();
+  await team.getByRole("status").filter({hasText:/已提交|Submitted/}).waitFor();
+  assert.deepEqual(restore,[['"v2"',[]]]);
   await panel("library")
     .getByRole("button", { name: /^团队索引$|^Team index$/ })
     .click();

@@ -14,6 +14,7 @@ test("incoming messages report rejections without overwriting accepted payloads"
   ds.finish();
   assert.equal(ds.ingest(m),false);
   assert.equal(ds.rejectedCount,6);
+  assert.equal(ds.version,2); // One accepted message and finish, no spurious data revisions.
   assert.deepEqual(ds.rejectionStats().map(x=>[x.reason,x.count]),[
     ["ext.orderError",2],["ext.invalid",3],["ext.closed",1],
   ]);

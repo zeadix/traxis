@@ -1,0 +1,8 @@
+[data-library-batch] summary {
+  cursor:pointer;
+  color:var(--xv-text-mid);
+  padding:var(--xv-space-6);
+  border-bottom:1px solid var(--xv-border-subtle);
+}
+.xv-lab .xv-record-name {display:flex;align-items:center;gap:4px;overflow-wrap:anywhere}
+.xv-lab .xv-record-meta {display:block;color:var(--xv-text-dim);font-size:var(--xv-font-size-xs)}

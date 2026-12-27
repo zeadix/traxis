@@ -353,3 +353,23 @@ test("event rules retain runs across pages and only join actual common intervals
   assert.equal(filterEvents(result,"  SPEED   pedal ").length,1);
   assert.equal(filterEvents(result,"other").length,0);
 });
+
+import {AuditLimit,auditWindows} from "./timeline/eventAudit.ts";
+test("audit range planning skips empty epochs, partitions dense samples, stops on limit or abort",async()=>{
+  const controller=new AbortController();
+  let probes=0;
+  const empty=()=>{probes++;return {blocks:0,messages:0,bytes:0};};
+  for await (const _ of auditWindows(0,1.7e18,empty,controller.signal)) assert.fail("empty range");
+  assert.equal(probes,1);
+  const dense=(from:number,to:number)=>({blocks:1,messages:Math.ceil((to-from)/1e6),bytes:1024});
+  const parts=[];
+  for await (const part of auditWindows(0,60e9,dense,controller.signal)) parts.push(part);
+  assert.equal(parts.length,4);
+  assert.equal(parts[0].from,0);
+  assert.equal(parts[3].to,60e9);
+  assert.ok(parts.every((part,i)=>i===0 || part.from===parts[i-1].to));
+  const stuck=()=>({blocks:1,messages:120000,bytes:300000});
+  await assert.rejects(auditWindows(0,1.7e18,stuck,controller.signal).next(),AuditLimit);
+  controller.abort();
+  await assert.rejects(auditWindows(0,1e9,dense,controller.signal).next(),{name:"AbortError"});
+});

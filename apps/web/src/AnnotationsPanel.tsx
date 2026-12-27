@@ -1,10 +1,12 @@
 /** 审查点标注面板（J3）：点/区间打点 / 跳转 / 深链复制 / 编辑备注 / 删除 / sidecar 导入导出 / 报告。 */
 import { t } from "./i18n";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import type { Annotation } from "./annotations";
 import {shareable} from "./catalog";
 import { annotationDeepLink } from "./annotations";
 import { Button } from "./ui/Button";
+
+const ReportControls=lazy(()=>import("./timeline/ReportControls"));
 
 export interface AnnotationsPanelProps {
   status?: "local" | "saved" | "pending" | "failed" | "memory";
@@ -20,7 +22,7 @@ export interface AnnotationsPanelProps {
   /** 区间事件：[from, to]（ns），播放头推进到 to 时点「区间止」生成 */
   onAddInterval: (fromNs: number, toNs: number, note: string) => void;
   /** 导出审查报告（单文件 HTML） */
-  onExportReport?: () => void;
+  onExportReport?: (options:import("./report").ReportOptions) => void;
 }
 
 export function AnnotationsPanel({ status, annotations, startNs, timeNs, pkgUrl, onChange, onSeek, onAddHere, onAddInterval, onExportReport }: AnnotationsPanelProps) {
@@ -110,9 +112,6 @@ export function AnnotationsPanel({ status, annotations, startNs, timeNs, pkgUrl,
             e.target.value = "";
           }}
         />
-        <Button size="sm" onClick={onExportReport} title={t("annot.exportReportTitle")}>
-          {t("annot.exportReport")}
-        </Button>
         <Button size="sm" disabled={annotations.length === 0} onClick={() => {
           const name = pkgUrl?.split(/[?#]/)[0].split("/").filter(Boolean).pop() || "—";
           if (window.confirm(t("ux.erase", {name, n:annotations.length}))) { restore(annotations); onChange([]); }
@@ -120,6 +119,7 @@ export function AnnotationsPanel({ status, annotations, startNs, timeNs, pkgUrl,
           {t("annot.clear")}
         </Button>
       </div>
+      {onExportReport && <Suspense fallback={null}><ReportControls generate={onExportReport}/></Suspense>}
       {annotations.length === 0 && <div style={{ fontSize: "var(--xv-font-size-xs)", color: "var(--xv-text-faint)" }}>{t("annot.empty")}</div>}
       {[...annotations]
         .sort((a, b) => a.timeNs - b.timeNs)

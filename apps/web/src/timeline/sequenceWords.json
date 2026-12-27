@@ -3,12 +3,14 @@
     "open": "连续播放多段 MCAP…",
     "index": "每个分段都需要 MCAP 分块索引和通道定义。请分别打开无索引的文件。",
     "overlap": "分段记录时间重叠。请移除重复文件或分别打开。",
-    "incompatible": "这些文件的 MCAP 配置、通道或消息定义不同，无法连续播放。"
+    "incompatible": "这些文件的 MCAP 配置、通道或消息定义不同，无法连续播放。",
+    "budget": "所选分段的合并索引超出浏览器预算，请分批打开或先转换为 XVP。"
   },
   "en": {
     "open": "Play multiple MCAP segments…",
     "index": "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.",
     "overlap": "The recording times overlap. Remove duplicate files or open them separately.",
-    "incompatible": "The MCAP profiles, channels or message definitions differ. Open these files separately."
+    "incompatible": "The MCAP profiles, channels or message definitions differ. Open these files separately.",
+    "budget": "The combined segment index exceeds the browser budget. Open fewer segments or convert to XVP first."
   }
 }
