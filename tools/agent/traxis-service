@@ -25,6 +25,8 @@ options=("$mode" --source "$source_kind" --output "${STATE_DIRECTORY:-/var/lib/t
          --compression "${TRAXIS_COMPRESSION:-none}")
 case "$mode" in
   manage)
+    if [[ -n ${TRAXIS_RESUME_FREE:-} ]]; then options+=(--resume-free "$TRAXIS_RESUME_FREE"); fi
+    if [[ ${TRAXIS_DYNAMIC_SUBSCRIPTIONS:-0} == 1 ]]; then options+=(--dynamic-subscriptions); fi
     options+=(--serve 127.0.0.1:9120 --listen 127.0.0.1:9121 --origin "${TRAXIS_ORIGIN:?Set TRAXIS_ORIGIN}")
     ;;
   record)
@@ -32,6 +34,7 @@ case "$mode" in
     ;;
   *) echo "TRAXIS_MODE must be manage or record" >&2; exit 2 ;;
 esac
+if [[ -n ${TRAXIS_TOPIC_QOS:-} ]]; then options+=(--topic-qos "$TRAXIS_TOPIC_QOS"); fi
 if [[ -n ${TRAXIS_ARCHIVE:-} ]]; then options+=(--archive "$TRAXIS_ARCHIVE"); fi
 if [[ -n ${TRAXIS_TOPICS:-} ]]; then options+=(--topics "$TRAXIS_TOPICS"); fi
 if [[ -n ${TRAXIS_TRIGGER_TOPIC:-} ]]; then options+=(--trigger-topic "$TRAXIS_TRIGGER_TOPIC"); fi

@@ -89,3 +89,7 @@
 .xv-camera-policy fieldset label:has(input[type=checkbox]) {flex-direction:row;align-items:center;justify-content:start}
 .xv-camera-policy select {max-width:100%}
 .xv-device footer > span:has(small) {flex-basis:230px}
+.xv-record-tasks summary {cursor:pointer; font-weight:600;}
+.xv-record-tasks .xv-device-line {margin-top:8px}
+.xv-record-tasks select {flex:1 1 160px; min-width:0; max-width:100%}
+.xv-device p[data-error=true] {overflow-wrap:anywhere}

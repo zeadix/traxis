@@ -43,7 +43,7 @@ traxis-agent record --source ros2 --split-duration 10m --split-size 4GB \
 
 - **此选项会删除当前进程创建的旧分段**。默认值 0 不执行回收。正在写的分段另计。管理服务进程跨多次开始和停止共用保留队列。
 - 上一次运行留下的录制、事件包、正在通过本服务响应下载请求的包、内容或目录结构发生变化的包不会被回收。跳过的包不再重试。跨请求暂停下载和逐块回放不长期占用保护，请提前复制要保留的录制。
-- 分段上限无法替代磁盘配额。请为正在写的分段、事件副本、编码器缓存、索引及受保护文件预留空间。磁盘不足时管理服务会停录，释放空间后需手动开始。
+- 分段上限无法替代磁盘配额。请为正在写的分段、事件副本、编码器缓存、索引及受保护文件预留空间。磁盘不足时管理服务默认停录，释放空间后需手动开始。可显式启用下文的空间恢复。
 - 管理服务启动时统计目录中有日志和数据块但尚未完整封包的托管录制。先停止所有写入者，再用以下命令批量恢复到**源目录外的全新目录**。程序不改写源文件，也不会跟随指向录制的符号链接。
 
 ```bash
@@ -61,17 +61,34 @@ traxis-agent manage --source ros2 --listen 127.0.0.1:9121 \
   --origin http://localhost:5183 --serve 127.0.0.1:9120 -o ./captures
 ```
 
-管理令牌使用独立的随机字符串，至少 24 个字符。可用 `TRAXIS_READ_TOKEN` 设置不同的只读令牌。按工作台实际 Origin 重复传 `--origin`，例如 `http://127.0.0.1:5183`、`tauri://localhost` 或 `http://tauri.localhost`。跨机器使用 SSH 端口转发或 HTTPS 反向代理，不要暴露裸端口。可选 XVP/1 预览只绑定本机，浏览器检查来源，非浏览器连接须在可信主机内使用。分段后需要重新连接预览。
+管理令牌使用独立的随机字符串，至少 24 个字符。可用 `TRAXIS_READ_TOKEN` 设置不同的只读令牌。按工作台实际 Origin 重复传 `--origin`，例如 `http://127.0.0.1:5183`、`tauri://localhost` 或 `http://tauri.localhost`。跨机器使用 SSH 端口转发或 HTTPS 反向代理，不要暴露裸端口。可选 XVP/1 预览只绑定本机，浏览器检查来源，非浏览器连接须在可信主机内使用。工作台会在分段后自动重连，使用新分段的通道和索引。新块到达前保留上一段的画面，重连间隔和等待新段首块期间不显示新数据。
 
 工作台顶栏打开「设备与录制」，连接 `http://127.0.0.1:9121`。可搜索、选择话题、开始、停止、手动分段、保存事件、回放和下载。设备页选择在入队前过滤，订阅范围由启动时的 `--topics` 决定。status 区分收到、过滤、选中、丢弃和已确认持久化的常规录制条数。事件副本与静态快照不计入 committed。remainingSeconds 优先基于近 15 秒的实际写入速率 writeRate 估算，在测量不足时使用策略估算，未知时返回 null。计算已扣除 minFree，额外备份空间需另行预留。断开不会停录。历史只显示已封包的托管录制。首次下载按块读取各文件并计算 CRC，使用目录映射生成支持 Range 的单文件视图。后续请求可复用同一版本的校验摘要，设备端不再额外写入一份整包。下载按 ETag、总长度和起始偏移确认版本。桌面端流式写入同目录临时文件，完成后以硬链接发布，选择支持硬链接的卷和全新的 .xvp 文件名。浏览器缺少流式文件 API 时限制在 128 MiB 以内。应用内中断最多自动续传两次。跨进程续传可使用 CLI 包的 `scripts/pull.py`，保留同名分片及版本记录，版本已变化时请另选新路径。
 
-带 Bearer 令牌的 HTTP API 提供 GET /v1/status、GET /v1/history、POST /v1/control 和 GET 或 HEAD /v1/files/{id}/download。控制请求 JSON 的 action 可取 start、pause、resume、stop、split、trigger、estimate。start 可带 topics 数组、duration 秒数与 size 字节数。历史包支持按字节范围读取。
+带 Bearer 令牌的 HTTP API 提供 GET /v1/status、GET /v1/history、POST /v1/control 和 GET 或 HEAD /v1/files/{id}/download。控制请求 JSON 的 action 可取 start、pause、resume、stop、split、trigger、estimate、retune。start 可带 topics 数组、duration 秒数、reserve 预留字节数与 size 字节数。历史包支持按字节范围读取。
 
 普通录制期间可在设备中心暂停和继续。暂停先封存分段，保留选题与相机策略，清空事件前窗。暂停期间继续统计输入速率，不写入新消息。恢复前会复查磁盘，在下一条消息到达时新建分段。保存事件过程中不能暂停，暂停期间不能触发事件或手动分段。
 
 状态中的 `active` 在暂停时仍为真，`paused` 表示暂停，`recordingSeconds` 为扣除暂停的录制秒数，重新连接后可继续显示。`segments` 为本次普通录制已封存的分段数。`queuedPeak` 和 `queueLimit` 分别为进程采集队列峰值和上限，单位为字节。`removedSegments`、`protectedSegments` 分别统计进程累计回收和跳过回收的数量，`interruptedAtStartup` 为启动时发现的中断数量。每个普通分段的 `recording.json` 记录结束原因和各话题选中数、原始输入字节数及成功写入计数。最后一项按原始输入消息计数，不重复计算派生副本。
 
 空闲时发送 trigger 可用 topics 选择独立事件的范围。选中的话题同时约束事件前窗、静态快照和事后采样。选中内容没有缓存时返回错误，不自动录入其他话题。连续录制期间，事件范围不能超出已选话题。空列表在空闲时表示所有订阅话题，录制时沿用当前范围。重复触发只能延长当前事件，不可改变选择。status 中的 selectedTopics 和 eventTopics 分别列出当前采集和事件范围。recording.json 中记录选择范围、静态快照、实际前后窗、触发次数和结束原因。
+
+### 任务模板、话题切换与自动恢复
+
+- 在工作台连接新版设备后，展开「录制任务模板」保存或载入最多 64 个具名本地配置。包含数据源类型、话题及消息类型、相机策略、分段秒数、大小和磁盘预留空间。不含地址与令牌。载入时核对来源和已选话题，空选择仍代表所有允许的话题。开始录制前请检查设备、分辨率与编码器。
+- 管理 API 的 `start` 和 `estimate` 可传 `reserve` 字节数。取任务值与 `--min-free` 的较高者。管理模式可指定 `--resume-free 1GB`，当磁盘触及下限时封存普通分段并暂停，待剩余空间高于下限加 1 GiB 时恢复原任务并换段。暂停期间不写盘。默认关闭，手动暂停、停止和事件录制不会自动恢复。
+- 录制中「调整录制话题」编辑选择，再点「换段并应用」。对应 `{"action":"retune","topics":["/odom"]}`。按命令队列边界执行，清空事件预录窗口，保留已有相机策略。仅能选择设备已发现且被 `--topics` 允许的话题。暂停、事件采集期间拒绝变更。
+- 默认只调整录入过滤。在 `manage` 加 `--dynamic-subscriptions` 后，ROS 和桥接会释放未选订阅，切换时重新订阅，停止后恢复发现。订阅切换可能错过切换期间的原始消息。需要低延迟切换的设备可保留默认模式。
+- ROS 2 可用 `--topic-qos qos.json` 指定完整话题名的覆盖规则。支持 `reliability`（auto、best-effort、reliable）、`durability`（auto、volatile、transient-local）、`depth`（1 至 65536）。未指定字段沿用全局配置。分段元数据记录有效策略，实际匹配取决于发布端设置。
+
+```json
+{
+  "/odom": {"depth": 50, "reliability": "reliable"},
+  "/front/image_raw": {"depth": 4, "reliability": "best-effort", "durability": "volatile"}
+}
+```
+
+服务配置对应 `TRAXIS_TOPIC_QOS`、`TRAXIS_DYNAMIC_SUBSCRIPTIONS=1` 和 `TRAXIS_RESUME_FREE`。
 
 ## 相机录制策略
 
@@ -130,6 +147,8 @@ cargo build --release --locked -p xv-cli -p xvp-agent
 export TRAXIS_WRITER="$PWD/target/release/xvp-agent"
 export TRAXIS_CLI="$PWD/target/release/xvdata"
 python3 tests/ros/test-agent-recorder.py
+# 另行启动本机工作台后可验证录制任务与预览重连
+XV_BASE=http://127.0.0.1:5183 node tests/ros/test-agent-tasks.mjs
 python3 tests/ros/soak-camera-recorder.py --duration 10s --split 3s
 python3 tests/ros/soak-camera-recorder.py --duration 2h --split 60s --scratch /var/tmp
 python3 tests/ros/soak-camera-recorder.py --duration 8h --split 60s --scratch /var/tmp

@@ -97,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 65536:
                 raise ValueError()
             obj = json.loads(self.rfile.read(length))
-            if not isinstance(obj, dict) or obj.get("action") not in ("start","stop","trigger","split","estimate","pause","resume"):
+            if not isinstance(obj, dict) or obj.get("action") not in ("start","stop","trigger","split","estimate","pause","resume","retune"):
                 raise ValueError()
             topics = obj.get("topics", [])
             if not isinstance(topics, list) or not all(isinstance(t,str) for t in topics):
@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
         except ValueError:
             return self.reply(400,{})
-        cmd = {k:v for k,v in obj.items() if k in ("action","topics","duration","size","label","cameras")}
+        cmd = {k:v for k,v in obj.items() if k in ("action","topics","duration","size","label","cameras","reserve")}
         cmd["reply"] = threading.Event()
         try:
             rec.items.put(cmd, timeout=1)

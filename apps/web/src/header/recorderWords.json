@@ -1,0 +1,30 @@
+{
+  "zh": {
+    "task": "录制任务模板",
+    "taskName": "任务模板名称",
+    "saved": "模板已保存在本机",
+    "failed": "无法保存模板，请检查名称和本地存储",
+    "floor": "预留空间 (MiB)",
+    "floorHint": "0 表示使用设备下限，不能降低设备预留空间。",
+    "archive": "已封存 / 等待 / 失败",
+    "tune": "调整录制话题",
+    "rotate": "换段并应用",
+    "editing": "调整后从新分段录制。取消全部勾选代表录制所有已订阅话题。",
+    "auto": "空间恢复后将自动继续录制",
+    "source": "模板与设备来源或话题不匹配"
+  },
+  "en": {
+    "task": "Recording task presets",
+    "taskName": "Task preset name",
+    "saved": "Preset saved on this device",
+    "failed": "Could not save preset. Check the name and local storage.",
+    "floor": "Disk reserve (MiB)",
+    "floorHint": "Zero uses the device minimum. A preset cannot lower it.",
+    "archive": "Archived / pending / failed",
+    "tune": "Change recording topics",
+    "rotate": "Apply in a new segment",
+    "editing": "Changes start a new segment. Clearing all checks records every subscribed topic.",
+    "auto": "Recording resumes automatically when space is available",
+    "source": "Preset source or topics do not match the device"
+  }
+}

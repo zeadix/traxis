@@ -5,7 +5,7 @@
  * （wasm）累积索引 + 块，之后所有读取 API 与离线包完全一致。
  */
 
-import { t } from "../i18n";
+import { t } from "../i18n.ts";
 import type { XvpPackage } from "../wasm";
 
 // 消息 op（§7.1）
@@ -57,9 +57,8 @@ export class XvpLiveClient {
   private closedByUser = false;
   private retry = 0;
   private timer: number | null = null;
-  private indexSeq = 0;
   private subs = new Set<number>();
-  private subscribedOnce = false;
+  private customSubscription = false;
   /** 已收索引/块（用于续传与统计） */
   public stats = { applied: 0, blocks: 0, bytes: 0 };
 
@@ -76,27 +75,46 @@ export class XvpLiveClient {
   }
 
   connect() {
+    this.disconnect();
     this.closedByUser = false;
     this.opts.onStatus?.({ state: "connecting" });
     try {
-      this.ws = new WebSocket(this.opts.url);
-      this.ws.binaryType = "arraybuffer";
-      this.ws.onopen = () => {
-        this.retry = 0;
-        this.pkg = this.opts.createPackage();
-        // 握手：带 sinceIndexSeq 支持续传
-        this.send(OP_HELLO, { version: 1, pkgId: "live", sinceIndexSeq: this.indexSeq });
-        // 恢复订阅
-        if (this.subs.size > 0) {
-          this.send(OP_SUBSCRIBE, { channelIds: [...this.subs], t0: 0, t1: 0 });
+      const socket = new WebSocket(this.opts.url);
+      this.ws = socket;
+      socket.binaryType = "arraybuffer";
+      socket.onopen = () => {
+        if (this.ws !== socket) return;
+        // The recorder binds the same URL for each new segment. Channel IDs,
+        // block offsets and sequence numbers are local to that segment.
+        this.stats = { applied: 0, blocks: 0, bytes: 0 };
+        this.subs.clear();
+        this.customSubscription = false;
+        try {
+          this.pkg = this.opts.createPackage();
+          this.send(OP_HELLO, { version: 1, pkgId: "live", sinceIndexSeq: 0 });
+        } catch (e) {
+          this.opts.onError?.(String(e).slice(0, 120));
+          socket.close();
         }
       };
-      this.ws.onclose = (e) => {
+      socket.onclose = (e) => {
+        if (this.ws !== socket) return;
+        this.ws = null;
         this.opts.onStatus?.({ state: "closed", detail: e.reason });
-        if (!this.closedByUser) this.scheduleReconnect();
+        this.scheduleReconnect();
       };
-      this.ws.onerror = () => this.opts.onStatus?.({ state: "error", detail: t("ros.websocketError") });
-      this.ws.onmessage = (ev) => this.onMessage(ev);
+      socket.onerror = () => {
+        if (this.ws === socket) this.opts.onStatus?.({ state: "error", detail: t("ros.websocketError") });
+      };
+      socket.onmessage = (ev) => {
+        if (this.ws !== socket) return;
+        try {
+          this.onMessage(ev);
+        } catch (e) {
+          this.opts.onError?.(String(e).slice(0, 120));
+          socket.close();
+        }
+      };
     } catch (e) {
       this.opts.onStatus?.({ state: "error", detail: String(e).slice(0, 120) });
       this.scheduleReconnect();
@@ -105,15 +123,23 @@ export class XvpLiveClient {
 
   private scheduleReconnect() {
     if (this.closedByUser) return;
-    const delay = Math.min(30000, 500 * 2 ** this.retry++);
-    this.timer = window.setTimeout(() => this.connect(), delay);
+    const delay = Math.min(30000, 250 * 2 ** this.retry++);
+    this.timer = window.setTimeout(() => {
+      this.timer = null;
+      if (!this.closedByUser) this.connect();
+    }, delay);
   }
 
   disconnect() {
     this.closedByUser = true;
-    if (this.timer) window.clearTimeout(this.timer);
-    this.ws?.close();
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.timer = null;
+    const socket = this.ws;
     this.ws = null;
+    socket?.close();
+    // Data already handed to the workspace may still be in use until the
+    // first block of the replacement segment arrives.
+    this.pkg = null;
   }
 
   private send(op: number, obj: unknown) {
@@ -122,11 +148,13 @@ export class XvpLiveClient {
   }
 
   subscribe(channelIds: number[]) {
+    this.customSubscription = true;
     for (const id of channelIds) this.subs.add(id);
     this.send(OP_SUBSCRIBE, { channelIds, t0: 0, t1: 0 });
   }
 
   unsubscribe(channelIds: number[]) {
+    this.customSubscription = true;
     for (const id of channelIds) this.subs.delete(id);
     this.send(OP_UNSUBSCRIBE, { channelIds });
   }
@@ -141,7 +169,8 @@ export class XvpLiveClient {
     if (buf.length < 5) return;
     const op = buf[0];
     const len = new DataView(buf.buffer, buf.byteOffset + 1, 4).getUint32(0, true);
-    const payload = buf.subarray(5, 5 + len);
+    if (len !== buf.length - 5) throw Error(t("ros.websocketError"));
+    const payload = buf.subarray(5);
     this.stats.bytes += buf.length;
 
     switch (op) {
@@ -152,6 +181,7 @@ export class XvpLiveClient {
           end_ns?: number;
           live?: boolean;
         };
+        this.retry = 0;
         this.opts.onStatus?.({
           state: "open",
           pkgId: ack.pkgId,
@@ -169,18 +199,15 @@ export class XvpLiveClient {
             blocks?: number;
           };
           this.stats.applied = r.applied ?? this.stats.applied;
-          this.stats.blocks = r.blocks ?? this.stats.blocks;
-          this.indexSeq += 1;
-          // 首份索引到齐：把已知通道全部订阅（首连时通道还不知道，没法发 SUBSCRIBE）
-          if (!this.subscribedOnce && this.pkg?.channels_json) {
-            this.subscribedOnce = true;
+          // The initial index can be empty. Also pick up channels discovered
+          // later. An index describes future payloads, not received blocks.
+          if (!this.customSubscription && this.pkg?.channels_json) {
             const ids = (JSON.parse(this.pkg.channels_json()) as { id: number }[]).map((c) => c.id);
-            if (ids.length > 0) {
-              for (const id of ids) this.subs.add(id);
+            if (ids.some((id) => !this.subs.has(id))) {
+              this.subs = new Set(ids);
               this.send(OP_SUBSCRIBE, { channelIds: ids, t0: 0, t1: 0 });
             }
           }
-          this.opts.onData?.({ applied: this.stats.applied, blocks: this.stats.blocks });
         } catch (e) {
           this.opts.onError?.(t("ros.indexDeltaFailed", { detail: String(e).slice(0, 100) }));
         }
@@ -188,9 +215,13 @@ export class XvpLiveClient {
       }
       case OP_BLOCK: {
         // payload: {pack_path_id u64, offset u64, bytes}
+        if (payload.length <= 16) throw Error(t("ros.websocketError"));
         const dv = new DataView(payload.buffer, payload.byteOffset, payload.length);
         const packPathId = Number(dv.getBigUint64(0, true));
         const offset = Number(dv.getBigUint64(8, true));
+        if (!Number.isSafeInteger(packPathId) || !Number.isSafeInteger(offset + payload.length - 16)) {
+          throw Error(t("ros.websocketError"));
+        }
         const blockBytes = payload.subarray(16);
         const path = `tracks/track-${String(packPathId).padStart(3, "0")}-pack-00000.bin`;
         this.pkg!.add_block!(path, offset, blockBytes);

@@ -2556,5 +2556,17 @@
   "Timestamp regression": "時刻の逆行",
   "Channel capacity reached": "チャンネル上限",
   "Invalid format or time": "形式または時刻が無効",
-  "Source already finished": "データソース終了済み"
+  "Source already finished": "データソース終了済み",
+  "Recording task presets": "録画タスクのプリセット",
+  "Task preset name": "プリセット名",
+  "Preset saved on this device": "この端末にプリセットを保存しました",
+  "Could not save preset. Check the name and local storage.": "保存できません。名前とローカルストレージを確認してください。",
+  "Disk reserve (MiB)": "空き容量の下限 (MiB)",
+  "Zero uses the device minimum. A preset cannot lower it.": "0 で機器の下限を使用します。プリセットで下限を引き下げることはできません。",
+  "Archived / pending / failed": "保存済み / 待機中 / 失敗",
+  "Change recording topics": "録画トピックを変更",
+  "Apply in a new segment": "新しい区間に適用",
+  "Changes start a new segment. Clearing all checks records every subscribed topic.": "変更すると新しい区間を開始します。選択をすべて外すと購読中の全トピックを録画します。",
+  "Recording resumes automatically when space is available": "空き容量が回復すると録画を自動再開します",
+  "Preset source or topics do not match the device": "プリセットのソースまたはトピックが機器と一致しません"
 }

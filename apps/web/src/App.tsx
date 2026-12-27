@@ -419,10 +419,13 @@ export function App() {
         (window as unknown as { __xvPkg?: unknown }).__xvPkg = pkg;
         setDataSource(facade);
         setChannels(channelsJson);
-        const t0 = info.startNs;
-        curRef.current = t0;
-        setPlayheadValue(t0);
-        publishTime(t0, 0);
+        // Only committed data blocks trigger this callback. Follow the live
+        // edge even when segment rollover restarts the recorder clock.
+        const latest = info.endNs;
+        if (!Number.isFinite(latest) || latest < info.startNs) return;
+        curRef.current = latest;
+        setPlayheadValue(latest);
+        publishTime(latest, 0);
       } catch {
         /* 索引还没到可查询的程度：下一条通知再来 */
       }

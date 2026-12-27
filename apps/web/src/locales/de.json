@@ -2556,5 +2556,17 @@
   "Timestamp regression": "Zeitstempel rückläufig",
   "Channel capacity reached": "Kanal voll",
   "Invalid format or time": "Format oder Zeit ungültig",
-  "Source already finished": "Quelle bereits beendet"
+  "Source already finished": "Quelle bereits beendet",
+  "Recording task presets": "Aufnahmevorlagen",
+  "Task preset name": "Name der Aufnahmevorlage",
+  "Preset saved on this device": "Vorlage lokal gespeichert",
+  "Could not save preset. Check the name and local storage.": "Vorlage nicht gespeichert. Namen und lokalen Speicher prüfen.",
+  "Disk reserve (MiB)": "Speicherreserve (MiB)",
+  "Zero uses the device minimum. A preset cannot lower it.": "Null verwendet den Mindestwert des Geräts. Vorlagen dürfen ihn nicht unterschreiten.",
+  "Archived / pending / failed": "Archiviert / ausstehend / fehlgeschlagen",
+  "Change recording topics": "Aufnahmethemen ändern",
+  "Apply in a new segment": "Im neuen Segment anwenden",
+  "Changes start a new segment. Clearing all checks records every subscribed topic.": "Änderungen starten ein neues Segment. Ohne Auswahl werden alle abonnierten Themen aufgezeichnet.",
+  "Recording resumes automatically when space is available": "Die Aufnahme wird bei genügend Speicher automatisch fortgesetzt",
+  "Preset source or topics do not match the device": "Quelle oder Themen der Vorlage passen nicht zum Gerät"
 }

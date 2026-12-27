@@ -22,7 +22,7 @@ from camera_calibration import calibration, derived, is_calibration
 from camera_input import inspect_image, static_key
 from camera_policy import estimate, probe_encoders, validate
 from camera_stream import CameraStream
-from sources import SOURCES
+from sources import SOURCES, topic_qos, qos_for
 from recording_store import (Archiver, Retention, archive_segment, directory_lock, interrupted,
                              publish_metadata, recover_all)
 
@@ -326,6 +326,9 @@ class Recorder:
         self.recovery_candidates = sum(1 for _ in interrupted(cfg.output))
         self.peak_queued = self.segment_count = 0
         self.selected = []
+        cfg.wants = self.wants
+        self.task_reserve = 0
+        self.reserve_paused = False
         self.session = self.event = None
         self.event_selection = []
         self.event_started = 0.0
@@ -346,6 +349,18 @@ class Recorder:
             self.error = type(exc).__name__ + ": " + str(exc)
         finally:
             self.done.set()
+
+    def wants(self, topic):
+        if not self.cfg.accept(topic):
+            return False
+        if not getattr(self.cfg, "dynamic_subscriptions", False):
+            return True
+        selected = self.selected
+        return not self.active or not selected or topic in selected
+
+    @property
+    def floor(self):
+        return max(self.cfg.min_free, self.task_reserve if self.active else 0)
 
     def capture_topics(self):
         if not self.active and self.event:
@@ -427,7 +442,7 @@ class Recorder:
             topics = list(sampled.values())
             scope = self.capture_topics()
             selected_rate = sum(t["rate"] for t in topics if not scope or t["name"] in scope)
-            spare = max(0, disk.free-self.cfg.min_free)
+            spare = max(0, disk.free-self.floor)
             predicted = estimate(self.camera_policies if self.active else {}, scope, sampled, spare)
             if self.active and self.event:
                 # The event stores another copy, always at the source quality.
@@ -447,7 +462,9 @@ class Recorder:
                         protectedSegments=self.retention.protected, interruptedAtStartup=self.recovery_candidates,
                         encoders=self.encoders, cameraCodecs=WRITABLE, cameraPolicies=self.camera_policies,
                         selectedTopics=scope,eventTopics=self.event_selection,estimatedRate=predicted["rate"],
-                        writeRate=measured, minFree=self.cfg.min_free,
+                        writeRate=measured, minFree=self.floor, supportsTasks=True,
+                        reservePaused=self.reserve_paused,
+                        dynamicSubscriptions=bool(getattr(self.cfg, "dynamic_subscriptions", False)),
                         error=self.error or self.space_warning, reconnects=self.cfg.reconnects, dropped=self.dropped,
                         bytes=self.total, messages=self.count, queued=self.queued, free=disk.free,
                         capacity=disk.total, rate=round(self.total/max(.01,now-self.started)),
@@ -503,12 +520,18 @@ class Recorder:
                 segment.metadata.update(eventEndReason=reason, lastLogTimeNs=str(segment.last))
             if field == "session":
                 segment.metadata.setdefault("endReason", reason)
+            if self.cfg.source == "ros2":
+                sources = set(segment.input_counts)
+                if field == "event":
+                    sources.update(segment.ids)
+                sources.update(s["topic"] for s in segment.metadata["snapshots"])
+                segment.metadata["qos"] = {name: qos_for(self.cfg, name) for name in sorted(sources)}
             segment.close()
             if field == "session":
                 self.waits += segment.waits
                 self.segment_count += 1
             if self.archiver:
-                self.archiver.submit(segment.path, field == "session")
+                self.archiver.submit(segment.path, field == "session", self.floor)
             elif field == "session":
                 self.retention.sealed_segment(segment.path)
 
@@ -526,8 +549,8 @@ class Recorder:
         self.buffer_span = 0
         self.ring_context = self.static.copy()
 
-    def check_space(self, required=0):
-        available = shutil.disk_usage(self.cfg.output).free - self.cfg.min_free
+    def check_space(self, required=0, reserve=0):
+        available = shutil.disk_usage(self.cfg.output).free - max(self.floor, reserve)
         if available > required:
             return True
         self.space_warning = "disk reserve reached" if available <= 0 else "insufficient space for event pre-buffer"
@@ -537,20 +560,32 @@ class Recorder:
 
     def monitor_space(self):
         now = time.monotonic()
-        if self.paused or not (self.active or self.event) or now-self.checked < .5:
+        if (self.paused and not self.reserve_paused) or not (self.active or self.event) or now-self.checked < .5:
             return
         self.checked = now
+        margin = getattr(self.cfg, "resume_free", 0)
+        if self.reserve_paused:
+            if shutil.disk_usage(self.cfg.output).free > self.floor + margin:
+                try:
+                    self.control(dict(action="resume"))
+                except ValueError:
+                    # A concurrent write may have consumed the measured headroom.
+                    pass
+            return
         if self.check_space():
             return
-        # Stop only storage. Leave the management endpoint and rolling buffer
-        # available so an operator can free space and explicitly start again.
+        # Only resume an interrupted continuous task when the operator has
+        # explicitly enabled the extra headroom threshold. Never restart events.
+        self.reserve_paused = self.paused = bool(margin and self.active)
         if self.session:
             self.session.metadata["endReason"] = "diskReserve"
         self.close("session")
         self.close("event", "diskReserve")
         self.freeze_elapsed()
-        self.active = False
-        self.selected = []
+        if not self.paused:
+            self.active = False
+            self.selected = []
+        self.latest_stamp = None
         self.reset_ring()
 
     def trigger(self, label, now, requested=None):
@@ -597,26 +632,30 @@ class Recorder:
 
     def control(self, cmd):
         action = cmd["action"]
-        if self.paused and action in ("split", "trigger"):
+        if self.paused and action in ("split", "trigger", "retune"):
             raise ValueError("resume the recording first")
         if action in ('start', 'estimate'):
             if action == 'start' and (self.active or self.event):
                 raise ValueError("already recording")
             selection = cmd.get("topics", [])
-            if any(topic not in self.topics for topic in selection):
+            if any(topic not in self.topics or not self.cfg.accept(topic) for topic in selection):
                 raise ValueError("unknown topic")
             with self.lock:
                 topics = self.sampled_topics(time.monotonic())
             policies = validate(cmd.get("cameras", {}), selection, topics, self.encoders)
+            reserve = cmd.get("reserve", 0)
+            if type(reserve) is not int or not 0 <= reserve <= 2**50:
+                raise ValueError("invalid disk reserve")
             if action == "estimate":
-                spare = max(0, shutil.disk_usage(self.cfg.output).free-self.cfg.min_free)
+                spare = max(0, shutil.disk_usage(self.cfg.output).free-max(self.cfg.min_free, reserve))
                 cmd["estimate"] = estimate(policies, selection, topics, spare)
                 return
             if any(p["codec"] not in WRITABLE for p in policies.values()):
                 raise ValueError("this agent cannot stream the requested camera codec")
-            if not self.check_space():
+            if not self.check_space(reserve=reserve):
                 raise ValueError(self.space_warning)
             self.space_warning = ""
+            self.task_reserve = reserve
             self.camera_policies = policies
             self.reset_ring()
             with self.lock:
@@ -631,6 +670,23 @@ class Recorder:
                 self.segment_count = 0
                 self.running_since = time.monotonic()
                 self.active = True
+        elif action == "retune":
+            if not self.active or self.event:
+                raise ValueError("topic changes require active recording without a pending event")
+            if "topics" not in cmd or any(name not in self.topics or not self.cfg.accept(name)
+                                           for name in cmd["topics"]):
+                raise ValueError("unknown topic")
+            selection = list(dict.fromkeys(cmd["topics"]))
+            if set(selection) == set(self.selected):
+                return
+            # Commands and samples share the queue. The reorder heap has
+            # drained. Switch scope before closing codecs from the old segment.
+            with self.lock:
+                self.selected = selection
+            self.close("session", "topicsChanged")
+            self.reset_ring()
+            self.latest_stamp = None
+            self.write_samples = collections.deque([(time.monotonic(), 0)])
         elif action == "pause":
             if not self.active or self.paused or self.event:
                 raise ValueError("pause requires continuous recording without a pending event")
@@ -649,12 +705,12 @@ class Recorder:
             with self.lock:
                 self.running_since = time.monotonic()
                 self.write_samples = collections.deque([(self.running_since, 0)])
-                self.paused = False
+                self.paused = self.reserve_paused = False
         elif action == "stop":
             self.freeze_elapsed()
             self.close("session", "manualStop")
             self.close("event", "manualStop")
-            self.active = self.paused = False
+            self.active = self.paused = self.reserve_paused = False
             self.selected = []
             self.reset_ring()
         elif action == "split":
@@ -695,6 +751,7 @@ class Recorder:
 
     def consume(self, item):
         now, desc, data, stamp, _, _ = item
+        self.monitor_space()
         topic = desc["topic"]
         with self.lock:
             self.queued -= len(data)
@@ -713,7 +770,6 @@ class Recorder:
             if any(p["codec"] not in WRITABLE for p in policies.values()):
                 raise ValueError("this agent cannot stream the requested camera codec")
             self.camera_policies = dict(self.camera_policies, **policies)
-        self.monitor_space()
         if self.active:
             s = self.session
             policy = self.camera_policies.get(topic)
@@ -793,13 +849,13 @@ class Recorder:
         finally:
             self.done.set()
             self.freeze_elapsed()
-            self.active = self.paused = False
             try:
                 self.close("session", "error" if self.error else "recordingEnded")
             finally:
                 try:
                     self.close("event")
                 finally:
+                    self.active = self.paused = self.reserve_paused = False
                     self.source.join(timeout=6)
                     if self.archiver:
                         self.archiver.finish()
@@ -832,6 +888,11 @@ def main():
     parser.add_argument("--device", default=os.uname().nodename)
     parser.add_argument("--qos", choices=["auto","best-effort","reliable"], default="auto")
     parser.add_argument("--depth", type=int, default=50)
+    parser.add_argument("--topic-qos", type=Path, help="ROS 2 QoS overrides, JSON keyed by topic")
+    parser.add_argument("--dynamic-subscriptions", action="store_true",
+                        help="release unselected subscriptions during managed recording")
+    parser.add_argument("--resume-free", type=quantity, default=0,
+                        help="manage only: resume on disk recovery above this extra margin, 0 disables")
     parser.add_argument("--serve", help="Optional XVP/1 loopback port, e.g. 127.0.0.1:9120")
     parser.add_argument("--listen", default="127.0.0.1:9121")
     parser.add_argument("--origin", action="append", default=[])
@@ -871,6 +932,17 @@ def main():
     if (cfg.all and cfg.topics or cfg.keep_segments < 0
             or min(cfg.depth,cfg.split_size,cfg.split_duration,cfg.post,cfg.queue_bytes) < 1):
         parser.error("invalid selection, depth, retention, queue or segment size")
+    if cfg.mode != "manage" and (cfg.resume_free or cfg.dynamic_subscriptions):
+        parser.error("--resume-free and --dynamic-subscriptions require manage")
+    if cfg.topic_qos:
+        if cfg.source != "ros2":
+            parser.error("--topic-qos requires --source ros2")
+        try:
+            cfg.topic_qos = topic_qos(json.loads(cfg.topic_qos.read_bytes()))
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+    else:
+        cfg.topic_qos = {}
     cfg.camera_rules = {}
     if cfg.camera_policy:
         if cfg.mode != "record":

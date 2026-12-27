@@ -369,6 +369,83 @@ class RecorderTests(unittest.TestCase):
         self.rec.control(dict(action="start"))
         self.assertIsNone(self.rec.status()["writeRate"])
 
+    def test_ros2_overrides_are_validated_and_logged(self):
+        from sources import topic_qos, qos_for
+        self.cfg.source, self.cfg.qos, self.cfg.depth = "ros2", "auto", 50
+        self.cfg.topic_qos = topic_qos({"/odom":{"depth":4, "reliability":"reliable"},
+                                        "/cam":{"durability":"transient-local"}})
+        self.assertEqual(qos_for(self.cfg, "/odom"),dict(depth=4,reliability="reliable",durability="volatile"))
+        self.assertEqual(qos_for(self.cfg, "/tf_static")["durability"],"transient-local")
+        self.assertEqual(qos_for(self.cfg, "/cam")["reliability"],"best-effort")
+        for bad in [{"depth":0}, {"depth":True}, {"history":3}, {"durability":"invalid"}, None]:
+            with self.assertRaises(ValueError):
+                topic_qos({"/odom":bad})
+        self.rec.control(dict(action="start"))
+        path = self.seal(10)
+        self.assertEqual(json.loads((path/"recording.json").read_bytes())["qos"]["/odom"]["depth"],4)
+
+    def test_topic_change_splits_and_respects_agent_allowlist(self):
+        from sources import drop_unselected
+        self.cfg.dynamic_subscriptions = True
+        self.cfg.topics = ["/odom","/tf_static"]
+        self.rec.control(dict(action="start",topics=["/odom"]))
+        self.push(self.odom,10)
+        self.rec.drain()
+        first = self.rec.session.path
+        self.assertFalse(self.cfg.wants("/tf_static"))
+        with self.assertRaises(ValueError):
+            self.rec.control(dict(action="retune",topics=["/cam"]))
+        self.rec.control(dict(action="retune",topics=["/tf_static"]))
+        released = []
+        drop_unselected(self.cfg,{"/tf_static":1,"/odom":2},released.append)
+        self.assertEqual(released,[2])
+        self.assertEqual(self.rec.status()["selectedTopics"],["/tf_static"])
+        self.assertEqual(json.loads((first/"recording.json").read_bytes())["endReason"],"topicsChanged")
+        self.assertFalse(self.rec.ring)
+        self.push(self.static,30)
+        self.rec.drain()
+        self.rec.control(dict(action="trigger"))
+        with self.assertRaisesRegex(ValueError,"event"):
+            self.rec.control(dict(action="retune",topics=[]))
+        self.rec.control(dict(action="stop"))
+        self.assertTrue(self.cfg.wants("/odom"))
+        self.assertFalse(self.cfg.wants("/cam"))
+        self.assertEqual(self.rec.status()["committed"],2)
+
+    def test_task_floor_and_opt_in_recovery_do_not_override_manual_control(self):
+        self.cfg.min_free, self.cfg.resume_free = 50, 100
+        with self.assertRaisesRegex(ValueError,"reserve"):
+            self.rec.control(dict(action="start",reserve=-1))
+        self.rec.control(dict(action="start",reserve=10))
+        self.assertEqual(self.rec.status()["minFree"],50)
+        self.rec.control(dict(action="stop"))
+        self.rec.control(dict(action="start",topics=["/odom"],reserve=100))
+        self.assertEqual(self.rec.status()["minFree"],100)
+        self.push(self.odom,1)
+        self.rec.drain()
+        def check(free):
+            self.rec.checked=0
+            with patch("traxis_agent.shutil.disk_usage",return_value=SimpleNamespace(free=free)):
+                self.rec.monitor_space()
+        check(90)
+        self.assertTrue(self.rec.status()["reservePaused"] and self.rec.active)
+        self.assertEqual(self.rec.status()["selectedTopics"],["/odom"])
+        check(199)
+        self.assertTrue(self.rec.paused)
+        check(201)
+        self.assertFalse(self.rec.paused)
+        self.push(self.odom,2)
+        self.rec.drain()
+        self.rec.control(dict(action="pause"))
+        check(300)
+        self.assertTrue(self.rec.paused and not self.rec.reserve_paused)
+        self.rec.control(dict(action="resume"))
+        check(99)
+        self.rec.control(dict(action="stop"))
+        check(300)
+        self.assertFalse(self.rec.active or self.rec.paused or self.rec.reserve_paused)
+        self.assertEqual(self.rec.status()["committed"],2)
+
     def test_manager_survives_disk_reserve_and_can_restart(self):
         self.cfg.min_free = 1 << 60
         self.push(self.odom, 100)

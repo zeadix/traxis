@@ -10,6 +10,9 @@ import "./device-center.css";
 import {downloadRecording} from "./recordingDownload";
 import {isDesktop,saveRecording} from "./tauri-bridge";
 import CameraPolicies from "./CameraPolicies";
+import RecordingTasks from "./RecordingTasks";
+import {validLimits} from "./recorderPresets";
+import recorderWords from "./header/recorderWords.json";
 import {policyError,selectedPolicies,type Policies,type Estimate} from "./cameraPolicy";
 import cameraWords from "./header/cameraWords.json";
 import { recordingBudget, type RecorderStats, type RecorderTopic } from "./recorderBudget";
@@ -19,6 +22,8 @@ type Device = RecorderStats & {device:string;source:string;active:boolean;event:
   bytes:number;messages:number;free:number;capacity?:number;ramFree?:number;rate:number;dropped:number;load:number;age:number|null;
   paused?:boolean;recordingSeconds?:number;segments?:number;queuedPeak?:number;queueLimit?:number;
   keepSegments?:number;removedSegments?:number;protectedSegments?:number;interruptedAtStartup?:number;
+  supportsTasks?:boolean; reservePaused?:boolean;
+  archived?:number; archivePending?:number; archiveFailed?:number; archiveError?:string;
   minFree?:number; writeRate?:number|null; encoderQueued?:number; encoderWaits?:number;
   selectedTopics?:string[]; eventTopics?:string[]; topics:RecorderTopic[];cameraCodecs?:string[];encoders?:string[];cameraPolicies?:Policies;estimatedRate?:number|null};
 type Row = {id:string;bytes:string;event:string};
@@ -70,6 +75,8 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const [quick,setQuick]=useState("");
   const [duration,setDuration]=useState(600);
   const [size,setSize]=useState(4096);
+  const [reserve,setReserve]=useState(0);
+  const [editTopics,setEditTopics]=useState<string[]>();
   const [error,setError]=useState(false);
   const [pending,setPending]=useState(false);
   const [revision,refresh]=useState(0);
@@ -77,7 +84,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   const transfer=useRef<AbortController|null>(null);
   const close=()=>dialog.current?.close();
   function disconnect(){
-    editPolicies({});setView(false);
+    editPolicies({});setView(false);setReserve(0);setEditTopics(undefined);
     clearRecording();
     markStart(undefined);
     setSession(undefined);setSelected([]);setStatus(undefined);setRows([]);setError(false);setToken("");
@@ -98,6 +105,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         if(ctl.signal.aborted)return;
         if(!Array.isArray(s.topics)||!Array.isArray(h))throw Error();
         if(h.some(row=>!/^\d{8}T\d{6}Z-[a-f0-9]{12}$/.test(row?.id)))throw Error();
+        if(!s.active||s.event||s.paused)setEditTopics(undefined);
         if(!s.active)markStart(undefined);
         else if(Number.isFinite(s.recordingSeconds))markStart(Date.now()-1000*s.recordingSeconds);
         setStatus(s);setRows(h);setError(false);
@@ -112,7 +120,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
     try{
       const url=deviceBase(base.trim());
       setError(false);setStatus(undefined);setRows([]);setSelected([]);markStart(undefined);
-      editPolicies({});setView(false);
+      editPolicies({});setView(false);setReserve(0);setEditTopics(undefined);
       clearRecording();
       setSession({url,token:token.trim()});
       const list=[url,...devices.filter(d=>d!==url)].slice(0,16);
@@ -128,6 +136,8 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         body:JSON.stringify({action,
           ...(action==="start"?{duration,size:size*1048576}:{}),
           ...(action==="trigger"&&!active?{topics:selected}:{}),
+          ...(action==="retune"?{topics:editTopics}:{}),
+          ...((action==="start"||action==="estimate")&&status?.supportsTasks?{reserve:reserve*1048576}:{}),
           ...(action==="start"||action==="estimate"?{topics:selected,cameras:effective}:{})})});
       if(!r.ok){
         const reason=await r.json().catch(()=>null);
@@ -139,6 +149,10 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
         setEstimate(data.estimate);return;
       }
       if(action==="start")markStart(Date.now());
+      if(action==="retune"){
+        setSelected(editTopics??[]);
+        setEditTopics(undefined);
+      }
       if(action==="stop")markStart(undefined);
       refresh(n=>n+1);
     }catch{setError(true);}finally{setPending(false);}
@@ -178,11 +192,15 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
   }
   const d=status;
   const cw=localWords(cameraWords[getLang()]);
+  const rw=localWords(recorderWords[getLang()]);
   const active=!!(d?.active||d?.event);
   const paused=!!(d?.active&&d.paused);
   const timer=started!=null&&<Elapsed start={started} pausedAt={paused?d?.recordingSeconds:undefined}/>;
   const scope=d?.active?d.selectedTopics??[]:d?.event?d.eventTopics??[]:selected;
-  const budget=d && recordingBudget(d.topics,scope,Math.max(0,d.free-(d.minFree??0)),d,active);
+  const floor=Math.max(d?.minFree??0,!active&&d?.supportsTasks?reserve*1048576:0);
+  const budget=d && recordingBudget(d.topics,scope,Math.max(0,d.free-floor),d,active);
+  const checks=editTopics??scope;
+  const invalidLimits=!validLimits(duration,size,reserve);
   const search=topicSearch(quick);
   const locked=pending||!d?.control||error;
   const busy=!!(pending||d?.active||d?.event);
@@ -248,6 +266,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             <span>{cw.snapshots}<b>{d?.snapshots??"—"}</b></span>
             <span>{cw.reordered}<b>{d?.reordered??"—"}</b></span>
             {d?.segments!=null&&<span>{cw.segments}<b>{d.segments}</b></span>}
+            {d?.archived!=null&&<span>{rw.archive}<b>{d.archived} / {d.archivePending} / {d.archiveFailed}</b></span>}
             {d?.queuedPeak!=null&&d.queueLimit!=null&&<span>{cw.queuePeak}<b>{mib(d.queuedPeak)} / {mib(d.queueLimit)}</b></span>}
             {!!d?.keepSegments&&<>
               <span>{cw.keepSegments}<b>{d.keepSegments}</b></span>
@@ -260,10 +279,19 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
           <label className="xv-device-line">{t("device.size")}
             <input type="number" className="xv-input" min="1" disabled={pending||active} value={size} onChange={e=>setSize(+e.target.value)}/>
           </label>
+          {d?.supportsTasks&&<>
+            <label className="xv-device-line">{rw.floor}
+              <input type="number" className="xv-input" min="0" disabled={pending||active} value={active?Math.ceil(floor/1048576):reserve}
+                onChange={e=>{setReserve(+e.target.value);setEstimate(undefined);}}/>
+            </label>
+            {!active&&<small>{rw.floorHint}</small>}
+          </>}
         </aside>
         <section>
           <p role="status" data-error={error||!!d?.error||!!controlError}>{controlError || d?.error || (error?t("device.failed"):session&&!d?t("device.wait"):t("device.hint"))}</p>
           {!d&&<details><summary>{cw.setup}</summary><p>{cw.guide}</p></details>}
+          {d?.reservePaused&&<p role="status">{rw.auto}</p>}
+          {d?.archiveError&&<p data-error="true">{d.archiveError}</p>}
           {d?.event&&<p>{cw.eventOnly}</p>}
           {!!d?.interruptedAtStartup&&<p data-error="true">{cw.interrupted} · {d.interruptedAtStartup}</p>}
           {progress!=null&&<div className="xv-device-line">
@@ -287,6 +315,12 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             codecs={d?.cameraCodecs??[]} encoders={d?.encoders??[]}
             disabled={locked||active} check={()=>void control("estimate")} result={active?undefined:estimate} invalid={invalid}
           /> : <>
+            {d?.supportsTasks&&!active&&<RecordingTasks topics={d.topics} disabled={locked}
+              invalid={!!invalid||invalidLimits} current={{source:d.source,selected,cameras:effective,duration,size,reserve}}
+              apply={task=>{
+                editPolicies(task.cameras);setSelected(task.selected);
+                setDuration(task.duration);setSize(task.size);setReserve(task.reserve);
+              }}/>}
             <div className="xv-device-stats">
               <span>{t("device.rate")}<b>{d?mib(d.rate)+"/s":"—"}</b></span>
               <span>{t("device.count")}<b>{d?d.messages+" / "+d.dropped:"—"}</b></span>
@@ -294,12 +328,22 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
             </div>
             <div className="xv-device-line">
               <input className="xv-input" type="search" value={quick} onChange={e=>setQuick(e.target.value)} placeholder={t("device.search")} aria-label={t("device.search")}/>
+              {d?.supportsTasks&&d.active&&!d.event&&!paused&&!editTopics&&
+                <Button disabled={locked} onClick={()=>setEditTopics([...scope])}>{rw.tune}</Button>}
               <Button disabled={!preview||!d?.active||paused||error} icon="video" onClick={()=>{if(d?.live){close();live("ws://"+d.live);}}}>{t("device.preview")}</Button>
             </div>
+            {editTopics&&<>
+              <p>{rw.editing}</p>
+              <div className="xv-device-line">
+                <span>{l.selected} · {editTopics.length||l.all}</span>
+                <Button disabled={pending} onClick={()=>setEditTopics(undefined)}>{t("demo.cancel")}</Button>
+                <Button disabled={locked} onClick={()=>void control("retune")}>{rw.rotate}</Button>
+              </div>
+            </>}
             <div className="xv-device-list">
               {topics.map(v=>
-                <label key={v.name}><input type="checkbox" disabled={locked||active} checked={active&&!scope.length||scope.includes(v.name)}
-                  onChange={e=>{setEstimate(undefined);setControlError("");setSelected(e.target.checked?[...selected,v.name]:selected.filter(n=>n!==v.name));}}/>
+                <label key={v.name}><input type="checkbox" disabled={locked||(active&&!editTopics)} checked={active&&!editTopics&&!checks.length||checks.includes(v.name)}
+                  onChange={e=>{setEstimate(undefined);setControlError("");(editTopics?setEditTopics:setSelected)(e.target.checked?[...checks,v.name]:checks.filter(n=>n!==v.name));}}/>
                   <strong>{v.name}</strong><span>{v.type}
                     {v.image && <small>{v.image.width}×{v.image.height} · {v.image.format}</small>}
                     {active && v.selected!=null && <small>{cw.counts} {v.selected} / {v.filtered??0} / {v.dropped??0}</small>}
@@ -321,7 +365,7 @@ export default function DeviceCenter({onBusyChange,open,live}:Props) {
           {paused?cw.resume:cw.pause}
         </Button>
         {active ? <Button className="xv-device-stop" disabled={locked} icon="stop" onClick={()=>void control("stop")}>{t("device.stop")}</Button>
-          : <Button variant="primary" disabled={locked||!!invalid||duration<1||size<1||!Number.isInteger(size)||!Number.isInteger(duration)} onClick={()=>void control("start")}>{t("device.start")}</Button>}
+          : <Button variant="primary" disabled={locked||!!invalid||invalidLimits} onClick={()=>void control("start")}>{t("device.start")}</Button>}
       </footer>
     </dialog>,document.body)}
   </>;

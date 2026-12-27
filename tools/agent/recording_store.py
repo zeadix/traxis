@@ -213,7 +213,7 @@ class Archiver:
         self.submitted = self.completed = self.failed = 0
         self.error = ""
 
-    def submit(self, path, ordinary):
+    def submit(self, path, ordinary, reserve=0):
         if not self.thread:
             self.thread = threading.Thread(target=self.run, name="xvp-archive")
             self.thread.start()
@@ -222,7 +222,7 @@ class Archiver:
         try:
             # Remember the original layout before any asynchronous work.
             original = fingerprint(path) if ordinary and self.retention.keep else None
-            self.pending.put_nowait((path, ordinary, original))
+            self.pending.put_nowait((path, ordinary, original, max(self.reserve, reserve)))
         except queue.Full:
             self.failure(path, "archive queue full")
         except OSError as exc:
@@ -239,9 +239,9 @@ class Archiver:
             item = self.pending.get()
             if item is None:
                 return
-            path, ordinary, original = item
+            path, ordinary, original, reserve = item
             try:
-                archive_segment(path, self.destination, self.reserve)
+                archive_segment(path, self.destination, reserve)
                 if ordinary and self.retention.keep:
                     if original:
                         self.retention.sealed_segment(path, original)
