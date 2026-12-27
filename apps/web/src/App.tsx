@@ -448,6 +448,7 @@ export function App() {
   // A window change has a separate lifetime from the displayed package.
   // Keep the previous resolver alive until the replacement is ready.
   const handoff = useRef<AbortController | null>(null);
+  const xvpList = useRef<import("./xvpSequence").XvpSequence|null>(null);
   const [lookahead] = useState(() => new McapPrefetch());
   const resumeClock = useRef<{ window: McapWindow; at: number } | null>(null);
   const [changingWindow, setChangingWindow] = useState(false);
@@ -495,7 +496,7 @@ export function App() {
   const recentFiles = useRef(new Map<string,File>());
   const [progress,setProgress] = useState<{phase:Parameters<ReadProgress>[0];bytes:number;total?:number} | null>(null);
   const openRecording = useCallback((file:File) => {
-    if (!/\.(mcap|bag)$/i.test(file.name) && !protocolLog.test(file.name)&&!fileSource(file)) {
+    if (!/\.(mcap|bag|xvp)$/i.test(file.name) && !protocolLog.test(file.name)&&!fileSource(file)) {
       closeLaunch();
       fail(new Error(t("local.unsupported")));
       return;
@@ -557,6 +558,8 @@ export function App() {
     if (!pending) {lookahead.clear();closeExtSourceSession();}
     resumeClock.current = null;
     const file = recording.current?.key === requested ? recording.current.file : undefined;
+    const isSequence=file ? /\.xvp$/i.test(file.name) :
+      /\.xvseq(?:$|[?#])/i.test(requested) && /^(?:https?:|\/)/i.test(requested);
     const controller = pending?.controller ?? new AbortController();
     const openSeq = ++openSeqRef.current;
     handoff.current?.abort();
@@ -657,7 +660,7 @@ export function App() {
         setLoading(false);
         return;
       }
-      const extEntry = position?null:file?fileSource(file):await resolveExtDataSource(requested);
+      const extEntry = position||isSequence?null:file?fileSource(file):await resolveExtDataSource(requested);
       if (controller.signal.aborted) return;
       if (extEntry) {
         const [mod, { ExtDataSource }] = await Promise.all([loadXvModule(), import("./extensions/extDataSource")]);
@@ -736,7 +739,7 @@ export function App() {
     /** 桌面上打开的是什么：单文件包走 E5 的条目读，其余走目录包 */
     let desktopKind: DesktopPathKind | null = null;
     try {
-      if (!file && isDesktop() && !/^(?:https?|s3):/i.test(url) && !bundledSample(url)) {
+      if (!file && !isSequence && isDesktop() && !/^(?:https?|s3):/i.test(url) && !bundledSample(url)) {
         // R5：桌面先问这个路径是什么。录制先原生抽成按源内容和转换设置隔离的缓存包。
         // 转出来的目录包由 pkgUrl 那个 effect 去开——这里不接着往下走，免得同一个包加载两遍；
         // 状态里已经是它了（没有 effect 会来接手）才自己往下开
@@ -763,7 +766,21 @@ export function App() {
       // G1：桌面模式走同一套加载管线——取数层把 local:desktop/* 路由到原生区间读，
       // Workspace/面板与 Web 完全一致；帧源强制主线程（Worker 无 invoke）
       let fetchUrl = url;
-      if (desktopKind === "dir-package") {
+      let sequencePage:Awaited<ReturnType<import("./xvpSequence").XvpSequence["openPage"]>>|undefined;
+      if (isSequence) {
+        if (!position || !xvpList.current) {
+          const {XvpSequence}=await import("./xvpSequence");
+          controller.signal.throwIfAborted();
+          const xs=await XvpSequence.open(file??url,controller.signal);
+          if(controller.signal.aborted){xs.dispose();return;}
+          xvpList.current=xs;
+          clearIndex.current=()=>{xs.dispose();xvpList.current=null;};
+        }
+        const xs=xvpList.current;
+        sequencePage=await xs.openPage(position??{seconds:deepLink??0},controller.signal);
+        fetchUrl=sequencePage.loaded.info.url;
+        remote=xs.count>1?sequencePage.info:null;
+      } else if (desktopKind === "dir-package") {
         // 先让壳登记这个目录（之后的包内读取只认登记过的路径）
         await desktopOpenPackage(url);
         installDesktopResolver(url);
@@ -804,7 +821,9 @@ export function App() {
       const probeBundle = desktopKind === "bundle" ||
         (desktopKind === null && !url.startsWith("local:") && fetchUrl.endsWith(".xvp"));
       let loadedPkg: LoadedPackage;
-      if (converted) {
+      if (sequencePage) {
+        loadedPkg=sequencePage.loaded;
+      } else if (converted) {
         const mod = await module;
         controller.signal.throwIfAborted();
         loadedPkg = converted.open(mod.XvpPackage);
@@ -819,7 +838,7 @@ export function App() {
       // clock. The WASM package itself still covers just the resident data.
       if (remote) {
         const previous = dataSourceRef.current;
-        if (advance && previous?.kind === "xvp" && previous.baseUrl === fetchUrl) {
+        if (!sequencePage && advance && previous?.kind === "xvp" && previous.baseUrl === fetchUrl) {
           loadedPkg.pkg.continue_mcap?.(previous, remote.fromNs);
         }
         loadedPkg.info.startNs = remote.originNs;
@@ -830,16 +849,18 @@ export function App() {
       // 计算所需 pack（pack_paths_for_channels），关闭的面板对应的轨道完全不下载
       // 按块取数（稀疏）：远程包默认开——视频按 GOP 取页（内存有界），普通消息轨不再整包下载，
       // 查询读到哪一块取哪一块（目录包 / 单文件包都支持）。本地目录 / 桌面 / 内存源整包装载。
-      const sparse = sparseFor(fetchUrl);
+      const sparse = sequencePage?sparseWanted():sparseFor(fetchUrl);
       if (sparse) enableSparse();
       else disableSparse();
       if (sparse && typeof loadedPkg.pkg.set_block_lazy === "function") loadedPkg.pkg.set_block_lazy(true);
       // 单文件包把索引字节与条目表一并带上（帧 worker 初始化要用）
       const fs = await createFrameSource(loadedPkg.pkg, fetchUrl, loadedPkg.info, loadedPkg, sparse);
       if(controller.signal.aborted){fs.dispose?.();return;}
-        if (converted) {
-          converted.activate();
-          installMemSourceResolver(setResolver);
+        if (converted || sequencePage) {
+          if (converted) {
+            converted.activate();
+            installMemSourceResolver(setResolver);
+          }
           if (position) {
             sourceAbort.current?.abort();
             sourceAbort.current = controller;
@@ -869,9 +890,9 @@ export function App() {
           const prior = dataSourceRef.current;
           // File handles and a previously observed robot description belong to
           // this open recording. Reopening even the same path starts fresh.
-          nextSource.recordingIdentity = position && prior?.baseUrl === fetchUrl
-            ? prior.recordingIdentity ?? {} : {};
-          nextSource.continuousWindow = !!advance && prior?.baseUrl === fetchUrl;
+          nextSource.recordingIdentity = position && (sequencePage || prior?.baseUrl === fetchUrl)
+            ? prior?.recordingIdentity ?? {} : {};
+          nextSource.continuousWindow = !!advance && (!!sequencePage || prior?.baseUrl === fetchUrl);
           nextSource.windowSeries = new WindowSeries(nextSource.continuousWindow ? prior?.windowSeries : undefined);
         }
         setDataSource(nextSource);
@@ -974,12 +995,13 @@ export function App() {
       setFrameState(hits0);
       if (openSeq !== openSeqRef.current) return; // 已被更新的打开取代
       // Keep the committed package and its resolver together during the next open.
-      setLoaded({...loadedPkg, workspaceUrl: remote || file ? loadedPkg.info.url : url});
+      const workspaceUrl=sequencePage?.key ?? (remote || file ? loadedPkg.info.url : url);
+      setLoaded({...loadedPkg, workspaceUrl});
       setWindowInfo(remote);
       if (position) return; // Paging is not another user open.
       if (file) {
-        recentFiles.current.set(fetchUrl,file);
-        pushRecent(fetchUrl,file);
+        recentFiles.current.set(workspaceUrl,file);
+        pushRecent(workspaceUrl,file);
       } else if (!remote || !url.includes("?")) pushRecent(url);
       const history = readRecent();
       for (const key of recentFiles.current.keys()) {
@@ -1274,7 +1296,7 @@ export function App() {
       if (!items) return;
       // Capture every dropped File before yielding; a DBC is paired with one CAN log.
       const files=Array.from(e.dataTransfer?.files ?? []);
-      if (files.some(f=>fileSource(f)||protocolLog.test(f.name) || /\.dbc$/i.test(f.name))) {
+      if (files.some(f=>f.size>0 && (/\.xvp$/i.test(f.name)||files.length>1 && /\.mcap$/i.test(f.name)) || fileSource(f)||protocolLog.test(f.name) || /\.dbc$/i.test(f.name))) {
         openFiles(files);
         return;
       }
@@ -1342,7 +1364,7 @@ export function App() {
   // Video follows the display clock. Reduce only ancillary refreshes during sustained long frames.
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    if (!playing) lookahead.clear();
+    if (!playing) {lookahead.clear(); xvpList.current?.cancel();}
     if (!playing || !loaded || changingWindow || dataSource?.kind==="live") return;
     playbackGate.reset(); // 开始播放：闸门从头记（暂停期间的等帧不算）
     const start = loaded.info.startNs;
@@ -1412,7 +1434,10 @@ export function App() {
       const next = windowInfo && more ? windowInfo.next :
         windowInfo && loopRef.current && loopA === start && windowInfo.first > 0 ? 0 : null;
       const nearEnd = boundary - cur <= Math.min(4, 2 * speedRef.current) * 1e9;
-      if (!nearEnd || next === null) lookahead.clear();
+      if(windowInfo?.xvp) {
+        if (!nearEnd || next===null) xvpList.current?.cancel();
+        else if(cur<boundary) xvpList.current?.prime(next);
+      } else if (!nearEnd || next === null) lookahead.clear();
       else if (cur < boundary) lookahead.prime(recording.current?.key === pkgUrl ? recording.current.file : pkgUrl, next, loopB);
       if (cur >= boundary && !windowInfo && loopRef.current && speedRef.current <= 1 &&
           playbackGate.deferLoop(now, elapsed, speedRef.current)) {

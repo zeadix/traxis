@@ -2569,7 +2569,6 @@
   "Changes start a new segment. Clearing all checks records every subscribed topic.": "Änderungen starten ein neues Segment. Ohne Auswahl werden alle abonnierten Themen aufgezeichnet.",
   "Recording resumes automatically when space is available": "Die Aufnahme wird bei genügend Speicher automatisch fortgesetzt",
   "Preset source or topics do not match the device": "Quelle oder Themen der Vorlage passen nicht zum Gerät",
-  "Play multiple MCAP segments…": "Mehrere MCAP-Segmente abspielen…",
   "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.": "Jedes Segment benötigt einen MCAP-Chunk-Index und Kanaldefinitionen. Öffnen Sie nicht indizierte Dateien einzeln.",
   "The recording times overlap. Remove duplicate files or open them separately.": "Die Aufnahmezeiten überschneiden sich. Entfernen Sie doppelte Dateien oder öffnen Sie sie einzeln.",
   "The MCAP profiles, channels or message definitions differ. Open these files separately.": "MCAP-Profile, Kanäle oder Nachrichtendefinitionen unterscheiden sich. Öffnen Sie die Dateien einzeln.",
@@ -2648,5 +2647,8 @@
   "Update signature verification failed. Installation blocked.": "Update-Signatur ungültig. Installation blockiert.",
   "Updated version is running": "Aktualisierte Version gestartet",
   "The requested version did not start. Check for updates again.": "Die angeforderte Version wurde nicht gestartet. Erneut nach Updates suchen.",
-  "Restore workspace and playback position": "Arbeitsbereich und Wiedergabeposition wiederherstellen"
+  "Restore workspace and playback position": "Arbeitsbereich und Wiedergabeposition wiederherstellen",
+  "Play multiple XVP or MCAP segments…": "Mehrere XVP- oder MCAP-Segmente abspielen…",
+  "XVP indexes changed or channel definitions differ. Open the files separately.": "XVP-Indizes geändert oder Kanäle unterschiedlich. Dateien einzeln öffnen.",
+  "Choose 1–256 valid XVP segments or check the recording manifest.": "1–256 gültige XVP-Segmente auswählen oder Aufnahmeliste prüfen."
 }

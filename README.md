@@ -484,7 +484,9 @@ The test patterns help check video synchronization. Double-click a camera to enl
 
 ### Open your own recordings
 
-Use **Open → Play multiple MCAP segments** to load a sequence on one clock. Each file needs a chunk index, matching channel definitions and a distinct time range. Open overlapping recordings separately. A combined index above the 128 MiB estimate requires a smaller batch or conversion to XVP.
+Use **Open → Play multiple XVP or MCAP segments** to load a sequence on one clock. Each MCAP file needs a chunk index, matching channel definitions and a distinct time range. Open overlapping recordings separately. A combined index above the 128 MiB estimate requires a smaller batch or conversion to XVP.
+
+For XVP, select up to 256 sealed files together. To serve a remote sequence, run `python3 scripts/xvp-sequence.py SEALED_DIRECTORY` and open the HTTP URL of **session.xvseq** next to those files. Traxis orders the segments by recording time and preloads the next index. Use matching channels, non-overlapping times and relative paths under one origin.
 
 For remote capture, save a task in **Device recording** and choose the topics to collect. The [recording agent](crates/xvp-agent/README.md) can also create one independent XVP file per sealed segment with `--archive DIR`. Allow space for both copies.
 

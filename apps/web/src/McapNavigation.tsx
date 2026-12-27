@@ -41,7 +41,7 @@ export function McapNavigation({ info, open, busy, cancel }: {
         jump();
       }}
     >
-      <strong>MCAP · {t("desk.reader")}</strong>
+      <strong>{info.xvp ? "XVP "+(info.first+1)+"/"+info.total : "MCAP"} · {t("desk.reader")}</strong>
       <Button
         size="sm"
         title={t("mcap.previous")}
@@ -81,7 +81,7 @@ export function McapNavigation({ info, open, busy, cancel }: {
       {busy && waiting ? (
         <Button size="sm" type="button" onClick={cancel}>{t("settings.cancel")}</Button>
       ) : (
-        <span className="xv-mcap-bytes">{mcapReadLabel(info.received, info.sourceSize)}</span>
+        <span className="xv-mcap-bytes">{!info.xvp && mcapReadLabel(info.received, info.sourceSize)}</span>
       )}
     </form>
   );

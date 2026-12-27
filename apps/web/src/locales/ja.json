@@ -2569,7 +2569,6 @@
   "Changes start a new segment. Clearing all checks records every subscribed topic.": "変更すると新しい区間を開始します。選択をすべて外すと購読中の全トピックを録画します。",
   "Recording resumes automatically when space is available": "空き容量が回復すると録画を自動再開します",
   "Preset source or topics do not match the device": "プリセットのソースまたはトピックが機器と一致しません",
-  "Play multiple MCAP segments…": "複数の MCAP セグメントを連続再生…",
   "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.": "各セグメントに MCAP チャンクインデックスとチャンネル定義が必要です。インデックスのないファイルは個別に開いてください。",
   "The recording times overlap. Remove duplicate files or open them separately.": "記録時間が重複しています。重複したファイルを外すか、個別に開いてください。",
   "The MCAP profiles, channels or message definitions differ. Open these files separately.": "MCAP プロファイル、チャンネル、メッセージ定義が異なります。ファイルを個別に開いてください。",
@@ -2648,5 +2647,8 @@
   "Update signature verification failed. Installation blocked.": "更新の署名を検証できないため、インストールを中止しました。",
   "Updated version is running": "更新後のバージョンを起動しました",
   "The requested version did not start. Check for updates again.": "指定されたバージョンが起動しませんでした。更新を再確認してください。",
-  "Restore workspace and playback position": "前回のワークスペースと再生位置を復元"
+  "Restore workspace and playback position": "前回のワークスペースと再生位置を復元",
+  "Play multiple XVP or MCAP segments…": "複数の XVP または MCAP セグメントを連続再生…",
+  "XVP indexes changed or channel definitions differ. Open the files separately.": "XVP インデックスが変更されたか、チャンネル定義が異なります。個別に開いてください。",
+  "Choose 1–256 valid XVP segments or check the recording manifest.": "有効な XVP セグメントを 1～256 個選択するか、録画リストを確認してください。"
 }

@@ -28,6 +28,7 @@ type Chunk = { start: bigint; end: bigint; offset: number; length: number; raw: 
 export type TfContext = { ids: number[]; chunks: Uint8Array<ArrayBuffer>[] };
 export type TfSample = { id: number; time: bigint; bytes: Uint8Array<ArrayBuffer> };
 export type McapWindow = {
+  xvp?: boolean;
   originNs: number;
   endNs: number;
   fromNs: number;

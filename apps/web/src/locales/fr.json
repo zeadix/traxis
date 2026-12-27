@@ -2569,7 +2569,6 @@
   "Changes start a new segment. Clearing all checks records every subscribed topic.": "Les changements démarrent un segment. Tout décocher enregistre tous les sujets abonnés.",
   "Recording resumes automatically when space is available": "L’enregistrement reprendra automatiquement dès que l’espace sera suffisant",
   "Preset source or topics do not match the device": "La source ou les sujets du préréglage ne correspondent pas à l’appareil",
-  "Play multiple MCAP segments…": "Lire plusieurs segments MCAP…",
   "Each segment needs an MCAP chunk index and channel definitions. Open unindexed files separately.": "Chaque segment nécessite un index de blocs MCAP et des définitions de canaux. Ouvrez les fichiers sans index séparément.",
   "The recording times overlap. Remove duplicate files or open them separately.": "Les périodes se chevauchent. Supprimez les doublons ou ouvrez les fichiers séparément.",
   "The MCAP profiles, channels or message definitions differ. Open these files separately.": "Les profils MCAP, canaux ou définitions de messages diffèrent. Ouvrez ces fichiers séparément.",
@@ -2648,5 +2647,8 @@
   "Update signature verification failed. Installation blocked.": "Échec de la vérification de la signature. Installation bloquée.",
   "Updated version is running": "Version mise à jour démarrée",
   "The requested version did not start. Check for updates again.": "La version demandée n’a pas démarré. Recherchez les mises à jour.",
-  "Restore workspace and playback position": "Restaurer l’espace de travail et la position de lecture"
+  "Restore workspace and playback position": "Restaurer l’espace de travail et la position de lecture",
+  "Play multiple XVP or MCAP segments…": "Lire plusieurs segments XVP ou MCAP…",
+  "XVP indexes changed or channel definitions differ. Open the files separately.": "Index XVP modifiés ou canaux différents. Ouvrez les fichiers séparément.",
+  "Choose 1–256 valid XVP segments or check the recording manifest.": "Choisissez 1 à 256 segments XVP valides ou vérifiez le manifeste."
 }

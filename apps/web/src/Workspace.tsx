@@ -638,7 +638,7 @@ export function Workspace({
     const request = { pkg, key };
     loadedPacksRef.current = request;
     setPackLoading(true);
-    ensurePacksForChannels(pkg, pkgKey, [...new Set(chIds)], { timeNs })
+    ensurePacksForChannels(pkg, dataSource?.baseUrl ?? pkgKey, [...new Set(chIds)], { timeNs })
       .then((r) => {
         if (loadedPacksRef.current === request && r.loadedPacks.length > 0) {
           // 包对象原地更新。通过版本号通知读取面板，保留话题输入、焦点和滚动位置。
@@ -648,7 +648,7 @@ export function Workspace({
       })
       .finally(() => { if (loadedPacksRef.current === request) setPackLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, channels, pkg, pkgKey, visible, deferHistory, wallCatalog, project]);
+  }, [layout, channels, pkg, pkgKey, dataSource?.baseUrl, visible, deferHistory, wallCatalog, project]);
 
   const [packEpoch, setPackEpoch] = useState(0);
 
@@ -747,7 +747,7 @@ export function Workspace({
         seed(initialDemoLayout(project, channels));
         return;
       }
-      const fromPkg = pkgKey==="mem:live" || /^wss?:\/\//i.test(pkgKey) ? null : await layoutFromPackage(pkgKey);
+      const fromPkg = pkgKey==="mem:live" || pkgKey.startsWith("mem:local/xvp-") || /\.xvseq(?:[?#]|$)/i.test(pkgKey) || /^wss?:\/\//i.test(pkgKey) ? null : await layoutFromPackage(pkgKey);
       if (cancelled) return;
       if (fromPkg) {
         // Adapt only the built-in demo on first use. User layouts and shared links retain their proportions.
