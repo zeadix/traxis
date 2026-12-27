@@ -11,6 +11,17 @@ export function visibleLeaves(tree: MosaicNode<string> | null): string[] {
 // A source owns one startup queue. A broken camera must not starve historical data.
 export class ReplaySession {
   private tracks = new Map<number, TrackViews>();
+  private wrap?: LoopPresentation;
+
+  // Register synchronously during the shared tick. Actual decoder work runs
+  // after every subscriber has seen the same LoopWindow object.
+  joinLoop(track: TrackViews, tick: object, current: () => boolean) {
+    if (this.wrap?.tick !== tick) {
+      this.wrap?.finish(false);
+      this.wrap = new LoopPresentation(tick, current, () => { this.wrap = undefined; });
+    }
+    this.wrap.join(track);
+  }
   private prefixes?: {pending: number; ready: Promise<void>; release(): void};
 
   // Only a speculative read waits for sibling cameras. Never delay demand
@@ -90,7 +101,71 @@ interface Output {
   promote(): void;
   error(message: string): void;
 }
+// Only the first presentation after a natural wrap is coordinated. Hold
+// ownership of the frames, not the decoders or the clock. Release in order,
+// including any deltas that arrived while a sibling was still decoding.
+class LoopPresentation {
+  private queues = new Map<TrackViews, {frame:VideoFrame; codec?:string}[]>();
+  private waiting = 0;
+  private bytes = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+  readonly tick: object;
+  private readonly current: () => boolean;
+  private readonly done: () => void;
+  constructor(tick: object, current: () => boolean, done: () => void) {
+    this.tick = tick;
+    this.current = current;
+    this.done = done;
+  }
+
+  join(track: TrackViews) {
+    if (this.queues.has(track)) return;
+    this.queues.set(track, []);
+    this.waiting++;
+    track.batch = this;
+  }
+
+  accept(track: TrackViews, frame: VideoFrame, codec?: string) {
+    if (!this.current()) {
+      this.finish(false);
+      return false;
+    }
+    const queue = this.queues.get(track)!;
+    if (!queue.length) this.waiting--;
+    queue.push({frame,codec});
+    this.bytes += frame.displayWidth * frame.displayHeight * 4;
+    // A missing camera must never stall a whole lap. Don't build another
+    // decode window or pin a large set of high-resolution surfaces.
+    if (!this.waiting || queue.length >= 3 || this.bytes >= 144 * 1024 * 1024) this.finish(true);
+    else this.timer ??= setTimeout(() => this.finish(true), 220);
+    return true;
+  }
+
+  remove(track: TrackViews) {
+    const queue = this.queues.get(track)!;
+    track.batch = undefined;
+    this.queues.delete(track);
+    if (!queue.length) this.waiting--;
+    for (const {frame} of queue) frame.close();
+    if (!this.waiting) this.finish(true);
+  }
+
+  finish(show: boolean) {
+    clearTimeout(this.timer);
+    this.done();
+    for (const track of this.queues.keys()) track.batch = undefined;
+    for (const [track, queue] of this.queues) {
+      for (const {frame,codec} of queue) {
+        if (show && this.current()) track.publish(frame,codec);
+        else frame.close();
+      }
+    }
+    this.queues.clear();
+  }
+}
+
 export class TrackViews {
+  batch?: LoopPresentation;
   private views = new Set<Output>();
   get active() { return this.views.size > 0; }
   private latest?: VideoFrame;
@@ -114,6 +189,7 @@ export class TrackViews {
     return () => {
       const leader = this.views.values().next().value === view;
       if (!this.views.delete(view) || !leader) return;
+      this.batch?.remove(this);
       const next = this.views.values().next().value;
       if (next) next.promote();
       else {
@@ -126,6 +202,7 @@ export class TrackViews {
   }
   publish(frame: VideoFrame, codec?: string) {
     if (!this.views.size) { frame.close(); return; }
+    if (this.batch?.accept(this, frame, codec)) return;
     this.latest?.close();
     this.latest = frame;
     this.codec = codec;
@@ -133,6 +210,7 @@ export class TrackViews {
     for (const view of this.views) view.receive(frame.clone());
   }
   fail(message: string) {
+    this.batch?.remove(this);
     this.failure = message;
     for (const view of this.views) view.error(message);
   }

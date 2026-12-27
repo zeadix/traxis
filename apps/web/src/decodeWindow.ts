@@ -58,14 +58,15 @@ export class DecodeWindow {
     return true;
   }
 
-  // A delayed display tick may land just beyond the prepared key. Its
-  // decoded pixels are stale, but the decoder is already in the right GOP.
-  // The caller verifies this is a natural wrap, never a manual seek.
+  // On a delayed natural wrap transfer the decoded IDR to the presenter.
+  // Only the obsolete tail is released here. Do not leave cameras on
+  // different laps while each decoder catches up to the requested delta.
   resumeLoop(index: number, gop: number) {
     const key = this.pending.at(-1);
     if (!key?.loop || !key.frame || key.index !== gop || index <= gop || index - gop > 16) return;
+    this.pending.pop();
     this.clear();
-    return key.pts;
+    return {pts:key.pts, frame:key.frame};
   }
 
   take(index: number, wrapped = false) {

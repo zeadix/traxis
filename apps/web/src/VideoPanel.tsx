@@ -21,7 +21,7 @@ import { onSharedDeviceLost, prepareMediaCapture } from "./gpu/video-pipeline";
 import type { FrameSource, VideoFramePacket } from "./frame-source";
 import { playbackGate } from "./playbackGate";
 import { isKeyframesOnly, subscribeKeyframesOnly } from "./videoMode";
-import { getPlayheadValue, playheadLoop, subscribePlayhead } from "./playheadStore";
+import { getPlayheadValue, playheadLoop, seekGeneration, subscribePlayhead } from "./playheadStore";
 import { getLocale, subscribeLang, t } from "./i18n";
 import { visualFeedback } from "./scene/feedback";
 import { errorText, holdNetFault, isNetError, onRetryAll, releaseNetFault } from "./netError";
@@ -422,6 +422,9 @@ function VideoPanelView({ mediaRenderer, wallSource, onPlaybackError, pkg, sourc
     const started = performance.now();
     void packets.start(begin, () => source.video_frame_batch!(trackId, begin, cut - begin + 1, cut, last)).then(async batch => {
       if (!inside() || !batch.length) return;
+      // A paused decoder can still be flushing its keyframe. Its queue
+      // delay says nothing about how quickly the next packets arrived.
+      const readMs = performance.now() - started;
       const received = begin + batch.length - 1;
       if (run === decodeRunRef.current) {
         packets.fill(begin, batch);
@@ -441,7 +444,7 @@ function VideoPanelView({ mediaRenderer, wallSource, onPlaybackError, pkg, sourc
             needsKeyRef.current = false;
           }
           const period = (pkg.frame_pts(at + 1) - pkg.frame_pts(at)) / 1e6;
-          if (period > 0 && performance.now() - started > period) ahead.noteLate();
+          if (period > 0 && readMs > period) ahead.noteLate();
           for (let i = at + 1; i <= received; i++) {
             const pts = Math.trunc(pkg.frame_pts(i) / 1000);
             if (!ahead.canSubmit(i, pts, target, framePixels.current) || decoder.decodeQueueSize > 2) return;
@@ -467,7 +470,12 @@ function VideoPanelView({ mediaRenderer, wallSource, onPlaybackError, pkg, sourc
     if (!decoder || frameIndex < 0 || requested.current === frameIndex) return;
     // Fence delayed speculative output immediately. A reverse seek can
     // otherwise clear its slots long before the replacement keyframe arrives.
-    const wrapping = frameIndex < requested.current && playingRef.current && playheadLoop()?.wrapped;
+    const loopAtRequest = frameIndex < requested.current && playingRef.current ? playheadLoop() : undefined;
+    const wrapping = loopAtRequest?.wrapped;
+    if (loopAtRequest?.wrapped && pkg && !keyOnlyRef.current) {
+      const generation = seekGeneration();
+      sessionFor(source).joinLoop(group, loopAtRequest, () => generation === seekGeneration());
+    }
     const primedWrap = !!wrapping && ahead.hasLoopKey;
     if (frameIndex < requested.current) {
       minOutputPtsRef.current = Infinity;
@@ -642,11 +650,18 @@ function VideoPanelView({ mediaRenderer, wallSource, onPlaybackError, pkg, sourc
         const target = pkg ? pkg.frame_pts(frameIndex) : await source.frame_pts(trackId, frameIndex);
         if (stale()) return;
         wantPtsRef.current = Math.trunc(target / 1000);
+        // A same-index seek can replace the wrap while the decoder queue
+        // drains. Check the current range in this source's clock as well.
+        if (primedWrap && (!pkg || !playingRef.current || playheadLoop() !== loopAtRequest ||
+            frameAt(pkg, loopAtRequest!.startNs + sourceShiftNs, trackId) !== lastFrameRef.current))
+          needsKeyRef.current = true;
         const resumed = primedWrap && pkg && !needsKeyRef.current && !keyOnlyRef.current
           ? ahead.resumeLoop(frameIndex, pkg.gop_first_frame(frameIndex)) : undefined;
         if (resumed !== undefined) {
-          ceiling.current = lastDecodedPtsRef.current = lastTargetPtsRef.current = resumed;
+          ceiling.current = lastDecodedPtsRef.current = lastTargetPtsRef.current = resumed.pts;
           minOutputPtsRef.current = wantPtsRef.current;
+          // Show the new lap now. The gate still waits for the target PTS.
+          group.publish(resumed.frame, configRef.current?.codec);
         }
         const primed = ahead.hasLoopKey;
         const ready = ahead.take(frameIndex, primedWrap);

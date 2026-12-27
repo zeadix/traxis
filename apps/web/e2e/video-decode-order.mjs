@@ -212,13 +212,20 @@ const result = await page.evaluate(async () => {
   if (decoded.slice(wrapStart).includes(0)) failures.push("duplicate loop key");
   setPlayheadValue(8e6, false, loop);
   await waitFor(()=>decoded.at(-1) === 0 && drawn.at(-1) === 8000);
-  // A late display tick reaches the second delta directly. Keep the
-  // prepared GOP, decode each dependency once and only draw the target.
+  // A late tick reaches the second delta. Switch laps before the first
+  // packet read finishes, then present only the requested delta.
   const delayedWrap = decoded.length, delayedDraw = drawn.length;
   setPlayheadValue(2e6, false, {...loop, wrapped:true});
   await waitFor(()=>drawn.at(-1) === 2000);
   if (decoded.slice(delayedWrap,delayedWrap+2).join() !== "1000,2000" ||
-      drawn.slice(delayedDraw).join() !== "2000") failures.push("delayed wrap reloaded the IDR");
+      drawn.slice(delayedDraw).join() !== "0,2000") failures.push("delayed wrap lost or reloaded the IDR");
+  setPlayheadValue(8e6, false, loop);
+  await waitFor(()=>decoded.at(-1) === 0 && drawn.at(-1) === 8000);
+  const staleWrap = drawn.length;
+  setPlayheadValue(2e6, false, {...loop, wrapped:true});
+  setPlayheadValue(2e6, true); // supersedes the queued wrap without changing its target index
+  await waitFor(()=>drawn.at(-1) === 2000);
+  if (drawn.slice(staleWrap).join() !== "2000") failures.push("seek presented a stale wrap key");
   setPlayheadValue(8e6, false, loop);
   await waitFor(()=>decoded.at(-1) === 0 && drawn.at(-1) === 8000);
   const seekStart = decoded.length;
@@ -253,6 +260,29 @@ const result = await page.evaluate(async () => {
   await waitFor(()=>drawn.at(-1) === 0);
   lateTail();
   if (drawn.at(-1) !== 0) failures.push("late tail crossed loop");
+  // With a -2 ms comparison offset, A=2 ms selects the resident key at
+  // source 0. Moving A to 3 ms selects a delta, even within the same GOP.
+  delayTail = false;
+  const shifted = {startNs:2e6,endNs:12e6,wrapped:false};
+  const shiftedStart = decoded.length;
+  setPlayheadValue(10e6, false, shifted);
+  root.render(React.createElement(VideoPanel, {key:"shifted",source:looping,sourceShiftNs:-2e6,
+    pkg:{...pkg,frame_count:()=>10},trackId:1,frameIndex:8,playing:true}));
+  await waitFor(()=>decoded.length>shiftedStart && decoded.at(-1)===0 && drawn.at(-1)===8000);
+  const shiftDraw = drawn.length;
+  setPlayheadValue(4e6, false, {...shifted,wrapped:true});
+  await waitFor(()=>drawn.at(-1)===2000);
+  if (drawn.slice(shiftDraw).join()!=="0,2000") failures.push("shifted wrap lost its IDR");
+  setPlayheadValue(10e6, false, shifted);
+  await waitFor(()=>decoded.at(-1)===0 && drawn.at(-1)===8000);
+  const movedDraw = drawn.length;
+  setPlayheadValue(4e6, false, {...shifted,startNs:3e6,wrapped:true});
+  await waitFor(()=>drawn.at(-1)===2000);
+  if (drawn.slice(movedDraw).join()!=="2000") failures.push("shifted range presented a stale key");
+  // Isolate the next decoder's zero-based clock from the shifted project.
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  setPlayheadValue(0, true);
   // On a paused first IDR, resuming should not fetch the entire first GOP.
   // A short batch still needs to reach the decoder in order exactly once.
   const pauseStart = drawn.length;

@@ -559,6 +559,9 @@ test("a canceled probe frees its decoder waiter and cannot delay a later wrap", 
 
 test("a delayed wrap can reuse only a decoded key in the requested GOP", () => {
   const pending = new DecodeWindow();
+  let tailClosed = 0;
+  pending.submit(89,9000,()=>{});
+  pending.retain({timestamp:9000,close:()=>tailClosed++} as VideoFrame);
   pending.submit(60,0,()=>{},true);
   assert.equal(pending.resumeLoop(61,60), undefined);
   let closed = 0;
@@ -567,8 +570,14 @@ test("a delayed wrap can reuse only a decoded key in the requested GOP", () => {
   assert.equal(pending.resumeLoop(61,61), undefined);
   assert.equal(pending.resumeLoop(77,60), undefined);
   assert.equal(closed,0);
-  assert.equal(pending.resumeLoop(62,60),0);
+  const resumed = pending.resumeLoop(62,60);
+  assert.equal(resumed?.pts,0);
+  assert.equal(tailClosed,1);
+  pending.clear();
+  assert.equal(closed,0);
+  resumed!.frame.close();
   assert.equal(closed,1);
+  assert.equal(tailClosed,1);
   assert.equal(pending.hasLoopKey,false);
   assert.equal(pending.waitingForLoop,false);
 });
@@ -585,4 +594,52 @@ test("the loop key alone can occupy the last HD slot early, within the 220 ms ca
   pending.submit(0, 0, () => {}, true);
   assert.equal(pending.canSubmit(1, 66_667, 5_800_000, pixels), false);
   pending.clear();
+});
+
+test("a natural lap presents sibling cameras together, with no frame losses or late seeks", async () => {
+  const session = new ReplaySession();
+  const a = session.track(0), b = session.track(1);
+  const seen:string[] = [];
+  let alive = 0, valid = true;
+  const sample = (timestamp:number): VideoFrame => {
+    alive++;
+    let closed = false;
+    return {timestamp, displayWidth:1920, displayHeight:1080, clone() { return sample(timestamp); },
+      close() { assert.equal(closed,false); closed=true; alive--; }} as VideoFrame;
+  };
+  const connect = (id:string) => ({ promote(){}, error(){},
+    receive(f:VideoFrame) { seen.push(id + f.timestamp); f.close(); }});
+  const leaveA = a.join(connect("a")), leaveB = b.join(connect("b"));
+  function wrap() {
+    const tick = {};
+    session.joinLoop(a,tick,()=>valid);
+    session.joinLoop(b,tick,()=>valid);
+  }
+  wrap();
+  a.publish(sample(0));
+  a.publish(sample(1));
+  assert.deepEqual(seen,[]);
+  b.publish(sample(0));
+  assert.deepEqual(seen,["a0","a1","b0"]);
+  wrap();
+  a.publish(sample(2));
+  valid=false;
+  b.publish(sample(9));
+  assert.equal(alive,2);
+  assert.deepEqual(seen,["a0","a1","b0","b9"]);
+  valid=true;
+  wrap();
+  a.publish(sample(3));
+  b.fail("no frame");
+  assert.equal(a.displayedPts,3);
+  wrap();
+  a.publish(sample(4));
+  await new Promise(resolve=>setTimeout(resolve,260));
+  assert.equal(a.displayedPts,4);
+  wrap();
+  a.publish(sample(5));
+  leaveB();
+  assert.equal(a.displayedPts,5);
+  leaveA();
+  assert.equal(alive,0);
 });
