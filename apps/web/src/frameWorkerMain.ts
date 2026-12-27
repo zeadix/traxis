@@ -127,8 +127,9 @@ self.onmessage = async (e: MessageEvent) => {
         return;
       case "video_resident_key": {
         const packet = isSparseEnabled() && !isKeyframesOnly()
-          ? residentKey(pkg!, e.data.trackId, e.data.frameIndex) : undefined;
-        post(id, {ok:true, packet:packet && {...packet, exclusive:true}}, packet ? [packet.bytes.buffer] : []);
+          ? residentKey(pkg!, e.data.trackId, e.data.frameIndex, e.data.withDeltas) : undefined;
+        const transfer = packet ? [packet.bytes.buffer, ...(packet.deltas ?? []).map(p=>p.bytes.buffer)] : [];
+        post(id, {ok:true, packet:packet && {...packet, exclusive:true}}, transfer);
         return;
       }
       case "video_frame":

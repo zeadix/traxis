@@ -541,7 +541,7 @@ fn run_pipeline(
     // For native MCAP, fold the full source hash into the encoding scan.
     // A normalized ROS import must still hash the original bag/database.
     let mut source_scan = None;
-    let mut route = |msg: McapMessageRef<'_>| -> xv_format::Result<()> {
+    let mut route = |msg: McapMessageRef<'_>, frame: Option<&[u8]>| -> xv_format::Result<()> {
         checkpoint();
         sample(&msg, &mut summaries);
         let McapMessageRef {
@@ -631,13 +631,16 @@ fn run_pipeline(
                 }
             } else {
                 let b = builders.get_mut(&track_id).unwrap();
-                b.push(xv_format::MessageRecord {
-                    channel_id,
-                    sequence,
-                    log_time_ns,
-                    publish_time_ns,
-                    data,
-                })?;
+                b.push_with_frame(
+                    xv_format::MessageRecord {
+                        channel_id,
+                        sequence,
+                        log_time_ns,
+                        publish_time_ns,
+                        data,
+                    },
+                    frame,
+                )?;
                 // Do not chain inline encoding with the next large input decode.
                 if data.len() >= MAX_CELL_UNCOMPRESSED {
                     checkpoint();
@@ -652,13 +655,16 @@ fn run_pipeline(
     };
     if let Some(messages) = replay {
         for m in messages {
-            route(McapMessageRef {
-                channel_id: m.channel_id,
-                sequence: m.sequence,
-                log_time_ns: m.log_time_ns,
-                publish_time_ns: m.publish_time_ns,
-                data: &m.data,
-            })?;
+            route(
+                McapMessageRef {
+                    channel_id: m.channel_id,
+                    sequence: m.sequence,
+                    log_time_ns: m.log_time_ns,
+                    publish_time_ns: m.publish_time_ns,
+                    data: &m.data,
+                },
+                None,
+            )?;
         }
     } else {
         // Borrow from the validated chunk through sampling and cell encoding,
@@ -670,8 +676,21 @@ fn run_pipeline(
             src.reader()?
         };
         let mut stream = MessageStream::open_from(input)?;
-        while let Some(m) = stream.next_ref()? {
-            route(m)?;
+        loop {
+            // A serial encoder finishes each large cell before the next
+            // read. Workers need their own storage beyond this iteration.
+            #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+            if workers.worker_count() == 0 {
+                let Some(record) =
+                    stream.next_framed(MAX_CELL_UNCOMPRESSED - MESSAGE_PREFIX_LENGTH)?
+                else {
+                    break;
+                };
+                route(record.message, record.frame)?;
+                continue;
+            }
+            let Some(m) = stream.next_ref()? else { break };
+            route(m, None)?;
         }
     }
 

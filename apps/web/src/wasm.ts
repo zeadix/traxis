@@ -38,6 +38,7 @@ export interface XvpPackage {
   /** N5：只读一帧自己的字节，不等整个 GOP 的页到位 */
   video_frame_alone(frameIndex: number): Uint8Array;
   peek_video_keyframe?(frameIndex: number): Uint8Array | undefined;
+  peek_video_delta?(frameIndex: number, remaining: number): Uint8Array | undefined;
   /** 滑动窗口：登记某轨当前解码到的帧（稀疏页回收的锚点） */
   note_playhead(frameIndex: number): void;
   /** 稀疏页预算（字节）；诊断 {"used","budget","evictedBytes","evictedPages"} */

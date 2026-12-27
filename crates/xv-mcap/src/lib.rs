@@ -95,6 +95,16 @@ pub struct McapMessageRef<'a> {
     pub data: &'a [u8],
 }
 
+/// A normal borrowed message plus an optional view with a little-endian u32
+/// payload length inserted between the MCAP message fields and the data.
+/// Both slices refer to the same validated, stream-owned chunk.
+#[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+#[derive(Debug)]
+pub struct FramedMessage<'a> {
+    pub message: McapMessageRef<'a>,
+    pub frame: Option<&'a [u8]>,
+}
+
 impl McapMessageRef<'_> {
     /// Detach the payload only when it must outlive the current chunk.
     pub fn into_owned(self) -> McapMessage {
@@ -556,7 +566,15 @@ impl ChunkDecoder {
                     && zstd::zstd_safe::find_frame_compressed_size(records) == Ok(records.len())
                 {
                     let decoder = self.zstd.get_or_insert_with(Default::default);
-                    out.reserve(expected as usize);
+                    // A few extra header bytes on a 3 MiB camera frame
+                    // must not double the buffer past the reuse limit and
+                    // make the next record allocate it all over again.
+                    let size = expected as usize;
+                    if size > REUSE_LIMIT / 2 {
+                        out.reserve_exact(size.next_multiple_of(64 * 1024).min(REUSE_LIMIT));
+                    } else {
+                        out.reserve(size);
+                    }
                     decoder
                         .decompress_to_buffer(records, out)
                         .map_err(|_| FormatError::InconsistentBlock("zstd decode error".into()))?;
@@ -634,6 +652,52 @@ impl<R: Read + Seek> MessageStream<R> {
             None => Ok(None),
             Some(PlanningItem::Hint(_)) => unreachable!("full reads cannot return hints"),
         }
+    }
+
+    /// For synchronous consumers of large messages only. Reuse four bytes of
+    /// the already consumed inner record header. The next read starts beyond
+    /// this message and the original input is never written. Top-level
+    /// messages have no spare prefix in the buffer.
+    #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+    pub fn next_framed(&mut self, minimum_data: usize) -> Result<Option<FramedMessage<'_>>> {
+        if self.eof {
+            return Ok(None);
+        }
+        let item = self.next_payload(None);
+        let chunk = &mut self.chunk;
+        let result = item.and_then(move |item| {
+            let range = match item {
+                Some(PlanningItem::Message(range)) => range,
+                Some(PlanningItem::Hint(_)) => unreachable!("full reads cannot return hints"),
+                None => return Ok(None),
+            };
+            const HEADER: usize = 22;
+            let len = range.len().saturating_sub(HEADER);
+            if range.start < 4
+                || range.len() < HEADER
+                || len < minimum_data
+                || len > u32::MAX as usize
+            {
+                return Ok(Some(FramedMessage {
+                    message: parse_message(&chunk[range])?,
+                    frame: None,
+                }));
+            }
+            let bytes = &mut chunk[range.start - 4..range.end];
+            bytes.copy_within(4..4 + HEADER, 0);
+            bytes[HEADER..HEADER + 4].copy_from_slice(&(len as u32).to_le_bytes());
+            Ok(Some(FramedMessage {
+                message: McapMessageRef {
+                    data: &bytes[HEADER + 4..],
+                    ..parse_message(&bytes[..HEADER])?
+                },
+                frame: Some(bytes),
+            }))
+        });
+        if !matches!(result, Ok(Some(_))) {
+            self.eof = true;
+        }
+        result
     }
 
     /// Read a planning hint only for explicitly allowed channels. The caller
@@ -751,6 +815,29 @@ pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
 #[cfg(test)]
 mod size_tests {
     use super::*;
+
+    #[cfg(feature = "zstd-c")]
+    #[test]
+    fn adjacent_large_frames_keep_the_validated_chunk_allocation() {
+        let mut decoder = ChunkDecoder::default();
+        let mut decoded = Vec::new();
+        let mut raw = vec![19u8; 3 * 1024 * 1024 + 5];
+        let mut read = |bytes: &[u8], out: &mut Vec<u8>| {
+            let coded = zstd::bulk::compress(bytes, 1).unwrap();
+            decoder
+                .decompress("zstd", &coded, bytes.len() as u64, out)
+                .unwrap();
+            assert_eq!(out.as_slice(), bytes);
+            assert!(out.capacity() <= REUSE_LIMIT);
+        };
+        read(&raw, &mut decoded);
+        let ptr = decoded.as_ptr();
+        raw.extend_from_slice(&[1; 6]);
+        read(&raw, &mut decoded);
+        assert_eq!(ptr, decoded.as_ptr());
+        raw.resize(REUSE_LIMIT, 20);
+        read(&raw, &mut decoded);
+    }
     #[cfg(feature = "zstd-c")]
     #[test]
     fn zstd_single_and_concatenated_frames_keep_the_same_length_checks() {
@@ -825,18 +912,78 @@ mod stream_tests {
     }
 
     #[cfg(feature = "zstd-c")]
+    fn chunk(inner: &[u8]) -> Vec<u8> {
+        let mut out = vec![0; 16];
+        out.extend_from_slice(&(inner.len() as u64).to_le_bytes());
+        out.extend_from_slice(&xv_format::crc::extend_payload(0, inner).to_le_bytes());
+        xv_format::bytes::put_str(&mut out, "zstd");
+        let frame = zstd::bulk::compress(inner, 3).unwrap();
+        out.extend_from_slice(&(frame.len() as u64).to_le_bytes());
+        out.extend(frame);
+        out
+    }
+
+    #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+    #[test]
+    fn framed_reads_reuse_only_consumed_headers_after_crc_validation() {
+        let mut source = MCAP_MAGIC.to_vec();
+        let mut inner = Vec::new();
+        let mut msg: Vec<u8> = (0..22).collect();
+        msg.resize(22 + 65536, 7);
+        records(&mut source, OP_MESSAGE, &msg);
+        records(&mut inner, OP_MESSAGE, &msg);
+        records(&mut inner, OP_MESSAGE, &msg[..22]);
+        records(&mut inner, OP_MESSAGE, &msg);
+        let mut coded = chunk(&inner);
+        records(&mut source, OP_CHUNK, &coded);
+        records(&mut source, OP_DATA_END, &[0; 4]);
+        let mut reader = MessageStream::open_from(Cursor::new(&source)).unwrap();
+        let top = reader.next_framed(65536).unwrap().unwrap();
+        assert!(top.frame.is_none());
+        assert_eq!(top.message, parse_message(&msg).unwrap());
+        for i in 0..2 {
+            if i == 1 {
+                let empty = reader.next_framed(65536).unwrap().unwrap();
+                assert!(empty.frame.is_none());
+                assert!(empty.message.data.is_empty());
+            }
+            let item = reader.next_framed(65536).unwrap().unwrap();
+            let frame = item.frame.unwrap();
+            assert!(std::ptr::eq(
+                &frame[xv_format::MESSAGE_PREFIX_LENGTH..],
+                item.message.data
+            ));
+            assert_eq!(item.message, parse_message(&msg).unwrap());
+            let mut expected = Vec::new();
+            xv_format::encode_message(
+                &mut expected,
+                &xv_format::MessageRecord {
+                    channel_id: item.message.channel_id,
+                    sequence: item.message.sequence,
+                    log_time_ns: item.message.log_time_ns,
+                    publish_time_ns: item.message.publish_time_ns,
+                    data: item.message.data,
+                },
+            )
+            .unwrap();
+            assert_eq!(frame, expected);
+        }
+        assert!(reader.next_framed(0).unwrap().is_none());
+        coded[24] ^= 1;
+        let mut bad = MCAP_MAGIC.to_vec();
+        records(&mut bad, OP_CHUNK, &coded);
+        let mut reader = MessageStream::open_from(Cursor::new(bad)).unwrap();
+        assert!(reader
+            .next_framed(0)
+            .unwrap_err()
+            .to_string()
+            .contains("CRC"));
+        assert!(reader.next_framed(0).unwrap().is_none());
+    }
+
+    #[cfg(feature = "zstd-c")]
     #[test]
     fn hints_are_only_for_opted_in_single_messages_and_never_bypass_full_crc() {
-        fn chunk(inner: &[u8]) -> Vec<u8> {
-            let mut out = vec![0; 16];
-            out.extend_from_slice(&(inner.len() as u64).to_le_bytes());
-            out.extend_from_slice(&xv_format::crc::extend_payload(0, inner).to_le_bytes());
-            xv_format::bytes::put_str(&mut out, "zstd");
-            let frame = zstd::bulk::compress(inner, 3).unwrap();
-            out.extend_from_slice(&(frame.len() as u64).to_le_bytes());
-            out.extend(frame);
-            out
-        }
         let mut payload = vec![0; 22];
         payload[..2].copy_from_slice(&42u16.to_le_bytes());
         payload[6..14].copy_from_slice(&713u64.to_le_bytes());

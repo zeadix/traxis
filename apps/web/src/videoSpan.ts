@@ -1,4 +1,5 @@
 import type { XvpPackage } from "./wasm";
+import type { ResidentKey, VideoFramePacket } from "./frame-source";
 
 type Span = { path: string; offset: number; length: number };
 type Index = Pick<XvpPackage, "gop_range_for_frame" | "frame_range_for_frame" | "gop_first_frame">;
@@ -84,13 +85,29 @@ export function startupCount(
 }
 
 type ResidentIndex = Pick<XvpPackage, "frame_first" | "frame_count" | "gop_first_frame" |
-  "peek_video_keyframe" | "frame_pts">;
+  "peek_video_keyframe" | "peek_video_delta" | "frame_pts">;
 
-// Read only a complete resident keyframe, including the loop start. Unlike a demand
-// read this must not move the sparse playhead, evict pages or initiate I/O.
-export function residentKey(index: ResidentIndex, track: number, i: number) {
+// These probes never advance the sparse playhead, update LRU or initiate I/O.
+export function residentKey(index: ResidentIndex, track: number, i: number, withDeltas = false): ResidentKey | undefined {
   const first = index.frame_first(track);
-  if (i < first || i >= first + index.frame_count(track) || index.gop_first_frame(i) !== i) return;
+  const end = first + index.frame_count(track);
+  if (i < first || i >= end || index.gop_first_frame(i) !== i) return;
   const bytes = index.peek_video_keyframe?.(i);
-  if (bytes) return {bytes, pts:index.frame_pts(i), isKey:true};
+  if (!bytes) return;
+  const key = {bytes, pts:index.frame_pts(i), isKey:true};
+  if (!withDeltas || !index.peek_video_delta) return key;
+  // A dense wall otherwise requests every first delta on the same clock tick.
+  // Stay inside the compressed packet window even for a full response.
+  const deltas: VideoFramePacket[] = [];
+  let remaining = 1024 * 1024 - bytes.length;
+  try {
+    for (let j = i + 1; j < end && j <= i + 7 && remaining > 0; j++) {
+      if (index.gop_first_frame(j) !== i) break;
+      const data = index.peek_video_delta(j, remaining);
+      if (!data?.length || data.length > remaining) break;
+      deltas.push({bytes:data, pts:index.frame_pts(j), isKey:false, exclusive:true});
+      remaining -= data.length;
+    }
+  } catch { /* Keep the key and valid prefix. Demand handles the rest. */ }
+  return deltas.length ? {...key, deltas} : key;
 }

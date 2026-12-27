@@ -1626,13 +1626,21 @@ impl XvpPackage {
     /// Speculative access must not register a fault, move the eviction
     /// window, or promote speculative pages over a real playback read.
     pub fn peek_video_keyframe(&self, frame_index: usize) -> Option<Vec<u8>> {
+        self.peek_video_packet(frame_index, true, 1024 * 1024)
+    }
+
+    /// Only copy a cached delta if it fits the remaining compressed packet budget.
+    pub fn peek_video_delta(&self, frame_index: usize, remaining: u32) -> Option<Vec<u8>> {
+        self.peek_video_packet(frame_index, false, remaining.min(1024 * 1024).into())
+    }
+
+    fn peek_video_packet(&self, frame_index: usize, key: bool, limit: u64) -> Option<Vec<u8>> {
         let frame = self.index.frames.get(frame_index)?;
+        if frame.is_keyframe() != key || frame.byte_length == 0 || frame.byte_length > limit {
+            return None;
+        }
         let gop = self.index.gops.get(self.locate_frame(frame_index)?)?;
-        if !frame.is_keyframe()
-            || frame.byte_length == 0
-            || frame.byte_length > 1024 * 1024
-            || frame.byte_offset.checked_add(frame.byte_length)? > gop.byte_length
-        {
+        if frame.byte_offset.checked_add(frame.byte_length)? > gop.byte_length {
             return None;
         }
         let path = self.index.file_paths.get(gop.pack_path_id as usize)?;
@@ -5409,6 +5417,7 @@ mod sliding_window_tests {
         assert!(pkg.peek_video_keyframe(2).is_none());
         pkg.declare_pack("t3.bin", 5.0 * PAGE as f64, PAGE as f64);
         assert!(pkg.peek_video_keyframe(2).is_none());
+        assert!(pkg.peek_video_delta(3, 90).is_none());
         pkg.add_pack_pages("t3.bin", 1.0, &pages(1, 1));
         let access = || {
             pkg.packs["t3.bin"].sparse.as_ref().unwrap().pages[&1]
@@ -5417,6 +5426,13 @@ mod sliding_window_tests {
         };
         let before = access();
         assert_eq!(pkg.peek_video_keyframe(2).unwrap(), page_bytes(1)[..90]);
+        assert!(pkg.peek_video_delta(2, 90).is_none());
+        assert!(pkg.peek_video_delta(3, 89).is_none());
+        assert_eq!(
+            pkg.peek_video_delta(3, 90).unwrap(),
+            page_bytes(1)[100..190]
+        );
+        assert!(pkg.peek_video_delta(100, 90).is_none());
         assert_eq!(access(), before);
         assert!(pkg.peek_video_keyframe(3).is_none());
         assert!(pkg.peek_video_keyframe(100).is_none());

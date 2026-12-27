@@ -713,6 +713,21 @@ export class XvpPackage {
         return ret;
     }
     /**
+     * Only copy a cached delta if it fits the remaining compressed packet budget.
+     * @param {number} frame_index
+     * @param {number} remaining
+     * @returns {Uint8Array | undefined}
+     */
+    peek_video_delta(frame_index, remaining) {
+        const ret = wasm.xvppackage_peek_video_delta(this.__wbg_ptr, frame_index, remaining);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
      * Speculative access must not register a fault, move the eviction
      * window, or promote speculative pages over a real playback read.
      * @param {number} frame_index

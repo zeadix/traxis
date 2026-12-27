@@ -371,6 +371,68 @@ impl BlockBuilder {
         Ok(())
     }
 
+    /// Directly encode a complete, already framed message without allocating
+    /// another raw cell. Partial cells must first be committed in order using
+    /// the usual builder. No references to the input survive this call.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn push_framed_cell(
+        &mut self,
+        msg: MessageRecord<impl AsRef<[u8]>>,
+        frame: &[u8],
+        compress: impl FnMut(&[u8]) -> Option<Vec<u8>>,
+    ) -> Result<()> {
+        if self.sealed != self.cells.len() || frame.len() < self.max_cell_bytes {
+            self.push(msg)?;
+            return self.compress_closed_cells(compress);
+        }
+        let mut reader = Reader::new(frame);
+        if reader.u16()? != msg.channel_id
+            || reader.u32()? != msg.sequence
+            || reader.u64()? != msg.log_time_ns
+            || reader.u64()? != msg.publish_time_ns
+            || !std::ptr::eq(reader.len_prefixed_bytes()?, msg.data.as_ref())
+            || reader.remaining() != 0
+        {
+            return Err(FormatError::InconsistentBlock(
+                "invalid framed message".into(),
+            ));
+        }
+        let payload = Self::compress_cell(frame, &mut self.sealed_crc, compress)?;
+        self.secondary.push(SecondaryIndexEntry {
+            channel_id: msg.channel_id,
+            log_time_ns: msg.log_time_ns,
+            cell_id: self.sealed as u64,
+            offset_in_cell: 0,
+            message_length: msg.data.as_ref().len() as u64,
+            flags: 0,
+        });
+        self.cells.push(CellAccum {
+            channel_id: msg.channel_id,
+            payload,
+            raw_len: frame.len(),
+            message_count: 1,
+            start_time: msg.log_time_ns,
+            end_time: msg.log_time_ns,
+        });
+        self.message_count += 1;
+        self.sealed += 1;
+        Ok(())
+    }
+
+    fn compress_cell(
+        raw: &[u8],
+        crc: &mut u32,
+        mut compress: impl FnMut(&[u8]) -> Option<Vec<u8>>,
+    ) -> Result<Vec<u8>> {
+        let mut bytes = compress(raw)
+            .ok_or_else(|| FormatError::InconsistentBlock("cell compression failed".into()))?;
+        *crc = crate::crc::extend_payload(*crc, raw);
+        // A bulk compressor can return a vector with a raw-frame-sized
+        // capacity even if only a few KiB are needed.
+        bytes.shrink_to_fit();
+        Ok(bytes)
+    }
+
     /// Commit complete cells to Zstd storage without changing the block's
     /// boundaries. This is opt-in for encoders which always emit Zstd or fail.
     /// The last partial cell remains writable. After the first commitment,
@@ -384,13 +446,7 @@ impl BlockBuilder {
             if self.sealed + 1 == count && cell.raw_len < self.max_cell_bytes {
                 break;
             }
-            let mut bytes = compress(&cell.payload)
-                .ok_or_else(|| FormatError::InconsistentBlock("cell compression failed".into()))?;
-            self.sealed_crc = crate::crc::extend_payload(self.sealed_crc, &cell.payload);
-            // A bulk compressor can return a vector with a raw-frame-sized
-            // capacity even if only a few KiB are needed.
-            bytes.shrink_to_fit();
-            cell.payload = bytes;
+            cell.payload = Self::compress_cell(&cell.payload, &mut self.sealed_crc, &mut compress)?;
             self.sealed += 1;
         }
         Ok(())
@@ -622,6 +678,59 @@ mod tests {
             publish_time_ns: t,
             data: vec![0xa5; size],
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn direct_frames_are_borrowed_and_match_normal_cells_across_partial_tails() {
+        let mut direct = BlockBuilder::new(6);
+        let mut normal = BlockBuilder::new(6);
+        let encode = |raw: &[u8]| Some(crc32(raw).to_le_bytes().to_vec());
+        for (i, n) in [
+            MAX_CELL_UNCOMPRESSED - MESSAGE_PREFIX_LENGTH,
+            100_000,
+            2,
+            80_000,
+            0,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let m = msg(5, i as u64, n);
+            normal.push(m.clone()).unwrap();
+            if n + MESSAGE_PREFIX_LENGTH < MAX_CELL_UNCOMPRESSED {
+                direct.push(m).unwrap();
+                continue;
+            }
+            let mut frame = Vec::new();
+            encode_message(&mut frame, &m).unwrap();
+            let borrowed = MessageRecord {
+                channel_id: m.channel_id,
+                sequence: m.sequence,
+                log_time_ns: m.log_time_ns,
+                publish_time_ns: m.publish_time_ns,
+                data: &frame[MESSAGE_PREFIX_LENGTH..],
+            };
+            if i == 0 {
+                assert!(direct.push_framed_cell(m, &frame, encode).is_err());
+                assert!(direct
+                    .push_framed_cell(borrowed.clone(), &frame, |_| None)
+                    .is_err());
+                assert!(direct.is_empty());
+            }
+            direct
+                .push_framed_cell(borrowed, &frame, |raw| {
+                    if i < 2 {
+                        assert!(std::ptr::eq(raw, frame.as_slice()));
+                    }
+                    encode(raw)
+                })
+                .unwrap();
+        }
+        assert_eq!(
+            direct.finish(Compression::Zstd, encode).unwrap(),
+            normal.finish(Compression::Zstd, encode).unwrap()
+        );
     }
 
     #[test]

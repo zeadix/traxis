@@ -212,7 +212,11 @@ function instrumentStages(watchClock) {
           row.ms = +(performance.now()-start).toFixed(1);
           this.startup.delete(data.id);
         }
-        if (data.ok) record("packetsPerRpc", data.packets?.length ?? ("packet" in data && !data.packet ? 0 : 1));
+        if (data.ok) {
+          const extra = data.packet?.deltas?.length ?? 0;
+          record("packetsPerRpc", data.packets?.length ?? ("packet" in data && !data.packet ? 0 : 1 + extra));
+          if (extra) record("residentDeltas", extra);
+        }
       });
       this.pending = pending;
       clock?.workers.add(pending);

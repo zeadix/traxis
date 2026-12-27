@@ -1,21 +1,21 @@
 {
-  "srcHash": "26f0c3356445a07547f3edcb2c6954ae73fd3644f84f21614add7ea0d7c78b31",
+  "srcHash": "ee258cc85e9bd8846f04c63ea864841934fae3aca5c792c97598e6f0e1f26b3c",
   "sourceFiles": 92,
   "artifacts": {
-    "xv_wasm.js": "84f3c35aa586cc42bec3353c5c392fb1d681924d2cc258fa2069ae34a768e805",
-    "xv_wasm.d.ts": "f17541365446482b020b33b51cb85b2fd83f26732c072baecdd67618b018c3fc",
-    "xv_wasm_bg.wasm": "249f344ca7e4b047ea9026d942db4d8a14d418f8d327bdafbc813ee3aa092575"
+    "xv_wasm.js": "51c8e4c6c4cc10d53a88aee8f1811514a41179b32552b6a8b88706b7b6add552",
+    "xv_wasm.d.ts": "e9d6ab26e3a915f0f77ca2ef876568ce698073574c88d575a30b783c5a642bb8",
+    "xv_wasm_bg.wasm": "176afa4bd6529190cf8fc0881659d5fcebe0c245799f940e6b72c4fca33f79c5"
   },
-  "wasmBytes": 528951,
-  "wasmGzipBytes": 219669,
+  "wasmBytes": 529354,
+  "wasmGzipBytes": 219834,
   "convertArtifacts": {
     "xv_convert_wasm.js": "384845f90e3c3a5da19fe871d1270fdd602adeff1769086350582b98464e1cba",
     "xv_convert_wasm.d.ts": "cc9c54dec01789eaf9815ab6dba081826eb2176e05a6e00f44d833bca5398235",
-    "xv_convert_wasm_bg.wasm": "d7ce3b9edca8c73814595fcc43ce07a158a8de5d13f7d6a48d014d2993f85e23",
+    "xv_convert_wasm_bg.wasm": "0a05526b82a9e539f5527a250435927492d5c9a97b4620b36b71762321ef6778",
     "xv_convert_wasm_bg.wasm.d.ts": "dd6be065d285c3b091c9de7292bca05d0c8b51a788cf82a7fdf785c128a61ac9"
   },
-  "convertWasmBytes": 629175,
-  "convertWasmGzipBytes": 259354,
+  "convertWasmBytes": 629205,
+  "convertWasmGzipBytes": 259363,
   "toolchain": {
     "wasmPack": "wasm-pack 0.15.0",
     "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)"

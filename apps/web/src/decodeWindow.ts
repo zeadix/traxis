@@ -84,6 +84,26 @@ export class DecodePressure {
     return normal;
   }
 
+  // When several cameras are stuck, an overdue *demand* frame is no longer
+  // in DecodeWindow, but still consumes a decoder slot until output. Don't
+  // enqueue an extra speculative chunk behind two such in-flight frames.
+  // Keep compressed packet refill, demand and the loop IDR independent.
+  availableAhead(view: symbol, now = performance.now()) {
+    const limit = this.speculativeLimit(now);
+    if (limit !== 1) return limit;
+    const pending = this.lanes.get(view)?.pending;
+    if (pending && pending.size >= 2) {
+      let active = 0, late = false;
+      for (const start of pending.values()) {
+        const age = now - start;
+        if (age > 1000) continue;
+        if (age >= 100) late = true;
+        if (++active >= 2 && late) return 0;
+      }
+    }
+    return limit;
+  }
+
   // Reserve early IDR decoding for a rotating half of a dense wall.
   // Other lanes start one sample later and all retain the same deadline.
   // A backlog always wins over a third speculative surface.

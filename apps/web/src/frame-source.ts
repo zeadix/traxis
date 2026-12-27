@@ -20,6 +20,8 @@ export interface VideoFramePacket {
   pts: number;
 }
 
+export type ResidentKey = VideoFramePacket & { deltas?: VideoFramePacket[] };
+
 export interface FrameSource {
   video_frame(trackId: number, frameIndex: number): Promise<Uint8Array>;
   video_extradata(trackId: number): Promise<Uint8Array>;
@@ -29,7 +31,7 @@ export interface FrameSource {
   /** Up to 16 packets from one GOP. On resume, the worker can return one
    * usable delta immediately or extend within already requested pages. */
   video_frame_batch?(trackId: number, frameIndex: number, count: number, through?: number, startupThrough?: number): Promise<VideoFramePacket[]>;
-  residentKey?(trackId: number, frameIndex: number): Promise<VideoFramePacket | undefined>;
+  residentKey?(trackId: number, frameIndex: number, withDeltas?: boolean): Promise<ResidentKey | undefined>;
   /** Fill one original GOP or a bounded prefix without displacing active playback or cloning its packets. */
   warmVideo?(frameIndex: number, through?: number): Promise<void>;
   video_frame_packet?(trackId: number, frameIndex: number): Promise<VideoFramePacket>;
@@ -247,9 +249,9 @@ export class WorkerFrameSource implements FrameSource {
     const r = await this.rpc("video_frame_batch", { trackId, frameIndex, count, through, startupThrough });
     return r.packets as VideoFramePacket[];
   }
-  async residentKey(trackId: number, frameIndex: number) {
-    const r = await this.rpc("video_resident_key", {trackId, frameIndex});
-    return r.packet as VideoFramePacket | undefined;
+  async residentKey(trackId: number, frameIndex: number, withDeltas = false) {
+    const r = await this.rpc("video_resident_key", {trackId, frameIndex, withDeltas});
+    return r.packet as ResidentKey | undefined;
   }
   private packets = new Map<string, Promise<VideoFramePacket>>();
   video_frame_packet(trackId: number, frameIndex: number): Promise<VideoFramePacket> {

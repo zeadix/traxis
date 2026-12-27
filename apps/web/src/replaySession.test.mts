@@ -527,6 +527,46 @@ test("speculative GOP boundary checks residency, bounds and key status before re
   assert.equal(reads, 3);
 });
 
+test("resident handoff only copies a contiguous prefix from the same track and GOP", () => {
+  const seen:number[] = [];
+  const index = {
+    frame_first:()=>30,frame_count:()=>6,frame_pts:(i:number)=>i*1e6,
+    gop_first_frame:(i:number)=>i<34 ? 30 : 34,
+    peek_video_keyframe:()=>Uint8Array.of(1),
+    peek_video_delta:(i:number)=>{seen.push(i);return Uint8Array.of(i);},
+  };
+  assert.equal(residentKey(index,1,30)?.deltas,undefined);
+  assert.equal(residentKey({...index,peek_video_keyframe:()=>undefined},1,30,true),undefined);
+  assert.deepEqual(seen,[]);
+  const handoff = residentKey(index,1,30,true);
+  assert.deepEqual(handoff?.deltas?.map(p=>[p.pts,p.isKey,p.exclusive,p.bytes[0]]),
+    [31,32,33].map(i=>[i*1e6,false,true,i]));
+  assert.equal(residentKey(index,1,34,true)?.deltas?.length,1);
+  assert.deepEqual(seen,[31,32,33,35]);
+  for (const miss of [()=>undefined,()=>{throw Error("unavailable metadata");}]) {
+    const partial=residentKey({...index,peek_video_delta:(i:number)=>i===32?miss():Uint8Array.of(i)},1,30,true);
+    assert.equal(partial?.isKey,true);
+    assert.deepEqual(partial?.deltas?.map(p=>p.pts),[31e6]);
+  }
+});
+
+test("resident handoff stays within seven deltas and a combined MiB", () => {
+  const index = {
+    frame_first:()=>0,frame_count:()=>24,frame_pts:(i:number)=>i*1e6,gop_first_frame:()=>0,
+    peek_video_keyframe:()=>Uint8Array.of(1),
+    peek_video_delta:()=>new Uint8Array(32),
+  };
+  assert.equal(residentKey(index,1,0,true)?.deltas?.length,7);
+  const budgets:number[]=[];
+  const key=residentKey({...index,peek_video_keyframe:()=>new Uint8Array(1024*1024-45),
+    peek_video_delta:(_i:number,remaining:number)=>{
+      budgets.push(remaining);
+      return new Uint8Array(32);
+    }},1,0,true);
+  assert.equal(key?.deltas?.length,1);
+  assert.deepEqual(budgets,[45,13]);
+});
+
 test("packet conversion consumes only single-owner whole buffers", () => {
   const input = Uint8Array.of(2,0,0,0,74,9,1,0,0,0,8);
   const expected = Uint8Array.of(0,0,0,2,74,9,0,0,0,1,8);
@@ -786,4 +826,23 @@ test("dense wall rotates early key reservations without touching other sessions"
   assert.ok(lanes.every(l=>pressure.earlyKey(l,0)!==pressure.earlyKey(l,1e6)));
   for(const l of lanes.slice(4)) pressure.reset(l);
   assert.ok(lanes.slice(0,4).every(l=>pressure.earlyKey(l,0)));
+});
+
+test("a backed-up wall drains overdue chunks without blocking healthy lanes or loop preparation", () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes = Array.from({length:9}, () => Symbol());
+  for (const [i,lane] of lanes.entries()) for (const timestamp of [1,2])
+    pressure.submit(lane,{decode() {}},{timestamp} as EncodedVideoChunk, i===8 ? 110 : 0);
+  assert.equal(pressure.availableAhead(lanes[0],90),3);
+  assert.equal(pressure.availableAhead(lanes[0],120),0);
+  assert.equal(pressure.availableAhead(lanes[8],120),1);
+  const window = new DecodeWindow();
+  const slots = pressure.availableAhead(lanes[0],120);
+  assert.equal(window.canSubmit(5,5000,4000,1920*1080,4000,0,slots),false);
+  assert.equal(window.canSubmit(0,0,4000,1920*1080,4000,5000,slots),true);
+  pressure.output(lanes[0],1,122);
+  assert.equal(pressure.availableAhead(lanes[0],123),1);
+  pressure.reset(lanes[1]);
+  assert.equal(pressure.availableAhead(lanes[1],125),1);
+  assert.equal(pressure.availableAhead(lanes[2],1200),3);
 });

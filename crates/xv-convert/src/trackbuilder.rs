@@ -220,6 +220,14 @@ impl TrackBuilder {
 
     /// 追加一条消息（全局 log_time 序）。
     pub fn push(&mut self, msg: MessageRecord<impl AsRef<[u8]>>) -> xv_format::Result<()> {
+        self.push_with_frame(msg, None)
+    }
+
+    pub(super) fn push_with_frame(
+        &mut self,
+        msg: MessageRecord<impl AsRef<[u8]>>,
+        _frame: Option<&[u8]>,
+    ) -> xv_format::Result<()> {
         let record_size = (MESSAGE_PREFIX_LENGTH + msg.data.as_ref().len()) as u64;
         #[cfg(not(target_arch = "wasm32"))]
         self.drain()?;
@@ -238,14 +246,22 @@ impl TrackBuilder {
         }
         self.current_uncompressed += record_size;
         let log_time_ns = msg.log_time_ns;
-        self.current.as_mut().unwrap().push(msg)?;
+        let block = self.current.as_mut().unwrap();
+        #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+        if let (Some(frame), Some(compress)) = (_frame, &self.compress) {
+            block.push_framed_cell(msg, frame, compress)?;
+        } else {
+            block.push(msg)?;
+        }
+        #[cfg(not(all(feature = "zstd-c", not(target_arch = "wasm32"))))]
+        block.push(msg)?;
         self.message_count += 1;
         self.first_time = self.first_time.min(log_time_ns);
         self.last_time = self.last_time.max(log_time_ns);
         // Large raw frames occupy a complete cell on their own. Compress
         // promptly rather than pinning up to 16 MiB of raw data per track.
         #[cfg(not(target_arch = "wasm32"))]
-        if record_size >= MAX_CELL_UNCOMPRESSED as u64 {
+        if _frame.is_none() && record_size >= MAX_CELL_UNCOMPRESSED as u64 {
             if let Some(stream) = &mut self.stream {
                 stream.submit(&mut self.current, &mut self.compress)?;
             }
@@ -429,8 +445,8 @@ pub(super) mod parallel {
             }
             Ok(Self(Arc::new(workers)))
         }
-        #[cfg(all(test, feature = "zstd-c"))]
-        pub(super) fn worker_count(&self) -> usize {
+        #[cfg(feature = "zstd-c")]
+        pub(crate) fn worker_count(&self) -> usize {
             self.0.len()
         }
         pub(super) fn stream(&self) -> Stream {

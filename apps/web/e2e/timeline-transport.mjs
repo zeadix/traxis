@@ -51,18 +51,43 @@ try {
     await readout.filter({hasText:"19.70s"}).waitFor();
     assert.ok(await readout.evaluate((el,node)=>el.firstChild === node, digit));
     await digit.dispose();
-    // Fractional device pixels must not repeatedly reallocate the backing store.
-    assert.equal(await tile.locator("canvas.xv-timeline").evaluate(async canvas => {
+    // Compare a partial step with a clean redraw at fractional device scale.
+    // The paused clock must not force layout or repaint every animation frame.
+    const checkTrack = async () => tile.locator("canvas.xv-timeline").evaluate(async canvas => {
       const next = () => new Promise(r=>requestAnimationFrame(r));
       await next();
-      let writes = 0;
+      await next();
+      const before = canvas.toDataURL();
+      const ctx = canvas.getContext("2d");
+      let writes = 0, paints = 0, reads = 0;
+      const clear = ctx.clearRect;
+      ctx.clearRect = function (...args) { paints++; return clear.apply(this,args); };
+      const width = Object.getOwnPropertyDescriptor(Element.prototype,"clientWidth").get;
+      Object.defineProperty(canvas,"clientWidth",{configurable:true,get(){reads++;return width.call(this);}});
       const watcher = new MutationObserver(changes => writes += changes.length);
       watcher.observe(canvas,{attributes:true,attributeFilter:["width","height"]});
-      try { await next(); await next(); return writes; }
-      finally { watcher.disconnect(); }
-    }),0);
+      try {
+        for (let i=0;i<5;i++) await next();
+        const idle = {writes,reads,paints};
+        canvas.dispatchEvent(new Event("contextrestored"));
+        await next();
+        await next();
+        return {...idle, restored: paints > idle.paints && canvas.toDataURL()===before};
+      } finally {
+        watcher.disconnect();
+        delete canvas.clientWidth;
+        delete ctx.clearRect;
+      }
+    });
+    const forward = await checkTrack();
+    assert.equal(forward.writes,0);
+    assert.equal(forward.reads,0);
+    // Sparse sources can refresh buffered ranges once per second.
+    assert.ok(forward.paints <= 1, JSON.stringify(forward));
+    assert.ok(forward.restored);
     await step.first().click();
     await readout.filter({hasText:"19.60s"}).waitFor();
+    assert.ok((await checkTrack()).restored);
     await tile.locator(".xv-compact-speed").selectOption("2");
     await tile.locator(".xv-transport-more").click();
     await tile.locator("button[aria-pressed]").first().waitFor();
@@ -70,6 +95,17 @@ try {
     await tile.locator(".xv-transport-more").click();
     await page.setViewportSize({width:1366,height:800});
     await check();
+    const background = () => tile.locator("canvas.xv-timeline").evaluate(async canvas => {
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (canvas.width !== Math.floor(canvas.clientWidth * devicePixelRatio) ||
+          canvas.height !== Math.floor(canvas.clientHeight * devicePixelRatio)) throw Error("Stale timeline dimensions");
+      return Array.from(canvas.getContext("2d").getImageData(1,0,1,1).data);
+    });
+    const color = await background();
+    await page.locator(".xv-appbar .xv-theme-toggle").click();
+    assert.notDeepEqual(await background(),color);
+    await page.locator(".xv-appbar .xv-theme-toggle").click();
+    assert.deepEqual(await background(),color);
     await tile.locator(".xv-seg__item--on").filter({hasText:"2×"}).waitFor();
     await primary.click();
     await page.waitForFunction(() => parseFloat(document.querySelector(".xv-player__time").textContent)>19.8);

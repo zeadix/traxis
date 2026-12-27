@@ -23,7 +23,7 @@ import { getPlayheadValue, setPlayheadValue, subscribePlayhead } from "./playhea
 import { localWords, getLang, t } from "./i18n";
 import words from "./timeline/words.json";
 import "./timeline/transport.css";
-import { themeColor } from "./theme";
+import { subscribeTheme, themeColor } from "./theme";
 import {
   type TimeRange,
   clampView,
@@ -268,6 +268,15 @@ export function Timeline(props: TimelineProps) {
     let lastGiven: TimeRange | null | undefined;
     let kfSrc: number[] | null = null;
     let kf: number[] = [];
+    // Read geometry after layout, never immediately after a clock label write.
+    let w = canvas.clientWidth, h = canvas.clientHeight;
+    let painted: unknown[] = [];
+    let maxH = 1;
+    let labels: {tick: number; text: string; x: number}[] = [];
+    const invalidate = () => { painted = []; };
+    const unsubscribe = subscribeTheme(invalidate);
+    document.fonts.addEventListener("loadingdone", invalidate);
+    canvas.addEventListener("contextrestored", invalidate);
 
     const clampT = (t: number) => Math.max(full.a, Math.min(full.b, t));
     const sameView = (x: TimeRange | null | undefined, y: TimeRange | null | undefined) =>
@@ -380,28 +389,44 @@ export function Timeline(props: TimelineProps) {
         const backwards = playheadNs < view.a;
         setView(clampView({ a: backwards ? playheadNs - span : playheadNs, b: backwards ? playheadNs : playheadNs + span }, full));
       }
-      lastPlayhead = playheadNs;
-
       const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
+      const reg = region();
+      const inputs = [w,h,dpr,view,reg,drag,kf,s.heat,s.bufferedTracks,s.annotations,s.momentTimes];
+      const unchanged = inputs.every((input, i) => input === painted[i]);
+      const previous = lastPlayhead;
+      lastPlayhead = playheadNs;
+      if (unchanged && previous === playheadNs) return;
       // Canvas dimensions are integers. Fractional zoom otherwise reallocates
       // the buffer every tick even though its CSS dimensions haven't changed.
       const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       const ctx = canvas.getContext("2d");
-      if (!ctx || w <= 0) {
-        raf = requestAnimationFrame(draw);
-        return;
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
+      if (!ctx || w <= 0 || h <= 0) return invalidate();
+      painted = inputs;
 
       const span = view.b - view.a;
       const xOf = (t: number) => xOfTime(t, view, w);
-      const reg = region();
       const px = xOf(playheadNs);
+      // The unzoomed playhead has a 4 px arrow. Repaint its entire sweep
+      // (including backwards seeks) in device pixels to avoid seams at 125%.
+      const partial = unchanged && !isZoom && !drag && span > 0;
+      let fromX = 0, toX = w;
+      if (partial) {
+        const old = xOf(previous);
+        const left = Math.floor((Math.min(old, px) - 5) * dpr);
+        const right = Math.ceil((Math.max(old, px) + 5) * dpr);
+        // Include a one-pixel stroke on either side of the clip.
+        fromX = Math.max(0, left / dpr - 1);
+        toX = Math.min(w, right / dpr + 1);
+        ctx.save();
+        ctx.resetTransform();
+        ctx.beginPath();
+        ctx.rect(left, 0, right - left, height);
+        ctx.clip();
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
 
       // 给 e2e 与诊断看的可见范围与区间（秒，相对起始时刻）
       const rel = (t: number) => ((t - startNs) / 1e9).toFixed(3);
@@ -426,15 +451,15 @@ export function Timeline(props: TimelineProps) {
       // U4 消息热度：轨道段背景的细柱（按整段均分桶，高度 = 消息占比），垫在关键帧下面
       const heat = s.heat;
       if (heat && heat.length > 0) {
-        const maxH = Math.max(1, ...heat);
+        if (!partial) maxH = Math.max(1, ...heat);
         const bw = w / heat.length;
         ctx.fillStyle = themeColor("--xv-canvas-grid");
-        for (let i = 0; i < heat.length; i++) {
+        const last = Math.min(heat.length, Math.floor(toX / bw) + 1);
+        for (let i = Math.floor(fromX / bw); i < last; i++) {
           if (heat[i] <= 0) continue;
           const bh = Math.min(TRACK_H - REGION_BAR_H - 2, ((heat[i] / maxH) * (TRACK_H - REGION_BAR_H - 2)) | 0);
           if (bh < 1) continue;
           const x = i * bw;
-          if (x + bw < xOf(view.a) || x > xOf(view.b)) continue;
           ctx.fillRect(x, RULER_H + TRACK_H - REGION_BAR_H - bh, Math.max(1, bw - 0.5), bh);
         }
       }
@@ -443,7 +468,9 @@ export function Timeline(props: TimelineProps) {
       ctx.fillStyle = themeColor("--xv-canvas-tick");
       const kfTop = RULER_H + 3;
       const kfH = TRACK_H - 6 - REGION_BAR_H;
-      for (let i = lowerBound(kf, view.a); i < kf.length && kf[i] <= view.b; i++) {
+      const firstTick = partial ? timeAtX(fromX, view, w) : view.a;
+      const lastTick = partial ? timeAtX(toX, view, w) : view.b;
+      for (let i = lowerBound(kf, firstTick); i < kf.length && kf[i] <= lastTick; i++) {
         ctx.fillRect(xOf(kf[i]) - 0.5, kfTop, 1, kfH);
       }
 
@@ -453,18 +480,24 @@ export function Timeline(props: TimelineProps) {
       ctx.fillStyle = themeColor("--xv-canvas-label");
       ctx.font = `10px ${monoFont}`;
       const labelH = 10;
-      for (const t of majorTicks(view, step.ns, startNs)) {
-        const x = xOf(t);
-        ctx.fillRect(x - 0.5, RULER_H - 5, 1, 5);
-        const rawLabel = formatTick(t - startNs, step.ns);
-        const label = step.ns >= 1e9 ? rawLabel.padStart(5, "0") : rawLabel;
-        const tw = ctx.measureText(label).width;
-        ctx.fillText(label, Math.max(1, Math.min(x + 3, w - tw - 1)), labelH);
+      if (!partial) {
+        labels = [];
+        for (const t of majorTicks(view, step.ns, startNs)) {
+          const tick = xOf(t);
+          const raw = formatTick(t - startNs, step.ns);
+          const text = step.ns >= 1e9 ? raw.padStart(5, "0") : raw;
+          const x = Math.max(1, Math.min(tick + 3, w - ctx.measureText(text).width - 1));
+          labels.push({tick, text, x});
+        }
+      }
+      for (const {tick, text, x} of labels) {
+        if (tick >= fromX && tick <= toX) ctx.fillRect(tick - 0.5, RULER_H - 5, 1, 5);
+        ctx.fillText(text, x, labelH);
       }
       const minorNs = step.ns / step.divisions;
       if ((minorNs / span) * w >= MINOR_TICK_MIN_PX) {
         ctx.fillStyle = themeColor("--xv-canvas-tick");
-        for (let t = Math.ceil((view.a - startNs) / minorNs) * minorNs + startNs; t <= view.b; t += minorNs) {
+        for (let t = Math.ceil((firstTick - startNs) / minorNs) * minorNs + startNs; t <= lastTick; t += minorNs) {
           ctx.fillRect(xOf(t) - 0.5, RULER_H - 2.5, 1, 2.5);
         }
       }
@@ -485,7 +518,7 @@ export function Timeline(props: TimelineProps) {
           for (const sp of buffered[ti]) {
             const x1 = ((sp.startNs - startNs) / spanNs) * w;
             const x2 = ((sp.endNs - startNs) / spanNs) * w;
-            if (x2 < 0 || x1 > w) continue;
+            if (x2 < fromX || x1 > toX) continue;
             ctx.fillRect(Math.max(0, x1), y, Math.min(w, x2) - Math.max(0, x1), barH);
           }
           ctx.globalAlpha = 1;
@@ -564,10 +597,22 @@ export function Timeline(props: TimelineProps) {
         ctx.fillText(cur, curX, curY + 11);
       }
 
-      if (pendingSeek !== null && performance.now() - lastSeekAt >= SCRUB_SEEK_MS) flushSeek();
-      raf = requestAnimationFrame(draw);
+      if (partial) ctx.restore();
     };
-    raf = requestAnimationFrame(draw);
+    // Layout runs after rAF. Paint a resized track before that same frame
+    // is composited, including when a hidden dock becomes visible again.
+    const size = new ResizeObserver(() => {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      draw();
+    });
+    size.observe(canvas);
+    const tick = () => {
+      draw();
+      if (pendingSeek !== null && performance.now() - lastSeekAt >= SCRUB_SEEK_MS) flushSeek();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
 
     // ---- 指针 ----
     const onPointerDown = (e: PointerEvent) => {
@@ -709,6 +754,10 @@ export function Timeline(props: TimelineProps) {
 
     return () => {
       cancelAnimationFrame(raf);
+      size.disconnect();
+      unsubscribe();
+      document.fonts.removeEventListener("loadingdone", invalidate);
+      canvas.removeEventListener("contextrestored", invalidate);
       apiRef.current = null;
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);

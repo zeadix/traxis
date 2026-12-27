@@ -223,11 +223,15 @@ const result = await page.evaluate(async () => {
   await waitFor(() => !el.querySelector("canvas"));
   // Stagger a large resident key and its first delta across two ticks.
   // A miss may not fetch any part of the next GOP on this path.
-  for (const hit of [false,true]) {
+  for (const [hit,withDelta] of [[false,false],[true,false],[true,true]]) {
     const order = decoded.length, before = drawn.length, reads = batches.length;
     const nextGop = {...batched,
-      async residentKey(track, index) {
-        return hit && index === 10 ? source.delayedKey(track,index) : undefined;
+      async residentKey(track, index, includeDeltas) {
+        if (!hit || index !== 10) return;
+        const key = await source.delayedKey(track,index);
+        if (withDelta && includeDeltas)
+          key.deltas = [{pts:11e6,isKey:false,bytes:await source.video_frame(track,11)}];
+        return key;
       },
       video_frame_batch(track, first, count, through) {
         return batched.video_frame_batch(track, first, Math.min(count,10-first%10), through);
@@ -244,7 +248,7 @@ const result = await page.evaluate(async () => {
     await waitFor(()=>drawn.at(-1)===9000);
     const expected = Array.from({length:hit?12:10}, (_,i)=>i*1000);
     const prefetched = batches.slice(reads).map(([first])=>first).filter(first=>first>=10);
-    if (prefetched.join()!==(hit?"11":"") || decoded.slice(order).join()!==expected.join() ||
+    if (prefetched.join()!==(hit&&!withDelta?"11":"") || decoded.slice(order).join()!==expected.join() ||
         drawn.slice(before).join()!=="7000,8000,9000")
       failures.push("incorrect GOP handoff "+hit+" "+decoded.slice(order)+" / "+drawn.slice(before));
     root.render(null);
@@ -302,7 +306,9 @@ const result = await page.evaluate(async () => {
     const since = decoded.length, paints = drawn.length;
     setPlayheadValue(2e6, false, {...loop, wrapped:true});
     await new Promise(resolve=>setTimeout(resolve, 0));
-    if (seek) setPlayheadValue(2e6, true);
+    // A normal following rAF clears the one-tick wrap marker too, but
+    // unlike a same-index seek it must not discard the in-flight IDR.
+    setPlayheadValue(2e6, seek);
     deliverLoopKey();
     await waitFor(()=>drawn.at(-1) === 2000);
     if (drawn.slice(paints).join() !== (seek ? "2000" : "0,2000") ||
@@ -409,9 +415,14 @@ const result = await page.evaluate(async () => {
   let releaseProbe, probes = 0;
   const probe = new Promise(resolve => { releaseProbe = resolve; });
   const tracks = Array.from({length:9}, (_, i) => i + 1);
-  const cameras = {...looping, async residentKey(track, index) {
+  const cameras = {...looping, async residentKey(track, index, withDeltas) {
     if (++probes === tracks.length) await probe;
-    return looping.residentKey(track, index);
+    const key = await looping.residentKey(track, index);
+    if (withDeltas && key)
+      key.deltas = await Promise.all([1,2].map(async i=>({
+        pts:i*1e6, isKey:false, bytes:await source.video_frame(track,i),
+      })));
+    return key;
   }};
   const clips = {...pkg, frame_count:()=>10, seek_video:time =>
     JSON.stringify(Object.fromEntries(tracks.map(id => [id, Math.floor(time / 1e6)])))};
@@ -420,7 +431,7 @@ const result = await page.evaluate(async () => {
   const painted = pts => el.querySelectorAll('canvas[data-pts-us="' + pts + '"]').length;
   setPlayheadValue(9e6, false, loop);
   root.render(tracks.map(trackId => React.createElement(VideoPanel, {
-    key:trackId, source:cameras, pkg:clips, trackId, frameIndex:9, playing:true,
+    key:trackId, source:cameras, pkg:clips, trackId, frameIndex:9, playing:true, denseWall:true,
   })));
   await waitFor(() => drainTail && probes === 9 && keys() === 16);
   if (!playbackGate.deferLoop(900, 16, 1)) failures.push("premature multi-camera wrap");
@@ -430,9 +441,13 @@ const result = await page.evaluate(async () => {
   releaseProbe();
   await waitFor(() => keys() === 18);
   if (painted(9000) !== 9 || playbackGate.deferLoop(932, 16, 1)) failures.push("wrong loop barrier");
+  const readsAtWrap = batches.length, decodedAtWrap = decoded.length;
   setPlayheadValue(0, false, {...loop, wrapped:true});
   await waitFor(() => painted(0) === 9);
   if (keys() !== 18) failures.push("multi-camera wrap re-decoded an IDR");
+  await waitFor(() => decoded.slice(decodedAtWrap).filter(t => t === 1000).length === 9);
+  if (batches.slice(readsAtWrap).some(([first])=>first === 1))
+    failures.push("multi-camera wrap re-fetched resident deltas");
 
   // Pause on the same last index with the decoder holding its tail.
   // Only flush() can return this frame. No wrap or external drain follows.

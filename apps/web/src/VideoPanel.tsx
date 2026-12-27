@@ -484,8 +484,8 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     // otherwise clear its slots long before the replacement keyframe arrives.
     const loopAtRequest = frameIndex < requested.current && playingRef.current ? playheadLoop() : undefined;
     const wrapping = loopAtRequest?.wrapped;
+    const generation = wrapping ? seekGeneration() : undefined;
     if (loopAtRequest?.wrapped && pkg && !keyOnlyRef.current) {
-      const generation = seekGeneration();
       sessionFor(source).joinLoop(group, loopAtRequest, () => generation === seekGeneration());
     }
     const primedWrap = !!wrapping && ahead.hasLoopKey;
@@ -571,7 +571,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           // path: there may not be a later tick to prime them before wrap.
           const room = () => decoder.decodeQueueSize <= 2 &&
             ahead.canSubmit(next, pts, wantPtsRef.current, framePixels.current, lastDecodedPtsRef.current,
-              loopEndUs, loop ? 3 : pressure.speculativeLimit(), largeKey);
+              loopEndUs, loop ? 3 : pressure.availableAhead(view), largeKey);
           // Only the final tick can wait for a decoder slot. Earlier ticks
           // may need the clock to consume another surface to make room.
           if (!room() && (!loopEndUs || frameIndex !== lastFrameRef.current ||
@@ -581,9 +581,13 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             ahead.probingLoop = true;
             playbackGate.watchLoop(ahead);
           }
-          let packet = boundary
-            ? await Promise.race([source.residentKey!(trackId, next), superseded.then(() => undefined)])
-            : packets.take(next);
+          // A primed loop also needs its first deltas on the same tick in
+          // every camera. Reuse only the resident prefix of the new GOP.
+          const prefix = !!handoff || (!!loopEndUs && !!denseWall && !!source.video_frame_batch);
+          const resident = boundary
+            ? await Promise.race([source.residentKey!(trackId, next, prefix), superseded.then(() => undefined)])
+            : undefined;
+          let packet = boundary ? resident : packets.take(next);
           if (boundary && (!packet?.isKey || Math.trunc(packet.pts / 1000) !== pts)) return;
           while (ahead.probingLoop && !room()) {
             if (stale() || cancelled || !playingRef.current || needsKeyRef.current) return;
@@ -603,6 +607,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           const chunk = videoChunk(packet, rememberPts(packet.pts));
           ahead.submit(next, pts, () => decode(decoder, chunk), !!loopEndUs);
           if (loopEndUs) packets.clear();
+          if (prefix && resident?.deltas) packets.fill(next + 1, resident.deltas);
           lastFrameRef.current = next;
           if (boundary) return;
         }
@@ -678,8 +683,11 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
         // clock's wrap deadline. Give it one short turn before throwing
         // away a complete decoder queue and requesting the key again.
         // Keep the previous lap fenced until we actually own the frame.
+        // The wrap marker lasts one rAF. The next ordinary tick can still
+        // request this exact sample while the key is in flight. Only a seek
+        // or another wrap changes its generation.
         if (primedWrap && ahead.waitingForLoop && playingRef.current &&
-            !needsKeyRef.current && playheadLoop() === loopAtRequest) {
+            !needsKeyRef.current && generation === seekGeneration()) {
           let timer: number | undefined;
           try {
             const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 32); });
@@ -689,7 +697,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
         }
         // A same-index seek can replace the wrap while the decoder queue
         // drains. Check the current range in this source's clock as well.
-        if (primedWrap && (!pkg || !playingRef.current || playheadLoop() !== loopAtRequest ||
+        if (primedWrap && (!pkg || !playingRef.current || generation !== seekGeneration() ||
             frameAt(pkg, loopAtRequest!.startNs + sourceShiftNs, trackId) !== lastFrameRef.current))
           needsKeyRef.current = true;
         const resumed = primedWrap && pkg && !needsKeyRef.current && !keyOnlyRef.current

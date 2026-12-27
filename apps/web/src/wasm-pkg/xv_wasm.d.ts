@@ -209,6 +209,10 @@ export class XvpPackage {
      */
     pack_resident_bytes(path: string): number;
     /**
+     * Only copy a cached delta if it fits the remaining compressed packet budget.
+     */
+    peek_video_delta(frame_index: number, remaining: number): Uint8Array | undefined;
+    /**
      * Speculative access must not register a fault, move the eviction
      * window, or promote speculative pages over a real playback read.
      */
@@ -386,6 +390,7 @@ export interface InitOutput {
     readonly xvppackage_pack_paths_for_channels: (a: number, b: number, c: number) => [number, number];
     readonly xvppackage_pack_paths_json: (a: number) => [number, number];
     readonly xvppackage_pack_resident_bytes: (a: number, b: number, c: number) => number;
+    readonly xvppackage_peek_video_delta: (a: number, b: number, c: number) => [number, number];
     readonly xvppackage_peek_video_keyframe: (a: number, b: number) => [number, number];
     readonly xvppackage_pointcloud_framed: (a: number, b: number, c: number) => [number, number, number, number];
     readonly xvppackage_prefetch_channel_blocks_json: (a: number, b: number, c: number, d: number) => [number, number];

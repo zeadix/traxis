@@ -1,0 +1,38 @@
+[
+  {
+    "build": "final",
+    "hostCpuPercent": 48.11,
+    "elapsedS": 14.95,
+    "userS": 14.64,
+    "sysS": 0.27,
+    "rssKiB": 30092,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  },
+  {
+    "build": "base",
+    "hostCpuPercent": 51.17,
+    "elapsedS": 15.18,
+    "userS": 14.79,
+    "sysS": 0.36,
+    "rssKiB": 40972,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  },
+  {
+    "build": "base",
+    "hostCpuPercent": 33.8,
+    "elapsedS": 12.31,
+    "userS": 11.98,
+    "sysS": 0.31,
+    "rssKiB": 42596,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  },
+  {
+    "build": "final",
+    "hostCpuPercent": 42.44,
+    "elapsedS": 12.39,
+    "userS": 12.12,
+    "sysS": 0.24,
+    "rssKiB": 29956,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  }
+]
