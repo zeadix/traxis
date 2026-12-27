@@ -3,7 +3,7 @@
  * 连 agent → 工作台数据源切换 → 通道出现、Plot 出曲线、随实时数据增长。
  */
 import { chromium } from "playwright";
-import { connectMock, addLivePanel } from "./lib/live-window.mjs";
+import { startFoxgloveMock, connectMock, addLivePanel } from "./lib/live-window.mjs";
 import {nativeBin} from "./lib/native.mjs";
 import {once} from "node:events";
 import {tmpdir} from "node:os";
@@ -28,11 +28,10 @@ const check = (name, ok, detail = "") => {
 };
 
 // ---- 1. 协议直连冒烟：mock → agent → Node 的 XVP/1 客户端 ----
-const mock = spawn(process.execPath, ["e2e/mock-foxglove.mjs"], { cwd: process.cwd(), stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 800));
+const mock = await startFoxgloveMock();
 const recordDir = fs.mkdtempSync(join(tmpdir(),"traxis-agent-e2e-"));
 const compression = process.env.XV_AGENT_COMPRESSION ?? "none";
-const agent = spawn(AGENT, ["--compression", compression, "--connect", "ws://localhost:9097", "--serve", "127.0.0.1:9121", "--record", recordDir, "--max-block-ms", "300"], { stdio: "ignore" });
+const agent = spawn(AGENT, ["--compression", compression, "--connect", "ws://127.0.0.1:" + mock.port, "--serve", "127.0.0.1:9121", "--record", recordDir, "--max-block-ms", "300"], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 2000));
 try {
 const protoOk = await new Promise((resolve) => {

@@ -4,16 +4,29 @@ import { version as webVersion } from "../package.json";
 import { About } from "./About";
 import { Brand } from "./ui/Brand";
 import { Button } from "./ui/Button";
-import { t, type StringKey } from "./i18n";
+import { t, getLang, getLocale, localWords, type StringKey } from "./i18n";
+import updateWords from "./header/updateWords.json";
+import {downloadProgress,installMarker,pendingInstall,resumeSource,saveInstall,type UpdateWorkspace} from "./updateSession";
 import { isDesktop, updateCommand } from "./tauri-bridge";
 import { captureRunning, subscribeCaptures } from "./updateTasks";
 import "./version-center.css";
 
 type Version = {version:string;enabled:boolean;received:number;total:number};
-type Release = {version:string;notes?:string;generation:number};
+type Release = {version:string;notes?:string;generation:number;published?:string;bytes?:number};
+function localDate(value:number|string|undefined){
+  if(!value)return;
+  const d=new Date(value);
+  if(!Number.isFinite(d.getTime()))return;
+  try{return d.toLocaleString(getLocale());}
+  catch{return d.toLocaleString();}
+}
 const mib=(n:number)=>(n/1048576).toFixed(1)+" MiB";
 
-function useDesktopUpdates(blocked:boolean){
+function useDesktopUpdates(blocked:boolean, workspace:UpdateWorkspace){
+  const latestWorkspace=useRef(workspace);
+  latestWorkspace.current=workspace;
+  const [lastCheck,markCheck]=useState(()=>Number(localStorage.getItem("traxis.lastCheck")));
+  const [verification,setVerification]=useState<"verified"|"rejected">();
   const preventInstall=useRef(blocked);
   preventInstall.current=blocked;
   const [info,setInfo]=useState<Version>();
@@ -24,6 +37,17 @@ function useDesktopUpdates(blocked:boolean){
   const [prefetch,setPrefetch]=useState(()=>localStorage.getItem("traxis.download")==="on");
   const [beta,setBeta]=useState(()=>localStorage.getItem("traxis.channel")==="beta");
   const lock=useRef(false);
+  async function install(release:Release){
+    if(preventInstall.current||captureRunning())throw Error("busy");
+    setPhase("installing");
+    saveInstall(installMarker(info?.version??webVersion,release.version,latestWorkspace.current));
+    try{
+      await updateCommand("install_update",{generation:release.generation});
+    }catch(e){
+      saveInstall();
+      throw e;
+    }
+  }
   async function run(action:"check"|"install"|"download",silent=false){
     if(lock.current)return;
     lock.current=true;
@@ -31,15 +55,16 @@ function useDesktopUpdates(blocked:boolean){
     let checked=false;
     try{
       if(action==="install"&&next){
-        if(preventInstall.current||captureRunning())throw Error("busy");
-        setPhase("installing");
-        await updateCommand("install_update",{generation:next.generation});
+        await install(next);
         return;
       }
       let candidate=next;
       if(action==="check"){
         setPhase("checking");
-        localStorage.setItem("traxis.lastCheck",String(Date.now()));
+        setVerification(undefined);
+        const at=Date.now();
+        markCheck(at);
+        localStorage.setItem("traxis.lastCheck",String(at));
         candidate=await updateCommand<Release|undefined>("check_update",{beta});
         checked=true;
         if(!candidate){setNext(undefined);setMessage("release.current");setPhase("idle");return;}
@@ -47,21 +72,23 @@ function useDesktopUpdates(blocked:boolean){
         if(!prefetch){setPhase("idle");return;}
       }
       if(candidate){
+        setVerification(undefined);
+        setInfo(prior=>prior&&{...prior,received:0,total:0});
         setPhase("downloading");
         await updateCommand("download_update",{generation:candidate.generation});
-        if(action==="download"){
-          if(preventInstall.current||captureRunning())throw Error("busy");
-          setPhase("installing");
-          await updateCommand("install_update",{generation:candidate.generation});
-        }else setPhase("ready");
+        // The native updater only resolves after its signature check.
+        setVerification("verified");
+        if(action==="download")await install(candidate);
+        else setPhase("ready");
       }
     }catch(e){
       // A new native check invalidates the old generation. A failed prefetch
       // still leaves the new release available for a manual retry.
       if(action==="check" && !checked)setNext(undefined);
-      const busy=action!=="check"&&String(e).includes("busy");
+      const busy=action!=="check"&&String(e)==="busy";
       setPhase(busy?"ready":"idle");
-      if(!silent)setMessage(busy?"release.busy":"release.failed");
+      if(String(e)==="signature")setVerification("rejected");
+      else if(!silent)setMessage(busy?"release.busy":"release.failed");
     }finally{lock.current=false;}
   }
   useEffect(()=>{
@@ -79,16 +106,17 @@ function useDesktopUpdates(blocked:boolean){
     return ()=>{disposed=true;clearInterval(timer);};
   },[auto,beta,prefetch,phase,next]);
   const working=phase!=="ready"&&phase!=="idle";
-  return {info,next,phase,message,auto,prefetch,beta,working,run,
+  return {info,next,phase,message,auto,prefetch,beta,working,run,lastCheck,verification,
     toggleAuto:(v:boolean)=>{setAuto(v);localStorage.setItem("traxis.check",v?"on":"off");},
     toggleDownload:(v:boolean)=>{setPrefetch(v);localStorage.setItem("traxis.download",v?"on":"off");},
-    selectBeta:(v:boolean)=>{setNext(undefined);setPhase("idle");setMessage(undefined);setBeta(v);localStorage.setItem("traxis.channel",v?"beta":"stable");}};
+    selectBeta:(v:boolean)=>{setVerification(undefined);setNext(undefined);setPhase("idle");setMessage(undefined);setBeta(v);localStorage.setItem("traxis.channel",v?"beta":"stable");}};
 }
 
 type Visibility = { open: boolean; setOpen: (open: boolean) => void };
-type CenterProps = Visibility & { blocked: boolean };
+type CenterProps = Visibility & UpdateWorkspace & { blocked: boolean };
 type VersionDialogProps = Visibility & {
   current: string;
+  transfer?: string;
   available?: string;
   check: () => void;
   disabled: boolean;
@@ -97,23 +125,25 @@ type VersionDialogProps = Visibility & {
   preferences?: ReactNode;
 };
 
-function VersionDialog({ open, setOpen, current, available, check, disabled, status, children, preferences }: VersionDialogProps) {
+function VersionDialog({ open, setOpen, current, transfer, available, check, disabled, status, children, preferences }: VersionDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   // Both the launch gallery and the workspace use one updater and one native dialog.
   useLayoutEffect(() => {
     const el = dialog.current;
+    if (!open && el?.open) el.close();
     if (open && el && !el.open) {
       el.showModal();
       el.scrollTop = 0;
     }
   }, [open]);
   const close = () => dialog.current?.close();
-  const title = t("release.title") + " · v" + current + (available ? " → v" + available : "");
+  const title = t("release.title") + " · v" + current + (available ? " → v" + available : "")
+    + (transfer ? " · "+t("release.downloading")+" "+transfer : "");
   return <>
     <div className="xv-version-entry">
       <Button variant="ghost" className="xv-version-button" icon={available ? "download" : "info"}
-        active={!!available} title={title} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <span>{available ? t("release.update") : "v" + current}</span>
+        active={!!available} title={title} aria-label={transfer ? title : undefined} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span>{transfer ?? (available ? t("release.update") : "v" + current)}</span>
       </Button>
     </div>
     {createPortal(<dialog ref={dialog} className="xv-version" aria-labelledby="xv-version-title"
@@ -141,8 +171,27 @@ function VersionDialog({ open, setOpen, current, available, check, disabled, sta
   </>;
 }
 
-function DesktopVersion({ blocked, ...visibility }: CenterProps) {
-  const u = useDesktopUpdates(blocked);
+function DesktopVersion({blocked,open,setOpen,...workspace}: CenterProps) {
+  const u = useDesktopUpdates(blocked,workspace);
+  const w=localWords(updateWords[getLang()]);
+  const [previous]=useState(pendingInstall);
+  const shown=useRef(false);
+  const running=u.info?.version;
+  useEffect(()=>{
+    if(previous&&running&&!shown.current){
+      shown.current=true;
+      saveInstall();
+      setOpen(true);
+    }
+  },[previous,running,setOpen]);
+  const restored=previous&&running&&workspace.restore&&resumeSource(previous,workspace.recent??[],running);
+  const received=u.info?.received??0;
+  const total=u.info?.total||u.next?.bytes||0;
+  const percent=downloadProgress(received,total);
+  const downloading=u.phase==="downloading";
+  const progress=downloading ? (percent==null ? mib(received) : percent+"%") : undefined;
+  const publication=localDate(u.next?.published);
+  const lastCheck=localDate(u.lastCheck);
   const status = u.phase === "checking" ? "release.checking" : u.phase === "installing" ? "release.installing"
     : u.message ?? (u.info && !u.info.enabled ? "release.unconfigured" : undefined);
   const preferences = <fieldset disabled={u.working || !u.info?.enabled}>
@@ -154,15 +203,29 @@ function DesktopVersion({ blocked, ...visibility }: CenterProps) {
     <label><input type="checkbox" checked={u.auto} onChange={e => u.toggleAuto(e.target.checked)}/>{t("release.auto")}</label>
     <label><input type="checkbox" checked={u.prefetch} onChange={e => u.toggleDownload(e.target.checked)}/>{t("release.autoDownload")}</label>
   </fieldset>;
-  return <VersionDialog {...visibility} current={u.info?.version || webVersion} available={u.next?.version} preferences={preferences}
+  return <VersionDialog open={open} setOpen={setOpen} current={running || webVersion} available={u.next?.version}
+    transfer={progress} preferences={preferences}
     disabled={u.working || !u.info?.enabled} check={() => void u.run("check")} status={status}>
+    {previous&&running&&<div className="xv-update-result" role="status">
+      <span>{previous.target===running?w.running:w.previous} · v{previous.from} → v{previous.target}</span>
+      {restored&&<Button disabled={blocked||u.working} onClick={()=>{
+        setOpen(false);
+        workspace.restore?.(restored.url,restored.seconds);
+      }}>{w.restore}</Button>}
+    </div>}
+    {lastCheck&&<p>{w.lastCheck} · {lastCheck}</p>}
     {u.next && <>
+      {publication&&<p>{w.published} · {publication}</p>}
+      {!!u.next.bytes&&<p>{w.size} · {mib(u.next.bytes)}</p>}
       {u.next.notes && <pre>{u.next.notes}</pre>}
-      {u.phase === "downloading" && <div role="status">
-        {t("release.downloading")} {mib(u.info?.received || 0)} / {u.info?.total ? mib(u.info.total) : "…"}
-        <progress aria-label={t("release.downloading")} max={u.info?.total || 1}
-          value={u.info?.total ? u.info.received : undefined}/>
+      {downloading && <div role="status">
+        {t("release.downloading")} {mib(received)} / {total ? mib(total) : "…"}
+        <progress aria-label={t("release.downloading")} max={total || 1}
+          value={total ? Math.min(total,received) : undefined}/>
       </div>}
+      {u.verification&&<p role="status" className="xv-verification" data-result={u.verification}>
+        {w[u.verification]}
+      </p>}
       {blocked && u.message !== "release.busy" && <p>{t("release.busy")}</p>}
       {u.phase === "ready"
         ? <Button variant="primary" disabled={blocked} onClick={() => void u.run("install")}>{t("release.install")}</Button>

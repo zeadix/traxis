@@ -2640,5 +2640,13 @@
   "Remove selected recordings from the local index? Files and separate annotations will be kept.": "選択した記録をローカルインデックスから削除しますか？ファイルと個別の注釈は保持されます。",
   "Could not save local projects and favorites. Check available storage.": "ローカルプロジェクトとお気に入りを保存できません。空き容量を確認してください。",
   "The combined segment index exceeds the browser budget. Open fewer segments or convert to XVP first.": "セグメントの合計インデックスがブラウザの上限を超えました。開く数を減らすか、先に XVP へ変換してください。",
-  "Some topics exceeded the scan memory budget. Results are incomplete. Use range-based XVP or a smaller recording.": "一部のトピックがスキャンのメモリ上限を超えたため、結果が不完全です。範囲読み取りの XVP または小さい記録を使用してください。"
+  "Some topics exceeded the scan memory budget. Results are incomplete. Use range-based XVP or a smaller recording.": "一部のトピックがスキャンのメモリ上限を超えたため、結果が不完全です。範囲読み取りの XVP または小さい記録を使用してください。",
+  "Published on": "公開日",
+  "Last update check": "前回の更新確認",
+  "Update download size": "更新のダウンロードサイズ",
+  "Update signature verified": "更新パッケージの署名を検証しました",
+  "Update signature verification failed. Installation blocked.": "更新の署名を検証できないため、インストールを中止しました。",
+  "Updated version is running": "更新後のバージョンを起動しました",
+  "The requested version did not start. Check for updates again.": "指定されたバージョンが起動しませんでした。更新を再確認してください。",
+  "Restore workspace and playback position": "前回のワークスペースと再生位置を復元"
 }

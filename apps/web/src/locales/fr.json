@@ -2640,5 +2640,13 @@
   "Remove selected recordings from the local index? Files and separate annotations will be kept.": "Retirer les enregistrements sélectionnés de l’index local ? Les fichiers et annotations séparées seront conservés.",
   "Could not save local projects and favorites. Check available storage.": "Impossible d’enregistrer les projets et favoris locaux. Vérifiez l’espace disponible.",
   "The combined segment index exceeds the browser budget. Open fewer segments or convert to XVP first.": "L’index combiné dépasse la limite du navigateur. Ouvrez moins de segments ou convertissez-les au format XVP.",
-  "Some topics exceeded the scan memory budget. Results are incomplete. Use range-based XVP or a smaller recording.": "Certains sujets dépassent la mémoire allouée à l’analyse. Les résultats sont incomplets. Utilisez XVP avec lecture par plages ou un enregistrement plus court."
+  "Some topics exceeded the scan memory budget. Results are incomplete. Use range-based XVP or a smaller recording.": "Certains sujets dépassent la mémoire allouée à l’analyse. Les résultats sont incomplets. Utilisez XVP avec lecture par plages ou un enregistrement plus court.",
+  "Published on": "Date de publication",
+  "Last update check": "Dernière recherche de mises à jour",
+  "Update download size": "Taille de la mise à jour",
+  "Update signature verified": "Signature de la mise à jour vérifiée",
+  "Update signature verification failed. Installation blocked.": "Échec de la vérification de la signature. Installation bloquée.",
+  "Updated version is running": "Version mise à jour démarrée",
+  "The requested version did not start. Check for updates again.": "La version demandée n’a pas démarré. Recherchez les mises à jour.",
+  "Restore workspace and playback position": "Restaurer l’espace de travail et la position de lecture"
 }

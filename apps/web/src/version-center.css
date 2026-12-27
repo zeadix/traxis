@@ -156,3 +156,13 @@
   .xv-version header { padding:8px 12px; }
   .xv-about dl { column-gap:var(--xv-space-8); }
 }
+
+.xv-version .xv-update-result {
+  display:grid;
+  gap:var(--xv-space-8);
+  padding:var(--xv-space-8);
+  background:var(--xv-surface-sunken);
+  border-radius:var(--xv-radius-md);
+}
+.xv-version .xv-verification[data-result="rejected"] {color:var(--xv-danger)}
+.xv-version .xv-verification[data-result="verified"] {color:var(--xv-accent-strong)}

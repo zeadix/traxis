@@ -5,11 +5,9 @@
  *  - 服务调用（callService → serviceResponse 回显）。
  */
 import { chromium } from "playwright";
-import { connectMock, addLivePanel } from "./lib/live-window.mjs";
-import { spawn } from "node:child_process";
+import { startFoxgloveMock, connectMock, addLivePanel } from "./lib/live-window.mjs";
 
-const server = spawn(process.execPath, ["e2e/mock-foxglove.mjs"], { cwd: process.cwd(), stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 800));
+const server = await startFoxgloveMock();
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -32,7 +30,7 @@ try {
   check("Offline graph", (await graph.getAttribute("data-graph-mode")) === "layout");
   await graph.locator("input").fill("speed_kph");
   await graph.locator("input").fill("");
-  await connectMock(page, "foxglove", 9097);
+  await connectMock(page, "foxglove", server.port);
 
   // advertise → 行表出现两个通道
   await page.waitForFunction(() => {

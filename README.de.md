@@ -55,7 +55,7 @@ Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf 
 
 Öffne in der 3D-Ansicht über das Würfelsymbol die Modellauswahl. Wähle das aufgezeichnete Modell, eines von 15 integrierten Modellen, ein installiertes Paket oder eine lokale GLB-Datei. Über die Vorschau kannst du das Modell vor dem Anwenden drehen. Die Aufzeichnung bleibt unverändert.
 
-Weitere Geräte lassen sich an einen TF-Frame oder ein Pose-Topic binden. Ein einzelnes Modell wird über Topic, Entitäts-ID und Index (ab 0) ausgewählt. Die 11 optionalen Pakete enthalten 12 weitere Varianten und sind nach der Installation offline verfügbar. Das Layout speichert die Paketversion. Lokale GLB-Dateien musst du nach dem Neustart erneut auswählen. Für bewegliche Gelenke verwende URDF mit Gelenkdaten.
+Weitere Geräte lassen sich an einen TF-Frame oder ein Pose-Topic binden. Ein einzelnes Modell wird über Topic, Entitäts-ID und Index (ab 0) ausgewählt. Die 11 optionalen Pakete enthalten 12 weitere Varianten und sind nach der Installation offline verfügbar. Das Layout speichert die Paketversion. Lokale GLB-Dateien bleiben standardmäßig nur für die Sitzung im Speicher. Auf Wunsch kannst du eine Kopie auf diesem Gerät speichern und später entfernen. Beim erneuten Öffnen prüft traxis die Prüfsumme. Für bewegliche Gelenke verwende URDF mit Gelenkdaten.
 
 ### Städtische LiDAR-Punktwolke im Detail
 

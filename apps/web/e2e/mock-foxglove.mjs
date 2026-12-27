@@ -6,9 +6,13 @@ import { WebSocketServer } from "ws";
 process.on("uncaughtException", (e) => console.error("MOCK-UNCAUGHT:", String(e).slice(0, 200)));
 process.on("unhandledRejection", (e) => console.error("MOCK-REJECTION:", String(e).slice(0, 200)));
 
-const PORT = 9097;
-
-const wss = new WebSocketServer({ port: PORT });
+const wss = new WebSocketServer({ host: "127.0.0.1", port: process.send ? 0 : 9097 });
+if (process.send) process.on("disconnect", () => process.exit(0));
+wss.once("error", error => { console.error(error); process.exit(1); });
+wss.once("listening", () => {
+  if (process.send) process.send(wss.address().port);
+  else console.log("mock foxglove on " + wss.address().port);
+});
 
 const channels = [
   {
@@ -201,5 +205,3 @@ wss.on("connection", (ws) => {
     subIds.delete(ws);
   });
 });
-
-console.log(`mock foxglove on ${PORT}`);

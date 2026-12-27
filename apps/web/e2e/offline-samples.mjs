@@ -61,6 +61,9 @@ try{
   await state(ids[1],"ready");
   await card(ids[1]).locator("[data-sample-id]").click();
   await page.waitForFunction(()=>window.__xvPkg?.channel_count()>0);
+  // Let asynchronous scene providers finish probing missing companion files.
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(requests,[]);
   await page.reload();
   await state("arm","ready");
   await arm.locator("button[aria-label^='Remove copy']").click();

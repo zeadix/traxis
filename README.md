@@ -57,7 +57,7 @@ Open **3D → Models and devices**. Try the city braking example, choose **Built
 
 - Choose the recorded model, one of 15 built-ins, an installed pack or a local GLB. **Add device** attaches another model to a TF frame or pose topic. **Scene entity** replaces a single model by topic, entity ID and zero-based index.
 - Install the 11 optional resource packs from the model picker or **Tools → Extensions**. They provide 12 additional designs, run no scripts and work offline. Layouts retain the pack version. Missing assets and incompatible joints are flagged.
-- A local self-contained GLB stays in memory for this session. Reopen the same file after restarting. The importer accepts static triangle meshes and base colors up to 32 MiB and 120,000 triangles. For articulated robots use URDF with its meshes and joint feedback.
+- A local GLB stays in memory by default. You can opt in to saving a copy on this device. Traxis checks its digest when reopening it and lets you remove it later. The importer accepts static triangle meshes and base colors up to 32 MiB and 120,000 triangles. For articulated robots use URDF with its meshes and joint feedback.
 
 ### Urban LiDAR up close
 
@@ -398,6 +398,8 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 The start page lists 34 synthetic projects. The browser generates 23 on demand and loads 11 from packages. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. Change the interface language in Settings.
 
+On supported official sample cards, save a copy before disconnecting. Each file is verified against a pinned SHA-256 digest. You can recheck or delete a copy on the same card. You still need the desktop client or a loaded web application to open it.
+
 Drag a window to split it or stack it as a tab. Workspaces can stack only with other workspaces. Use the plus and copy buttons to add one. Editing a template creates a personal copy. Import and export JSON from the layout list. Use `Ctrl+Z` to undo.
 
 Use `Ctrl+K` to find panels, topics and fields. Topic search ignores case and surrounding spaces. `VhStAtE` matches `/vehicle/state`. Confirm with Enter. For custom devices, bind fields in panel settings and verify units. A multiplier of `3.6` converts m/s to km/h. Coordinate labels alone do not transform data.
@@ -482,6 +484,10 @@ The test patterns help check video synchronization. Double-click a camera to enl
 
 ### Open your own recordings
 
+Use **Open → Play multiple MCAP segments** to load a sequence on one clock. Each file needs a chunk index, matching channel definitions and a distinct time range. Open overlapping recordings separately. A combined index above the 128 MiB estimate requires a smaller batch or conversion to XVP.
+
+For remote capture, save a task in **Device recording** and choose the topics to collect. The [recording agent](crates/xvp-agent/README.md) can also create one independent XVP file per sealed segment with `--archive DIR`. Allow space for both copies.
+
 Drop a local MCAP or ROS 1 bag into the viewer or use `Ctrl+O` (macOS `⌘O`). Processing stays on the device. Indexed MCAPs load in sections. Convert unindexed files larger than 64 MiB or files with a chunk larger than 64 MiB before or after decompression using the CLI. Choose a fresh output path.
 
 ```sh
@@ -525,6 +531,10 @@ target/release/xvdata serve drive-web --port 8081
 Open `http://127.0.0.1:8081` in the viewer. Deploy `preview/` with the main package. Double-click a tile to inspect the original. Pixel readings and snapshots use the displayed resolution.
 
 ### Compare and share
+
+Open the event center to scan the recording for gaps, warnings and signal conditions. Review incomplete topics before exporting. Filter the report, add a conclusion and attach up to six images. Check screenshots for sensitive content.
+
+Projects and favorites are local to your device. The optional team index shares metadata and annotations. Run `python3 scripts/team-index.py index.sqlite` for local administration. For multiple users, put it behind an authenticated same-origin proxy, configure `--roles roles.json` and set `TRAXIS_TEAM_PROXY_SECRET` to a random secret of at least 32 ASCII characters. The proxy must overwrite both `X-Traxis-Proxy` and `X-Traxis-User` with the shared secret and authenticated user ID. Roles are `reader`, `editor` and `admin`. Administrators can restore up to 32 previous revisions. Use `--backup NEW_FILE` for a separate snapshot.
 
 Align two recordings by start, peak or manual offset. The second source uses `B = A − offset`. Check source URLs, layout text and signal fields before sharing. Links carry no media or annotations. Recipients need access to the data. Export annotations as JSON if saving fails.
 

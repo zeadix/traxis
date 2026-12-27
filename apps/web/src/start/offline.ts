@@ -30,6 +30,11 @@ function resource(url:string):Resource|undefined {
   }
 }
 
+export function isSampleRoot(url:string) {
+  const found=resource(url);
+  return !!found && site+found.entry.path===url;
+}
+
 // These samples total less than 12 MiB. One record per sample gives an
 // atomic commit after checking every digest, including layouts and URDF.
 function disk(id:string,op:"read"|"write"|"delete",data?:Stored,signal?:AbortSignal){

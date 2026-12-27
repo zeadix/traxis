@@ -1,5 +1,6 @@
 // 从 apps/web 启动 Vite 预览后运行本脚本。只测仓库公开样例，使用 Chromium。
 // APP_URL=http://127.0.0.1:5297 node scripts/replay-probe.mjs > /tmp/replay.json
+import { nineMixedLayout } from "../e2e/lib/nine-layout.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { seekBurst } from "../e2e/lib/seek-burst.mjs";
@@ -20,20 +21,7 @@ const cameraRow = {
   splitPercentages: [25, 25, 25, 25],
 };
 function layout(name) {
-  if (name === "nine-mixed") {
-    const config = JSON.parse(read("e2e/fixtures/layout-drive-all.json"));
-    const { windows, tree } = config.inner;
-    // gen_drive places five extra cameras ahead of the state channels.
-    for (const [id, win] of Object.entries(windows)) {
-      if (win.type === "video") delete windows[id];
-      else if (win.bindId != null) win.bindId += 5;
-    }
-    windows["scene3d-1"].settings.sceneChannels = Array.from({ length: 44 }, (_, i) => i + 1);
-    windows["plot-2"].settings = {series:[{channelId:17,path:"speed_kph",filter:""}]};
-    windows.wall = {id:"wall", type:"wall", bindId:null, settings:{hidden:["i43","i44"],originalQuality:process.env.XV_ORIGINAL==="1"}};
-    tree.children[0] = "wall";
-    return Buffer.from(JSON.stringify(config)).toString("base64url");
-  }
+  if (name === "nine-mixed") return nineMixedLayout(process.env.XV_ORIGINAL === "1");
   if (name === "nine") {
     const ids = Array.from({ length: 9 }, (_, i) => "video-" + i);
     const mediaRenderer = process.env.XV_MEDIA_RENDERER;

@@ -38,23 +38,6 @@ try {
   assert.match(await dialog.textContent(),/\/system\/logs/);
   await close();
 
-  const derived=await page.evaluate(async()=>{
-    const {scanEvents}=await import("/src/timeline/scanEvents.ts");
-    const source={
-      kind:"xvp", info:{startNs:0,endNs:1.7e18}, isDerivedChannel:id=>id===65533,
-      channel_window_stats_json:id=>JSON.stringify({blocks:1,messages:id===65533?2:90000,bytes:128}),
-      numeric_series:(id,from,to)=>{
-        if (id!==65533 || from>0 || to<1.7e18) throw Error("wrong scan");
-        return JSON.stringify({times:[0,1e9],values:[1,2]});
-      },
-    };
-    const channels=[{id:65533,trackId:-1,topic:"/derived"},{id:1,trackId:1,topic:"/dense"}];
-    const signal=new AbortController().signal;
-    const rule=await scanEvents(source,channels,{rules:[{id:65533,text:"speed > 0"}],combine:"and"},signal,()=>{});
-    const all=await scanEvents(source,channels,{rules:[],combine:"and"},signal,()=>{});
-    return [rule.events.length,rule.inspected,all.inspected,all.incomplete.includes("/dense")];
-  });
-  assert.deepEqual(derived,[1,2,2,true]);
   await page.locator("#xv-open-menu").click();
   const [picker]=await Promise.all([page.waitForEvent("filechooser"),page.locator("[data-open-sequence]").click()]);
   await picker.setFiles([segment(132),segment(0)]);

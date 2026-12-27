@@ -3,11 +3,9 @@
  * TF 树就位（base_link / lidar 相对 map 的位移随 tick 走），3D 场景在实时源上正常出图。
  */
 import { chromium } from "playwright";
-import { connectMock } from "./lib/live-window.mjs";
-import { spawn } from "node:child_process";
+import { startFoxgloveMock, connectMock } from "./lib/live-window.mjs";
 
-const server = spawn(process.execPath, ["e2e/mock-foxglove.mjs"], { cwd: process.cwd(), stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 800));
+const server = await startFoxgloveMock();
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
 const errors = [];
@@ -23,7 +21,7 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes("视频轨"), null, { timeout: 120_000 });
   await page.waitForTimeout(1000);
 
-  await connectMock(page, "foxglove", 9097);
+  await connectMock(page, "foxglove", server.port);
   await page.waitForFunction(() => document.body.innerText.includes("/mock/tf"), null, { timeout: 20_000 });
   check("连接后出现 /mock/tf", true);
   // 订阅 /mock/tf 与 /mock/scene

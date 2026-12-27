@@ -1,0 +1,22 @@
+{
+  "zh": {
+    "published": "发布日期",
+    "lastCheck": "上次检查",
+    "size": "更新包大小",
+    "verified": "更新包签名已验证",
+    "rejected": "更新包签名验证失败，已阻止安装。",
+    "running": "已启动更新后的版本",
+    "previous": "未启动目标版本，请再次检查更新。",
+    "restore": "恢复上次工作区和播放位置"
+  },
+  "en": {
+    "published": "Published on",
+    "lastCheck": "Last update check",
+    "size": "Update download size",
+    "verified": "Update signature verified",
+    "rejected": "Update signature verification failed. Installation blocked.",
+    "running": "Updated version is running",
+    "previous": "The requested version did not start. Check for updates again.",
+    "restore": "Restore workspace and playback position"
+  }
+}

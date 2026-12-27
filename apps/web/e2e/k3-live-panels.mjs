@@ -5,11 +5,9 @@
  *  - Raw 面板绑定同通道显示最新消息。
  */
 import { chromium } from "playwright";
-import { connectMock, addLivePanel } from "./lib/live-window.mjs";
-import { spawn } from "node:child_process";
+import { startFoxgloveMock, connectMock, addLivePanel } from "./lib/live-window.mjs";
 
-const server = spawn(process.execPath, ["e2e/mock-foxglove.mjs"], { cwd: process.cwd(), stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 800));
+const server = await startFoxgloveMock();
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
@@ -26,7 +24,7 @@ try {
   await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120_000 });
   await page.waitForTimeout(1200);
 
-  await connectMock(page, "foxglove", 9097);
+  await connectMock(page, "foxglove", server.port);
   // 工作台通道表出现实时通道（dataSource 切换 + 首条消息 ingest）
   await page.waitForFunction(() => document.body.innerText.includes("/mock/json"), { timeout: 20_000 });
   check("连接后工作台出现实时通道（dataSource 切换）", true);

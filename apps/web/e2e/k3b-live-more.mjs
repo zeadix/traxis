@@ -8,11 +8,9 @@
  * 多出来的那个）：不能按标题或 DOM 顺序找——默认包自带布局，标题会重名，停靠引擎的叶子顺序是树序。
  */
 import { chromium } from "playwright";
-import { connectMock, addLivePanel } from "./lib/live-window.mjs";
-import { spawn } from "node:child_process";
+import { startFoxgloveMock, connectMock, addLivePanel } from "./lib/live-window.mjs";
 
-const server = spawn(process.execPath, ["e2e/mock-foxglove.mjs"], { cwd: process.cwd(), stdio: "ignore" });
-await new Promise((r) => setTimeout(r, 1000));
+const server = await startFoxgloveMock();
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });
@@ -25,7 +23,7 @@ const check = (name, ok, detail = "") => {
 };
 
 const connectLive = async () => {
-  await connectMock(page, "foxglove", 9097);
+  await connectMock(page, "foxglove", server.port);
   await page.waitForFunction(() => document.body.innerText.includes("/mock/log"), { timeout: 20_000 });
   // 订阅 scene/cam/log 三通道
   await page.evaluate(() => {

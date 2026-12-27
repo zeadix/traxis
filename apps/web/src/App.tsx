@@ -308,6 +308,7 @@ export function App() {
   const [liveReq, setLiveReq] = useState<{ url: string; protocol: string; seq: number } | null>(null);
   // K3：实时数据源（连接激活时替换工作台 dataSource，消息进面板）
   const openSeqRef = useRef(0);
+  const updateRestore = useRef<{url:string;seconds:number}|null>(null);
   /** 当前包地址（openPackage 里要看一眼状态有没有变：没变就没有 effect 替它接着加载） */
   const pkgUrlRef = useRef(pkgUrl);
   pkgUrlRef.current = pkgUrl;
@@ -568,7 +569,9 @@ export function App() {
     const timeParam = file || (sampleLink?.tutorial && requested !== tutorialTarget.current)
       ? null : new URLSearchParams(window.location.search).get("t");
     tutorialTarget.current = null;
-    const deepLink = Number(timeParam) || 0;
+    const restore = updateRestore.current;
+    updateRestore.current = null;
+    const deepLink = restore?.url === requested ? restore.seconds : Number(timeParam) || 0;
     if (!position) {
       ++directoryTicket.current;
       if (directory.current?.baseUrl !== requested) directory.current = null;
@@ -2117,7 +2120,13 @@ export function App() {
           </div>
         )}
         <Suspense fallback={null}>
-          <VersionCenter open={aboutOpen} setOpen={setAboutOpen} blocked={deviceBusy || loading || !!progress}/>
+          <VersionCenter open={aboutOpen} setOpen={setAboutOpen} blocked={deviceBusy || loading || !!progress}
+            recent={recent} source={isLive || streamUrl || workspaceKey !== sourceUrl ? "" : sourceUrl}
+            elapsed={()=>loaded ? (getPlayheadValue()-loaded.info.startNs)/1e9 : 0}
+            restore={!sourceUrl && !connected && !waitingForDesktop && !pkgUrl ? (url,seconds)=>{
+              updateRestore.current={url,seconds};
+              launchUrl(url);
+            } : undefined}/>
         </Suspense>
       </header>
 

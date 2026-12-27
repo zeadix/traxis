@@ -4,6 +4,7 @@ import type { ChannelLike } from "../panels/registry";
 import { message } from "../review";
 import { ensurePacksForChannels } from "../loader";
 import { readSidecar } from "../sparsePack";
+import { sampleHost } from "../xfetch";
 import { urdfToEntities, type UrdfModel } from "../ros/urdf";
 import { t } from "../i18n";
 import { word } from "./robotRead";
@@ -20,6 +21,9 @@ async function sidecar(url: string): Promise<Result> {
   const bytes = await readSidecar(url, "robot.urdf");
   let text = bytes && new TextDecoder().decode(bytes);
   if (!text && /\.(xvp|zip)$/i.test(url) && /^(https?:\/\/|\/|\.\/)/i.test(url)) {
+    // A reviewed sample is self-contained. Its parent folder may contain
+    // unrelated projects and is never part of the verified offline copy.
+    if (url.startsWith(sampleHost) && (await import("../start/offline")).isSampleRoot(url)) return empty;
     const response = await fetch(url.replace(/\/[^/]*$/, "/robot.urdf"));
     if (response.ok) text = await response.text();
   }
