@@ -109,6 +109,9 @@ export function channelsFor(win:PanelInstance,channels:Channel[],configuring=fal
   const groups=devices(channels);
   const chosen=win.bindId==null?undefined:channels.find(c=>c.id===win.bindId);
   if(win.bindId!=null&&!chosen)return [];
+  // A nested member is bound to one exact schema. Never merge fields from
+  // another device, even when a new layout puts a different channel at its ID.
+  if(!configuring && settings?.deviceMember!=null)return chosen && usable(chosen)?[chosen]:[];
   if(chosen && settings?.singleTopic===true)return usable(chosen)?[chosen]:[];
   const pool=groups.filter(g=>g.types.includes(win.type));
   const preferred=chosen?scope(chosen):settings?.device;
@@ -142,6 +145,24 @@ export function pick(o:unknown,path:string) {
   return item;
 }
 export type ValueAt = {channel:Channel; value:Signals; ns:number};
+export function memberRows(values:ValueAt[],config:unknown,primary:number|null):ValueAt[]{
+  if(config==null)return values;
+  const {topic,schema,encoding,arrayPath,idPath,id}=obj(config);
+  if(values.length!==1 || typeof arrayPath!=="string" || !arrayPath ||
+      typeof idPath!=="string" || !idPath || typeof id!=="string" || !id || id.length>256)return [];
+  const row=values[0],source=row.channel;
+  if(source.id!==primary || topic!==source.topic || schema!==(source.schemaName??"") || encoding!==source.encoding)return [];
+  let found:Signals|undefined;
+  for(const entry of list(pick(row.value,arrayPath))){
+    const key=pick(entry,idPath);
+    if((typeof key==="string" || Number.isSafeInteger(key)) && String(key)===id){
+      if(found)return []; // Duplicate IDs are ambiguous, regardless of array order.
+      found=obj(entry);
+    }
+  }
+  return found?[{...row,value:found}]:[];
+}
+
 export function partMapping(raw:unknown){
   const entries=new Map<string,string>();
   if(typeof raw!=="string")return entries;

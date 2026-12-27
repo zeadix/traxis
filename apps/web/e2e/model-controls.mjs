@@ -95,10 +95,26 @@ try{
   await p.reload();
   await by("warning").waitFor();
   await show();
+  // Persistence is local and opt-in. Reimport the exact same digest.
+  await by("persist").check();
+  await by("local").setInputFiles({...local,buffer:syntheticGlb()});
+  await by("saved").waitFor();
+  await p.reload();
+  await p.waitForFunction(n=>window.__xvScene?.triangles.vertexCount===n+6,hidden[2]);
+  await show();
+  await by("saved").waitFor();
+  assert.doesNotMatch(await by("controls").innerText(),/Private test/);
+  await by("forget").click();
+  await by("forget").click();
+  await by("saved").waitFor({state:"detached"});
+  await p.reload();
+  await by("warning").waitFor();
+  await show();
+  assert.equal(await by("restore").count(),0);
   await by("reset").click();
   await by("apply").click();
   await by('source-active="auto"').waitFor();
   await p.waitForFunction(n=>window.__xvScene.meshes.cube.opaque.count===n,original[0]);
   assert.deepEqual(errors,[]);
-  console.log("PASS preview, replacement, undo, redo, layout, offline pack, GLB import, missing resource and restore");
+  console.log("PASS preview, replacement, undo, redo, layout, offline pack, GLB import, missing file, opted-in offline restore and deletion");
 }finally{await browser.close();}

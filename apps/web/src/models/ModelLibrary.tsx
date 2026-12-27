@@ -3,7 +3,8 @@ import {listModelPacks, installModelPack} from "../extensions/modelPacks";
 import {Button} from "../ui/Button";
 import {Icon} from "../ui/Icon";
 import {topicResults} from "../ui/topicSearch";
-import {forgetLocal,importLocal} from "./assets";
+import {forgetLocal,importLocal,restoreLocal} from "./assets";
+import {savedLocalIds,saveLocalFile} from "./localStore";
 import {label, nameOf, type Label} from "./controlText";
 import {ModelPreview} from "./ModelPreview";
 import {modelMessage} from "./modelText";
@@ -115,15 +116,24 @@ function Install({name,version}:{name:string;version?:string}) {
   </>;
 }
 
-function RemoveLocal({id}:{id:string}) {
+function RemoveLocal({id,saved,refresh}:{id:string;saved:boolean;refresh:()=>void}) {
+  const [error,failed]=useState(false);
+  const [busy,removing]=useState(false);
+  async function remove(){
+    removing(true);
+    try{await forgetLocal(id,saved);refresh();}
+    catch{failed(true);}
+    finally{removing(false);}
+  }
   const [confirm,setConfirm]=useState(false);
   return <div className="xv-model-line">
     {confirm && <>
       <small role="status">{label("forgetNote")}</small>
       <Button variant="ghost" size="sm" onClick={()=>setConfirm(false)}>{label("cancel")}</Button>
     </>}
-    <Button size="sm" icon="trash" data-model-forget={id}
-      onClick={()=>confirm?forgetLocal(id):setConfirm(true)}>{label("forget")}</Button>
+    <Button size="sm" icon="trash" data-model-forget={id} disabled={busy}
+      onClick={()=>confirm?void remove():setConfirm(true)}>{label("forget")}</Button>
+    {error&&<small role="alert">{label("storageError")}</small>}
   </div>;
 }
 
@@ -132,11 +142,21 @@ export function ModelLibrary({binding,options,choose}:{
 }) {
   const [remote,setRemote]=useState<ModelSpec[]>([]);
   const [loading,setLoading]=useState(false);
-  const [error,setError]=useState<"localError"|"networkError">();
+  const [error,setError]=useState<"localError"|"networkError"|"storageError">();
+  const [persist,remember]=useState(false);
+  const [saved,loaded]=useState<string[]>();
+  const [epoch,refresh]=useState(0);
   const alive=useRef(true);
   const input=useRef<HTMLInputElement>(null);
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false;};},[]);
   const local=binding.source==="local", pack=binding.source==="pack";
+  useEffect(()=>{
+    if(!local)return;
+    let live=true;
+    savedLocalIds().then(ids=>{if(live)loaded(ids);},()=>{if(live)setError("storageError");});
+    return ()=>{live=false;};
+  },[local,epoch]);
+  const update=()=>refresh(v=>v+1);
   const all=useMemo(()=>{
     const keys=new Set(options.map(versionKey));
     return options.concat(remote.filter(spec=>!keys.has(versionKey(spec))));
@@ -164,11 +184,16 @@ export function ModelLibrary({binding,options,choose}:{
     } catch {if(alive.current)setError("networkError");}
     finally {if(alive.current)setLoading(false);}
   };
-  async function load(file:File) {
+  async function load(file:File|string) {
     setLoading(true);
     setError(undefined);
     try {
-      const next=await importLocal(file);
+      const next=typeof file==="string"?await restoreLocal(file):await importLocal(file);
+      if(!next)throw Error("GLB");
+      if(typeof file!=="string" && persist){
+        try{await saveLocalFile(next.id,file);update();}
+        catch{if(alive.current)setError("storageError");}
+      }
       if(alive.current)preview(next);
     } catch { if(alive.current)setError("localError"); }
     finally {if(alive.current)setLoading(false);}
@@ -182,6 +207,12 @@ export function ModelLibrary({binding,options,choose}:{
       }}/>
       <Button size="sm" icon="folder-open" onClick={()=>input.current?.click()} disabled={loading}>{label("chooseLocal")}</Button>
       <small>{label("localHelp")}</small>
+      <label className="xv-model-line"><input type="checkbox" data-model-persist="" checked={persist}
+        disabled={!saved||loading} onChange={e=>remember(e.target.checked)}/>{label("rememberFile")}</label>
+      {saved?.filter(id=>!options.some(m=>m.id===id)).map(id=><div className="xv-model-line" key={id}>
+        <Button size="sm" data-model-restore={id} disabled={loading} onClick={()=>void load(id)}>{id.slice(0,12)}.glb</Button>
+        <RemoveLocal id={id} saved refresh={update}/>
+      </div>)}
     </>}
     {pack && <div className="xv-model-line">
       <Button size="sm" icon="download" data-model-online="" disabled={loading}
@@ -197,7 +228,8 @@ export function ModelLibrary({binding,options,choose}:{
         <strong>{nameOf(spec)}</strong>
         <small>{(binding.size??spec.size).map(n=>Number(n.toPrecision(4))).join(" × ")} m</small>
       </div>
-      {local && <RemoveLocal key={spec.id} id={spec.id}/>}
+      {local && saved?.includes(spec.id) && <small role="status" data-model-saved="">{label("onDevice")}</small>}
+      {local && <RemoveLocal key={spec.id} id={spec.id} saved={!!saved?.includes(spec.id)} refresh={update}/>}
     </>}
     {binding.pack && <div className="xv-model-line">
       <small>{[binding.pack,binding.version,spec?.author,spec?.license,spec?.bytes&&Math.ceil(spec.bytes/1024)+" KiB"].filter(Boolean).join(" · ")}</small>

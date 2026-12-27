@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {DataSource} from "../datasource";
 import {message,type Channel} from "../review";
 import {obj,num,previousNs,sampleCursor} from "../robot/robotData";
-import {merge,type ValueAt} from "./signals";
+import {memberRows,merge,type ValueAt} from "./signals";
 import type {Signals,Point} from "./types";
 
 export const noSettings:Signals=Object.freeze({});
@@ -54,7 +54,7 @@ export function useSeries(ds:Readable|undefined,channels:Channel[],primary:numbe
   const [series,publish]=useState<Series>();
   const prev=useRef<Series|undefined>(undefined);
   const current=useMemo(()=>{
-    const values=snapshot(ds,channels,at,maxAge);
+    const values=memberRows(snapshot(ds,channels,at,maxAge),settings.deviceMember,primary);
     return {values,data:merge(values,settings,primary)};
   },[identity,at]);
   useEffect(()=>{
@@ -75,7 +75,7 @@ export function useSeries(ds:Readable|undefined,channels:Channel[],primary:numbe
           for(let i=keep.length-1;i>=0 && keep[i].ns>=start && backwards.length<1200;i--)backwards.push(keep[i]);
           break;
         }
-        const rows=active.filter((v):v is ValueAt=>!!v&&ns-v.ns<=maxAge);
+        const rows=memberRows(active.filter((v):v is ValueAt=>!!v&&ns-v.ns<=maxAge),settings.deviceMember,primary);
         const data=rows.length===1 && !settings.mapping && !settings.partNames && rows[0].channel.schemaName?.startsWith("traxis.pro.")
           ?rows[0].value:merge(rows,settings,primary);
         backwards.push({t:(ns-t0)/1e9,ns,data});

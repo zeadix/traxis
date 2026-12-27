@@ -41,7 +41,7 @@ import { extLayerEntities, subscribeExtLayers } from "./extensions/manager";
 
 import { isCameraSync, loadCameraState, publishCamera, saveCameraState, setCameraSync, subscribeSyncCameras } from "./scene/cameraStore";
 import {
-  CubeLinks,
+  SceneLinks,
   INSTANCE_STRIDE,
   mergeScenes,
   parseSceneUpdate,
@@ -261,8 +261,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const gizmoRef = useRef<HTMLCanvasElement | null>(null);
   const [fields, setFields] = useState<{ name: string }[]>([]);
   const [fixedFrame, setFixedFrame] = useState(savedCam?.fixedFrame ?? robotFixedFrame ?? "");
-  const objectRefs = useRef(new CubeLinks());
-  const translucentRefs = useRef(new CubeLinks());
+  const objectRefs = useRef(new SceneLinks());
   const linkedSelection = useRef(false);
   const [selected, setSelected] = useState<{ type: PickedShape; index: number; transparent?: boolean }[]>([]);
   const selectionRef = useRef(selected);
@@ -317,6 +316,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     }).catch(()=>{if(!disposed)setWarning("missingEntity");});
     return ()=>{disposed=true;unsubscribe?.();};
   },[customModels]);
+  useEffect(()=>models?.restoreBound(bindings),[models,bindings]);
   const modelKeyPart=useMemo(()=>JSON.stringify(bindings)+"|"+assetRevision+"|"+!!models,[bindings,assetRevision,models]);
   const modelChannels=useMemo(()=>channels.filter(c=>bindings.some(b=>b.jointTopic===c.topic || b.poseTopic===c.topic)),[bindings,channels]);
   const modelWarning=customModels ? warning.split(",").map(modelMessage).filter(Boolean).join(" · ") : "";
@@ -916,12 +916,19 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     // 选中描边：用实例自己的旋转矩阵 + 尺寸画 12 条棱的外框（黄，按主题适配）
     const selection = overlay.paint("selected", {r:1,g:1,b:.2,a:1});
     const {r:mr, g:mg, b:mb} = selection;
-    for (const sel of selected) {
+    // Never mark a different entity at the previous buffer index, even for the
+    // first draw after a reordered update. Tracking must precede GPU submission.
+    const target = linkedObject && objectRefs.current.find(linkedObject,selected[0]);
+    const markers = linkedObject ? target ? [target] : [] : selected;
+    for (const sel of markers) {
       const set = meshes[sel.type];
       if (!set) continue;
       const src = sel.transparent ? set.transparent.vertexData : set.opaque.vertexData;
       const o = sel.index * INSTANCE_STRIDE;
       if (src.length < o + INSTANCE_STRIDE) continue;
+      if (track && target && Number.isFinite(src[o+9]) && Number.isFinite(src[o+10]) && Number.isFinite(src[o+11])) {
+        cameraRef.current.target = [src[o+9],src[o+10],src[o+11]];
+      }
       const r0 = [src[o], src[o + 1], src[o + 2]];
       const r1 = [src[o + 3], src[o + 4], src[o + 5]];
       const r2 = [src[o + 6], src[o + 7], src[o + 8]];
@@ -1126,7 +1133,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       const has = cur.some(same);
       const next = !hit ? (multi ? cur : []) : multi ? (has ? cur.filter(s => !same(s)) : [...cur, hit]) : has ? [] : [hit];
       const one = next.length === 1 ? next[0] : undefined;
-      const link = one?.type === "cube" ? (one.transparent ? translucentRefs : objectRefs).current.get(one.index) : undefined;
+      const link = one && objectRefs.current.get(one);
       linkedSelection.current = !!link;
       onLinkObject?.(link ?? null);
       setSelected(next);
@@ -1148,7 +1155,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
     const r = rendererRef.current;
     if (r) r.render(sceneRef.current, cameraRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, measurePts]);
+  }, [selected, measurePts, track, linkedObject]);
 
   useEffect(() => {
     setSelected(previous => previous.length ? [] : previous);
@@ -1337,8 +1344,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       };
       if (single && isPointcloud && channelId !== null) {
         cloudModels();
-        objectRefs.current = new CubeLinks();
-        translucentRefs.current = new CubeLinks();
+        objectRefs.current = new SceneLinks();
         // ---- 点云路径 ----
         const stamp = ds.latest_log_time?.(channelId,timeNs) ?? -1;
         if (stamp >= 0 && stamp <= timeNs) contentKey = `${channelId}|${stamp}`;
@@ -1370,8 +1376,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         (window as unknown as { __xvScene?: unknown }).__xvScene = buffers;
       } else if (single && channelId !== null && schemaName && /pointcloud2/i.test(schemaName) && ds.ros_pointcloud2_framed) {
         cloudModels();
-        objectRefs.current = new CubeLinks();
-        translucentRefs.current = new CubeLinks();
+        objectRefs.current = new SceneLinks();
         const stamp = ds.latest_log_time?.(channelId,timeNs) ?? -1;
         if (stamp >= 0 && stamp <= timeNs) contentKey = `${channelId}|${stamp}`;
         const {frame} = loadCloud(channelId,bound?.topic ?? "",stamp,true);
@@ -1441,8 +1446,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         lastSceneSigRef.current = sig;
         const scenes: NonNullable<ReturnType<EntityStore["buildScene"]>>[] = [];
         const perChannel: string[] = [];
-        const refs = new CubeLinks();
-        const translucent = new CubeLinks();
+        const refs = new SceneLinks();
         let totalEntities = 0;
         let rosError = "";
         let rosChannels = 0;
@@ -1573,8 +1577,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               if (chId === channelId) {
                 primaryBoundsRef.current = { center: [...one.center] as [number, number, number], radius: one.radius };
               }
-              refs.append(chId, one.meshes.cube.opaque);
-              translucent.append(chId, one.meshes.cube.transparent);
+              refs.append(chId, one.meshes);
               scenes.push(one);
               const st = one.stats;
               perChannel.push(t("scene3d.perChanStats", { short, lines: st.lines, cubes: st.cubes, texts: st.texts }));
@@ -1633,8 +1636,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               if (chId === channelId) {
                 primaryBoundsRef.current = { center: [...one.center] as [number, number, number], radius: one.radius };
               }
-              refs.append(chId, one.meshes.cube.opaque);
-              translucent.append(chId, one.meshes.cube.transparent);
+              refs.append(chId, one.meshes);
               scenes.push(one);
               totalEntities += store.size();
               const st = one.stats;
@@ -1645,7 +1647,6 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
           }
         }
         objectRefs.current = refs;
-        translucentRefs.current = translucent;
         lastChannelRef.current = channelId;
         const result=override?.finish(!!deviceGroup && !urdf);
         if(result){
@@ -1890,25 +1891,18 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
 
   // Resolve by channel and entity identity after every rebuild, including paused seeks.
   useEffect(() => {
-    if (!linkedObject && !linkedSelection.current) return;
-    const solidIndex = linkedObject ? objectRefs.current.indexOf(linkedObject) : -1;
-    const translucent = solidIndex < 0;
-    const index = translucent && linkedObject ? translucentRefs.current.indexOf(linkedObject) : solidIndex;
-    linkedSelection.current = index >= 0;
-    if(track&&index>=0&&sceneRefRaw.current){
-      const cubes = sceneRefRaw.current.meshes.cube;
-      const xyz=(translucent ? cubes.transparent : cubes.opaque).vertexData.subarray(index*INSTANCE_STRIDE+9,index*INSTANCE_STRIDE+12);
-      if(xyz.length===3){
-        cameraRef.current.target=[xyz[0],xyz[1],xyz[2]];
-        if(sceneRef.current)rendererRef.current?.render(sceneRef.current,cameraRef.current);
-      }
+    if (!linkedObject) {
+      if (track) trackID(false);
+      if (!linkedSelection.current) return;
     }
-    if (index < 0) {
+    const hit = linkedObject && objectRefs.current.find(linkedObject,selected[0]);
+    linkedSelection.current = !!hit;
+    if (!hit) {
       if (selected.length) setSelected([]);
-    } else if (selected.length !== 1 || selected[0].type !== "cube" || !!selected[0].transparent !== translucent || selected[0].index !== index) {
-      setSelected([{type:"cube", index, transparent:translucent}]);
+    } else if (selected.length !== 1 || hit !== selected[0]) {
+      setSelected([hit]);
     }
-  }, [linkedObject, track, timeNs, channelId, tfKey, selected, visibilityKey, paintKey]);
+  }, [linkedObject, track, timeNs, channelId, tfKey, selected, visibilityKey, paintKey, dataEpoch, layers, layerEpoch, modelKeyPart, fixedFrame]);
 
   // U6 对象检查器：selected 变化 → 读实例记录（平移/尺寸/颜色来自实例缓冲，与渲染同源）
   useEffect(() => {
@@ -1938,7 +1932,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       color: hex,
       alpha: src[o + 18],
     });
-  }, [selected, timeNs, tfKey, paintKey]);
+  }, [selected, timeNs, tfKey, paintKey, dataEpoch, layers, layerEpoch, modelKeyPart, fixedFrame]);
 
   /** 回中：恢复默认朝向，并把镜头重新对准当前场景内容（不是跳到固定原点）。 */
   /** 回中/初始视角目标：切到车身系（如有），镜头对准固定系原点（主车 + 20×20 网格）。
@@ -2036,7 +2030,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
         else if (robotTools) closeRobot();
         else if (cloudTools) {
           closeCloud();
-        } else if (inspector) {
+        } else if (inspector || (linkedObject && track)) {
           setSelected([]);
           onLinkObject?.(null);
         } else if (showInfo) toggleShowInfo();
@@ -2327,11 +2321,21 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
               </section>
             </aside>
           )}
+          {!inspector && track && linkedObject && (
+            <div className="xv-inspector" role="status" data-scene-waiting="">
+              <div className="xv-inspector__head">
+                <Button size="sm" active aria-pressed onClick={()=>trackID(false)}>{t("lab.follow")}</Button>
+                <b title={linkedObject.id}><span>{linkedObject.id}</span></b>
+                <Button size="sm" variant="ghost" icon="close" aria-label={t("scene3d.deselect")} onClick={()=>onLinkObject?.(null)}/>
+              </div>
+              <span>{t("scene.noMessage")}</span>
+            </div>
+          )}
           {inspector && (
             <div className="xv-inspector" role="status" data-inspector={inspector.type}>
               <div className="xv-inspector__head">
                 <span className="xv-swatch" style={{ background: inspector.color }} />
-                {linkedSelection.current&&linkedObject&&<Button size="sm" active={track} onClick={()=>trackID(!track)}>{t("lab.follow")}</Button>}
+                {linkedSelection.current&&linkedObject&&<Button size="sm" active={track} aria-pressed={track} data-scene-track="" onClick={()=>trackID(!track)}>{t("lab.follow")}</Button>}
                 <b title={selectionLabel}><span>{selectionLabel}</span></b>
                 <button
                   type="button"

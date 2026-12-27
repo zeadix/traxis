@@ -98,5 +98,8 @@
   "modelCrate": ["运输箱", "Transport crate"],
   "forget": ["移出本次会话", "Remove from session"],
   "forgetNote": ["其他面板若使用此模型，需重新选择文件。", "Panels using this model will need the file again."],
-  "cancel": ["取消", "Cancel"]
+  "cancel": ["取消", "Cancel"],
+  "rememberFile": ["导入时在本机保存副本并自动恢复（最多 8 个）", "Keep a local copy on import and restore it on startup (up to 8)"],
+  "onDevice": ["已保存在本机", "Saved on this device"],
+  "storageError": ["无法访问本机模型库，请检查存储权限和容量。", "Cannot access local model storage. Check permissions and available space."]
 }

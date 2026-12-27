@@ -1,3 +1,4 @@
+import {savedFile,deleteSavedFile} from "./localStore";
 import {dropMeshes} from "./rigidMesh";
 import {buildBuiltin} from "./builtins";
 import {parseSceneUpdate} from "../scene/parse";
@@ -7,14 +8,28 @@ import {rgb,type ScenePaint} from "../scene/appearance";
 import {sceneAppearance} from "../scene/skinEnvironment";
 import type {ModelBinding,ModelSpec,Triple} from "./types";
 
-// Deliberately session-local. Layouts may refer to the hash, never to a private path or file.
+// Session-only by default. Layouts refer only to the digest, including for saved files.
 const library=new Map<string,{spec:ModelSpec;mesh:GltfMesh}>();
 const pending=new Map<string,Promise<ModelSpec>>();
 const changes=new Set<()=>void>();
 export function watchLocal(cb:()=>void){changes.add(cb);return ()=>{changes.delete(cb);};}
 export const localModels=()=>Array.from(library.values(),x=>x.spec);
 export const localMesh=(id:string)=>library.get(id)?.mesh;
-export function forgetLocal(id:string){
+const restores = new Map<string,Promise<ModelSpec|undefined>>();
+export function restoreLocal(id:string):Promise<ModelSpec|undefined>{
+  const prior=library.get(id);
+  if(prior)return Promise.resolve(prior.spec);
+  const running=restores.get(id);
+  if(running)return running;
+  const job=savedFile(id).then(file=>file && importLocal(file,id)).finally(()=>restores.delete(id));
+  restores.set(id,job);
+  return job;
+}
+export async function forgetLocal(id:string,saved:boolean){
+  if(saved)await deleteSavedFile(id);
+  // A pending decoder must finish before removing the in-memory model.
+  await restores.get(id)?.catch(()=>{});
+  await pending.get(id)?.catch(()=>{});
   dropMeshes(id);
   if(library.delete(id))changes.forEach(fn=>fn());
 }
@@ -25,13 +40,14 @@ function decode(data:ArrayBuffer){
     const timeout=setTimeout(()=>{finish();reject(Error("timeout"));},30000);
     worker.onerror=worker.onmessageerror=()=>{finish();reject(Error("GLB"));};
     worker.onmessage=({data:mesh})=>{finish();if(mesh)resolve(mesh);else reject(Error("GLB"));};
-    worker.postMessage(data,[data]);
+    try{worker.postMessage(data,[data]);}catch(error){finish();reject(error);}
   });
 }
-export async function importLocal(file:File):Promise<ModelSpec>{
+export async function importLocal(file:File,expected?:string):Promise<ModelSpec>{
   if(!/\.glb$/i.test(file.name)||!file.size||file.size>32*1024*1024)throw Error("GLB");
   const data=await file.arrayBuffer();
   const id=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("");
+  if(expected && expected!==id)throw Error("GLB digest mismatch");
   const prior=library.get(id);
   if(prior)return prior.spec;
   const job=pending.get(id);

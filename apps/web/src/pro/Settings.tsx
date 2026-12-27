@@ -40,7 +40,10 @@ export default function Settings({win:original,channels:main,set,bind}:Props){
   const [chosen,choose]=useState<number>();
   const saved=obj(mapping[target]);
   const source=pool.find(c=>c.id===chosen)??pool.find(c=>c.topic===saved.topic)??selected??pool[0];
-  const paths=source?.paths??[];
+  const member=obj(config.deviceMember);
+  const prefix=str(member.arrayPath)+".";
+  const paths=member.arrayPath?[...new Set((source?.paths??[]).filter(p=>p.startsWith(prefix))
+    .map(p=>p.slice(prefix.length).replace(/^\d+\./,"")))]:source?.paths??[];
   const invalid=Object.values(mapping).some(v=>{
     const m=obj(v);
     return !pool.some(c=>c.topic===m.topic&&(c.schemaName??"")===m.schema&&c.encoding===m.encoding);
@@ -76,7 +79,29 @@ export default function Settings({win:original,channels:main,set,bind}:Props){
           {channels.filter(usable).map(c=><option value={c.id} key={c.id}>{c.topic}</option>)}
         </TopicSelect>
       </label>
-      <label className="pr-check"><input type="checkbox" disabled={!selected} checked={config.singleTopic===true} onChange={e=>set("singleTopic",e.target.checked)}/>{l("isolated")}</label>
+      <label className="pr-check"><input type="checkbox" disabled={!selected||!!config.deviceMember} checked={config.singleTopic===true||!!config.deviceMember} onChange={e=>set("singleTopic",e.target.checked)}/>{l("isolated")}</label>
+      <details open={config.deviceMember!=null||undefined}>
+        <summary>{l("member")}{member.id?" · "+str(member.id):""}</summary>
+        <form key={JSON.stringify([selected?.id,member])} data-member-fields="" onSubmit={e=>{
+          e.preventDefault();
+          const fields=new FormData(e.currentTarget);
+          if(!selected)return;
+          const [arrayPath,idPath,id]=["arrayPath","idPath","id"].map(k=>String(fields.get(k)).trim());
+          if(arrayPath&&idPath&&id)set("deviceMember",{arrayPath,idPath,id,topic:selected.topic,
+            schema:selected.schemaName??"",encoding:selected.encoding});
+        }}>
+          <small>{l("memberHint")}</small>
+          {(["arrayPath","idPath","id"] as const).map((k,i)=><label key={k}>
+            {l(i===0?"deviceArray":i===1?"memberKey":"memberId")}
+            <input name={k} className="xv-input" disabled={!selected} required maxLength={i===2?256:512}
+              placeholder={["devices","id","R1"][i]} defaultValue={str(member[k])}/>
+          </label>)}
+          <div className="pr-pair">
+            <Button type="submit" variant="primary" disabled={!selected}>{l("bind")}</Button>
+            <Button type="button" disabled={config.deviceMember==null} onClick={()=>set("deviceMember",undefined)}>{l("remove")}</Button>
+          </div>
+        </form>
+      </details>
       {(invalid||config.unbound===true)&&<small role="status">{l("stale")}</small>}
     </section>}
     {(kind==="C2"||kind.startsWith("R"))&&<section className="xv-settings-section">

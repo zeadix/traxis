@@ -297,7 +297,7 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
         <MapSettings win={win} set={set} bind={bind} channels={channels}/>
       </Suspense> : <BaseOptions win={win} set={set}/>}
       {provider&&<ProviderSettings key={provider+":"+rows[0].ch?.id} preview={layers?null:canvas.current?.parentElement} provider={provider} installed={ready} point={!lost?current:undefined}
-        zoom={view.zoom} tk={tk} setTk={v=>{changeTk(v);allow("");}} imagery={imagery} setImagery={setImagery}/>}
+        center={fitted?view:undefined} zoom={view.zoom} tk={tk} setTk={v=>{changeTk(v);allow("");}} imagery={imagery} setImagery={setImagery}/>}
       {remote && <>
         <p>{kind==="satellite" ? t("map.nasa")+" " : ""}{valid||tdt ? t("map.consent") : t("map.badUrl",{z:"{z}",x:"{x}",y:"{y}"})}</p>
         <Button data-map-enable="" icon={enabled?"stop":"link"} disabled={!valid} onClick={()=>allow(enabled?"":request)}>

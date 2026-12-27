@@ -12,9 +12,24 @@ import { parseSceneUpdate, type SceneEntity, type ParsedScene, type FrameXform }
 import type { ScenePaint } from "../scene/appearance";
 import { installedModels, subscribeModels } from "../extensions/modelPacks";
 import { buildBuiltin, builtins, jointNames } from "./builtins";
-import { modelPaint, localEntity, localMesh, localModels, watchLocal } from "./assets";
+import { modelPaint, localEntity, localMesh, localModels, watchLocal, restoreLocal } from "./assets";
 import { mapAngles } from "./bindings";
 import type { ModelBinding, ModelSpec, Triple } from "./types";
+
+// Rehydrate only the requested assets. Serialize reads so a layout cannot
+// start dozens of 32 MiB transfers and workers concurrently.
+let restoring = Promise.resolve();
+export function restoreBound(bindings:ModelBinding[]){
+  let disposed=false;
+  for(const binding of bindings){
+    const id=binding.model;
+    if(binding.source!=="local" || !id || !/^[a-f0-9]{64}$/.test(id) || localMesh(id))continue;
+    restoring=restoring.then(async()=>{
+      if(!disposed)await restoreLocal(id);
+    }).catch(()=>{}); // Missing or invalid data retains the recorded fallback and warning.
+  }
+  return ()=>{disposed=true;};
+}
 
 let activePanels=0;
 export function subscribeAssets(fn:()=>void){

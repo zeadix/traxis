@@ -44,6 +44,11 @@ try {
         window.reads[key]=(window.reads[key]??0)+1;
         if (ns===4000 && id===3) throw Error("missing calibration");
         if (id===3 || id===4) return id===3 ? bytes : other;
+        if (ns===7000 && id===5) return enc.encode(JSON.stringify({entities:[
+          {frame_id:"base",id:"vehicle",spheres:[{...cube,color:{...cube.color,a:.3}}]},
+          {frame_id:"base",id:"mast",cylinders:[{...cube,pose:{position:{x:3,y:0,z:10}}}]},
+          {frame_id:"base",id:"direction",arrows:[{pose:{position:{x:-3,y:0,z:10}}}]},
+        ]}));
         if (ns===3000 && id===5) throw Error("no sample");
         return enc.encode(JSON.stringify({entities:[id===5 ? {frame_id:"base",id:"vehicle",cubes:[cube]} :
           {frame_id:"base",lines:[line]}]}));
@@ -78,6 +83,13 @@ try {
   assert.deepEqual(await page.evaluate(()=>window.reads),{"3@1000":1,"4@1000":1,"5@1000":1,"6@1000":1,tf1000:1});
   await boxes.first().click();
   await host.locator("rect[aria-pressed=true]").nth(1).waitFor();
+  // The selected vehicle changes geometry and opacity between messages.
+  await page.evaluate(()=>window.renderWall(7000));
+  await host.locator("rect[data-entity=mast]").nth(1).waitFor();
+  assert.equal(await host.locator("rect[data-entity=direction]").count(),4);
+  assert.equal(await host.locator("rect[data-entity=vehicle][aria-pressed=true]").count(),2);
+  await page.evaluate(()=>window.renderWall(1000));
+  await host.locator("rect[data-entity=mast]").first().waitFor({state:"detached"});
   const toggle=cells.first().locator("[data-wall-project]");
   await toggle.click();
   assert.equal(await boxes.count(),1);

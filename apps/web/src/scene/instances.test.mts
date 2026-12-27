@@ -152,3 +152,32 @@ test("mixed roles, opacity and wireframes retain their individual box paths", ()
   cubes[12].size.z = 9;
   render();
 });
+
+test("linked selection follows IDs across shapes, channels, opacity changes and gaps", async () => {
+  const {SceneLinks} = await import("./parse.ts");
+  const shade = {r:1,g:0,b:1,a:.5};
+  const mixed = parseSceneUpdate({entities:[
+    {spheres:[{}]},
+    {id:"object", spheres:[{}, {color:shade}], arrows:[{color:shade}]},
+    {id:"joint", cylinders:[{}]},
+  ]});
+  const scene = new SceneLinks();
+  scene.append(7,mixed.meshes);
+  scene.append(9,mixed.meshes);
+  const link = {channel:9,id:"object"};
+  assert.equal(scene.get({type:"sphere",index:2}),undefined);
+  assert.deepEqual(scene.get({type:"cylinder",index:1}),{channel:9,id:"joint"});
+  assert.deepEqual(scene.get({type:"cylinder",index:1,transparent:true}),link);
+  const picked = {type:"cone" as const,index:1,transparent:true};
+  assert.deepEqual(scene.get(picked),link);
+  assert.equal(scene.find(link,picked),picked);
+  assert.deepEqual(scene.find(link),{type:"sphere",index:3,transparent:false});
+  const changed = new SceneLinks();
+  changed.append(7,mixed.meshes);
+  assert.equal(changed.find(link,picked),undefined);
+  changed.append(9,parseSceneUpdate({entities:[{id:"object",arrows:[{}]}]}).meshes);
+  assert.deepEqual(changed.find(link,picked),{type:"cone",index:0,transparent:false});
+  const replaced = new SceneLinks();
+  replaced.append(9,parseSceneUpdate({entities:[{id:"object",cubes:[{color:shade}]}]}).meshes);
+  assert.deepEqual(replaced.find(link,picked),{type:"cube",index:0,transparent:true});
+});

@@ -126,7 +126,7 @@ test("bounded concurrency and immediate cancellation on source changes",async t=
   assert.ok(requests.mock.calls.every(r=>r.arguments[1]?.signal?.aborted));
 });
 
-import {snapshot,wmts} from "./providers.ts";
+import {movedView,snapshot,wmts} from "./providers.ts";
 
 test("provider-specific coordinate systems and WMTS layers",()=>{
   const point={lat:39.9,lon:116.4};
@@ -142,4 +142,14 @@ test("provider-specific coordinate systems and WMTS layers",()=>{
     assert.ok(validTileTemplate(key));
   }
   assert.deepEqual(wmts("key",true).map(u=>new URL(u).searchParams.get("LAYER")),["img","cia"]);
+});
+
+test("metered snapshot follow ignores jitter, honors zoom and wraps across the dateline",()=>{
+  const p={lon:179.9999,lat:40,zoom:10};
+  assert.equal(movedView(undefined,p),true);
+  assert.equal(movedView(p,{...p,lon:-179.9999}),false);
+  assert.equal(movedView(p,{...p,lat:40.0001}),false);
+  assert.equal(movedView(p,{...p,lat:41}),true);
+  assert.equal(movedView(p,{...p,zoom:11}),true);
+  assert.equal(movedView(undefined,{...p,lat:NaN}),false);
 });

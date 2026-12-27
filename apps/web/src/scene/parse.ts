@@ -83,6 +83,56 @@ export class CubeLinks {
   }
 }
 
+const shapes = ["cube", "sphere", "cylinder", "cone"] as const;
+type Shape = typeof shapes[number];
+type Picked = {type:Shape; index:number; transparent?:boolean};
+
+// Every shape and opacity bucket has its own offsets in mergeScenes. Resolve
+// against those offsets rather than assuming that a picked index survives a seek.
+export class SceneLinks {
+  private readonly groups = new Map<Shape, {opaque:CubeLinks; transparent:CubeLinks}>();
+
+  append(channel:number, meshes:ParsedScene["meshes"]) {
+    for (const shape of shapes) {
+      const mesh = meshes[shape];
+      if (!mesh.opaque.count && !mesh.transparent.count) continue;
+      let pair = this.groups.get(shape);
+      if (!pair) {
+        pair = {opaque:new CubeLinks(), transparent:new CubeLinks()};
+        this.groups.set(shape, pair);
+      }
+      pair.opaque.append(channel, mesh.opaque);
+      pair.transparent.append(channel, mesh.transparent);
+    }
+  }
+
+  get(pick:Picked) {
+    return this.groups.get(pick.type)?.[pick.transparent ? "transparent":"opaque"].get(pick.index);
+  }
+
+  find(link:ObjectRef, previous?:Picked):Picked | undefined {
+    const same = previous && this.get(previous);
+    if (same?.channel === link.channel && same.id === link.id) return previous;
+    const locate = (type:Shape) => {
+      const pair = this.groups.get(type);
+      if (!pair) return;
+      const solid = pair.opaque.indexOf(link);
+      if (solid >= 0) return {type,index:solid,transparent:false};
+      const index = pair.transparent.indexOf(link);
+      if (index >= 0) return {type,index,transparent:true};
+    };
+    if (previous) {
+      const matched = locate(previous.type);
+      if (matched) return matched;
+    }
+    for (const shape of shapes) {
+      if (shape === previous?.type) continue;
+      const matched = locate(shape);
+      if (matched) return matched;
+    }
+  }
+}
+
 /** 一类参数化图元的实例（按透明度分桶）。 */
 export interface MeshInstances {
   opaque: InstanceSet;
@@ -507,7 +557,7 @@ function emitText(
 
 // ---------- 实例输出 ----------
 
-type InstanceBuffer = { data: Float32Array; count: number };
+type InstanceBuffer = { data: Float32Array; count: number; entityIds?: InstanceSet["entityIds"] };
 type InstBucket = { opaque: InstanceBuffer; transparent: InstanceBuffer };
 function newInstBucket(): InstBucket {
   return {
@@ -518,8 +568,11 @@ function newInstBucket(): InstBucket {
 
 // Grow the packed GPU layout directly. Large grids otherwise create a second,
 // temporary JS array with 21 boxed or double-precision values per cell.
-function pushInstance(b: InstBucket, m: Mat3, off: Vec3, size: Vec3, c: Color, bs: number, ts: number) {
+function pushInstance(b: InstBucket, m: Mat3, off: Vec3, size: Vec3, c: Color, bs: number, ts: number, id?: string) {
   const bucket = c.a < ALPHA_THRESHOLD ? b.transparent : b.opaque;
+  // Only scene entities with a stable ID participate in linked selection.
+  // Preserve offsets for anonymous shapes without allocating an array per mesh.
+  if (id || bucket.entityIds) (bucket.entityIds ??= [])[bucket.count] = id;
   const at = bucket.count++ * INSTANCE_STRIDE;
   if (at === bucket.data.length) {
     const grown = new Float32Array(Math.max(at * 2, 4 * INSTANCE_STRIDE));
@@ -534,14 +587,14 @@ function pushInstance(b: InstBucket, m: Mat3, off: Vec3, size: Vec3, c: Color, b
   v[at+19] = bs; v[at+20] = ts;
 }
 
-function instSet({data, count}: InstanceBuffer): InstanceSet {
-  return { vertexData: data.subarray(0, count * INSTANCE_STRIDE), count };
+function instSet({data, count, entityIds}: InstanceBuffer): InstanceSet {
+  return { vertexData: data.subarray(0, count * INSTANCE_STRIDE), count, entityIds };
 }
 
 function appendCubes(
   entity: SceneEntity, cubes: CubePrimitive[], single: boolean,
   resolveFrame: FrameResolver | undefined, renderStyle: ScenePaint | undefined,
-  cubeInst: InstBucket, cubeIds: (string | undefined)[], translucentIds: (string | undefined)[],
+  cubeInst: InstBucket,
   lines: LineWriter, bounds: Bounds, unresolved: Map<string, number>,
 ) {
   // Occupancy grids often share a material across thousands of adjacent
@@ -581,8 +634,7 @@ function appendCubes(
       const first = face.a < ALPHA_THRESHOLD ? cubeInst.transparent : cubeInst.opaque;
       first.data = new Float32Array(cubes.length * INSTANCE_STRIDE);
     }
-    (face.a < ALPHA_THRESHOLD ? translucentIds : cubeIds).push(entity.id);
-    pushInstance(cubeInst, m, off, s, face, 1, 1);
+    pushInstance(cubeInst, m, off, s, face, 1, 1, entity.id);
     meshEdges(lines,"cube",m,off,s,c);
     if (uniform) {
       // The common extent can be applied once to the extrema of the
@@ -644,8 +696,6 @@ export function parseSceneUpdate(
   const textLabels: string[] = [];
   const markerVerts: number[] = [];
   let markerSource: number[] | undefined;
-  const cubeIds: (string | undefined)[] = [];
-  const translucentIds: (string | undefined)[] = [];
   const cubeInst = newInstBucket();
   const sphereInst = newInstBucket();
   const cylinderInst = newInstBucket();
@@ -728,7 +778,7 @@ export function parseSceneUpdate(
     // ---- cubes（实例：单位立方体网格 × 变换）----
     if (vis.cubes && entity.cubes?.length) {
       appendCubes(entity,entity.cubes,u.entities?.length===1,resolveFrame,renderStyle,
-        cubeInst,cubeIds,translucentIds,lines,bounds,unresolved);
+        cubeInst,lines,bounds,unresolved);
       stats.cubes += entity.cubes.length;
     }
 
@@ -739,7 +789,7 @@ export function parseSceneUpdate(
       const { m, off } = entityXform(pose, entity.frame_id, resolveFrame);
       const s = sphere.size ?? { x: 1, y: 1, z: 1 }; // 各轴直径
       stats.spheres += 1;
-      pushInstance(sphereInst, m, off, s, fill(c), 1, 1);
+      pushInstance(sphereInst, m, off, s, fill(c), 1, 1, entity.id);
       meshEdges(lines,"sphere",m,off,s,c);
       // 边界（保守：用直径外接盒）
       trackP({ x: off.x - s.x / 2, y: off.y - s.y / 2, z: off.z - s.z / 2 });
@@ -755,7 +805,7 @@ export function parseSceneUpdate(
       const bs = clamp01(cyl.bottom_scale ?? 1);
       const ts = clamp01(cyl.top_scale ?? 1);
       stats.cylinders += 1;
-      pushInstance(cylinderInst, m, off, s, fill(c), bs, ts);
+      pushInstance(cylinderInst, m, off, s, fill(c), bs, ts, entity.id);
       meshEdges(lines,"cylinder",m,off,s,c,bs,ts);
       // 边界（最大缩放外接盒，忽略旋转的保守估计）
       const rmax = Math.max(bs, ts);
@@ -777,7 +827,7 @@ export function parseSceneUpdate(
       const shaft = {x:shaftDia,y:shaftDia,z:shaftLen};
       const shaftM = mat3Mul(m,SHAFT_TO_X);
       const face = fill(c);
-      pushInstance(cylinderInst, shaftM, off, shaft, face, 1, 1);
+      pushInstance(cylinderInst, shaftM, off, shaft, face, 1, 1, entity.id);
       meshEdges(lines,"cylinder",shaftM,off,shaft,c);
       // 头：圆锥底在 x=shaftLen、尖端 +headLen
       const headOff: Vec3 = { x: shaftLen, y: 0, z: 0 };
@@ -787,7 +837,7 @@ export function parseSceneUpdate(
         z: m[6] * headOff.x + m[7] * headOff.y + m[8] * headOff.z + off.z,
       };
       const head = { x: headLen, y: headDia, z: headDia };
-      pushInstance(coneInst, m, headWorldOff, head, face, 0, 0);
+      pushInstance(coneInst, m, headWorldOff, head, face, 0, 0, entity.id);
       meshEdges(lines,"cone",m,headWorldOff,head,c,1,0);
       trackP(transformPoint(m,{x:shaftLen+headLen,y:0,z:0},off));
       trackP(headWorldOff);
@@ -982,7 +1032,7 @@ export function parseSceneUpdate(
       transparentCount: triTrans.reduce((s, v) => s + v, 0),
     },
     meshes: {
-      cube: { opaque: {...instSet(cubeInst.opaque), entityIds: cubeIds}, transparent: {...instSet(cubeInst.transparent), entityIds: translucentIds} },
+      cube: { opaque: instSet(cubeInst.opaque), transparent: instSet(cubeInst.transparent) },
       sphere: { opaque: instSet(sphereInst.opaque), transparent: instSet(sphereInst.transparent) },
       cylinder: { opaque: instSet(cylinderInst.opaque), transparent: instSet(cylinderInst.transparent) },
       cone: { opaque: instSet(coneInst.opaque), transparent: instSet(coneInst.transparent) },

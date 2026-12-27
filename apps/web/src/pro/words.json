@@ -101,5 +101,11 @@
  "mapping":["手动映射","Manual mapping"],
  "raw":["保留原始单位","Native units"],
  "modelSource":["模型与关节对应","Model and joint mapping"],
- "ids":["部件名称（原名=显示名）","Part names (source=label)"]
+ "ids":["部件名称（原名=显示名）","Part names (source=label)"],
+  "member": ["同话题多设备", "Multiple devices in one topic"],
+  "memberHint": ["先选主话题，再按唯一 ID 筛选数组中的设备。字段映射相对于选中设备。", "Choose a topic and select one array entry by its unique ID. Field paths are relative to that entry."],
+  "deviceArray": ["设备数组路径", "Device array path"],
+  "memberKey": ["设备 ID 字段", "Device ID field"],
+  "memberId": ["匹配的设备 ID", "Matching device ID"],
+  "memberMissing": ["无匹配设备或 ID 重复", "No matching device or duplicate ID"]
 }

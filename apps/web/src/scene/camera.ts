@@ -231,12 +231,16 @@ export function projectPoint(calib: CameraCalib, p: [number, number, number]): P
   return { u, v, z, visible: u >= 0 && u <= calib.width && v >= 0 && v <= calib.height };
 }
 
-export function projectBox(calib: CameraCalib, cube: Float32Array, offset: number) {
+export function projectBox(calib: CameraCalib, cube: Float32Array, offset: number,
+                           shape: "cube" | "sphere" | "cylinder" | "cone" = "cube") {
+  // The inspector and linked image display the same oriented bounding volume.
+  // Keep the base pivot of cylinders (+Z) and arrowheads (+X).
+  const radius = shape==="cylinder" ? Math.max(cube[offset+19],cube[offset+20]) : 1;
   const edges: { x1: number; y1: number; x2: number; y2: number }[] = [];
   const vertices = Array.from({ length: 8 }, (_, i) => {
-    const x = (i & 1 ? 0.5 : -0.5) * cube[offset + 12],
-      y = (i & 2 ? 0.5 : -0.5) * cube[offset + 13],
-      z = (i & 4 ? 0.5 : -0.5) * cube[offset + 14];
+    const x = ((i & 1 ? 0.5 : -0.5) + (shape==="cone" ? .5 : 0)) * cube[offset + 12] * radius,
+      y = (i & 2 ? 0.5 : -0.5) * cube[offset + 13] * radius,
+      z = ((i & 4 ? 0.5 : -0.5) + (shape==="cylinder" ? .5 : 0)) * cube[offset + 14];
     const row = (n: number) =>
       cube[offset + n * 3] * x + cube[offset + n * 3 + 1] * y + cube[offset + n * 3 + 2] * z + cube[offset + 9 + n];
     return projectPoint(calib, [row(0), row(1), row(2)]);

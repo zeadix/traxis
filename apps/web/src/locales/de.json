@@ -2584,5 +2584,17 @@
   "Only the first 10,000 matches are retained": "Nur die ersten 10.000 Treffer werden gespeichert",
   "Spatial data found without a standard TF topic": "Räumliche Daten ohne Standard-TF-Topic gefunden",
   "Images found without a standard camera calibration topic": "Bilder ohne Standard-Topic für Kamerakalibrierung gefunden",
-  "Search events, topics or logs": "Ereignisse, Themen oder Protokolle suchen"
+  "Search events, topics or logs": "Ereignisse, Themen oder Protokolle suchen",
+  "Keep a local copy on import and restore it on startup (up to 8)": "Beim Import lokal speichern und beim Start wiederherstellen (bis zu 8)",
+  "Saved on this device": "Auf diesem Gerät gespeichert",
+  "Cannot access local model storage. Check permissions and available space.": "Kein Zugriff auf den lokalen Modellspeicher. Berechtigungen und freien Speicher prüfen.",
+  "Multiple devices in one topic": "Mehrere Geräte in einem Topic",
+  "Choose a topic and select one array entry by its unique ID. Field paths are relative to that entry.": "Topic auswählen und einen Array-Eintrag über seine eindeutige ID wählen. Feldpfade sind relativ zu diesem Eintrag.",
+  "Device array path": "Pfad zum Gerätearray",
+  "Device ID field": "Feld der Geräte-ID",
+  "Matching device ID": "Gesuchte Geräte-ID",
+  "No matching device or duplicate ID": "Kein passendes Gerät oder doppelte ID",
+  "Follow map view in snapshot": "Kartenausschnitt im Standbild folgen",
+  "View center": "Kartenmitte",
+  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "Beim Verschieben oder Zoomen werden Kartenmitte und Schlüssel über den lokalen Dienst höchstens alle 10 Sekunden an den Anbieter gesendet. Kosten möglich."
 }

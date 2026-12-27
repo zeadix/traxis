@@ -1,0 +1,5 @@
+{
+  "auto": ["静态图跟随地图视野", "Follow map view in snapshot"],
+  "view": ["视野中心", "View center"],
+  "cost": ["移动或缩放时自动将视野中心和密钥经本机服务发给地图商，最多每 10 秒一次，可能计费。", "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply."]
+}

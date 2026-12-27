@@ -4,7 +4,7 @@ import {comparison,comparedTime} from "./replay";
 import type {ChannelLike,PanelInstance} from "../panels/registry";
 import type {DataSource} from "../datasource";
 import {Button} from "../ui/Button";
-import {list,num,str} from "../robot/robotData";
+import {list,num,obj,str} from "../robot/robotData";
 import {channelsFor,devices,scope,motors} from "./signals";
 import {label as l,profileName} from "./labels";
 import {read,useSeries,noSettings} from "./read";
@@ -124,22 +124,24 @@ export default function Panel(props:Props){
     return ()=>{disposed=true;};
   },[target,ids,delta,timeOK,props.playing?undefined:timeNs]);
   const group=pool.length?scope(pool[0]):"";
+  const member=obj(settings.deviceMember);
+  const ownerGroup=owner+(settings.deviceMember?JSON.stringify([group,member.topic,member.arrayPath,member.idPath,member.id]):group);
   const {data,history,values}=useSeries(ds??undefined,pool,win.bindId,settings,t0-delta,timeNs-delta,historyKinds.has(kind)||settings.contactThresholdN!=null);
   const api:ProProps={kind,data,history,t:(timeNs-t0)/1e9,duration:(t1-t0)/1e9,en,settings,live:ds?.kind==="live",
-    selected:active[owner+group]??"",select:id=>choose(owner+group,id),set,seek:seconds=>{
+    selected:active[ownerGroup]??"",select:id=>choose(ownerGroup,id),set,seek:seconds=>{
       if(!Number.isFinite(seconds))return;
       if(props.playing)props.pause?.();
       onSeek?.(Math.max(t0,Math.min(t1,t0+Math.round(seconds*1e9))));
     }};
   const conflicts=list(data.$conflicts).filter(key=>key!=="header"&&key!=="timestamp");
-  const issue=name&&(!target||status.failed)?l("noSource"):name&&!timeOK?l("outOfRange"):kind==="C1"?"":!pool.length?l("need"):!values.length?l("empty"):conflicts.length?l("collision"):"";
+  const issue=name&&(!target||status.failed)?l("noSource"):name&&!timeOK?l("outOfRange"):kind==="C1"?"":!pool.length?l("need"):!values.length?l(settings.deviceMember?"memberMissing":"empty"):conflicts.length?l("collision"):"";
   return <section className="xv-pro" data-pro-kind={kind} data-pro-device={group} data-pro-t={api.t}>
     <div className="pr-scene"><Suspense fallback={null}>
-      {kind==="C1"?<Devices {...props} key={owner} ds={ds} channels={channels} timeNs={timeNs-delta} owner={owner}/>:kind==="C2"?<Actuators key={owner+group+ids} {...api}/>:kind.startsWith("R")?
-        <Robot key={JSON.stringify([owner,group,ids])} {...api}/>:kind.startsWith("demo")?<Vehicle {...api}/>:<Nav {...api}/>}
+      {kind==="C1"?<Devices {...props} key={owner} ds={ds} channels={channels} timeNs={timeNs-delta} owner={owner}/>:kind==="C2"?<Actuators key={ownerGroup+ids} {...api}/>:kind.startsWith("R")?
+        <Robot key={JSON.stringify([ownerGroup,ids])} {...api}/>:kind.startsWith("demo")?<Vehicle {...api}/>:<Nav {...api}/>}
     </Suspense></div>
     {(name||kind!=="C1")&&<footer title={pool.map(c=>c.topic).join("\n")}>
-      <span>{name&&name+" · "+delta/1e6+" ms · "}{group||"—"}</span><span role="status" title={conflicts.join(", ")}>{issue}</span>
+      <span>{name&&name+" · "+delta/1e6+" ms · "}{group||"—"}{member.id?" · "+str(member.id):""}</span><span role="status" title={conflicts.join(", ")}>{issue}</span>
       {kind!=="C1"&&<span>{values.length}/{pool.length}</span>}
     </footer>}
   </section>;

@@ -2584,5 +2584,17 @@
   "Only the first 10,000 matches are retained": "Seules les 10 000 premières correspondances sont conservées",
   "Spatial data found without a standard TF topic": "Données spatiales trouvées sans sujet TF standard",
   "Images found without a standard camera calibration topic": "Images trouvées sans sujet standard d’étalonnage de caméra",
-  "Search events, topics or logs": "Rechercher des événements, des sujets ou des journaux"
+  "Search events, topics or logs": "Rechercher des événements, des sujets ou des journaux",
+  "Keep a local copy on import and restore it on startup (up to 8)": "Garder une copie locale à l’import et la restaurer au démarrage (8 maximum)",
+  "Saved on this device": "Enregistré sur cet appareil",
+  "Cannot access local model storage. Check permissions and available space.": "Stockage local des modèles inaccessible. Vérifiez les autorisations et l’espace disponible.",
+  "Multiple devices in one topic": "Plusieurs appareils sur un topic",
+  "Choose a topic and select one array entry by its unique ID. Field paths are relative to that entry.": "Sélectionnez un topic puis un élément du tableau par son identifiant unique. Les chemins de champs sont relatifs à cet élément.",
+  "Device array path": "Chemin du tableau d’appareils",
+  "Device ID field": "Champ d’identifiant de l’appareil",
+  "Matching device ID": "Identifiant de l’appareil recherché",
+  "No matching device or duplicate ID": "Appareil introuvable ou identifiant dupliqué",
+  "Follow map view in snapshot": "Synchroniser l’image avec la vue de la carte",
+  "View center": "Centre de la vue",
+  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "Le déplacement ou le zoom transmet le centre de la vue et la clé au fournisseur via le service local, au plus une fois toutes les 10 secondes. Des frais peuvent s’appliquer."
 }

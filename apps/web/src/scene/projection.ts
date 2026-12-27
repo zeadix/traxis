@@ -3,7 +3,7 @@ import type { StringKey } from "../i18n";
 import { tfChannelIds, type ChannelLike } from "../panels/registry";
 import { calibrationChannel, suggestCalibration } from "../panels/wallPlan";
 import { parseCameraCalibration, projectBox, projectPoint, type CameraCalib } from "./camera";
-import { parseSceneUpdate } from "./parse";
+import { INSTANCE_STRIDE, parseSceneUpdate } from "./parse";
 
 type Entity = NonNullable<Parameters<typeof parseSceneUpdate>[0]["entities"]>[number];
 type FrameTree = Record<string, { parent: string; mat4: number[] }>;
@@ -41,10 +41,12 @@ function decodeScene(bytes: Uint8Array): Groups {
   if (!Array.isArray(update.entities)) throw Error();
   const frames = new Map<string,Entity[]>();
   for (const entity of update.entities as Entity[]) {
-    if (!entity.cubes?.length && !entity.lines?.length) continue;
+    const extra = entity.id && (entity.spheres?.length || entity.cylinders?.length || entity.arrows?.length);
+    if (!entity.cubes?.length && !entity.lines?.length && !extra) continue;
     const id = entity.frame_id ?? "";
     const group = frames.get(id) ?? [];
-    group.push({id:entity.id, cubes:entity.cubes, lines:entity.lines});
+    group.push({id:entity.id, cubes:entity.cubes, lines:entity.lines,
+      ...extra && {spheres:entity.spheres,cylinders:entity.cylinders,arrows:entity.arrows}});
     frames.set(id,group);
   }
   const groups: Groups = new Map();
@@ -96,15 +98,18 @@ function color(data:Float32Array,i:number) {
 }
 
 function append(out:Projection, calib:CameraCalib, {meshes,lines}:Pick<Scene,"meshes"|"lines">, channel:number, lanesOnly:boolean) {
-  if (!lanesOnly) for (const set of [meshes.cube.opaque,meshes.cube.transparent]) {
-    const cube = set.vertexData;
-    for (let i=0; i<set.count; i++) {
-      const box = projectBox(calib,cube,i*21);
-      if (!box) continue;
-      const {edges,...rect} = box;
-      const c = color(cube,i*21+15);
-      out.boxes.push({...rect,c,channel,id:set.entityIds?.[i]});
-      for (const edge of edges) out.lines.push({...edge,c});
+  if (!lanesOnly) for (const shape of ["cube","sphere","cylinder","cone"] as const) {
+    const mesh = meshes[shape];
+    for (const set of [mesh.opaque,mesh.transparent]) {
+      for (let i=0; i<set.count; i++) {
+        const offset = i*INSTANCE_STRIDE;
+        const box = projectBox(calib,set.vertexData,offset,shape);
+        if (!box) continue;
+        const {edges,...rect} = box;
+        const c = color(set.vertexData,offset+15);
+        out.boxes.push({...rect,c,channel,id:set.entityIds?.[i]});
+        for (const edge of edges) out.lines.push({...edge,c});
+      }
     }
   }
   const ln = lines.vertexData;

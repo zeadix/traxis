@@ -2584,5 +2584,17 @@
   "Only the first 10,000 matches are retained": "最初の 10,000 件のみ保持",
   "Spatial data found without a standard TF topic": "標準 TF トピックのない空間データがあります",
   "Images found without a standard camera calibration topic": "標準カメラキャリブレーショントピックのない画像があります",
-  "Search events, topics or logs": "イベント、トピック、ログを検索"
+  "Search events, topics or logs": "イベント、トピック、ログを検索",
+  "Keep a local copy on import and restore it on startup (up to 8)": "インポート時にローカルに保存し起動時に復元（最大 8 件）",
+  "Saved on this device": "このデバイスに保存済み",
+  "Cannot access local model storage. Check permissions and available space.": "ローカルモデルにアクセスできません。権限と空き容量を確認してください。",
+  "Multiple devices in one topic": "同一トピックの複数デバイス",
+  "Choose a topic and select one array entry by its unique ID. Field paths are relative to that entry.": "トピックを選択し、一意の ID で配列の要素を指定します。フィールドはその要素からの相対パスです。",
+  "Device array path": "デバイス配列のパス",
+  "Device ID field": "デバイス ID のフィールド",
+  "Matching device ID": "一致させるデバイス ID",
+  "No matching device or duplicate ID": "対象デバイスなし、または ID が重複しています",
+  "Follow map view in snapshot": "地図の表示範囲にスナップショットを合わせる",
+  "View center": "表示の中心",
+  "Moving or zooming sends the view center and key via the local helper to the provider at most once every 10 seconds. Charges may apply.": "移動やズーム時に表示中心とキーをローカルサービス経由で地図提供者に送信します。最大 10 秒に 1 回、料金が発生する場合があります。"
 }

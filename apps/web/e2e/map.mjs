@@ -158,10 +158,17 @@ async function layers() {
     assert.ok(!await page.evaluate(()=>JSON.stringify(localStorage).includes("mock-")));
   }
   assert.equal(snapshots,3);
+  const auto=menu.locator("[data-map-auto]");
+  assert.equal(await auto.isChecked(),false);
+  await auto.check();
+  await menu.locator("[data-map-provider] img").waitFor();
+  assert.equal(snapshots,4);
   await toggle.click();
   await panel.locator(".xv-map-view .xv-map-snapshot img").waitFor();
   await toggle.click();
+  await auto.uncheck();
   await base.selectOption("local");
+  assert.equal(snapshots,4);
   await menu.locator("input[type=file]").setInputFiles(folder);
   await drawn(0);
   await base.selectOption("custom");

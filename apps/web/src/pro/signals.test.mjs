@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {demoId,demoIds,demoInner,demos} from "../telemetry/projects.ts";
 import {createTelemetrySource} from "../telemetry/source.ts";
 import {proLabels,proIds} from "./catalog.ts";
-import {channelsFor,devices,heartbeat,scope,merge,motors,pick} from "./signals.ts";
+import {channelsFor,devices,heartbeat,scope,memberRows,merge,motors,pick} from "./signals.ts";
 import {moments as ground} from "./robot/samples.ts";
 import {moments as waterAir} from "./nav/samples.ts";
 
@@ -142,4 +142,27 @@ test("observed contacts never bridge a gap, and manual part assignments preserve
   assert.deepEqual(manual.foot_ids,["RR","RL","FR","FL"]);
   assert.equal(manual.$topics[ch.topic].foot_ids,undefined);
   assert.equal(merge([entry],{partNames:"0=FL\n1=FL"},0).foot_ids,undefined);
+});
+
+test("stable per-device subsetting of mixed messages, including remapping, missing and repeated IDs",()=>{
+  const primary=channel(0,"/fleet/vehicle/state",["fleet.devices.0.motor.rpm"]);
+  const deviceMember={topic:primary.topic,schema:primary.schemaName,encoding:primary.encoding,
+    arrayPath:"fleet.devices",idPath:"device.id",id:"42"};
+  const settings={deviceMember,mapping:{rpm:{...deviceMember,path:"motor.rpm",scale:2}}};
+  assert.deepEqual(channelsFor({...cockpit,bindId:0,settings},[primary,ch,peer]),[primary]);
+  assert.deepEqual(channelsFor({...cockpit,bindId:null,settings},[primary]),[]);
+  const a={device:{id:42},motor:{rpm:11}},b={device:{id:0},motor:{rpm:33}};
+  const select=(devices,config=deviceMember,id=0)=>memberRows([{channel:primary,ns:2000,value:{fleet:{devices}}}],config,id);
+  assert.equal(merge(select([a,b]),settings,0).rpm,22);
+  assert.equal(merge(select([b,a]),settings,0).rpm,22);
+  assert.equal(select([a,b],{...deviceMember,id:"0"})[0].value,b);
+  assert.equal(select([a,b])[0].ns,2000);
+  assert.deepEqual(select([a,b,a]),[]);
+  assert.deepEqual(select([a,b,{device:{id:"42"}}]),[]);
+  assert.deepEqual(select([b]),[]);
+  assert.deepEqual(select([a],{...deviceMember,schema:"other"}),[]);
+  assert.deepEqual(select([a],{...deviceMember,topic:peer.topic}),[]);
+  assert.deepEqual(select([a],deviceMember,1),[]);
+  assert.deepEqual(select([a],{...deviceMember,idPath:"__proto__.id"}),[]);
+  assert.equal(a.motor.rpm,11);
 });
