@@ -1,3 +1,4 @@
+import { LiveDataSource } from "./liveDataSource";
 import { LiveTopicInput } from "./ui/TopicSelect";
 import {LiveDrive} from "./LiveDrive";
 import type { TopicGraph } from "./ros/topicGraph";
@@ -42,7 +43,7 @@ export function LivePanel({ graph,
   onStatus?: (s: LivePanelStatus) => void;
   /** K3：实时消息进工作台数据源（连接/断开/消息） */
   liveSink?: {
-    onConnected(url: string): void;
+    onConnected(source: LiveDataSource): void;
     onDisconnected(): void;
     ingest(topic: string, type: string, encoding: string, schemaName: string, schema: string | undefined, msg: unknown, sourceNs?: number): void;
   };
@@ -192,7 +193,7 @@ export function LivePanel({ graph,
       if (!current()) return;
       report(st.state === "closed" ? st : {...st, ...endpoint});
       if (theProto === "xvp") return;
-      if (st.state === "open") liveSink?.onConnected(theUrl);
+      if (st.state === "open") liveSink?.onConnected(new LiveDataSource(theUrl));
       if (st.state === "closed") liveSink?.onDisconnected();
     };
     const serviceResult = (name: string, values: unknown) => {

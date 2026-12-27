@@ -39,12 +39,33 @@ These change how the viewer works. They are meant for tracking down a problem, n
 
 Send messages to the viewer's window. Every message is an object with `type: "xvdata.v2"` and an `action`.
 
+After `ready`, probe the viewer before using a control. Check the source, origin, protocol, request ID and action list. The viewer ignores older and unversioned messages. Invalid times, unsupported speeds and unknown actions receive `ok: false`, `event: "error"` and an `error` code.
+
+```js
+const viewer = document.querySelector("iframe");
+const origin = new URL(viewer.src).origin;
+function probe(event) {
+  const reply = event.data;
+  if (event.source !== viewer.contentWindow || event.origin !== origin ||
+      reply?.type !== "xvdata.v2" || reply.id !== 1) return;
+  window.removeEventListener("message", probe);
+  if (reply.ok && reply.event === "capabilities" && reply.protocol === "xvdata.v2" &&
+      reply.timeUnit === "ns" && reply.actions.includes("getState")) {
+    viewer.contentWindow.postMessage({ type: reply.type, id: 2, action: "getState" }, origin);
+  }
+}
+window.addEventListener("message", probe);
+viewer.contentWindow.postMessage({ type: "xvdata.v2", id: 1, action: "getCapabilities" }, origin);
+setTimeout(() => window.removeEventListener("message", probe), 5000);
+```
+
 | Action | Fields | Effect |
 | --- | --- | --- |
+| `getCapabilities` | | List actions, events, time units and the speed range. |
 | `seek` | `t`: number, required | Move the playhead to `t`. |
 | `play` | | Resume playing. |
 | `pause` | | Pause. |
-| `setSpeed` | `speed`: number, greater than 0 | Set the playback speed. |
+| `setSpeed` | `speed` (0.1–16) | Set the playback speed. |
 | `getState` | | Ask for the state. |
 
 `t` and the times in the reply are **absolute nanoseconds**, as recorded. To go to a point so many seconds into the recording, add the offset to the start time from the reply.

@@ -81,7 +81,7 @@ pub fn playback_tools_json() -> serde_json::Value {
             { "name": "playback_seek", "description": "Move the desktop viewer's playhead (nanoseconds).", "inputSchema": { "type": "object", "properties": { "t": { "type": "integer" } }, "required": ["t"] } },
             { "name": "playback_play", "description": "Resume playback in the desktop viewer.", "inputSchema": { "type": "object", "properties": {} } },
             { "name": "playback_pause", "description": "Pause the desktop viewer.", "inputSchema": { "type": "object", "properties": {} } },
-            { "name": "playback_set_speed", "description": "Set the playback speed (0.1–16).", "inputSchema": { "type": "object", "properties": { "speed": { "type": "number" } }, "required": ["speed"] } }
+            { "name": "playback_set_speed", "description": "Set the playback speed (0.1–16).", "inputSchema": { "type": "object", "properties": { "speed": { "type": "number", "minimum": 0.1, "maximum": 16 } }, "required": ["speed"] } }
         ]
     })
 }
@@ -102,7 +102,7 @@ pub fn playback_tool(
         "playback_pause" => ("pause", serde_json::json!({})),
         "playback_set_speed" => (
             "setSpeed",
-            serde_json::json!({ "speed": args.get("speed").and_then(|v| v.as_f64()).ok_or("缺 speed")? }),
+            serde_json::json!({ "speed": args.get("speed").and_then(|v| v.as_f64()).filter(|s| (0.1..=16.0).contains(s)).ok_or("speed 超出 0.1–16")? }),
         ),
         other => return Err(format!("未知播放工具：{other}")),
     };
@@ -435,24 +435,62 @@ pub fn handle_request_with_bridge(
     bridge: Option<&dyn PlaybackBridge>,
     extra_tools: Option<&serde_json::Value>,
 ) -> Option<serde_json::Value> {
-    let method = msg.get("method").and_then(|v| v.as_str()).unwrap_or("");
-    let id = msg.get("id").cloned();
-    let is_notification = id.is_none();
+    // Notifications never execute tools. Only the versioned JSON-RPC
+    // envelope is supported, in both CLI and desktop transports.
+    let id = msg.get("id")?;
+    let error = |code: i32, message: &str| {
+        Some(serde_json::json!({
+            "jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}
+        }))
+    };
+    if msg["jsonrpc"] != "2.0" || !(id.is_string() || id.is_number()) || !msg["method"].is_string()
+    {
+        return error(-32600, "Invalid JSON-RPC 2.0 request");
+    }
+    let method = msg["method"].as_str()?;
     let reply = |result: Result<serde_json::Value, String>| -> Option<serde_json::Value> {
-        if is_notification {
-            return None;
-        }
-        let mut r = serde_json::json!({ "jsonrpc": "2.0", "id": id });
         match result {
-            Ok(v) => r["result"] = v,
-            Err(e) => r["error"] = serde_json::json!({ "code": -32000, "message": e }),
+            Ok(v) => Some(serde_json::json!({ "jsonrpc":"2.0","id":id,"result":v })),
+            Err(e) => error(-32000, &e),
         }
-        Some(r)
     };
     match method {
+        "initialize" => {
+            let params = &msg["params"];
+            if params["protocolVersion"]
+                .as_str()
+                .is_none_or(|version| version.trim().is_empty())
+                || !params["capabilities"].is_object()
+                || !params["clientInfo"]["name"].is_string()
+                || !params["clientInfo"]["version"].is_string()
+            {
+                return error(
+                    -32602,
+                    "Expected protocolVersion, capabilities and clientInfo",
+                );
+            }
+            // A client proposing an unsupported version receives the only
+            // supported version. It must check the reply before proceeding.
+            reply(Ok(serde_json::json!({
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": { "tools": {"listChanged":false}, "experimental": {
+                    "com.zeadix.traxis":{"playback":bridge.is_some()}
+                }},
+                "serverInfo": { "name": "xvdata-mcp", "version": env!("CARGO_PKG_VERSION") }
+            })))
+        }
+        "ping" => reply(Ok(serde_json::json!({}))),
         "tools/list" => {
             let mut tools = tools_json();
-            if let (Some(extra), Some(slot)) = (extra_tools, tools.as_object_mut()) {
+            if let Some(slot) = tools.as_object_mut().filter(|_| bridge.is_some()) {
+                let default_tools;
+                let extra = match extra_tools {
+                    Some(tools) => tools,
+                    None => {
+                        default_tools = playback_tools_json();
+                        &default_tools
+                    }
+                };
                 if let Some(list) = extra["tools"].as_array() {
                     slot["tools"] = serde_json::Value::Array(
                         slot["tools"]
@@ -510,7 +548,7 @@ pub fn handle_request_with_bridge(
                 )),
             }
         }
-        _ => handle_request(msg, store),
+        _ => error(-32601, "Method not found"),
     }
 }
 
@@ -519,67 +557,7 @@ pub fn handle_request(
     msg: &serde_json::Value,
     store: &mut PackageStore,
 ) -> Option<serde_json::Value> {
-    let method = msg.get("method").and_then(|v| v.as_str()).unwrap_or("");
-    let id = msg.get("id").cloned();
-    let is_notification = id.is_none();
-    let reply = |result: Result<serde_json::Value, String>| -> Option<serde_json::Value> {
-        if is_notification {
-            return None;
-        }
-        let mut r = serde_json::json!({ "jsonrpc": "2.0", "id": id });
-        match result {
-            Ok(v) => r["result"] = v,
-            Err(e) => r["error"] = serde_json::json!({ "code": -32000, "message": e }),
-        }
-        Some(r)
-    };
-    match method {
-        "initialize" => reply(Ok(serde_json::json!({
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": { "tools": {} },
-            "serverInfo": { "name": "xvdata-mcp", "version": env!("CARGO_PKG_VERSION") }
-        }))),
-        "notifications/initialized" | "initialized" => None,
-        "ping" => reply(Ok(serde_json::json!({}))),
-        "tools/list" => reply(Ok(tools_json())),
-        "tools/call" => {
-            let tool = msg
-                .get("params")
-                .and_then(|p| p.get("name"))
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let args = msg
-                .get("params")
-                .and_then(|p| p.get("arguments"))
-                .cloned()
-                .unwrap_or(serde_json::json!({}));
-            let result = match tool.as_str() {
-                "open" => tool_open(store, &args),
-                "list_channels" => tool_list_channels(store, &args),
-                "series" => tool_series(store, &args),
-                "query" => tool_query(store, &args),
-                "make_layout" => tool_make_layout(store, &args),
-                "export_clip" => tool_export_clip(store, &args),
-                other => Err(format!("未知工具：{other}")),
-            };
-            match result {
-                Ok(v) => reply(Ok(
-                    serde_json::json!({ "content": [{ "type": "text", "text": serde_json::to_string(&v).unwrap_or_default() }] }),
-                )),
-                Err(e) => reply(Ok(
-                    serde_json::json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
-                )),
-            }
-        }
-        _ => {
-            if is_notification {
-                None
-            } else {
-                reply(Err(format!("未知方法：{method}")))
-            }
-        }
-    }
+    handle_request_with_bridge(msg, store, None, None)
 }
 
 #[cfg(test)]
@@ -669,7 +647,7 @@ mod tests {
     fn protocol_replies_and_notifications() {
         let mut store = PackageStore::default();
         let init = handle_request(
-            &serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+            &serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion":PROTOCOL_VERSION, "capabilities":{}, "clientInfo":{"name":"test","version":"1"}} }),
             &mut store,
         )
         .unwrap();
@@ -727,13 +705,64 @@ mod playback_tests {
     }
 
     #[test]
+    fn negotiation_and_playback_discovery_match_transport() {
+        let mut store = PackageStore::default();
+        let bridge = FakeBridge::new();
+        for requested in [PROTOCOL_VERSION, "2024-11-05", "2099-01-01"] {
+            let init = serde_json::json!({"jsonrpc":"2.0","id":"client","method":"initialize","params":{
+                "protocolVersion":requested,"capabilities":{},"clientInfo":{"name":"probe","version":"1"}}});
+            let cli = handle_request(&init, &mut store).unwrap();
+            let desktop =
+                handle_request_with_bridge(&init, &mut store, Some(&bridge), None).unwrap();
+            for (response, playback) in [(cli, false), (desktop, true)] {
+                assert_eq!(response["id"], "client");
+                assert_eq!(response["result"]["protocolVersion"], PROTOCOL_VERSION);
+                assert_eq!(
+                    response["result"]["capabilities"]["experimental"]["com.zeadix.traxis"]
+                        ["playback"],
+                    playback
+                );
+            }
+        }
+        let bad = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}});
+        assert_eq!(
+            handle_request(&bad, &mut store).unwrap()["error"]["code"],
+            -32602
+        );
+        let list = serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"});
+        let cli = handle_request_with_bridge(&list, &mut store, None, Some(&playback_tools_json()))
+            .unwrap();
+        let desktop = handle_request_with_bridge(&list, &mut store, Some(&bridge), None).unwrap();
+        assert_eq!(
+            desktop["result"]["tools"].as_array().unwrap().len(),
+            cli["result"]["tools"].as_array().unwrap().len() + 5
+        );
+        let mut play = serde_json::json!({"jsonrpc":"2.0","method":"tools/call","params":{"name":"playback_play"}});
+        assert!(handle_request_with_bridge(&play, &mut store, Some(&bridge), None).is_none());
+        play["id"] = 1.into();
+        play["jsonrpc"] = "1.0".into();
+        assert_eq!(
+            handle_request_with_bridge(&play, &mut store, Some(&bridge), None).unwrap()["error"]
+                ["code"],
+            -32600
+        );
+        assert!(playback_tool(
+            &bridge,
+            "playback_set_speed",
+            &serde_json::json!({"speed":17})
+        )
+        .is_err());
+        assert!(bridge.sent.lock().unwrap().is_empty());
+    }
+
+    #[test]
     fn playback_tools_list_includes_five() {
         let extra = playback_tools_json();
         let mut store = PackageStore::default();
         let reply = handle_request_with_bridge(
             &serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }),
             &mut store,
-            None,
+            Some(&FakeBridge::new()),
             Some(&extra),
         )
         .unwrap();

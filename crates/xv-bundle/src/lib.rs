@@ -10,6 +10,10 @@
 //! ZIP 细节遵循 APPNOTE：中央目录 32 位字段为 0xFFFFFFFF 标记时，
 //! 对应 8 字节字段按固定顺序出现在 ZIP64 extra（id 0x0001）中。
 
+#[cfg(not(target_arch = "wasm32"))]
+mod local;
+#[cfg(not(target_arch = "wasm32"))]
+pub use local::LocalPackage;
 mod rebuild;
 pub use rebuild::rebuild_directory;
 

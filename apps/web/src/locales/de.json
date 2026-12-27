@@ -2690,5 +2690,11 @@
   "Reuse recent tiles in memory": "Letzte Kacheln im Speicher behalten",
   "Find devices in current message": "Geräte in der aktuellen Nachricht suchen",
   "Bind a device ID": "Geräte-ID verknüpfen",
-  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "Keine eindeutigen Geräte-IDs. Geben Sie den Array-Pfad und das ID-Feld ein und versuchen Sie es erneut oder verknüpfen Sie das Gerät manuell."
+  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "Keine eindeutigen Geräte-IDs. Geben Sie den Array-Pfad und das ID-Feld ein und versuchen Sie es erneut oder verknüpfen Sie das Gerät manuell.",
+  "Start live derivation": "Live-Ableitung starten",
+  "Stop live derivation": "Live-Ableitung stoppen",
+  "Derived samples": "Abgeleitete Werte",
+  "Limit drops": "Limit überschritten",
+  "Derivation errors": "Ableitungsfehler",
+  "Select a source topic. Up to four live derived topics can run at once.": "Quellthema wählen. Maximal vier Live-Ableitungen gleichzeitig."
 }

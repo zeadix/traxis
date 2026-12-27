@@ -2690,5 +2690,11 @@
   "Reuse recent tiles in memory": "最近のタイルをメモリで再利用",
   "Find devices in current message": "現在のメッセージからデバイスを検索",
   "Bind a device ID": "デバイス ID を割り当てる",
-  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "一意のデバイス ID がありません。配列のパスと ID フィールドを入力して再試行するか、手動で割り当ててください。"
+  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "一意のデバイス ID がありません。配列のパスと ID フィールドを入力して再試行するか、手動で割り当ててください。",
+  "Start live derivation": "リアルタイム派生を開始",
+  "Stop live derivation": "リアルタイム派生を停止",
+  "Derived samples": "派生サンプル数",
+  "Limit drops": "上限超過で破棄",
+  "Derivation errors": "派生エラー",
+  "Select a source topic. Up to four live derived topics can run at once.": "元トピックを選択してください。リアルタイム派生は同時に 4 件までです。"
 }

@@ -200,9 +200,19 @@ export interface ExtensionApi3 {
   /** 登记图像、地图或时间轴上的标记绘制回调 */
   registerOverlay(id:string,fn:(args:{timeNs?:number;panel:string;topic?:string;crs?:string;width?:number;height?:number;start?:number;end?:number})=>Marker[]|Promise<Marker[]>):void;
   /** 登记原始消息面板的派生话题 */
-  registerDerivedTopic(id:string,fn:(args:{topic:string;base64:string;timeNs:number})=>unknown):void;
+  registerDerivedTopic(id:string,fn:(args:DerivedTopicSample)=>unknown):void;
   /** 登记解码器并返回 base64 编码的消息 */
   registerDecoder(id:string,fn:(base64:string,meta:{topic:string;channelId:number})=>string):void;
 }
 type CommandResponse=void|{message?:string;panel?:string;download?:string};
 type Marker={x?:number;y?:number;lat?:number;lon?:number;timeNs?:number;w?:number;h?:number;label?:string;series?:number};
+
+/** Return a JSON value. Live calls are serialized per output and use source time, including during UI pause. */
+export interface DerivedTopicSample {
+  topic:string;base64:string;timeNs:number;encoding:string;schemaName?:string;
+  mode:"preview"|"snapshot"|"live";
+  /** Monotone input ordinal within this subscription, including dropped arrivals. */
+  sequence?:number;
+  /** Cumulative queue and size drops, separate from callback errors. */
+  dropped?:number;
+}

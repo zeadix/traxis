@@ -57,7 +57,7 @@ import { installObjectStoreResolver } from "./objectStore/resolve";
 import { openS3Session } from "./objectStore/sigv4";
 import { supportsLocalDir, pickLocalDir, dirSourceFromEntry, type LocalDirSource } from "./localDir";
 import { installPerfWatch, profRing, replayTiming } from "./perf";
-import { LiveDataSource } from "./liveDataSource";
+import type { LiveDataSource } from "./liveDataSource";
 import type { ExtDataSource } from "./extensions/extDataSource";
 import { protocolLog, selectLog } from "./pro/formats/extensions";
 import { broadcastToSandboxes,deniedOf, setExtHostBindings, type ExtHostBindings } from "./extensions/host";
@@ -322,7 +322,7 @@ export function App() {
   const liveChannelsTimer=useRef(0);
   useEffect(()=>()=>window.clearTimeout(liveChannelsTimer.current),[]);
   const liveSink = {
-    onConnected: (url: string) => {
+    onConnected: (ds: LiveDataSource) => {
       const generation=++liveGeneration.current;
       void (async () => {
         try {
@@ -332,7 +332,6 @@ export function App() {
           liveChannelsTickRef.current=0;
           setError("");
           setPlaying(true);
-          const ds = new LiveDataSource(url);
           const empty = mod.XvpPackage.new_live?.();
           if (empty) ds.setWasm(empty);
           liveDsRef.current = ds;
@@ -1573,9 +1572,16 @@ export function App() {
       };
       const reply = (playingOverride?: boolean) =>
         replyPayload({ event: "state", ...statePayload(playingOverride) });
+      const reject=(error:string)=>replyPayload({ok:false,event:"error",error});
       switch (d.action) {
+        case "getCapabilities":
+          replyPayload({event:"capabilities",protocol:"xvdata.v2",timeUnit:"ns",speedRange:[0.1,16],
+            actions:["getCapabilities","getState","getLayout","getVariables","seek","play","pause","setSpeed"],
+            events:["ready","state","layoutChanged","error"]});
+          break;
         case "seek":
-          if (typeof d.t === "number") onSeek(d.t);
+          if (typeof d.t !== "number" || !Number.isFinite(d.t) || d.t<0) return reject("invalid_time");
+          onSeek(d.t);
           reply();
           break;
         case "play":
@@ -1589,8 +1595,10 @@ export function App() {
           reply(false);
           break;
         case "setSpeed":
-          if (typeof d.speed === "number" && d.speed > 0) setSpeed(d.speed);
-          reply();
+          if (typeof d.speed !== "number" || !Number.isFinite(d.speed) || d.speed<0.1 || d.speed>16)
+            return reject("invalid_speed");
+          setSpeed(d.speed);
+          replyPayload({event:"state",...statePayload(),speed:d.speed});
           break;
         case "getState":
           reply();
@@ -1609,6 +1617,8 @@ export function App() {
           // v2：变量清单随 layoutChanged/state 由 Workspace 周期上报，这里读缓存
           replyPayload({ event: "variables", vars: (window as unknown as { __xvVars?: unknown }).__xvVars ?? [] });
           break;
+        default:
+          reject("unsupported_action");
       }
     };
     window.addEventListener("message", onMessage);

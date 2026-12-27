@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html" });
   res.end(hostHtml);
 });
-await new Promise((r) => server.listen(9140, "127.0.0.1", r));
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });
@@ -53,16 +53,29 @@ const check = (name, ok, detail = "") => {
 page.on("pageerror", (e) => console.log("PAGEERROR", String(e).slice(0, 140)));
 
 try {
-  await page.goto("http://127.0.0.1:9140/");
+  await page.goto("http://127.0.0.1:"+server.address().port+"/");
   await page.waitForFunction(() => {
     const ev = window.__bridge.events.filter((x) => x.event === "ready");
     return ev.length > 0;
   }, null, { timeout: 120_000 });
   check("ready 事件（包加载完成）", true);
 
+  const caps=await page.evaluate(()=>window.__call("getCapabilities"));
+  check("探测当前协议、动作清单和纳秒时钟",caps.ok&&caps.event==="capabilities"&&caps.protocol==="xvdata.v2"&&
+    caps.timeUnit==="ns"&&["getState","getVariables","getLayout","seek","setSpeed","play","pause"].every(a=>caps.actions.includes(a)));
+  const next=await page.evaluate(()=>window.__call("setSpeed",{speed:2}));
+  check("倍速应答返回刚设置的值",next.ok&&next.speed===2);
+  const rejected=await page.evaluate(()=>Promise.all([
+    window.__call("setSpeed",{speed:Infinity}),window.__call("seek",{t:NaN}),window.__call("unknown")
+  ]));
+  check("非法请求明确返回错误且不改变状态",rejected.every((r,i)=>r.ok===false && r.event==="error" &&
+    r.error===["invalid_speed","invalid_time","unsupported_action"][i]) &&
+      (await page.evaluate(()=>window.__call("getState"))).speed===2);
+
   // v2 seek + 应答
-  const seekReply = await page.evaluate(() => window.__call("seek", { t: 5_000_000_000 }));
-  check("v2 seek 应答带 id / ok / state", seekReply && seekReply.ok === true && seekReply.event === "state" && Math.abs(seekReply.timeNs - 5_000_000_000) < 1e6, JSON.stringify(seekReply).slice(0, 120));
+  const target=next.t0+5_000_000_000;
+  const seekReply = await page.evaluate(t => window.__call("seek", { t }),target);
+  check("v2 seek 应答带 id / ok / state", seekReply && seekReply.ok === true && seekReply.event === "state" && Math.abs(seekReply.timeNs - target) < 1e6, JSON.stringify(seekReply).slice(0, 120));
 
   // v2 play / pause + 主动 state 事件
   const evCount0 = await page.evaluate(() => window.__bridge.events.length);
@@ -89,18 +102,15 @@ try {
   check("旧版消息无响应且播放头不变", beforeOld.ok && afterOld.ok && beforeOld.timeNs === afterOld.timeNs &&
     await page.evaluate(() => window.__bridge.lastReply === null));
   // layoutChanged：改布局（加载默认面板布局）→ 事件到达
-  const hadLayoutChangedBefore = await page.evaluate(() => window.__bridge.events.some((x) => x.event === "layoutChanged"));
-  await page.evaluate(() => {
-    const frame = document.getElementById("v");
-    frame.contentWindow.postMessage({ type: "xvdata.v2", id: 0, action: "seek", t: 1_000_000_000 }, "*");
-  });
-  // 布局变化：跨源 iframe 用 Playwright 的 frame API 点「恢复默认面板布局」
-  const viewerFrame = page.frames().find((f) => f.url().includes(BASE.replace("http://", "")));
-  const resetBtn = viewerFrame?.getByRole("button", { name: /恢复默认面板布局/ });
-  await resetBtn?.click();
-  await page.waitForTimeout(1800);
-  const hadLayoutChangedAfter = await page.evaluate(() => window.__bridge.events.some((x) => x.event === "layoutChanged"));
-  check("layoutChanged 事件（布局变更后到达）", !hadLayoutChangedBefore && hadLayoutChangedAfter, `before=${hadLayoutChangedBefore} after=${hadLayoutChangedAfter}`);
+  const changes=()=>page.evaluate(()=>window.__bridge.events.filter(x=>x.event==="layoutChanged").length);
+  const before=await changes();
+  // Add a panel so the layout really changes even on first load.
+  const frame=page.frameLocator("#v");
+  const dock=frame.locator("[data-panel-dock]");
+  if(!await dock.isVisible()) await frame.locator('[data-window-switch="panels"]').click();
+  await dock.locator('[data-rail-type="query"]').click();
+  await page.waitForFunction(n=>window.__bridge.events.filter(x=>x.event==="layoutChanged").length>n,before,{timeout:10000});
+  check("layoutChanged 事件（布局变更后到达）",await changes()>before);
 } catch (e) {
   check("用例自身执行出错", false, String(e?.stack ?? e).slice(0, 300));
 } finally {

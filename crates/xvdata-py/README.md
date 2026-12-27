@@ -1,48 +1,77 @@
-# traxis 的 Python SDK（`xvdata`）
+# traxis Python SDK · xvdata
 
-[XVP 录制包](https://github.com/zeadix/traxis) 的 Python 读取与录制接口（PyO3 扩展，核心是
-Rust——读数不经过解释器循环）。
+用 Python 按记录时间读取本地 XVP 目录、单文件和分段录制，提取 JSON 数值曲线或原始消息。目录包与 ZIP64 单文件共用 CLI 的范围读取器。
 
-## 安装
+## 开发安装
+
+在仓库根目录激活 Python 虚拟环境，使用 Rust 和 maturin 构建本地扩展。
 
 ```bash
-pip install xvdata            # crates.io / PyPI 发布前的本地装法见下
-# 开发：仓库根目录
-maturin develop --release -m crates/xvdata-py/Cargo.toml
+python -m pip install 'maturin>=1.5,<2' pytest
+maturin develop --locked -m crates/xvdata-py/Cargo.toml
+python -m pytest crates/xvdata-py/tests/test_sdk.py
 ```
 
-## 用法
+可选安装 `pyarrow` 或 `numpy`。所有测试在临时目录生成合成录制。
+
+## 打开和读取
 
 ```python
 import xvdata
 
-pkg = xvdata.open("path/to/pkg")            # XVP 目录包
-for ch in pkg.channels():
-    print(ch["id"], ch["topic"], ch["encoding"], ch["schema"])
+pkg = xvdata.open("run.xvp")
+print(pkg.info())
+for channel in pkg.channels():
+    print(channel["id"], channel["topic"], channel["encoding"], channel["schema"])
 
-table = xvdata.series(pkg, 12, "speed_kph")  # pyarrow.Table（列 time_ns / value）
-print(table.num_rows)
+vehicle = next(c for c in pkg.channels() if c["topic"] == "/vehicle/state")
+ch = vehicle["id"]
+start = pkg.info()["start_ns"]
+end = start + 2_000_000_000
 
-# 过滤表达式与查看器同一套语法
-t, v = pkg.series(12, "speed_kph", filter="speed_kph > 20")
+for msg in pkg.iter_messages(ch, t0=start, t1=end):
+    print(msg.channel_id, msg.log_time_ns, msg.publish_time_ns, msg.sequence, len(msg.data))
 
-xvdata.convert("recording.mcap", "out_dir")  # 录制 → XVP 目录包
+for ns, value in pkg.iter_series(ch, "speed_kph", start, end, filter="speed_kph > 20"):
+    print(ns, value)
 
-rec = xvdata.McapRecorder("out.mcap")
-rec.add_channel(1, "/vehicle/state")
-rec.write(1, b'{"speed_kph": 42}', log_time_ns=1_000_000_000)
-print(rec.finish())
+times, values = pkg.series(ch, "__size", start, end)
+table = xvdata.series(pkg, ch, "speed_kph", start, end)
 ```
 
-## 接口
+- `t0`、`t1` 使用整数纳秒表示记录时间，包含区间两端。省略时读取对应方向的全部时间。消息另带原始发布时间。
+- `iter_messages` 和 `iter_series` 二分定位命中的块，逐块读取和解码。打开时保留各分段索引，读取后释放文件句柄。大区间建议直接消费迭代器。
+- `__size` 返回消息体字节数。JSON 数值路径可写成 `wheels.0.rpm`，缺字段或非有限值会跳过。其他消息编码可读取原始字节和尺寸。视频轨、图像轨需要独立帧解码器。
+- `pkg.series` 将结果收集为两列列表。`xvdata.series` 优先返回 PyArrow 表，列类型为 `time_ns: uint64` 和 `value: float64`。缺少 PyArrow 时返回同名列的字典，使用 NumPy 数组或 Python 列表。
 
-| | |
-|---|---|
-| `xvdata.open(path)` | 打开目录包 → `Package` |
-| `Package.channels()` | 通道清单（id/topic/encoding/schema/track_id） |
-| `Package.series(channel, path, t0, t1, filter)` | (times, values)，path = `__size` 按消息尺寸 |
-| `xvdata.series(pkg, ...)` | 同上，出 Arrow 表（pyarrow 缺席退回 dict） |
-| `xvdata.convert(input, out, force)` | 录制 → XVP 目录包 |
-| `xvdata.McapRecorder.open(path)` | 录制 MCAP：`add_channel` / `write` / `finish` |
+## 分段录制
 
-单文件包（.xvp bundle）与流式实时源不在这个接口里——网页查看器与 xvdata-agent 各管各的。
+```python
+run = xvdata.open("session.xvseq")
+# 也可显式传入本地单文件和目录，顺序不限
+run = xvdata.open_sequence(["second.xvp", "first/"])
+print(run.info()["segments"])
+```
+
+清单遵循 `traxis-sequence/1`。可用仓库中的 `python scripts/xvp-sequence.py <目录>` 生成，也可以手写。
+
+```json
+{"format":"traxis-sequence/1","segments":["first/","second.xvp"]}
+```
+
+清单上限 128 KiB，包含 1 至 256 段。清单内使用相对路径，目录以 `/` 结束，文件名中的空格可编码成 `%20`。远程链接、越界路径、重复分段、时间重叠或通道与 schema 不一致会被拒绝。各段按记录时间排序，间隙不补值。
+
+参数或分段定义有误会抛出 `ValueError`，时间类型不正确会抛出 `TypeError`。文件缺失、块截断、索引损坏或块解码失败会抛出 `OSError`。迭代器在消费时执行查询，应在遍历处捕获异常。读取期间保持源文件不变。此接口不连接实时流或 HTTP 远端。
+
+## 录制与转换
+
+```python
+import xvdata
+
+rec = xvdata.McapRecorder.open("recording.mcap")
+rec.add_channel(1, "/vehicle/state")
+rec.write(1, b'{"speed_kph": 42}', log_time_ns=1_000_000_000)
+rec.finish()
+xvdata.convert("recording.mcap", "out_dir")
+pkg = xvdata.open("out_dir")
+```

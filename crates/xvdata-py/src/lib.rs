@@ -1,86 +1,132 @@
-//! xvdata 的 Python SDK（X3.1）：`xvdata` 包的 Rust 扩展模块 `_native`。
-//!
-//! Python 侧的 `xvdata/__init__.py` 在这上面包装：`open()` 返回包对象，`series()` 出
-//! Arrow 表（有 pyarrow 就用 pyarrow.Table，没有就退回 dict），`convert()` 复用
-//! xv-convert 的转换管线，`McapRecorder` 复用 xv-record。
-//!
-//! 接口面刻意小：打开目录包、列通道、按路径取序列、转换、录制。单文件包（.xvp bundle）
-//! 与流式实时源不在这里（网页查看器与 xvdata-agent 各管各的）。
+//! Python SDK. Local files and directory packages use the same range reader
+//! as the CLI. Python orchestrates segments, Rust processes one block at a time.
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
 
 use pyo3::exceptions::{PyIOError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::PyDict;
+use pyo3::types::{PyBytes, PyDict};
+use xv_bundle::LocalPackage;
+use xv_format::{BlockHeader, ChannelRecord, MessageRecord, PackageIndex, TrackKind};
 
-/// 目录包的字节读取（带整包缓存——pack 是只读的，缓存到进程退出都安全）。
-struct DirPacks {
-    root: PathBuf,
-    cache: Mutex<HashMap<String, Vec<u8>>>,
+#[pyclass]
+struct Package {
+    index: PackageIndex,
+    source: LocalPackage,
 }
 
-impl xv_query::PackBytes for DirPacks {
-    fn pack_bytes(&self, pack_path: &str) -> Result<Vec<u8>, String> {
-        let mut cache = self.cache.lock().unwrap();
-        if let Some(b) = cache.get(pack_path) {
-            return Ok(b.clone());
+impl Package {
+    fn channel(&self, id: u16) -> PyResult<&ChannelRecord> {
+        self.index
+            .channels
+            .iter()
+            .find(|c| c.channel_id == id)
+            .ok_or_else(|| PyValueError::new_err(format!("unknown channel {id}")))
+    }
+
+    fn visit(
+        &self,
+        channel: u16,
+        block: usize,
+        t0: u64,
+        t1: u64,
+        mut visitor: impl FnMut(MessageRecord),
+    ) -> PyResult<()> {
+        let b = self
+            .index
+            .blocks
+            .get(block)
+            .ok_or_else(|| PyValueError::new_err("block out of bounds"))?;
+        if self.channel(channel)?.track_id != b.track_id {
+            return Err(PyValueError::new_err("channel and block track mismatch"));
         }
-        let bytes = std::fs::read(self.root.join(pack_path))
-            .map_err(|e| format!("读取 {pack_path} 失败：{e}"))?;
-        cache.insert(pack_path.to_string(), bytes.clone());
-        Ok(bytes)
+        let name = self
+            .index
+            .file_paths
+            .get(b.pack_path_id as usize)
+            .ok_or_else(|| PyValueError::new_err("unknown block pack"))?;
+        let bytes = self
+            .source
+            .read(name, Some((b.pack_offset, b.block_length)))
+            .map_err(PyIOError::new_err)?;
+        let header = BlockHeader::decode(&bytes).map_err(|e| PyIOError::new_err(e.to_string()))?;
+        if header.track_id != b.track_id
+            || header.start_time_ns != b.start_time_ns
+            || header.end_time_ns != b.end_time_ns
+            || header.payload_crc32 != b.crc32
+            || header.compression != b.compression
+            || header.message_count as u64 != b.message_count
+        {
+            return Err(PyIOError::new_err("inconsistent block header and index"));
+        }
+        xv_query::walk::visit_block(
+            &bytes,
+            |id| id == channel,
+            t0,
+            t1,
+            |message| {
+                visitor(message);
+                Ok(true)
+            },
+        )
+        .map_err(|e| PyIOError::new_err(format!("{name}, block {block}: {e}")))?;
+        Ok(())
     }
 }
 
-/// 打开的数据包：目录包（index.bin 所在目录）。
-#[pyclass]
-struct Package {
-    index: xv_format::PackageIndex,
-    packs: DirPacks,
-}
+type RawMessage<'py> = (u64, u64, u32, Bound<'py, PyBytes>);
 
 #[pymethods]
 impl Package {
     #[staticmethod]
     fn open(path: &str) -> PyResult<Package> {
-        let root = PathBuf::from(path);
-        if !root.join("index.bin").is_file() {
-            return Err(PyIOError::new_err(format!(
-                "不是 XVP 目录包：{path}（缺 index.bin；单文件包与实时流不在这个接口里）"
-            )));
+        let source = LocalPackage::open(std::path::Path::new(path)).map_err(PyIOError::new_err)?;
+        let index = source
+            .index("")
+            .map_err(|error| PyIOError::new_err(format!("{path}: {error}")))?;
+        if index.end_time_ns < index.start_time_ns {
+            return Err(PyValueError::new_err("inverted recording range"));
         }
-        let bytes = std::fs::read(root.join("index.bin"))
-            .map_err(|e| PyIOError::new_err(format!("读 index.bin 失败：{e}")))?;
-        let index = xv_format::PackageIndex::decode(&bytes)
-            .map_err(|e| PyValueError::new_err(format!("索引解码失败：{e}")))?;
-        Ok(Package {
-            index,
-            packs: DirPacks {
-                root,
-                cache: Mutex::new(HashMap::new()),
-            },
-        })
+        for track in &index.tracks {
+            if matches!(track.kind, TrackKind::Video | TrackKind::Image) {
+                continue;
+            }
+            let blocks = index.track_blocks(track);
+            if blocks.iter().any(|b| b.end_time_ns < b.start_time_ns)
+                || blocks
+                    .windows(2)
+                    .any(|pair| pair[1].start_time_ns < pair[0].end_time_ns)
+            {
+                return Err(PyValueError::new_err("invalid block order"));
+            }
+        }
+        Ok(Package { index, source })
     }
 
-    /// 包元信息：起点、通道数与轨道数。
+    fn compatible(&self, other: &Package) -> bool {
+        let a = &self.index;
+        let b = &other.index;
+        a.channels.len() == b.channels.len()
+            && a.channels.iter().all(|c| b.channels.contains(c))
+            && a.schemas.len() == b.schemas.len()
+            && a.schemas.iter().all(|s| b.schemas.contains(s))
+            && a.tracks.len() == b.tracks.len()
+            && a.tracks.iter().all(|track| {
+                b.tracks.iter().any(|candidate| {
+                    candidate.track_id == track.track_id && candidate.kind == track.kind
+                })
+            })
+    }
+
     fn info<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let start_ns = self
-            .index
-            .blocks
-            .iter()
-            .map(|b| b.start_time_ns)
-            .min()
-            .unwrap_or(0);
         let d = PyDict::new(py);
         d.set_item("channels", self.index.channels.len())?;
         d.set_item("tracks", self.index.tracks.len())?;
-        d.set_item("start_ns", start_ns)?;
-        d.set_item("dir", self.packs.root.display().to_string())?;
+        d.set_item("start_ns", self.index.start_time_ns)?;
+        d.set_item("end_ns", self.index.end_time_ns)?;
         Ok(d)
     }
 
-    /// 通道清单：id / topic / encoding / schema 名 / 所属轨。
     fn channels<'py>(&self, py: Python<'py>) -> PyResult<Vec<Bound<'py, PyDict>>> {
         let mut out = Vec::new();
         for ch in &self.index.channels {
@@ -90,7 +136,7 @@ impl Package {
                 .schemas
                 .iter()
                 .find(|s| s.schema_id == ch.schema_id)
-                .map(|s| s.name.clone());
+                .map(|s| &s.name);
             d.set_item("id", ch.channel_id)?;
             d.set_item("topic", &ch.topic)?;
             d.set_item("encoding", &ch.message_encoding)?;
@@ -101,71 +147,108 @@ impl Package {
         Ok(out)
     }
 
-    /// 一条数值序列：(时间戳列表, 数值列表)。缺失值（表达式不匹配 / 非有限数）不出现。
-    #[pyo3(signature = (channel, path = "__size", t0 = None, t1 = None, filter = None))]
-    fn series(
-        &self,
-        channel: u16,
-        path: &str,
-        t0: Option<u64>,
-        t1: Option<u64>,
-        filter: Option<&str>,
-    ) -> PyResult<(Vec<f64>, Vec<f64>)> {
-        let expr = match filter {
-            None | Some("") => None,
-            Some(text) => Some(
-                xv_query::parse(text)
-                    .map_err(|e| PyValueError::new_err(format!("过滤表达式错误：{e}")))?,
-            ),
-        };
-        let ch = self.index.channels.iter().find(|c| c.channel_id == channel);
-        let is_json = ch
-            .map(|c| c.message_encoding.eq_ignore_ascii_case("json"))
-            .unwrap_or(false);
-        let path_is_size = path == "__size";
-        if !path_is_size && !is_json {
-            // 非 JSON 通道没有字段路径（ROS 消息的解码不在 SDK 里，那是查看器的事）
-            return Err(PyValueError::new_err(format!(
-                "通道 {channel} 非 json 编码：path 只能是 __size"
-            )));
+    fn block_range(&self, channel: u16, t0: u64, t1: u64) -> PyResult<(usize, usize)> {
+        let track_id = self.channel(channel)?.track_id;
+        let track = self
+            .index
+            .tracks
+            .iter()
+            .find(|track| track.track_id == track_id)
+            .ok_or_else(|| PyValueError::new_err("channel not assigned to a track"))?;
+        if matches!(track.kind, TrackKind::Video | TrackKind::Image) {
+            return Err(PyValueError::new_err(
+                "media tracks require a frame decoder",
+            ));
         }
-        let mut times: Vec<f64> = Vec::new();
-        let mut values: Vec<f64> = Vec::new();
-        xv_query::channel_messages(
-            &self.index,
-            &self.packs,
+        let blocks = self.index.track_blocks(track);
+        let start = blocks.partition_point(|block| block.end_time_ns < t0);
+        let end = blocks.partition_point(|block| block.start_time_ns <= t1);
+        let base = track.block_first as usize;
+        Ok((base + start, base + end))
+    }
+
+    fn messages<'py>(
+        &self,
+        py: Python<'py>,
+        channel: u16,
+        block: usize,
+        t0: u64,
+        t1: u64,
+    ) -> PyResult<Vec<RawMessage<'py>>> {
+        let mut out = Vec::new();
+        self.visit(channel, block, t0, t1, |m| {
+            out.push((
+                m.log_time_ns,
+                m.publish_time_ns,
+                m.sequence,
+                PyBytes::new(py, &m.data),
+            ));
+        })?;
+        out.sort_by_key(|row| row.0);
+        Ok(out)
+    }
+}
+
+/// Parse a query once for all blocks and segments.
+#[pyclass]
+struct SeriesQuery {
+    channel: u16,
+    path: String,
+    is_json: bool,
+    expr: Option<xv_query::Expr>,
+}
+
+#[pymethods]
+impl SeriesQuery {
+    #[new]
+    #[pyo3(signature = (package, channel, path, filter = None))]
+    fn new(package: &Package, channel: u16, path: String, filter: Option<&str>) -> PyResult<Self> {
+        let is_json = package
+            .channel(channel)?
+            .message_encoding
+            .eq_ignore_ascii_case("json");
+        if path.is_empty() || (!is_json && path != "__size") {
+            return Err(PyValueError::new_err(
+                "a nonempty JSON path or __size is required",
+            ));
+        }
+        let expr = filter
+            .filter(|s| !s.is_empty())
+            .map(xv_query::parse)
+            .transpose()
+            .map_err(|e| PyValueError::new_err(format!("invalid filter: {e}")))?;
+        Ok(Self {
             channel,
-            t0.unwrap_or(0),
-            t1.unwrap_or(u64::MAX),
-            |t, data| {
-                let v = if path_is_size {
-                    Some(data.len() as f64)
-                } else {
-                    xv_query::json_path_value(data, path)
-                };
-                if let Some(v) = v {
-                    let pass = match &expr {
-                        Some(e) => {
-                            // json 通道把消息解析出来给表达式；其余通道只有 size 可用
-                            let msg: Option<serde_json::Value> = if is_json {
-                                serde_json::from_slice(data).ok()
-                            } else {
-                                None
-                            };
-                            xv_query::eval(e, msg.as_ref(), data.len()).truthy()
-                        }
-                        None => true,
+            path,
+            is_json,
+            expr,
+        })
+    }
+
+    fn read(&self, package: &Package, block: usize, t0: u64, t1: u64) -> PyResult<Vec<(u64, f64)>> {
+        let mut out = Vec::new();
+        package.visit(self.channel, block, t0, t1, |m| {
+            let value = if self.path == "__size" {
+                Some(m.data.len() as f64)
+            } else {
+                xv_query::json_path_value(&m.data, &self.path)
+            };
+            if let Some(v) = value.filter(|v| v.is_finite()) {
+                if let Some(expr) = &self.expr {
+                    let msg = if self.is_json {
+                        serde_json::from_slice(&m.data).ok()
+                    } else {
+                        None
                     };
-                    if pass {
-                        times.push(t as f64);
-                        values.push(v);
+                    if !xv_query::eval(expr, msg.as_ref(), m.data.len()).truthy() {
+                        return;
                     }
                 }
-                Ok(true)
-            },
-        )
-        .map_err(|e| PyIOError::new_err(format!("遍历失败：{e}")))?;
-        Ok((times, values))
+                out.push((m.log_time_ns, v));
+            }
+        })?;
+        out.sort_by_key(|row| row.0);
+        Ok(out)
     }
 }
 
@@ -286,6 +369,7 @@ fn convert(input: &str, out: &str, force: bool) -> PyResult<()> {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Package>()?;
+    m.add_class::<SeriesQuery>()?;
     m.add_class::<McapRecorder>()?;
     m.add_function(wrap_pyfunction!(convert, m)?)?;
     Ok(())

@@ -21,7 +21,7 @@ export function TeamCatalog({ current, preview }: { current: Entry; preview: (en
     preview();
     show("");
     try {
-      const result = await readTeam(path);
+      const result = await readTeam(path,snapshot);
       stage(result);
       preview(result.entries.length ? result.entries : undefined);
       if (!result.etag) show(t("lab.teamReadonly"));

@@ -749,7 +749,7 @@ target/release/xvdata serve drive-web --port 8081
 
 用 `python3 scripts/team-index.py /path/to/index.sqlite` 启动仅供本机使用的服务。未配置角色时，本机访问具有管理员权限。多人使用时请加 `--roles /path/to/roles.json`，例如 `{"alex":"editor","lee":"reader","sam":"admin"}`。编辑者可追加记录和标注，管理员可移除记录和恢复最近 32 个历史版本。移除某个用户的角色后，其下次请求即被拒绝。
 
-同站点代理负责鉴权，将 `/team/recordings.json` 连同查询参数转发到 `127.0.0.1:8765`，保留 `ETag` 和 `If-Match`。代理必须覆盖客户端传入的 `X-Traxis-User` 和 `X-Traxis-Proxy`，分别写入已验证的用户 ID 和与服务环境变量 `TRAXIS_TEAM_PROXY_SECRET` 一致的随机密钥（至少 32 个 ASCII 字符）。不要向浏览器下发密钥。使用 `python3 scripts/team-index.py /path/to/index.sqlite --backup /new/snapshot.sqlite` 备份到新文件。
+同站点代理负责鉴权，将 `/team/recordings.json` 连同查询参数转发到 `127.0.0.1:8765`，保留 `ETag` 和 `If-Match`。代理必须覆盖客户端传入的 `X-Traxis-User` 和 `X-Traxis-Proxy`，分别写入已验证的用户 ID 和与服务环境变量 `TRAXIS_TEAM_PROXY_SECRET` 一致的随机密钥（至少 32 个 ASCII 字符）。不要向浏览器下发密钥。使用 `python3 scripts/team-index.py /path/to/index.sqlite --backup /new/snapshot.sqlite` 备份到新文件。代理转发 `If-None-Match` 和 `X-Traxis-Delta` 后，再次读取只传变化的条目，历史已过期时自动取全量。恢复前先执行 `python3 scripts/team-index.py /new/restored.sqlite --restore-from /new/snapshot.sqlite`。服务会校验快照及历史，再写入全新的数据库。核对角色后再切换服务。
 
 ### [插件商店](https://traxis.zeadix.com/zh/plugins/)
 

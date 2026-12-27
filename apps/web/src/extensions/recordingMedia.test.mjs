@@ -63,3 +63,64 @@ test("workspace snapshots supply complete numeric series and cancel atomically",
   controller.abort();
   await assert.rejects(build(),{name:"AbortError"});
 });
+
+import {LiveDataSource} from "../liveDataSource.ts";
+const tick=()=>new Promise(resolve=>setTimeout(resolve,5));
+function liveFixture() {
+  const ds=new LiveDataSource("synthetic");
+  const push=(x,t)=>ds.ingest("/m","json","json","json",undefined,{x},t);
+  push(1,100);
+  const make=invoke=>materialize(ds,JSON.parse(ds.channels_json()),1,"/twice",invoke,new AbortController().signal);
+  return {ds,push,make};
+}
+test("live derivation uses source timestamps, including paused, late and duplicate arrivals",async()=>{
+  const {ds,push,make}=liveFixture();
+  const calls=[];
+  const view=await make(async args=>{
+    calls.push([args.sequence,args.timeNs,args.mode]);
+    const x=JSON.parse(atob(args.base64)).x;
+    if(x===3)throw Error("bad sample");
+    return {x:x*2};
+  });
+  const next=view.attach(ds);
+  const stop=view.live.start(ds,()=>{});
+  ds.freeze(100);
+  push(2,110);push(3,111);push(4,105);push(5,110);
+  await tick();
+  assert.deepEqual(calls,[[1,100,"live"],[2,110,"live"],[3,111,"live"],[4,105,"live"],[5,110,"live"]]);
+  assert.deepEqual(view.live.stats,{published:4,dropped:0,errors:1});
+  assert.deepEqual(JSON.parse(next.numeric_series(view.channel.id,0,120,"x")).values,[2,8,4,10]);
+  assert.deepEqual(JSON.parse(next.numeric_series(1,0,120,"x")).values,[1,4,2,5,3]);
+  assert.equal(JSON.parse(next.ros_decode_message(view.channel.id,100)).value.x,2);
+  assert.equal(JSON.parse(next.raw_message(view.channel.id,110)).channel,view.channel.id);
+  assert.equal(next.isDerivedChannel(view.channel.id),true);
+  assert.equal(ds.channel_count(),1);
+  await assert.rejects(materialize(next,[view.channel],view.channel.id,"/chain",()=>{},new AbortController().signal),/live input/);
+  stop();
+  ds.unfreeze();
+  push(6,120);
+  await tick();
+  assert.equal(calls.length,5);
+  assert.equal(next.latest_log_time(view.channel.id,150),-1);
+});
+
+test("slow live output is bounded and stop discards queued and in-flight jobs",async()=>{
+  const {ds,push,make}=liveFixture();
+  const calls=[];
+  let resolve;
+  const view=await make(args=>{calls.push(args);return new Promise(done=>{resolve=done;});});
+  const stop=view.live.start(ds,()=>{});
+  await tick();
+  for(let i=0;i<80;i++)push(i,200+i);
+  assert.equal(view.live.stats.dropped,16);
+  resolve({x:1});
+  await tick();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].sequence,18);
+  assert.equal(calls[1].dropped,16);
+  stop();
+  resolve({x:2});
+  await tick();
+  assert.equal(calls.length,2);
+  assert.equal(view.live.stats.published,1);
+});

@@ -1,10 +1,10 @@
 {
-  "srcHash": "6353d266f5cea9d97551866405b1a5b48e3e6b198902faec317864956bc1f1d3",
-  "sourceFiles": 91,
+  "srcHash": "26f0c3356445a07547f3edcb2c6954ae73fd3644f84f21614add7ea0d7c78b31",
+  "sourceFiles": 92,
   "artifacts": {
     "xv_wasm.js": "84f3c35aa586cc42bec3353c5c392fb1d681924d2cc258fa2069ae34a768e805",
     "xv_wasm.d.ts": "f17541365446482b020b33b51cb85b2fd83f26732c072baecdd67618b018c3fc",
-    "xv_wasm_bg.wasm": "9f9e2d68c778b13b98dd403564c0798ae7b9161f2e136ee8c7bac8a3fbc91511"
+    "xv_wasm_bg.wasm": "249f344ca7e4b047ea9026d942db4d8a14d418f8d327bdafbc813ee3aa092575"
   },
   "wasmBytes": 528951,
   "wasmGzipBytes": 219669,

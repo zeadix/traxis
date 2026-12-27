@@ -1,12 +1,12 @@
 """xvdata 的 Python SDK（X3.1）。
 
     import xvdata
-    pkg = xvdata.open("path/to/pkg")          # XVP 目录包
+    pkg = xvdata.open("path/to/pkg")          # XVP 目录包、单文件或 .xvseq
     pkg.channels()                             # 通道清单
     pkg.series(12, "speed_kph")                # (times, values)
     xvdata.series(pkg, 12, "speed_kph")        # pyarrow.Table（没装 pyarrow 退回 dict）
     xvdata.convert("rec.mcap", "out_dir")      # 录制 → XVP 目录包
-    rec = xvdata.McapRecorder("out.mcap")      # 录制 MCAP
+    rec = xvdata.McapRecorder.open("out.mcap")      # 录制 MCAP
 
 打开包、取数、转换、录制的实现在 Rust 扩展模块 ``xvdata._native`` 里（PyO3）。
 """
@@ -16,9 +16,10 @@ from __future__ import annotations
 from typing import Any
 
 from . import _native
+from ._reader import Message, Package, open, open_sequence
 
 __version__ = "0.2.4"
-__all__ = ["open", "convert", "series", "show", "McapRecorder", "__version__"]
+__all__ = ["open", "open_sequence", "Package", "Message", "convert", "series", "show", "McapRecorder", "__version__"]
 
 
 def show(path: str, base: str = "https://xvdata.example", height: int = 540):
@@ -43,32 +44,28 @@ def show(path: str, base: str = "https://xvdata.example", height: int = 540):
         raise ImportError("xvdata.show() 需要在笔记本环境里用（缺 IPython）") from e
 
 
-def open(path: str) -> Any:  # noqa: A001（模仿内建 open 的叫法是本包的公共 API）
-    """打开一个 XVP 目录包（index.bin 所在目录）。"""
-    return _native.Package.open(path)
-
-
 def convert(input: str, out: str, force: bool = False) -> None:
     """把一段录制（.mcap / .db3 / .bag）转换成 XVP 目录包。"""
-    _native.convert(input, out, force)
+    _native.convert(str(input), str(out), force)
 
 
 def series(pkg: Any, channel: int, path: str = "__size", t0=None, t1=None, filter=None):
     """一条数值序列，出 Arrow 表。
 
-    装了 pyarrow 就是 ``pa.Table``（列：time_ns int64 / value float64）；
+    装了 pyarrow 就是 ``pa.Table``（列：time_ns uint64 / value float64）；
     没装 pyarrow 退回 dict（{"time_ns": [...], "value": [...]}，NumPy 数组或 list）。
     """
     times, values = pkg.series(channel, path, t0, t1, filter)
     try:
         import pyarrow as pa
 
-        return pa.table({"time_ns": times, "value": values})
+        return pa.table({"time_ns": pa.array(times, type=pa.uint64()),
+                         "value": pa.array(values, type=pa.float64())})
     except ModuleNotFoundError:
         try:
             import numpy as np
 
-            return {"time_ns": np.asarray(times, dtype="float64"), "value": np.asarray(values, dtype="float64")}
+            return {"time_ns": np.asarray(times, dtype="uint64"), "value": np.asarray(values, dtype="float64")}
         except ModuleNotFoundError:
             return {"time_ns": times, "value": values}
 

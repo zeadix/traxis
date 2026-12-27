@@ -42,6 +42,7 @@ def valid(body):
         return type(value) is int and 0 <= value <= 2 ** 64
 
     data = json.loads(body.decode())
+    json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
     if (not isinstance(data, dict) or data.get("format") != "xvdata-recordings/1"
             or not isinstance(data.get("recordings"), list) or len(data["recordings"]) > 1000):
         return False
@@ -88,6 +89,18 @@ def extends(body, old):
     return True
 
 
+def delta(previous, version, latest):
+    """Only send changed rows. Index references preserve order and deletions."""
+    rows = json.loads(previous)["recordings"]
+    lookup = {r["url"]: i for i, r in enumerate(rows)}
+    sequence = []
+    for row in json.loads(latest)["recordings"]:
+        i = lookup.get(row["url"])
+        sequence.append(i if i is not None and rows[i] == row else row)
+    return json.dumps(dict(format="traxis-delta/1", base=version, sequence=sequence),
+                      separators=(",", ":"), ensure_ascii=False).encode()
+
+
 class Index(BaseHTTPRequestHandler):
     def role(self):
         if not self.server.roles:
@@ -108,7 +121,8 @@ class Index(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
+        if status not in (204, 304):
+            self.send_header("Content-Length", str(len(data)))
         if version:
             self.send_header("ETag", version)
         if role:
@@ -128,7 +142,18 @@ class Index(BaseHTTPRequestHandler):
         db = self.server.db
         if self.path == PATH:
             data, generation = current(db)
-            return self.reply(200, data, etag(data, generation), role)
+            tag = etag(data, generation)
+            if self.headers.get("If-None-Match") == tag:
+                return self.reply(304, version=tag, role=role)
+            base = self.headers.get("X-Traxis-Delta", "")
+            match = re.fullmatch(r'"([1-9][0-9]{0,17})-[0-9a-f]{64}"', base)
+            if match:
+                prior = db.execute("SELECT body FROM history WHERE revision=?", match.groups()).fetchone()
+                if prior and etag(prior[0], match[1]) == base:
+                    patch = delta(prior[0], base, data)
+                    if len(patch) < len(data):
+                        return self.reply(200, patch, tag, role)
+            return self.reply(200, data, tag, role)
         if role != "admin":
             return self.reply(403)
         if self.path == PATH + "?history":
@@ -174,11 +199,40 @@ class Index(BaseHTTPRequestHandler):
 
 
 def backup(db, destination):
-    with destination.open("xb"):
-        pass
+    os.close(os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     with sqlite3.connect(destination) as copy:
         db.backup(copy)
     copy.close()
+
+
+def restore(source, destination):
+    """Accept only validated metadata rows, never copy triggers or replace a live DB."""
+    with sqlite3.connect(source.resolve().as_uri()+"?mode=ro", uri=True) as original:
+        original.execute("PRAGMA trusted_schema=OFF")
+        original.execute("BEGIN")
+        if original.execute("PRAGMA integrity_check(1)").fetchone() != ("ok",):
+            raise ValueError("Backup integrity check failed")
+        body, generation = current(original)
+        history = original.execute("SELECT revision,body,saved FROM history ORDER BY revision DESC LIMIT 33").fetchall()
+    original.close()
+    if (type(generation) is not int or generation <= 0 or len(history) > 32 or
+            any(type(i) is not int or i != generation-1-offset or i < 1 or
+                not isinstance(saved, str) or len(saved) > 32
+                for offset, (i, _, saved) in enumerate(history))):
+        raise ValueError("Invalid revision history")
+    for data in [body, *(r[1] for r in history)]:
+        if not isinstance(data, bytes) or len(data) > LIMIT or not valid(data):
+            raise ValueError("Invalid recording catalog")
+    os.close(os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+    try:
+        with sqlite3.connect(destination) as result:
+            initialize(result)
+            result.executemany("INSERT INTO history(revision,body,saved) VALUES(?,?,?)", history)
+            result.execute("UPDATE catalog SET body=?, generation=? WHERE id=1", (body, generation))
+        result.close()
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
 
 
 if __name__ == "__main__":
@@ -186,12 +240,16 @@ if __name__ == "__main__":
     parser.add_argument("database")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--roles", type=Path, help="JSON mapping proxy user IDs to reader, editor or admin")
-    parser.add_argument("--backup", type=Path, help="write a consistent snapshot to a new file and exit")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--restore-from", type=Path, help="validate a backup and restore to a NEW database, then exit")
+    actions.add_argument("--backup", type=Path, help="write a consistent snapshot to a new file and exit")
     args = parser.parse_args()
     secret = os.environ.get("TRAXIS_TEAM_PROXY_SECRET", "")
-    if args.roles and not args.backup and (len(secret) < 32 or not secret.isascii()):
+    if args.roles and not (args.backup or args.restore_from) and (len(secret) < 32 or not secret.isascii()):
         parser.error("--roles requires TRAXIS_TEAM_PROXY_SECRET (at least 32 ASCII characters)")
-    if args.backup:
+    if args.restore_from:
+        restore(args.restore_from, Path(args.database))
+    elif args.backup:
         with sqlite3.connect(Path(args.database).resolve().as_uri()+"?mode=ro", uri=True) as db:
             backup(db, args.backup)
     else:

@@ -6,11 +6,14 @@ export interface TeamSnapshot {
   etag: string;
   entries: Entry[];
   role?:string;
+  revision?:string;
 }
 
-async function get(path: string, query = "") {
+async function get(path: string, query = "", revision?:string) {
   if (!shareable(path) || !path.startsWith("/") || !path.endsWith(".json")) throw Error("path");
-  const response = await fetch(path+query, { cache: "no-store", redirect: "error", credentials: "same-origin" });
+  const response = await fetch(path+query, { cache: "no-store", redirect: "error", credentials: "same-origin",
+    headers:revision?{"If-None-Match":revision,"X-Traxis-Delta":revision}:undefined });
+  if(response.status===304 && revision && response.headers.get("etag")===revision) return {response,text:""};
   if (!response.ok || !response.body || Number(response.headers.get("Content-Length")) > limit) throw Error("read");
   const reader = response.body.getReader();
   const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -28,11 +31,30 @@ async function get(path: string, query = "") {
   return {response,text:await new Blob(chunks).text()};
 }
 
-export async function readTeam(path:string):Promise<TeamSnapshot> {
-  const {response,text}=await get(path);
+export async function readTeam(path:string,previous?:TeamSnapshot):Promise<TeamSnapshot> {
+  const cached=previous?.path===path?previous:undefined;
+  const {response,text}=await get(path,"",cached?.revision);
   const role=response.headers.get("X-Traxis-Role")??undefined;
   const tag = response.headers.get("ETag") ?? "";
-  return { path, role, etag: role!=="reader" && /^"[^"]*"$/.test(tag) ? tag : "", entries: parseCatalog(text) };
+  const revision=/^"[^"]{1,128}"$/.test(tag)?tag:undefined;
+  // Roles are re-evaluated even on a 304. A reader may cache the same
+  // revision, but must not keep an editor's write token.
+  const meta={path,role,revision,etag:role==="reader"?"":revision??""};
+  if(response.status===304 && cached)return {...meta,entries:cached.entries};
+  const patch=JSON.parse(text);
+  if(patch?.format!=="traxis-delta/1") return {...meta,entries:parseCatalog(text)};
+  if(!cached?.revision || patch.base!==cached.revision || !revision ||
+      !Array.isArray(patch.sequence)||patch.sequence.length>1000)throw Error("delta");
+  const seen=new Set<number>();
+  const recordings=patch.sequence.map((row:unknown)=>{
+    if(typeof row!=="number")return row;
+    if(!Number.isSafeInteger(row)||seen.has(row)||!cached.entries[row])throw Error("delta");
+    seen.add(row);
+    return cached.entries[row];
+  });
+  const body=JSON.stringify({format:catalogVersion,recordings});
+  if(new Blob([body]).size>limit)throw Error("size");
+  return {...meta,entries:parseCatalog(body)};
 }
 
 // Only the selected recording is contributed. Retain teammates' annotations

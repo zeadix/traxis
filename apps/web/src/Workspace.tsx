@@ -262,9 +262,9 @@ export interface WorkspaceProps {
   offsetVersion?:(id:number,offset:number)=>void;
   /** 顶栏数据源发起的实时连接请求（rosbridge / Foxglove / XVP 流 / disconnect） */
   liveConnectReq?: { url: string; protocol: string; seq: number } | null;
-  /** K3：实时消息进工作台数据源（App 创建 LiveDataSource 并消费） */
+  /** K3：实时消息进工作台数据源（实时面板创建 LiveDataSource，App 消费） */
   liveSink?: {
-    onConnected(url: string): void;
+    onConnected(source: import("./liveDataSource").LiveDataSource): void;
     onDisconnected(): void;
     ingest(topic: string, type: string, encoding: string, schemaName: string, schema: string | undefined, msg: unknown, sourceNs?: number): void;
   };
@@ -305,12 +305,32 @@ export function Workspace({
   loopRegion = null, onLoopRegionChange, onStep, bufferedTracks, dataSource:baseSource, lang = "zh", onXvpPackage,
 }: WorkspaceProps) {
   const extRevision = useSyncExternalStore(subscribeExt, extVersion, extVersion);
-  const derivedScope=useMemo(()=>({}),[pkgKey,pkg,extRevision]);
+  const liveSource=baseSource?.kind==="live"?baseSource:undefined;
+  const derivedScope=useMemo(()=>({}),[pkgKey,pkg,extRevision,liveSource]);
   const [derived,setGenerated]=useState<{derivedScope:object; views:DerivedView[]}>();
   const generated=useMemo(()=>derivedScope===derived?.derivedScope?derived.views:[],[derivedScope,derived]);
   const dataSource=useMemo(()=>generated.reduce((ds,view)=>ds&&view.attach(ds),baseSource),[generated,baseSource]);
-  const channels=useMemo(()=>generated.length?[...sourceChannels,...generated.map(v=>v.channel)]:sourceChannels,
-    [sourceChannels,generated]);
+  const subscriptions=useRef(new Map<DerivedView,()=>void>());
+  const [liveEpoch,refreshDerived]=useState(0);
+  const channels=useMemo(()=>generated.length?[...sourceChannels,...generated.map(v=>({...v.channel}))]:sourceChannels,
+    [sourceChannels,generated,liveEpoch]);
+  useEffect(()=>{
+    const active=subscriptions.current;
+    for (const [view,stop] of active) if (!generated.includes(view)) {
+      stop();
+      active.delete(view);
+    }
+    if (liveSource) for (const view of generated) {
+      if (view.live && !active.has(view)) active.set(view,view.live.start(liveSource,()=>refreshDerived(n=>n+1)));
+    }
+  },[generated,liveSource]);
+  useEffect(()=>()=>{
+    for (const stop of subscriptions.current.values()) stop();
+    subscriptions.current.clear();
+  },[]);
+  const stopDerived=useCallback((view:DerivedView)=>{
+    setGenerated(old=>old && {...old,views:old.views.filter(v=>v!==view)});
+  },[]);
   useEffect(()=>{setGenerated(old=>old?.derivedScope===derivedScope?old:undefined);},[derivedScope]);
   const onDerived=useCallback((view:DerivedView)=>setGenerated(old=>{
     const list=old?.derivedScope===derivedScope?old.views:[];
@@ -1324,7 +1344,7 @@ export function Workspace({
         }
         case "raw":
           return (
-            <RawPanel onDerived={onDerived} linkedObject={linkedObject}
+            <RawPanel onDerived={onDerived} generated={generated} stopDerived={stopDerived} linkedObject={linkedObject}
               ds={dataSource ?? null} channels={channels} channelId={win.bindId} timeNs={timeNs}
               settings={win.settings ?? EMPTY_PANEL_SETTINGS} onSettingChange={(k, v) => onSettingChange(win.id, k, v)}
             />
@@ -1477,7 +1497,7 @@ export function Workspace({
         </div>
       </DockWindow>
     );
-  }, [extRevision,onDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
+  }, [extRevision,onDerived,generated,stopDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
 
   /**
    * 把标签组里「当前活动 tab」拆成独立窗格：摘出该 key，与剩余组横向并列。

@@ -5,22 +5,40 @@
   python -m pytest crates/xvdata-py/tests/test_sdk.py
 """
 import json
-import struct
+from zipfile import ZipFile
+from urllib.parse import quote
 from pathlib import Path
 
 import pytest
 
 import xvdata
 
-REPO = Path(__file__).resolve().parents[3]
+EPOCH = 1_700_000_000_000_000_001
+
+
+def make_recording(root, name, start, count=4, topic="/py/test"):
+    rec = xvdata.McapRecorder.open(str(root / (name + ".mcap")))
+    rec.add_channel(1, topic)
+    for i in range(count):
+        rec.write(1, json.dumps({"i": i}).encode(), log_time_ns=start + i)
+    rec.finish()
+    out = root / name
+    xvdata.convert(root / (name + ".mcap"), out)
+    return out
+
+
+def bundle(directory):
+    path = directory.with_suffix(".xvp")
+    with ZipFile(path, "w") as archive:
+        for child in directory.rglob("*"):
+            if child.is_file():
+                archive.write(child, child.relative_to(directory).as_posix())
+    return path
 
 
 @pytest.fixture(scope="module")
 def pkg_dir(tmp_path_factory):
-    out = tmp_path_factory.mktemp("sdk") / "pkg"
-    xvdata.convert(str(REPO / "apps/web/public/convert-fixture.mcap"), str(out))
-    assert (out / "index.bin").is_file()
-    return out
+    return make_recording(tmp_path_factory.mktemp("sdk"), "pkg", EPOCH, count=50)
 
 
 def test_open_and_channels(pkg_dir):
@@ -52,6 +70,10 @@ def test_series_arrow_table(pkg_dir):
     assert isinstance(table, pa.Table)
     assert table.column_names == ["time_ns", "value"]
     assert table.num_rows == 50
+    assert table["time_ns"].type == pa.uint64()
+    assert table["time_ns"][0].as_py() == EPOCH
+    empty = xvdata.series(pkg, ch, t1=EPOCH-1)
+    assert empty.num_rows == 0 and empty.schema == table.schema
 
 
 def test_record_mcap(tmp_path):
@@ -71,4 +93,121 @@ def test_record_mcap(tmp_path):
 
 def test_convert_rejects_overwrite_without_force(pkg_dir):
     with pytest.raises(Exception):
-        xvdata.convert(str(REPO / "apps/web/public/convert-fixture.mcap"), str(pkg_dir))
+        xvdata.convert(pkg_dir.with_suffix(".mcap"), pkg_dir)
+
+
+def test_bundle_and_directory_preserve_exact_times_and_bytes(pkg_dir):
+    directory = xvdata.open(pkg_dir)
+    single = xvdata.open(bundle(pkg_dir))
+    ch = directory.channels()[0]["id"]
+    assert single.channels() == directory.channels()
+    assert single.info()["end_ns"] == EPOCH + 49
+    assert list(single.iter_messages(ch)) == list(directory.iter_messages(ch))
+    messages = list(single.iter_messages(ch, EPOCH + 7, EPOCH + 8))
+    assert [m.log_time_ns for m in messages] == [EPOCH + 7, EPOCH + 8]
+    assert messages[0].publish_time_ns == EPOCH + 7
+    assert json.loads(messages[0].data) == {"i": 7}
+    assert messages[0].sequence + 1 == messages[1].sequence
+    assert list(single.iter_series(ch, "i", EPOCH + 7, EPOCH + 9, "i >= 8")) == [
+        (EPOCH + 8, 8.0), (EPOCH + 9, 9.0)]
+
+
+def test_mixed_sequence_sorted_gaps_manifest_and_lazy_reads(tmp_path):
+    first = make_recording(tmp_path, "first", EPOCH)
+    last = make_recording(tmp_path, "last part", EPOCH + 9)
+    single = bundle(last)
+    manifest = tmp_path / "session.xvseq"
+    manifest.write_text(json.dumps({"format":"traxis-sequence/1","segments":[quote(single.name),"first/"]}))
+    implicit = xvdata.open(manifest)
+    direct = xvdata.open_sequence([single, first])
+    ch = implicit.channels()[0]["id"]
+    assert implicit.info()["segments"] == 2
+    assert implicit.info()["start_ns"] == EPOCH
+    assert implicit.info()["end_ns"] == EPOCH + 12
+    assert implicit.series(ch) == direct.series(ch)
+    assert implicit.series(ch, "i", EPOCH + 2, EPOCH + 10) == (
+        [EPOCH + 2, EPOCH + 3, EPOCH + 9, EPOCH + 10], [2,3,0,1])
+    assert list(implicit.iter_messages(ch, EPOCH + 4, EPOCH + 8)) == []
+    # No retained reader handle or eager data copy. Removing a later segment
+    # does not prevent a bounded query of the first one.
+    single.unlink()
+    assert len(list(implicit.iter_messages(ch, t1=EPOCH + 3))) == 4
+    iterator = direct.iter_messages(ch)
+    assert next(iterator).log_time_ns == EPOCH
+    with pytest.raises(OSError):
+        list(iterator)
+
+
+def test_incompatible_or_overlapping_sequence(tmp_path):
+    first = make_recording(tmp_path, "first", EPOCH)
+    peer = make_recording(tmp_path, "other", EPOCH + 10, topic="/py/other")
+    overlap = make_recording(tmp_path, "overlap", EPOCH + 3)
+    for paths in ([peer, first], [first, first], [first, overlap], [], [first] * 257):
+        with pytest.raises(ValueError):
+            xvdata.open_sequence(paths)
+
+
+@pytest.mark.parametrize("path", ["../a.xvp", "%2E%2E/a.xvp", "/absolute.xvp",
+                                  "http://invalid.test/a.xvp", "some%2Ffile.xvp",
+                                  "a%5cb.xvp", "deep//nested.xvp", "bad.xvseq", None])
+def test_reject_invalid_manifest_segment(tmp_path, path):
+    manifest = tmp_path / "session.xvseq"
+    manifest.write_text(json.dumps({"format":"traxis-sequence/1","segments":[path]}))
+    with pytest.raises(ValueError):
+        xvdata.open(manifest)
+
+
+def test_reject_bad_ranges_unknown_channels_and_filters(pkg_dir):
+    pkg = xvdata.open(pkg_dir)
+    ch = pkg.channels()[0]["id"]
+    for lo, hi in [(1,0), (-1,2), (1,2**64)]:
+        with pytest.raises(ValueError):
+            list(pkg.iter_messages(ch, lo, hi))
+    with pytest.raises(TypeError):
+        pkg.series(ch, t0=float(EPOCH))
+    with pytest.raises(ValueError, match="unknown channel"):
+        list(pkg.iter_messages(60000, 0, 1))
+    with pytest.raises(ValueError, match="filter"):
+        pkg.series(ch, "i", filter="i >")
+    assert pkg.series(ch, "missing") == ([], [])
+
+
+def test_reject_truncated_pack_and_invalid_bundle(tmp_path):
+    directory = make_recording(tmp_path, "bad", EPOCH)
+    pkg = xvdata.open(directory)
+    for file in directory.rglob("*"):
+        if file.is_file() and file.name != "index.bin":
+            file.write_bytes(b"")
+    with pytest.raises(OSError):
+        list(pkg.iter_messages(pkg.channels()[0]["id"]))
+    invalid = tmp_path / "invalid.xvp"
+    invalid.write_bytes(b"truncated")
+    with pytest.raises(OSError):
+        xvdata.open(invalid)
+
+
+def test_dict_fallback_preserves_exact_ns(pkg_dir, monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "pyarrow", None)
+    pkg = xvdata.open(pkg_dir)
+    ch = pkg.channels()[0]["id"]
+    result = xvdata.series(pkg, ch, "i", EPOCH, EPOCH + 1)
+    assert list(map(int, result["time_ns"])) == [EPOCH, EPOCH + 1]
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    assert xvdata.series(pkg, ch, "i", EPOCH, EPOCH + 1) == {
+        "time_ns": [EPOCH, EPOCH + 1], "value": [0.0, 1.0]
+    }
+
+
+def test_reject_symlink_outside_manifest_root(tmp_path):
+    outside = make_recording(tmp_path, "outside", EPOCH)
+    root = tmp_path / "archive"
+    root.mkdir()
+    try:
+        (root / "escape").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    manifest = root / "session.xvseq"
+    manifest.write_text(json.dumps({"format":"traxis-sequence/1","segments":["escape/"]}))
+    with pytest.raises(ValueError, match="escapes"):
+        xvdata.open(manifest)

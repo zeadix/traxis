@@ -2690,5 +2690,11 @@
   "Reuse recent tiles in memory": "Réutiliser les tuiles récentes en mémoire",
   "Find devices in current message": "Rechercher les appareils dans le message actuel",
   "Bind a device ID": "Associer un identifiant d’appareil",
-  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "Aucun identifiant unique. Saisissez le chemin du tableau et le champ d’identifiant pour réessayer ou effectuez l’association manuellement."
+  "No unique device IDs. Enter the array path and ID field to retry or bind manually.": "Aucun identifiant unique. Saisissez le chemin du tableau et le champ d’identifiant pour réessayer ou effectuez l’association manuellement.",
+  "Start live derivation": "Démarrer le calcul en direct",
+  "Stop live derivation": "Arrêter le calcul en direct",
+  "Derived samples": "Valeurs calculées",
+  "Limit drops": "Rejets de capacité",
+  "Derivation errors": "Erreurs de calcul",
+  "Select a source topic. Up to four live derived topics can run at once.": "Choisissez un sujet source. Quatre sujets dérivés simultanés au maximum."
 }

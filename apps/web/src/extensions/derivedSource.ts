@@ -1,5 +1,6 @@
 import type { DataSource } from "../datasource";
 import type { ChannelLike } from "../panels/registry";
+import {liveDerived, type LiveOutput} from "./liveDerived.ts";
 import {ExtDataSource} from "./extDataSource.ts";
 
 // Explicit, cancellable snapshots. No plugin invocation from a paint callback.
@@ -7,17 +8,24 @@ import {ExtDataSource} from "./extDataSource.ts";
 // whole snapshot instead of silently replacing one sample with its neighbour.
 export interface DerivedView {
   channel:ChannelLike;
+  live?:LiveOutput;
   attach(source:DataSource):DataSource;
 }
 export async function materialize(ds:DataSource, channels:ChannelLike[], input:number, topic:string,
   invoke:(payload:Record<string,unknown>)=>Promise<unknown>, signal:AbortSignal):Promise<DerivedView> {
   const source=channels.find(c=>c.id===input);
-  if (!source?.count || source.count>10000 || ds.kind==="live" || !ds.info ||
-      channels.some(c=>c.topic===topic)) throw Error("invalid channel");
+  signal.throwIfAborted();
+  if (!source || channels.some(c=>c.topic===topic)) throw Error("invalid channel");
   const used=new Set(channels.map(c=>c.id));
   let id=65534;
   while(id>0 && used.has(id)) id--;
   if(!id)throw Error("channel limit");
+  if (ds.kind==="live") {
+    if (ds.isDerivedChannel?.(input) || channels.filter(c=>ds.isDerivedChannel?.(c.id)).length>=4)
+      throw Error("invalid live input");
+    return liveDerived(source,topic,id,invoke);
+  }
+  if (!source.count || source.count>10000 || !ds.info) throw Error("invalid channel");
   const {startNs,endNs}=ds.info;
   signal.throwIfAborted();
   const args:[number,number,number,string,string]=[input,startNs,endNs,"__size",""];
@@ -36,7 +44,7 @@ export async function materialize(ds:DataSource, channels:ChannelLike[], input:n
       signal.throwIfAborted();
       const parsed=JSON.parse(String(message));
       if(parsed.t!==time||typeof parsed.base64!=="string"||parsed.base64.length>1400000)throw Error("sample mismatch");
-      return invoke({...parsed,timeNs:time});
+      return invoke({...parsed,timeNs:time,mode:"snapshot",encoding:source.encoding,schemaName:source.schemaName});
     }));
     for(const [j,value] of batch.entries()) {
       signal.throwIfAborted();

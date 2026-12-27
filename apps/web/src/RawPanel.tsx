@@ -8,7 +8,8 @@ import type { ObjectLink } from "./scene/parse";
  */
 import {applyExtTransforms,extTransforms,extVersion,subscribeExt,contributions,backgroundOf} from "./extensions/manager";
 import {useSyncExternalStore} from "react";
-import { t } from "./i18n";
+import { t,getLang,localWords } from "./i18n";
+import words from "./extensions/liveWords.json";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { prof } from "./perf";
 import type { DataSource } from "./datasource";
@@ -27,6 +28,8 @@ export interface RawPanelProps extends ObjectLink {
   ds: DataSource | null;
   channels: import("./panels/registry").ChannelLike[];
   onDerived?:(view:DerivedView)=>void;
+  generated?:DerivedView[];
+  stopDerived?:(view:DerivedView)=>void;
   /** 初始绑定通道（工作台播种）；null = 未绑定（面板内选择） */
   channelId: number | null;
   timeNs: number;
@@ -62,7 +65,7 @@ function hexDump(data: Uint8Array, maxRows = 32): string {
   return lines.join("\n");
 }
 
-export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: initialChannelId, timeNs, settings, onSettingChange }: RawPanelProps) {
+export function RawPanel({ onDerived,generated,stopDerived, linkedObject, ds, channels, channelId: initialChannelId, timeNs, settings, onSettingChange }: RawPanelProps) {
   const dataEpoch = usePanelPackEpoch();
   const [channelId, setChannelId] = usePanelBinding(initialChannelId);
   const [msg, setMsg] = useState<RawMessage | null>(null);
@@ -89,6 +92,11 @@ export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: ini
   const [failed,fail]=useState(false);
   const outputTopic=selected && "/derived/"+selected.uid;
   const added=!!outputTopic && channels.some(c=>c.topic===outputTopic);
+  const live=ds?.kind==="live";
+  const w=localWords(words[getLang()]);
+  const stream=generated?.find(v=>v.live && (selected?v.channel.topic===outputTopic:v.channel.id===activeChannel));
+  const readChannel=stream?.channel.id??activeChannel;
+  const channelInfo=channels.find(c=>c.id===activeChannel);
   const sourceKey=ds?.info??ds;
   useEffect(()=>{
     busy(false);fail(false);
@@ -114,7 +122,7 @@ export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: ini
   useEffect(() => { if (!ds?.continuousWindow) lastLogRef.current = -1; }, [ds]);
   useEffect(()=>{lastLogRef.current=-1;ticket.current++;return()=>{ticket.current++;};},[activeChannel,revision,original,derived,ds]);
   useEffect(() => {
-    if (!ds || activeChannel === null) {
+    if (!ds || readChannel === null) {
       setMsg(null);
       setError("");
       lastLogRef.current = -1;
@@ -122,17 +130,18 @@ export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: ini
     }
     // 消息没变就不重新取（base64 整包 + JSON 解析 + hex 渲染都很贵）
     try {
-      const lt = ds.latest_log_time?.(activeChannel, timeNs) ?? -1;
+      const lt = ds.latest_log_time?.(readChannel, timeNs) ?? -1;
       if (lt >= 0 && lt === lastLogRef.current) return;
       const next=++ticket.current;
-      const parsed = prof("Raw 取消息", () => JSON.parse(ds.raw_message(activeChannel, timeNs)) as RawMessage); // i18n-ignore：prof 热点标签，只进控制台 / 扩展 API（开发者诊断），不是界面文字
+      const parsed = prof("Raw 取消息", () => JSON.parse(ds.raw_message(readChannel, timeNs)) as RawMessage); // i18n-ignore：prof 热点标签，只进控制台 / 扩展 API（开发者诊断），不是界面文字
       const apply=()=>{
         if(ticket.current!==next)return;
-        const base64=original?parsed.base64:applyExtTransforms(parsed.topic,activeChannel,parsed.t,parsed.base64,apply);
+        const base64=original?parsed.base64:applyExtTransforms(parsed.topic,readChannel,parsed.t,parsed.base64,apply);
         setMsg({...parsed,base64,size:base64===parsed.base64?parsed.size:atob(base64).length});
       };
-      if(selected){
-        void backgroundOf(selected.ext)?.invoke("derive:"+selected.id,{...parsed,timeNs:parsed.t}).then(value=>{
+      if(stream) setMsg(parsed);
+      else if(selected){
+        void backgroundOf(selected.ext)?.invoke("derive:"+selected.id,{...parsed,timeNs:parsed.t,mode:"preview",encoding:channelInfo?.encoding,schemaName:channelInfo?.schemaName}).then(value=>{
           if(ticket.current!==next)return;
           const bytes=new TextEncoder().encode(JSON.stringify(value));
           let binary="";
@@ -148,7 +157,7 @@ export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: ini
       setMsg(null);
       setError(String(e).replace("Error:", "").trim());
     }
-  }, [dataEpoch, ds, activeChannel, timeNs,revision,original,derived]);
+  }, [dataEpoch, ds, readChannel, timeNs,revision,original,derived,stream,channelInfo?.encoding,channelInfo?.schemaName]);
 
   const bytes = useMemo(() => (msg ? b64ToBytes(msg.base64) : null), [msg]);
 
@@ -191,9 +200,18 @@ export function RawPanel({ onDerived, linkedObject, ds, channels, channelId: ini
           ))}
         {virtual.filter(v=>channels.some(ch=>ch.topic===v.topic)).map(v=><option key={v.uid} value={v.uid}>{v.title} · {v.ext}</option>)}
       </TopicSelect>
-      {selected&&onDerived&&ds?.kind!=="live"&&<Button size="sm" data-share-derived="" disabled={added}
-        title={outputTopic} onClick={share}>{t(added?"ext.shared":creating?"ext.cancel":"ext.materialize")}</Button>}
-      {failed&&<span role="alert">{t("ext.incomplete")}</span>}
+      {selected&&onDerived&&!stream&&<Button size="sm" data-share-derived="" disabled={added}
+        title={outputTopic} onClick={share}>{live&&!creating?w.start:t(added?"ext.shared":creating?"ext.cancel":"ext.materialize")}</Button>}
+      {stream?.live && <>
+        <Button size="sm" data-stop-derived="" onClick={()=>{
+          stopDerived?.(stream);
+          if (!selected) setChannelId(null);
+          setDerived("");
+        }}>{w.stop}</Button>
+        <span data-live-derived="" title={stream.channel.topic}>{w.published} {stream.live.stats.published}
+          {" · "}{w.dropped} {stream.live.stats.dropped}{" · "}{w.errors} {stream.live.stats.errors}</span>
+      </>}
+      {failed&&<span role="alert">{live?w.failed:t("ext.incomplete")}</span>}
       {(contributions("decoders").length>0||extTransforms().length>0)&&!selected&&<label>
         <input type="checkbox" checked={original} onChange={e=>setOriginal(e.target.checked)}/>{t("ext.originalBytes")}</label>}
               <Button

@@ -1,0 +1,18 @@
+{
+  "zh": {
+    "start": "启动实时派生",
+    "stop": "停止实时派生",
+    "published": "已生成",
+    "dropped": "超限丢弃",
+    "errors": "派生失败",
+    "failed": "无法启动，请选择原始输入话题。最多同时启动四个派生话题。"
+  },
+  "en": {
+    "start": "Start live derivation",
+    "stop": "Stop live derivation",
+    "published": "Derived samples",
+    "dropped": "Limit drops",
+    "errors": "Derivation errors",
+    "failed": "Select a source topic. Up to four live derived topics can run at once."
+  }
+}

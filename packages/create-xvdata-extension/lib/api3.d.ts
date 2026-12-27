@@ -39,10 +39,7 @@ export interface ExtensionApi3 {
   /** 登记一个数据源：地址栏里以 `<id>:` 开头的地址交给它。probe 返回真值表示认这个地址；open 里用 publishMessage 往宿主推消息、推完调 finishSource */
   registerDataSource(id: string, def: { probe?: (filename: string) => boolean; open: (url: string, file?: File) => void | Promise<void> }): void;
   /** 数据源往宿主推一条消息（负载 base64）；时间早于同一话题上一条的会被丢掉 */
-  publishMessage(m: { topic: string; schemaName?: string; encoding: string; logTimeNs: number; base64: string; schema?: string;
-    /** xvp-avc / xvp-hevc, little-endian length-prefixed NALs. In presentation order,
-     * configuration on the first keyframe only. false means the sample was rejected. */
-    video?: {key:boolean; ptsNs:number; configBase64?:string} }): Promise<boolean>;
+  publishMessage(m: { topic: string; schemaName?: string; encoding: string; logTimeNs: number; base64: string; schema?: string }): Promise<unknown>;
   /** 数据源推完了：宿主把它冻结成可回放的源 */
   finishSource(): Promise<unknown>;
   /** 订阅事件：source（数据源换了）、time（播放头）、message（订阅的通道有新消息）、resize、theme；返回退订函数 */
@@ -98,11 +95,21 @@ export interface ExtensionApi3 {
   /** 登记图像、地图或时间轴上的标记绘制回调 */
   registerOverlay(id:string,fn:(args:{timeNs?:number;panel:string;topic?:string;crs?:string;width?:number;height?:number;start?:number;end?:number})=>Marker[]|Promise<Marker[]>):void;
   /** 登记原始消息面板的派生话题 */
-  registerDerivedTopic(id:string,fn:(args:{topic:string;base64:string;timeNs:number})=>unknown):void;
+  registerDerivedTopic(id:string,fn:(args:DerivedTopicSample)=>unknown):void;
   /** 登记解码器并返回 base64 编码的消息 */
   registerDecoder(id:string,fn:(base64:string,meta:{topic:string;channelId:number})=>string):void;
 }
 type CommandResponse=void|{message?:string;panel?:string;download?:string};
 type Marker={x?:number;y?:number;lat?:number;lon?:number;timeNs?:number;w?:number;h?:number;label?:string;series?:number};
+
+/** Return a JSON value. Live calls are serialized per output and use source time, including during UI pause. */
+export interface DerivedTopicSample {
+  topic:string;base64:string;timeNs:number;encoding:string;schemaName?:string;
+  mode:"preview"|"snapshot"|"live";
+  /** Monotone input ordinal within this subscription, including dropped arrivals. */
+  sequence?:number;
+  /** Cumulative queue and size drops, separate from callback errors. */
+  dropped?:number;
+}
 
 declare global { const xvdata: ExtensionApi3 }

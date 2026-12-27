@@ -12,7 +12,7 @@ export interface LiveChannelInfo {
   schema?: string;
 }
 
-interface LiveMessage {
+export interface LiveMessage {
   tNs: number;
   /** 解码后的值（json 通道直接是对象；CDR/ros1 经 wasm 解码） */
   value: unknown;
@@ -38,6 +38,18 @@ export class LiveDataSource implements Partial<DataSource> {
   private byTopic = new Map<string, number>();
   private nextId = 1;
   private rings = new Map<number, LiveMessage[]>();
+  // Analysis subscriptions observe arrivals, including late or equal-time
+  // packets, independently of the frozen display clock.
+  private arrivals=new Map<number,Set<(message:LiveMessage)=>void>>();
+  observeSamples(id:number,receive:(message:LiveMessage)=>void) {
+    const set=this.arrivals.get(id)??new Set();
+    this.arrivals.set(id,set);
+    set.add(receive);
+    return ()=>{
+      set.delete(receive);
+      if (!set.size) this.arrivals.delete(id);
+    };
+  }
   private observers = new Map<number, Set<(message: LiveMessage | null) => void>>();
   observe(id: number, receive: (message: LiveMessage | null) => void) {
     const group = this.observers.get(id) ?? new Set();
@@ -165,6 +177,7 @@ export class LiveDataSource implements Partial<DataSource> {
       if (!victim) break;
       this.retained -= victim.shift()!.size;
     }
+    for (const listener of this.arrivals.get(id)??[]) listener(item);
     if (!this.paused && ring.at(-1) === item) for (const listener of this.observers.get(id) ?? []) listener(item);
   }
 
@@ -505,7 +518,7 @@ function numericPathsOf(ring: LiveMessage[]): string[] {
 }
 
 const BYTE_LIMIT = 16 * 1024 * 1024;
-function toBase64(bytes: Uint8Array) {
+export function toBase64(bytes: Uint8Array) {
   let str = "";
   for (let i = 0; i < bytes.length; i += 32768) str += String.fromCharCode(...bytes.subarray(i, i + 32768));
   return btoa(str);

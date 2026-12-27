@@ -37,12 +37,33 @@ https://traxis.zeadix.com/app/?sample=fusion&panel=wall&layout=demo:fusion:0&t=1
 
 向查看器的窗口发送消息。每条消息都是一个带有 `type: "xvdata.v2"` 和 `action` 的对象。
 
+收到 `ready` 后，先探测当前接口支持的动作。请核对消息来源、协议、请求编号和动作清单。旧协议或未指定版本的消息会被忽略。无效时间、无效倍速和未知动作会收到带有 `ok: false`、`event: "error"` 和 `error` 错误码的应答。
+
+```js
+const viewer = document.querySelector("iframe");
+const origin = new URL(viewer.src).origin;
+function probe(event) {
+  const reply = event.data;
+  if (event.source !== viewer.contentWindow || event.origin !== origin ||
+      reply?.type !== "xvdata.v2" || reply.id !== 1) return;
+  window.removeEventListener("message", probe);
+  if (reply.ok && reply.event === "capabilities" && reply.protocol === "xvdata.v2" &&
+      reply.timeUnit === "ns" && reply.actions.includes("getState")) {
+    viewer.contentWindow.postMessage({ type: reply.type, id: 2, action: "getState" }, origin);
+  }
+}
+window.addEventListener("message", probe);
+viewer.contentWindow.postMessage({ type: "xvdata.v2", id: 1, action: "getCapabilities" }, origin);
+setTimeout(() => window.removeEventListener("message", probe), 5000);
+```
+
 | 动作 | 字段 | 效果 |
 | --- | --- | --- |
+| `getCapabilities` | | 获取动作、事件、时间单位和倍速范围。 |
 | `seek` | `t`: number, required | 把播放头移到 `t`。 |
 | `play` | | 继续播放。 |
 | `pause` | | 暂停。 |
-| `setSpeed` | `speed`: number, greater than 0 | 设置播放速度。 |
+| `setSpeed` | `speed` (0.1–16) | 设置播放速度。 |
 | `getState` | | 获取当前状态。 |
 
 `t` 和回复中的时间都是**绝对纳秒**，与录制时一致。要跳到录制开始后若干秒的位置，把偏移量加到回复中的起始时间上。

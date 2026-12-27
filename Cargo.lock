@@ -5797,6 +5797,7 @@ version = "0.2.4"
 dependencies = [
  "pyo3",
  "serde_json",
+ "xv-bundle",
  "xv-convert",
  "xv-format",
  "xv-query",
