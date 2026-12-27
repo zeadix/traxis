@@ -1333,6 +1333,7 @@ export function Workspace({
           if (deferHistory) return <div className="xv-panel-placeholder">{t("player.loadingHistory")}</div>;
           return (
             <PlotPanel
+              view={timelineView}
               ds={dataSource ?? null} channels={channels} t0={t0} t1={t1} timeNs={timeNs} onSeek={onSeek} vars={vars} pkgUrl={pkgKey}
               worker={plotWorker}
               settings={win.settings ?? EMPTY_PANEL_SETTINGS} onSettingChange={(k, v) => onSettingChange(win.id, k, v)}
@@ -1476,7 +1477,7 @@ export function Workspace({
         </div>
       </DockWindow>
     );
-  }, [extRevision,onDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
+  }, [extRevision,onDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
 
   /**
    * 把标签组里「当前活动 tab」拆成独立窗格：摘出该 key，与剩余组横向并列。

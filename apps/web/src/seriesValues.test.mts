@@ -1,6 +1,7 @@
 // 抽稀的边界：画布宽度不是正数时必须原样返回（曾经 bucket 为负、循环出不去，整个主线程卡死）
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SeriesEnvelope, plotEnvelope } from "./seriesEnvelope.ts";
 import { downsample, isPointValue, WindowSeries } from "./seriesValues.ts";
 
 test("continuous windows preserve sparse samples, gaps and equal timestamps without inventing points", () => {
@@ -73,4 +74,54 @@ test("aligned differences skip gaps and respect threshold", () => {
   const b = {times:[0,2,3,4], values:[3,6,6,5]};
   assert.deepEqual(alignedDifferences(a,b,1), {count:3,first:3,peak:{time:4,delta:4}});
   assert.equal(alignedDifferences(a,a,0).first, undefined);
+});
+
+test("envelope preserves exact spikes, gaps and timestamp duplicates at a large epoch", () => {
+  const epoch = 1_700_000_000_000_000_000;
+  const times = Array.from({length: 8000}, (_, i) => epoch + 1024 * Math.floor(i / 2));
+  const values = times.map((_, i): number | null => i % 37);
+  values[3910] = -200;
+  values[3911] = null;
+  values[3912] = 700;
+  values[4002] = 800; // outside the viewport
+  const samples = { times, values };
+  const out = plotEnvelope(samples, times[3000], times[4000], 1);
+  assert.deepEqual(out.v, [values[3000], -200, null, 700, values[4001]]);
+  assert.equal(out.t[1], out.t[2]);
+  assert.equal(plotEnvelope(samples, times[3000], times[4000], 1), out);
+  assert.deepEqual(plotEnvelope(samples, times[3910], times[3910], 1).v, [-200, null]);
+  assert.deepEqual(plotEnvelope(samples, times[3912], times[3912], 1).v, [700, values[3913]]);
+});
+
+test("envelope extrema match every occupied time column for irregularly spaced samples", () => {
+  const times = Array.from({length: 49000}, (_, i) => i*i);
+  const values = times.map((_, i) => Math.sin(i * 0.27) + Math.cos(i));
+  const index = new SeriesEnvelope({ times, values });
+  assert.ok(index.byteLength < times.length);
+  for (const width of [1, 17, 701]) {
+    const start = 93, end = 2200000000;
+    const out = index.read(start, end, width);
+    assert.ok(out.t.length <= 4 * width);
+    let i = 10, j = 0;
+    for (let col = 0; col < width; col++) {
+      const bound = start + (col + 1) * (end-start) / width;
+      const want: number[] = [], got: number[] = [];
+      while (times[i] < bound) want.push(values[i++]);
+      while (out.t[j] < bound) got.push(out.v[j++]!);
+      assert.equal(Math.max(...got), Math.max(...want));
+      assert.equal(Math.min(...got), Math.min(...want));
+    }
+  }
+});
+
+test("envelope skips invalid windows, empty data and never bridges missing runs", () => {
+  assert.throws(() => new SeriesEnvelope({ times: [1], values: [] }), RangeError);
+  assert.deepEqual(plotEnvelope({ times: [], values: [] }, 0, 1, 3), { t: [], v: [] });
+  const data = { times: Array.from({length: 1000}, (_, i) => i), values: Array.from({length: 1000}, (_, i) => i % 2 ? null : i) };
+  for (const width of [0, -1, NaN, Infinity]) assert.deepEqual(plotEnvelope(data, 0, 800, width).v, []);
+  assert.deepEqual(plotEnvelope(data, 5, 2, 20).v, []);
+  assert.deepEqual(plotEnvelope(data, 1200, 1500, 20).v, []);
+  const { v } = plotEnvelope(data, 3, 838, 9);
+  assert.ok(v.length <= 7 * 9);
+  assert.ok(v.every((x,i) => !i || x == null || v[i-1] == null));
 });

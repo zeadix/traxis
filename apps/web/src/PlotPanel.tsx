@@ -10,7 +10,8 @@ import { TopicSelect } from "./ui/TopicSelect";
  * - 跟随播放：画当前播放头竖线 + 各曲线在该时刻的值；点击图表跳转全局播放位置；
  * - 游标同步：悬停任一 Plot，其余 Plot 同一时刻画联动竖线（plotSync 发布/订阅）。
  */
-import { downsample, isPointValue, type SeriesValue } from "./seriesValues";
+import { plotEnvelope } from "./seriesEnvelope";
+import { isPointValue, type SeriesValue } from "./seriesValues";
 import {useCallback, useEffect, useId, useRef, useState, type CSSProperties} from "react";
 import { getLocale, t } from "./i18n";
 import { Button } from "./ui/Button";
@@ -42,6 +43,7 @@ export interface PlotPanelProps {
   channels: PlotChannelOption[];
   t0: number;
   t1: number;
+  view?: { a: number; b: number } | null;
   /** 全局播放头（跟随模式画竖线 + 值探针） */
   timeNs?: number;
   /** 点击图表跳转全局播放位置 */
@@ -143,7 +145,7 @@ function valueAt(d: SeriesData, t: number): SeriesValue {
   return lo ? d.values[lo - 1] : null;
 }
 
-export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, settings, onSettingChange, worker }: PlotPanelProps) {
+export function PlotPanel({ ds, channels, t0, t1, view, timeNs, onSeek, vars, pkgUrl, settings, onSettingChange, worker }: PlotPanelProps) {
   const dataEpoch = usePanelPackEpoch();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -260,12 +262,23 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ds, pkgUrl, seriesKey]);
 
+  const start = Math.max(t0, view?.a ?? t0);
+  const end = Math.min(t1, view?.b ?? t1);
+  const tMin = start < end ? start : t0;
+  const tMax = start < end ? end : Math.max(t1, t0 + Math.max(1, Math.abs(t0) * Number.EPSILON));
+  // Reuse complete series across zooms. Only block-sampled tracks need another source query.
+  const pages = useRef(new Map<number, { key: string; data: SeriesData }>());
+  useEffect(() => {
+    pages.current.clear();
+  }, [ds, worker, dataEpoch, packEpoch, t0, t1]);
+
   // 数据获取（规格变化或时间区间变化时全部重取）
   // D2 增量 2：有 worker 时 numeric_series 在 worker 侧执行（主线程只取缺失的 pack 并转交）；
   // 无 worker（?worker=0 / 桌面 / 无视频轨 / live）保持主线程同步路径
   useEffect(() => {
     if (!ds) return;
     let cancelled = false;
+    const nextPages: typeof pages.current = new Map();
     const fetchOne = async (s: { id: number; channelId: number; path: string; filter: string }): Promise<SeriesData> => {
       const filter = substituteVariables(s.filter, vars ?? []);
       const recording = recordingSeries(ds, s.channelId, s.path, filter);
@@ -275,12 +288,28 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
         typeof ds.channel_window_stats_json === "function"
           ? (JSON.parse(ds.channel_window_stats_json(s.channelId, t0, t1)) as { blocks: number; bytes: number })
           : null;
-      const maxBlocks = fullOf.includes(s.id) ? 0 : overviewBlocks(stats);
+      const full = fullOf.includes(s.id);
+      const zoom = !full && overviewBlocks(stats) > 0 && (tMin > t0 || tMax < t1);
+      const from = zoom ? Math.floor(tMin) : t0, to = zoom ? Math.ceil(tMax) : t1;
+      const key = JSON.stringify([s.channelId, s.path, filter, from, to, full]);
+      const cached = pages.current.get(s.id);
+      if (cached?.key === key) {
+        nextPages.set(s.id, cached);
+        return cached.data;
+      }
+      const keep = (data: SeriesData) => {
+        nextPages.set(s.id, { key, data });
+        return data;
+      };
+      const maxBlocks = full ? 0 : overviewBlocks(zoom
+        ? JSON.parse(ds.channel_window_stats_json!(s.channelId, from, to))
+        : stats);
       if (!worker || ds.isDerivedChannel?.(s.channelId)) {
-        return JSON.parse(ds.numeric_series(s.channelId, t0, t1, s.path, filter, maxBlocks)) as SeriesData;
+        return keep(JSON.parse(ds.numeric_series(s.channelId, from, to, s.path, filter, maxBlocks)));
       }
       const prep = (await worker.rpc("prep_series", { channelId: s.channelId })) as { missing: string[] };
       for (const p of prep.missing) {
+        if (cancelled) throw new DOMException("Cancelled", "AbortError");
         // E1b：先走主线程的去重装载（与工作区/3D/帧 worker 共用在途表），
         // 再从缓存拿字节转交 worker——此前直接 fetch 会与其它面板重复下载同一 pack
         const anyDs = ds as { ensurePack?: (path: string) => Promise<void>; packBytes?: (path: string) => Promise<Uint8Array | null> };
@@ -296,8 +325,9 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
         }
         await worker.syncPack(p, bytes);
       }
-      const r = (await worker.rpc("numeric_series", { channelId: s.channelId, t0, t1, path: s.path, filter, maxBlocks })) as { json: string };
-      return JSON.parse(r.json) as SeriesData;
+      if (cancelled) throw new DOMException("Cancelled", "AbortError");
+      const r = (await worker.rpc("numeric_series", { channelId: s.channelId, t0: from, t1: to, path: s.path, filter, maxBlocks })) as { json: string };
+      return keep(JSON.parse(r.json));
     };
     void (async () => {
       const results: typeof series = [];
@@ -311,12 +341,13 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
         }
       }
       if (cancelled) return;
+      pages.current = nextPages;
       setFullBusy(false);
       // 空输入直接提交（避免空依赖告警）；对比仅数据字段，避免死循环
       setSeries((cur) => {
         if (cur.length !== results.length) return cur;
         const same = cur.every((c, i) => c.id === results[i].id &&
-          (c.data === results[i].data || (!ds.windowSeries && JSON.stringify(c.data) === JSON.stringify(results[i].data))) &&
+          c.data === results[i].data &&
           c.error === results[i].error);
         return same ? cur : results;
       });
@@ -325,7 +356,7 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataEpoch, ds, worker, t0, t1, packEpoch, fullOf.join(","), (vars ?? []).map((v) => `${v.name}=${v.value}`).join(","), series.map((s) => `${s.id}:${s.channelId}:${s.path}:${s.filter}`).join("|")]);
+  }, [dataEpoch, ds, worker, t0, t1, tMin, tMax, packEpoch, fullOf.join(","), (vars ?? []).map((v) => `${v.name}=${v.value}`).join(","), series.map((s) => `${s.id}:${s.channelId}:${s.path}:${s.filter}`).join("|")]);
 
   /** 写回设置（曲线清单的规格部分）；颜色等运行时字段不进设置 */
   const persistSeries = useCallback((cur: PlotSeries[]) => {
@@ -367,8 +398,6 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
   // 指针位置 → 图表时间（与绘制用同一套边距/换算）
   const padL = 48;
   const padR = 12;
-  const tMin = t0;
-  const tMax = Math.max(t1, t0 + 1);
 
   const timeAtPointer = useCallback(
     (clientX: number): { x: number; t: number } | null => {
@@ -401,6 +430,7 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     canvas.dataset.plotSampled = "";
+    canvas.dataset.plotViewport = [tMin, tMax].join(",");
 
     // 矮面板自适应内边距：固定 12/22 在 40px 高度下会把绘图区压成 2px。
     // C3：收紧到 10/16，图例改为画布上的浮动层——绘图区占面板高度 > 70%
@@ -480,7 +510,7 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
     // 曲线（共享 Y 或独立 Y；X 用各自的采样时间）；抽块概览用虚线——提醒这不是全量数据
     const tRange = tMax - tMin;
     for (const s of visible) {
-      const { t, v } = downsample(s.data!.times, s.data!.values, Math.floor(plotW));
+      const { t, v } = plotEnvelope(s.data!, tMin, tMax, plotW * dpr);
       // 独立 Y：用该序列自身值域归一化（多量纲同图对比）
       const lo = s.ownAxis ? s.data!.min : vMin;
       const hi = s.ownAxis ? s.data!.max : vMax;
@@ -546,7 +576,7 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
         ty += 12;
       }
       ctx.fillStyle = themeColor("--xv-canvas-faint");
-      ctx.fillText(`${((t - tMin) / 1e9).toFixed(2)}s`, Math.min(x + 6, padL + plotW - 60), padT + plotH - 4);
+      ctx.fillText(`${((t - t0) / 1e9).toFixed(2)}s`, Math.min(x + 6, padL + plotW - 60), padT + plotH - 4);
     };
 
     // 1) 播放头（跟随模式）：亮色虚线，整条可见
@@ -578,7 +608,7 @@ export function PlotPanel({ ds, channels, t0, t1, timeNs, onSeek, vars, pkgUrl, 
     for (const { frac, text } of yAxisLabels(vMin, vMax, compact ? 2 : 4)) {
       ctx.fillText(text, 4, padT + plotH * frac + 4);
     }
-    const sec = (ns: number) => `${((ns - tMin) / 1e9).toFixed(2)}s`;
+    const sec = (ns: number) => `${((ns - t0) / 1e9).toFixed(2)}s`;
     ctx.fillText(sec(tMin), padL, h - 6);
     const endL = sec(tMax);
     ctx.fillText(endL, w - padR - ctx.measureText(endL).width, h - 6);
