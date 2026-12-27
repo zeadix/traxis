@@ -5,6 +5,7 @@
 
 mod cli;
 mod ext;
+mod maintenance;
 
 use cli::{CliError, Handled};
 use std::path::Path;
@@ -96,7 +97,9 @@ fn run(name: &str, args: &[String]) -> Result<String, CliError> {
         "serve" => cmd_serve(args),
         "precompress" => cmd_precompress(args),
         "sidecar" => cmd_sidecar(args),
-        "validate" => cmd_validate(args),
+        "verify" | "validate" => cmd_validate(args),
+        "repair" => maintenance::repair(args),
+        "benchmark" => maintenance::benchmark(args),
         "completion" => cmd_completion(args),
         "ext" => cmd_ext(args),
         other => unreachable!("entry 只放行 COMMANDS 里的命令：{other}"),
@@ -320,7 +323,7 @@ fn cmd_validate(args: &[String]) -> Result<String, CliError> {
     for w in &report.warnings {
         println!("WARN {w}");
     }
-    if !report.errors.is_empty() {
+    if !report.errors.is_empty() || report.blocks != report.crc_checked {
         for e in &report.errors {
             println!("ERR {e}");
         }
@@ -777,7 +780,7 @@ fn cmd_inspect(args: &[String]) -> Result<String, CliError> {
     let package = xv_cli::package::Package::open(path)?;
     if verify {
         let report = validate::validate_path(path, None)?;
-        if !report.errors.is_empty() {
+        if !report.errors.is_empty() || report.blocks != report.crc_checked {
             return Err(data!("校验失败：{:?}", report.errors));
         }
         if !json {

@@ -72,5 +72,11 @@
   "话题清单（逗号分隔；缺省 = 全部非视频通道）": "Topic list (comma separated; default = all non-video channels)",
   "把包导出成 MCAP": "Export the package to MCAP",
   "以 Model Context Protocol（stdio 传输）把本地包的只读工具面提供给 AI 客户端：open / list_channels / series / query / export_clip / make_layout。每行一条 JSON-RPC 消息；Ctrl+D 结束。配置进 Claude 等 MCP 客户端时命令填 xvdata，参数填 [\"mcp\"]。": "Serve a Model Context Protocol (stdio transport) tool surface over local packages: open / list_channels / series / query / export_clip / make_layout. One JSON-RPC message per line; Ctrl+D ends the session. Point an MCP client (Claude etc.) at the command xvdata with args [\"mcp\"].",
-  "起 MCP stdio 服务": "Run the MCP stdio server"
+  "起 MCP stdio 服务": "Run the MCP stdio server",
+  "校验包完整性（同 validate）": "Verify package integrity (same as validate)",
+  "测量打开和读取延迟": "Measure open and read latency",
+  "输出 JSON，记录打开和索引就绪时间，交错读取最多 64 个块各自的前 64 KiB。计时单位为纳秒，保留系统缓存，不代表解码或网络性能。": "Report open and index readiness times as JSON, then sample up to 64 block prefixes of up to 64 KiB each in interleaved order. Times are in nanoseconds with OS caching enabled. Decoding and network latency are excluded.",
+  "重建丢失的单文件中央目录": "Rebuild a missing XVP central directory",
+  "只支持本地条目完整且尾部中央目录截断的原始 XVP 单文件。拒绝已追加随包文件的多代目录和负载损坏。校验全部通过后才发布新文件，保留输入。": "Recover a truncated central directory from intact local records in a single-file XVP. Reject damaged payloads and appended sidecar generations. Write a new file only after validation. The input remains intact.",
+  "新文件路径，禁止覆盖": "New output file, must not exist"
 }

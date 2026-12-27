@@ -109,7 +109,12 @@ impl PackFileWriter {
                     .truncate(true)
                     .open(full.with_extension("bin.partial"))?;
                 f.write_all(&PACK_MAGIC)?;
-                self.file = Some(BufWriter::with_capacity(1 << 20, f));
+                // Buffer small signal blocks. Camera and lidar blocks larger
+                // than a cell write directly without a MiB copy per track.
+                self.file = Some(BufWriter::with_capacity(
+                    xv_format::types::MAX_CELL_UNCOMPRESSED,
+                    f,
+                ));
             }
             PackSink::Mem(_) => {
                 self.mem = Some(PACK_MAGIC.to_vec());
@@ -225,6 +230,39 @@ mod tests {
             8 + 1000 * 5 + 10,
             "内存 sink 应累计全部块"
         );
+    }
+
+    #[test]
+    fn direct_writes_flush_small_blocks_and_preserve_rollover_offsets() {
+        use xv_format::types::MAX_CELL_UNCOMPRESSED;
+
+        let dir = std::env::temp_dir().join(format!("xv_direct_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut writer = PackFileWriter::new(&dir, 3, 1 << 20);
+        let store = PackStore::new();
+        let mut reference = PackFileWriter::new_mem(store.clone(), 3, 1 << 20);
+        for (i, len) in [19, MAX_CELL_UNCOMPRESSED + 17, 37, 1 << 20, 5]
+            .into_iter()
+            .enumerate()
+        {
+            let block = vec![i as u8; len];
+            assert_eq!(
+                writer.append_block(&block).unwrap(),
+                reference.append_block(&block).unwrap()
+            );
+            let file = writer.file.as_ref().unwrap();
+            assert_eq!(file.capacity(), MAX_CELL_UNCOMPRESSED);
+            if len > file.capacity() {
+                assert!(file.buffer().is_empty());
+            }
+        }
+        let packs = writer.finish().unwrap();
+        assert_eq!(packs.len(), 3);
+        assert_eq!(packs, reference.finish().unwrap());
+        for (name, bytes) in store.take_files() {
+            assert_eq!(std::fs::read(dir.join(name)).unwrap(), bytes);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

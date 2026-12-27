@@ -33,6 +33,9 @@ source <(xvdata completion bash)  # or write it into your shell's completion dir
 | [`xvdata mcp`](/reference/cli/mcp) | `` | Run the MCP stdio server |
 | [`xvdata serve`](/reference/cli/serve) | `&lt;dir&gt;` | Serve packages over HTTP |
 | [`xvdata validate`](/reference/cli/validate) | `&lt;pkg-dir\|pkg.xvp&gt; [--source recording]` | Validate a package |
+| [`xvdata verify`](/reference/cli/verify) | `&lt;pkg-dir\|pkg.xvp&gt; [--source recording]` | Verify package integrity (same as validate) |
+| [`xvdata benchmark`](/reference/cli/benchmark) | `&lt;pkg-dir\|pkg.xvp&gt;` | Measure open and read latency |
+| [`xvdata repair`](/reference/cli/repair) | `&lt;file.xvp&gt; -o &lt;new.xvp&gt;` | Rebuild a missing XVP central directory |
 | [`xvdata sidecar`](/reference/cli/sidecar) | `&lt;pkg.xvp&gt; &lt;list\|get\|set\|rm&gt; …` | Sidecar files of a single-file package |
 | [`xvdata ext`](/reference/cli/ext) | `&lt;pack\|validate\|list\|install\|remove&gt; …` | Extension packages (.xvext) |
 | [`xvdata precompress`](/reference/cli/precompress) | `&lt;dir&gt;` | Precompress indexes before deploying |

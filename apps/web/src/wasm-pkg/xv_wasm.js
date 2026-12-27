@@ -1064,6 +1064,18 @@ export class XvpPackage {
         return ret >>> 0;
     }
     /**
+     * Index only, one row per track in tracks_json order. Each row contains
+     * track ID, messages, block bytes, raw and stored payload bytes, first
+     * and last block times (ns). Empty tracks have no time range.
+     * @returns {BigUint64Array}
+     */
+    track_totals() {
+        const ret = wasm.xvppackage_track_totals(this.__wbg_ptr);
+        var v1 = getArrayU64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
      * 轨道清单（JSON）。
      * @returns {string}
      */
@@ -1188,9 +1200,22 @@ function _assertClass(instance, klass) {
     }
 }
 
+function getArrayU64FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getBigUint64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
+}
+
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedBigUint64ArrayMemory0 = null;
+function getBigUint64ArrayMemory0() {
+    if (cachedBigUint64ArrayMemory0 === null || cachedBigUint64ArrayMemory0.byteLength === 0) {
+        cachedBigUint64ArrayMemory0 = new BigUint64Array(wasm.memory.buffer);
+    }
+    return cachedBigUint64ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -1304,6 +1329,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedBigUint64ArrayMemory0 = null;
     cachedUint16ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();

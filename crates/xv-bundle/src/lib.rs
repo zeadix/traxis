@@ -10,6 +10,9 @@
 //! ZIP 细节遵循 APPNOTE：中央目录 32 位字段为 0xFFFFFFFF 标记时，
 //! 对应 8 字节字段按固定顺序出现在 ZIP64 extra（id 0x0001）中。
 
+mod rebuild;
+pub use rebuild::rebuild_directory;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use xv_format::bytes::{put_u16, put_u32, put_u64, Reader};

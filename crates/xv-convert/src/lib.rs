@@ -441,7 +441,7 @@ fn run_pipeline(
         });
     }
 
-    // One shared set of workers, with a separate compressor per track.
+    // Workers borrow encoders only while processing a cell.
     #[cfg(not(target_arch = "wasm32"))]
     let workers = trackbuilder::parallel::Pool::new(if cfg!(feature = "zstd-c") {
         tracks
@@ -459,10 +459,12 @@ fn run_pipeline(
     } else {
         0
     })?;
+    #[cfg(feature = "zstd-c")]
+    let mut encoders = trackbuilder::Encoders::default();
     let mut builders: BTreeMap<u32, TrackBuilder> = BTreeMap::new();
     for t in &tracks {
         #[cfg(feature = "zstd-c")]
-        let compress = trackbuilder::cell_compressor(t.kind, opts)?;
+        let compress = encoders.for_track(t.kind, opts)?;
         #[cfg(not(feature = "zstd-c"))]
         let compress = None;
         let bitrate = t
@@ -487,6 +489,8 @@ fn run_pipeline(
         let builder = builder.incremental(&workers);
         builders.insert(t.track_id, builder);
     }
+    #[cfg(feature = "zstd-c")]
+    drop(encoders);
 
     // 视频轨构建器（延迟到首帧消息创建：需要宽高/像素格式）
     // video_tracks: track_id -> VideoTrackBuilder

@@ -306,6 +306,38 @@ pub const COMMANDS: &[Command] = &[
         arg_choices: &[],
     },
     Command {
+        name: "verify",
+        args: "<pkg-dir|pkg.xvp> [--source recording]",
+        summary: "校验包完整性（同 validate）",
+        detail: "结构引用不越界、时间单调、逐块 CRC；precompress 生成的 .gz 邻居一并核对。",
+        flags: &[flag("","--source","recording","逐字节核对原录制 SHA-256"),flag(
+            "",
+            "--conformance",
+            "dir",
+            "不校验单个包，改为跑目录里的格式一致性向量（第三方实现照着自测）",
+        )],
+        video_flags: false,
+        subs: &[],
+        arg_choices: &[],
+    },
+
+    Command {
+        name: "benchmark",
+        args: "<pkg-dir|pkg.xvp>",
+        summary: "测量打开和读取延迟",
+        detail: "输出 JSON，记录打开和索引就绪时间，交错读取最多 64 个块各自的前 64 KiB。计时单位为纳秒，保留系统缓存，不代表解码或网络性能。",
+        flags: &[],
+        video_flags: false, subs: &[], arg_choices: &[],
+    },
+    Command {
+        name: "repair",
+        args: "<file.xvp> -o <new.xvp>",
+        summary: "重建丢失的单文件中央目录",
+        detail: "只支持本地条目完整且尾部中央目录截断的原始 XVP 单文件。拒绝已追加随包文件的多代目录和负载损坏。校验全部通过后才发布新文件，保留输入。",
+        flags: &[flag("-o","--output","new.xvp","新文件路径，禁止覆盖")],
+        video_flags: false, subs: &[], arg_choices: &[],
+    },
+    Command {
         name: "sidecar",
         args: "<pkg.xvp> <list|get|set|rm> …",
         summary: "单文件包的随包文件",

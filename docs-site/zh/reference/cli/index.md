@@ -33,6 +33,9 @@ source <(xvdata completion bash)  # 或者写进 shell 的补全目录
 | [`xvdata mcp`](/zh/reference/cli/mcp) | `` | 起 MCP stdio 服务 |
 | [`xvdata serve`](/zh/reference/cli/serve) | `&lt;dir&gt;` | 起本地 HTTP 服务 |
 | [`xvdata validate`](/zh/reference/cli/validate) | `&lt;pkg-dir\|pkg.xvp&gt; [--source recording]` | 校验包完整性 |
+| [`xvdata verify`](/zh/reference/cli/verify) | `&lt;pkg-dir\|pkg.xvp&gt; [--source recording]` | 校验包完整性（同 validate） |
+| [`xvdata benchmark`](/zh/reference/cli/benchmark) | `&lt;pkg-dir\|pkg.xvp&gt;` | 测量打开和读取延迟 |
+| [`xvdata repair`](/zh/reference/cli/repair) | `&lt;file.xvp&gt; -o &lt;new.xvp&gt;` | 重建丢失的单文件中央目录 |
 | [`xvdata sidecar`](/zh/reference/cli/sidecar) | `&lt;pkg.xvp&gt; &lt;list\|get\|set\|rm&gt; …` | 单文件包的随包文件 |
 | [`xvdata ext`](/zh/reference/cli/ext) | `&lt;pack\|validate\|list\|install\|remove&gt; …` | 扩展包（.xvext） |
 | [`xvdata precompress`](/zh/reference/cli/precompress) | `&lt;dir&gt;` | 部署前预压缩索引 |

@@ -26,10 +26,13 @@ fn repo_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-const COMMANDS: [&str; 9] = [
+const COMMANDS: [&str; 12] = [
     "convert",
     "convert-batch",
     "inspect",
+    "benchmark",
+    "repair",
+    "verify",
     "export",
     "serve",
     "validate",
@@ -624,4 +627,69 @@ fn unchunked_no_summary_preserves_source_context_and_rejects_stale_cache() {
     std::fs::write(src, bytes).unwrap();
     assert_ne!(code(&batch()), 0);
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn recover_only_an_intact_store_with_truncated_directory() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = repo_dir().join("apps/web/public/convert-fixture.mcap");
+    let dir = tmp.path().join("dir");
+    let pkg = tmp.path().join("good.xvp");
+    let bad = tmp.path().join("broken.xvp");
+    let new = tmp.path().join("restored.xvp");
+    let args = ["repair", bad.to_str().unwrap(), "-o", new.to_str().unwrap()];
+    for out in [
+        xv(&[
+            "convert",
+            src.to_str().unwrap(),
+            "-o",
+            dir.to_str().unwrap(),
+        ]),
+        xv(&["bundle", dir.to_str().unwrap(), "-o", pkg.to_str().unwrap()]),
+    ] {
+        assert_eq!(code(&out), 0, "{}", stderr(&out));
+    }
+    for path in [&dir, &pkg] {
+        let result = xv(&["benchmark", path.to_str().unwrap()]);
+        assert_eq!(code(&result), 0, "{}", stderr(&result));
+        let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert!(report["sample_count"].as_u64().unwrap() > 0);
+        assert!(report["sample_bytes"].as_u64().unwrap() <= 64 * 65536);
+        assert!(report["read_p95_ns"].as_u64() <= report["read_max_ns"].as_u64());
+    }
+    let original = std::fs::read(&pkg).unwrap();
+    let footer = original.len() - 22;
+    let cd = u32::from_le_bytes(original[footer + 16..footer + 20].try_into().unwrap()) as usize;
+    for len in [cd, cd + 1, cd + 19, original.len() - 5] {
+        std::fs::write(&bad, &original[..len]).unwrap();
+        let out = xv(&args);
+        assert_eq!(code(&out), 0, "{}", stderr(&out));
+        assert_eq!(std::fs::read(&new).unwrap(), original);
+        assert_eq!(
+            code(&xv(&[
+                "verify",
+                new.to_str().unwrap(),
+                "--source",
+                src.to_str().unwrap()
+            ])),
+            0
+        );
+        assert_eq!(code(&xv(&args)), 1);
+        assert_eq!(std::fs::read(&bad).unwrap(), original[..len]);
+        std::fs::remove_file(&new).unwrap();
+    }
+    for pos in [0, 8, cd - 1, cd + 12] {
+        let mut corrupted = original[..footer].to_vec();
+        corrupted[pos] ^= 1;
+        std::fs::write(&bad, &corrupted).unwrap();
+        assert_eq!(code(&xv(&args)), 1);
+        assert!(!new.exists());
+    }
+    std::fs::write(&bad, &original).unwrap();
+    xv_bundle::patch_bundle_file(&bad, &[("custom.json", b"{}")], &[]).unwrap();
+    let f = std::fs::OpenOptions::new().write(true).open(&bad).unwrap();
+    f.set_len(f.metadata().unwrap().len() - 8).unwrap();
+    drop(f);
+    assert_eq!(code(&xv(&args)), 1);
+    assert!(!new.exists());
 }

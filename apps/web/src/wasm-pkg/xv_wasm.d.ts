@@ -300,6 +300,12 @@ export class XvpPackage {
     tf_snapshot_multi(channel_ids: Uint16Array, time_ns: number, fixed_frame: string, max_blocks: number): string;
     track_count(): number;
     /**
+     * Index only, one row per track in tracks_json order. Each row contains
+     * track ID, messages, block bytes, raw and stored payload bytes, first
+     * and last block times (ns). Empty tracks have no time range.
+     */
+    track_totals(): BigUint64Array;
+    /**
      * 轨道清单（JSON）。
      */
     tracks_json(): string;
@@ -400,6 +406,7 @@ export interface InitOutput {
     readonly xvppackage_tf_snapshot: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly xvppackage_tf_snapshot_multi: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly xvppackage_track_count: (a: number) => number;
+    readonly xvppackage_track_totals: (a: number) => [number, number];
     readonly xvppackage_tracks_json: (a: number) => [number, number];
     readonly xvppackage_video_extradata: (a: number, b: number) => [number, number];
     readonly xvppackage_video_frame: (a: number, b: number, c: number) => [number, number, number, number];

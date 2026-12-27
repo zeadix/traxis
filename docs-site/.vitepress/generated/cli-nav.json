@@ -37,6 +37,18 @@
       "link": "/reference/cli/validate"
     },
     {
+      "text": "xvdata verify",
+      "link": "/reference/cli/verify"
+    },
+    {
+      "text": "xvdata benchmark",
+      "link": "/reference/cli/benchmark"
+    },
+    {
+      "text": "xvdata repair",
+      "link": "/reference/cli/repair"
+    },
+    {
       "text": "xvdata sidecar",
       "link": "/reference/cli/sidecar"
     },
@@ -89,6 +101,18 @@
     {
       "text": "xvdata validate",
       "link": "/zh/reference/cli/validate"
+    },
+    {
+      "text": "xvdata verify",
+      "link": "/zh/reference/cli/verify"
+    },
+    {
+      "text": "xvdata benchmark",
+      "link": "/zh/reference/cli/benchmark"
+    },
+    {
+      "text": "xvdata repair",
+      "link": "/zh/reference/cli/repair"
     },
     {
       "text": "xvdata sidecar",

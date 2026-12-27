@@ -13,7 +13,8 @@
 use crate::package::Package;
 use std::collections::HashMap;
 use std::path::Path;
-use xv_format::PackageIndex;
+use xv_format::bytes::Reader;
+use xv_format::{CellRecord, PackageIndex, MESSAGE_PREFIX_LENGTH};
 
 /// Reuse the native decoder across cells. Keep the bulk path independent of
 /// untrusted size claims. Unusually large cells are checked in bounded slices.
@@ -24,7 +25,13 @@ struct CellVerifier {
 }
 
 impl CellVerifier {
-    fn verify(&mut self, stored: &[u8], size: u64, mut crc: u32) -> std::io::Result<u32> {
+    fn verify(
+        &mut self,
+        stored: &[u8],
+        size: u64,
+        mut crc: u32,
+        mut inspect: impl FnMut(&[u8]),
+    ) -> std::io::Result<u32> {
         use std::io::{Error, ErrorKind, Read};
         use zstd::zstd_safe::{find_frame_compressed_size, get_frame_content_size};
         const BULK_LIMIT: u64 = 4 * 1024 * 1024;
@@ -46,6 +53,7 @@ impl CellVerifier {
             if n as u64 != size {
                 return Err(invalid());
             }
+            inspect(&self.scratch);
             return Ok(xv_format::crc::extend_payload(crc, &self.scratch));
         }
         let mut reader = zstd::stream::read::Decoder::with_buffer(stored)?;
@@ -58,8 +66,80 @@ impl CellVerifier {
                 return if left == 0 { Ok(crc) } else { Err(invalid()) };
             }
             left = left.checked_sub(n as u64).ok_or_else(invalid)?;
+            inspect(&self.scratch[..n]);
             crc = xv_format::crc::extend_payload(crc, &self.scratch[..n]);
         }
+    }
+}
+
+// The payload CRC does not cover the secondary index. Compare its six
+// varints with each actual message prefix as the cell is decoded. A prefix
+// may span two decoder reads, but we never need to retain any message data.
+#[derive(Default)]
+struct MessageCheck {
+    prefix: [u8; MESSAGE_PREFIX_LENGTH],
+    filled: usize,
+    skip: usize,
+    offset: u64,
+    count: u64,
+}
+
+impl MessageCheck {
+    fn inspect(
+        &mut self,
+        mut bytes: &[u8],
+        secondary: &mut Reader<'_>,
+        block_start: u64,
+        cell_id: u64,
+        cell: &CellRecord,
+    ) -> Option<()> {
+        while !bytes.is_empty() {
+            if self.skip != 0 {
+                let n = self.skip.min(bytes.len());
+                self.skip -= n;
+                bytes = &bytes[n..];
+                continue;
+            }
+            let n = bytes.len().min(MESSAGE_PREFIX_LENGTH - self.filled);
+            self.prefix[self.filled..self.filled + n].copy_from_slice(&bytes[..n]);
+            self.filled += n;
+            bytes = &bytes[n..];
+            if self.filled != MESSAGE_PREFIX_LENGTH {
+                break;
+            }
+            let mut msg = Reader::new(&self.prefix);
+            let channel = msg.u16().ok()?;
+            msg.u32().ok()?; // sequence
+            let time = msg.u64().ok()?;
+            msg.u64().ok()?; // publish time
+            let len = msg.u32().ok()?;
+            // Match encode_secondary's unsigned time delta and reserved flags.
+            if channel != cell.channel_id
+                || secondary.uvarint().ok()? != u64::from(channel)
+                || secondary.uvarint().ok()? != time.saturating_sub(block_start)
+                || secondary.uvarint().ok()? != cell_id
+                || secondary.uvarint().ok()? != self.offset
+                || secondary.uvarint().ok()? != u64::from(len)
+                || secondary.uvarint().ok()? != 0
+            {
+                return None;
+            }
+            self.offset = self
+                .offset
+                .checked_add(MESSAGE_PREFIX_LENGTH as u64 + u64::from(len))?;
+            self.count += 1;
+            self.filled = 0;
+            self.skip = len as usize;
+        }
+        Some(())
+    }
+
+    fn complete(&self, cell: &CellRecord) -> bool {
+        self.filled == 0
+            && self.skip == 0
+            && self.offset == cell.uncompressed_size
+            && self.count == cell.message_count
+            && self.count != 0
     }
 }
 
@@ -360,23 +440,58 @@ fn validate_with(
             fail!(errors, "block.message_count", "块 {bi} 消息数与索引不一致");
             continue;
         }
-        let payload_start = 96usize.saturating_add(header.cell_table_length as usize);
-        let payload_end = payload_start.saturating_add(header.stored_size as usize);
-        let Some(payload) = block_bytes.get(payload_start..payload_end) else {
+        if header.track_id != b.track_id
+            // Early V2 writers counted the table and secondary index too.
+            || (header.stored_size != b.stored_size && b.stored_size != b.block_length.saturating_sub(96))
+            || header.uncompressed_size != b.uncompressed_size
+            || header.compression != b.compression
+            || header.start_time_ns != b.start_time_ns
+            || header.end_time_ns != b.end_time_ns
+        {
             fail!(
                 errors,
-                "block.payload_range",
-                "块 {} 负载区间越界：{}..{}",
-                bi,
-                payload_start,
-                payload_end
+                "block.index_mismatch",
+                "块 {bi} {path} @ {} 头部与索引不匹配",
+                b.pack_offset
             );
             continue;
+        }
+        let Some((payload_start, payload_end)) = u64::from(xv_format::BLOCK_HEADER_LENGTH)
+            .checked_add(header.cell_table_length)
+            .and_then(|start| Some((start, start.checked_add(header.stored_size)?)))
+            .filter(|(_, end)| *end <= block_bytes.len() as u64)
+        else {
+            fail!(errors, "block.payload_range", "块 {bi} 负载区间越界");
+            continue;
         };
+        // Older video blocks write 96 as the offset even though the index is absent.
+        if payload_end.checked_add(header.secondary_index_length) != Some(b.block_length)
+            || block_bytes.len() as u64 != b.block_length
+            || (header.secondary_index_length != 0
+                && (payload_end != header.secondary_index_offset || header.cell_table_length == 0))
+        {
+            fail!(
+                errors,
+                "block.secondary_range",
+                "块 {bi} 二级索引范围或块总长度无效"
+            );
+            continue;
+        }
+        let payload_start = payload_start as usize;
+        let payload_end = payload_end as usize;
+        let payload = &block_bytes[payload_start..payload_end];
         if header.cell_table_length == 0 {
-            if header.compression == xv_format::types::Compression::None
-                && xv_format::crc::extend_payload(0, payload) != header.payload_crc32
+            if header.compression != xv_format::types::Compression::None
+                || header.uncompressed_size != header.stored_size
             {
+                fail!(
+                    errors,
+                    "block.cell_table",
+                    "块 {bi} 无 cell 表时压缩或长度声明无效"
+                );
+                continue;
+            }
+            if xv_format::crc::extend_payload(0, payload) != header.payload_crc32 {
                 fail!(errors, "block.payload_crc", "块 {} 负载 CRC 不匹配", bi);
             }
             crc_checked += 1;
@@ -395,13 +510,23 @@ fn validate_with(
         };
         let mut crc = 0;
         let mut decoded = 0u64;
+        let mut consumed = 0u64;
         let mut cell_ok = true;
-        for cell in &cells {
-            if cell.uncompressed_size > header.uncompressed_size.saturating_sub(decoded) {
+        let mut secondary = Reader::new(&block_bytes[payload_end..]);
+        let mut secondary_ok = !cells.is_empty();
+        let mut message_count = 0u64;
+        for (cell_id, cell) in cells.iter().enumerate() {
+            if cell.payload_offset != consumed
+                || cell.stored_size > header.stored_size.saturating_sub(consumed)
+                || cell.uncompressed_size > header.uncompressed_size.saturating_sub(decoded)
+                || (header.compression == xv_format::Compression::None
+                    && cell.uncompressed_size != cell.stored_size)
+            {
                 fail!(errors, "block.cell_range", "块 {bi} cell 解压大小越界");
                 cell_ok = false;
                 break;
             }
+            consumed += cell.stored_size;
             let start = cell.payload_offset as usize;
             let Some(stored) = payload.get(start..start.saturating_add(cell.stored_size as usize))
             else {
@@ -409,13 +534,29 @@ fn validate_with(
                 cell_ok = false;
                 break;
             };
+            let mut messages = MessageCheck::default();
+            let mut inspect = |bytes: &[u8]| {
+                // Preserve the primary payload CRC error for corrupted messages.
+                if secondary_ok {
+                    secondary_ok = messages
+                        .inspect(
+                            bytes,
+                            &mut secondary,
+                            header.start_time_ns,
+                            cell_id as u64,
+                            cell,
+                        )
+                        .is_some();
+                }
+            };
             match header.compression {
                 xv_format::types::Compression::None => {
+                    inspect(stored);
                     decoded = decoded.saturating_add(stored.len() as u64);
                     crc = xv_format::crc::extend_payload(crc, stored);
                 }
                 xv_format::types::Compression::Zstd | xv_format::types::Compression::ZstdDict => {
-                    match verifier.verify(stored, cell.uncompressed_size, crc) {
+                    match verifier.verify(stored, cell.uncompressed_size, crc, inspect) {
                         Ok(value) => {
                             decoded += cell.uncompressed_size;
                             crc = value;
@@ -442,11 +583,25 @@ fn validate_with(
                     break;
                 }
             }
+            secondary_ok &= messages.complete(cell);
+            message_count += messages.count;
         }
         if cell_ok {
             crc_checked += 1;
-            if crc != header.payload_crc32 || decoded != header.uncompressed_size {
+            if crc != header.payload_crc32
+                || decoded != header.uncompressed_size
+                || consumed != header.stored_size
+            {
                 fail!(errors, "block.payload_crc", "块 {} 负载 CRC 不匹配", bi);
+            } else if !secondary_ok
+                || secondary.remaining() != 0
+                || message_count != b.message_count
+            {
+                fail!(
+                    errors,
+                    "block.secondary_index",
+                    "块 {bi} 二级索引与消息前缀或 cell 不匹配"
+                );
             }
         }
     }
@@ -478,12 +633,12 @@ mod tests {
             let size = size as u64;
             let mut extra = frame.clone();
             extra.extend_from_slice(&frame);
-            assert!(verifier.verify(&extra, size * 2, actual).is_err());
+            assert!(verifier.verify(&extra, size * 2, actual, |_| {}).is_err());
             assert!(verifier
-                .verify(&frame[..frame.len() - 1], size, actual)
+                .verify(&frame[..frame.len() - 1], size, actual, |_| {})
                 .is_err());
-            assert!(verifier.verify(&frame, u64::MAX, actual).is_err());
-            actual = verifier.verify(&frame, size, actual).unwrap();
+            assert!(verifier.verify(&frame, u64::MAX, actual, |_| {}).is_err());
+            actual = verifier.verify(&frame, size, actual, |_| {}).unwrap();
             expected = extend_payload(expected, &input);
             assert_eq!(actual, expected);
         }
@@ -493,13 +648,93 @@ mod tests {
             .unwrap()
             .is_none());
         for size in [7, bytes.len() as u64 - 1, u64::MAX] {
-            assert!(verifier.verify(&frame, size, actual).is_err());
+            assert!(verifier.verify(&frame, size, actual, |_| {}).is_err());
         }
         assert_eq!(
-            verifier.verify(&frame, bytes.len() as u64, actual).unwrap(),
+            verifier
+                .verify(&frame, bytes.len() as u64, actual, |_| {})
+                .unwrap(),
             extend_payload(expected, &bytes)
         );
         assert!(verifier.scratch.capacity() <= 4 * 1024 * 1024);
+    }
+
+    #[test]
+    fn header_and_index_must_agree_on_the_time_range() {
+        let g = xv_format::fixtures::golden_package();
+        let mut index = PackageIndex::decode(&g.index_bytes).unwrap();
+        index.blocks[0].start_time_ns += 1;
+        let packs = g.files.iter().cloned().collect();
+        let report = validate(index, &packs).unwrap();
+        assert!(report
+            .errors
+            .iter()
+            .any(|e| e.code == "block.index_mismatch"));
+    }
+
+    #[test]
+    fn secondary_index_matches_each_message_even_when_payload_crc_is_intact() {
+        let g = xv_format::fixtures::golden_package();
+        let index = PackageIndex::decode(&g.index_bytes).unwrap();
+        let b = &index.blocks[1];
+        let path = &index.file_paths[b.pack_path_id as usize];
+        let h = xv_format::BlockHeader::decode(&g.state_block).unwrap();
+        let pos = (b.pack_offset + h.secondary_index_offset) as usize;
+        let mut packs: HashMap<_, _> = g.files.into_iter().collect();
+        // Each field of the first golden entry fits in one byte.
+        for field in 0..6 {
+            packs.get_mut(path).unwrap()[pos + field] ^= 1;
+            let report = validate(index.clone(), &packs).unwrap();
+            assert_eq!(report.errors[0].code, "block.secondary_index");
+            packs.get_mut(path).unwrap()[pos + field] ^= 1;
+        }
+        let mut truncated = index;
+        truncated.blocks[1].stored_size = h.stored_size;
+        truncated.blocks[1].block_length -= 1;
+        let report = validate(truncated, &packs).unwrap();
+        assert_eq!(report.errors[0].code, "block.secondary_range");
+    }
+
+    #[test]
+    fn uncompressed_cell_lengths_are_checked_individually() {
+        let g = xv_format::fixtures::golden_package();
+        let index = PackageIndex::decode(&g.index_bytes).unwrap();
+        let b = &index.blocks[1];
+        let h = xv_format::BlockHeader::decode(&g.state_block).unwrap();
+        let mut packs: HashMap<_, _> = g.files.into_iter().collect();
+        let pack = packs
+            .get_mut(&index.file_paths[b.pack_path_id as usize])
+            .unwrap();
+        let pos = (b.pack_offset + h.cell_table_offset) as usize;
+        let table = &mut pack[pos..pos + h.cell_table_length as usize];
+        let mut cells = xv_format::decode_cell_table(table, h.start_time_ns).unwrap();
+        cells[0].uncompressed_size -= 1;
+        cells[1].uncompressed_size += 1;
+        table.copy_from_slice(&xv_format::encode_cell_table(&cells, h.start_time_ns));
+        let report = validate(index, &packs).unwrap();
+        assert_eq!(report.errors[0].code, "block.cell_range");
+    }
+
+    #[test]
+    fn streamed_messages_can_split_across_any_prefix_byte() {
+        let block = xv_format::fixtures::golden_package().state_block;
+        let h = xv_format::BlockHeader::decode(&block).unwrap();
+        let start = (h.cell_table_offset + h.cell_table_length) as usize;
+        let cells = xv_format::decode_cell_table(&block[96..start], h.start_time_ns).unwrap();
+        for size in 1..=MESSAGE_PREFIX_LENGTH + 1 {
+            let mut secondary = Reader::new(&block[h.secondary_index_offset as usize..]);
+            for (i, cell) in cells.iter().enumerate() {
+                let mut check = MessageCheck::default();
+                let at = start + cell.payload_offset as usize;
+                for bytes in block[at..at + cell.stored_size as usize].chunks(size) {
+                    check
+                        .inspect(bytes, &mut secondary, h.start_time_ns, i as u64, cell)
+                        .unwrap();
+                }
+                assert!(check.complete(cell));
+            }
+            assert_eq!(secondary.remaining(), 0);
+        }
     }
 
     /// golden fixture：真实索引 + pack 字节，CRC 一致 → 校验通过

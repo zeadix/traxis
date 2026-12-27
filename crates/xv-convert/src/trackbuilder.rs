@@ -32,50 +32,104 @@ fn use_tuned_profile(kind: TrackKind, data: &[u8]) -> bool {
 }
 
 #[cfg(feature = "zstd-c")]
-pub(super) fn cell_compressor(
-    kind: TrackKind,
-    opts: &crate::ConvertOptions,
-) -> std::io::Result<CompressFn> {
-    use std::sync::Mutex;
+mod codecs {
+    use super::*;
+    use std::sync::{Arc, Mutex};
     use zstd::bulk::Compressor;
     use zstd::zstd_safe::{CParameter, Strategy};
 
-    let level = match kind {
-        TrackKind::State => opts.zstd_level_state,
-        _ => opts.zstd_level_midrate,
-    };
-    let ordinary = Mutex::new(Compressor::new(level)?);
-    // Keep the requested preset for small signals, noisy images, fast and
-    // compact. Each context allocates its match tables only on first use.
-    let tuned = if level == crate::BALANCED_MIDRATE_LEVEL
-        && matches!(kind, TrackKind::PointCloud | TrackKind::Midrate)
-    {
-        let mut c = Compressor::new(level)?;
-        // Limit table growth with frame size. Four-byte matches cover
-        // aligned float fields and repeated pixels. Short chains avoid
-        // chasing distant point candidates, trees handle long image runs.
-        c.set_parameter(CParameter::HashLog(17))?;
-        c.set_parameter(CParameter::ChainLog(16))?;
-        c.set_parameter(CParameter::MinMatch(4))?;
-        if kind == TrackKind::PointCloud {
-            c.set_parameter(CParameter::Strategy(Strategy::ZSTD_lazy2))?;
-            c.set_parameter(CParameter::SearchLog(2))?;
-        } else {
-            c.set_parameter(CParameter::Strategy(Strategy::ZSTD_btlazy2))?;
-            c.set_parameter(CParameter::SearchLog(3))?;
+    // The encoder is dictionary-free. Each compress() starts a new frame.
+    // Match tables can therefore be reused by different tracks of one kind.
+    struct Encoder {
+        ordinary: Compressor<'static>,
+        tuned: Option<Compressor<'static>>,
+    }
+
+    impl Encoder {
+        fn new(kind: TrackKind, level: i32) -> std::io::Result<Self> {
+            let ordinary = Compressor::new(level)?;
+            let tuned = if level == crate::BALANCED_MIDRATE_LEVEL
+                && matches!(kind, TrackKind::PointCloud | TrackKind::Midrate)
+            {
+                let mut c = Compressor::new(level)?;
+                // Limit table growth with frame size. Four-byte matches cover
+                // aligned float fields and repeated pixels. Short chains avoid
+                // chasing distant point candidates, trees handle long image runs.
+                c.set_parameter(CParameter::HashLog(17))?;
+                c.set_parameter(CParameter::ChainLog(16))?;
+                c.set_parameter(CParameter::MinMatch(4))?;
+                if kind == TrackKind::PointCloud {
+                    c.set_parameter(CParameter::Strategy(Strategy::ZSTD_lazy2))?;
+                    c.set_parameter(CParameter::SearchLog(2))?;
+                } else {
+                    c.set_parameter(CParameter::Strategy(Strategy::ZSTD_btlazy2))?;
+                    c.set_parameter(CParameter::SearchLog(3))?;
+                }
+                Some(c)
+            } else {
+                None
+            };
+            Ok(Self { ordinary, tuned })
         }
-        Some(Mutex::new(c))
-    } else {
-        None
-    };
-    Ok(Some(Box::new(move |data| {
-        let compressor = match &tuned {
-            Some(c) if use_tuned_profile(kind, data) => c,
-            _ => &ordinary,
-        };
-        compressor.lock().ok()?.compress(data).ok()
-    })))
+
+        fn encode(&mut self, kind: TrackKind, data: &[u8]) -> std::io::Result<Vec<u8>> {
+            let compressor = match &mut self.tuned {
+                Some(c) if use_tuned_profile(kind, data) => c,
+                _ => &mut self.ordinary,
+            };
+            compressor.compress(data)
+        }
+    }
+
+    // Per conversion, not process-wide. The high-water mark for a kind is
+    // bounded by the number of active workers plus the input thread.
+    type Idle = Arc<Mutex<Vec<Encoder>>>;
+
+    #[derive(Default)]
+    pub(crate) struct Encoders {
+        idle: BTreeMap<(u8, i32), Idle>,
+    }
+
+    impl Encoders {
+        pub(crate) fn for_track(
+            &mut self,
+            kind: TrackKind,
+            opts: &crate::ConvertOptions,
+        ) -> std::io::Result<CompressFn> {
+            let level = match kind {
+                TrackKind::State => opts.zstd_level_state,
+                _ => opts.zstd_level_midrate,
+            };
+            let pool = match self.idle.entry((kind.code(), level)) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    let first = Encoder::new(kind, level)?;
+                    entry.insert(Arc::new(Mutex::new(vec![first])))
+                }
+                std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            };
+            let idle = Arc::clone(pool);
+            Ok(Some(Box::new(move |data| {
+                // Never hold the lock during compression or wait for a busy worker.
+                let available = idle.lock().ok()?.pop();
+                let mut encoder = match available {
+                    Some(encoder) => encoder,
+                    None => Encoder::new(kind, level).ok()?,
+                };
+                let frame = encoder.encode(kind, data).ok()?;
+                idle.lock().ok()?.push(encoder);
+                Some(frame)
+            })))
+        }
+
+        #[cfg(test)]
+        pub(super) fn count(&self, kind: TrackKind, level: i32) -> usize {
+            self.idle[&(kind.code(), level)].lock().unwrap().len()
+        }
+    }
 }
+
+#[cfg(feature = "zstd-c")]
+pub(super) use codecs::Encoders;
 
 /// 尚未映射到全局 file_paths 的块记录（pack 路径暂存字符串）。
 #[derive(Clone, Debug)]
@@ -375,6 +429,10 @@ pub(super) mod parallel {
             }
             Ok(Self(Arc::new(workers)))
         }
+        #[cfg(all(test, feature = "zstd-c"))]
+        pub(super) fn worker_count(&self) -> usize {
+            self.0.len()
+        }
         pub(super) fn stream(&self) -> Stream {
             Stream {
                 workers: self.0.clone(),
@@ -474,7 +532,7 @@ mod compression_tests {
 
         let opts = ConvertOptions::default();
         for kind in [TrackKind::Midrate, TrackKind::PointCloud] {
-            let encode = cell_compressor(kind, &opts).unwrap().unwrap();
+            let encode = Encoders::default().for_track(kind, &opts).unwrap().unwrap();
             for input in [&raw[..], &varied, &raw, &raw[..128]] {
                 let frame = encode(input).unwrap();
                 assert_eq!(xv_playback1::zstd_decompress(&frame).unwrap(), input);
@@ -494,7 +552,8 @@ mod compression_tests {
         use crate::PackStore;
         fn write(pool: Option<parallel::Pool>) -> crate::packwriter::PackFiles {
             let store = PackStore::new();
-            let mut tracks: Vec<_> = (0..6)
+            let mut encoders = Encoders::default();
+            let mut tracks: Vec<_> = (0..9)
                 .map(|id| {
                     let kind = TrackKind::Midrate;
                     let track = TrackBuilder::new(
@@ -503,7 +562,14 @@ mod compression_tests {
                         kind,
                         500,
                         4 << 20,
-                        cell_compressor(kind, &ConvertOptions::default()).unwrap(),
+                        match &pool {
+                            Some(_) => encoders
+                                .for_track(kind, &ConvertOptions::default())
+                                .unwrap(),
+                            None => Encoders::default()
+                                .for_track(kind, &ConvertOptions::default())
+                                .unwrap(),
+                        },
                         1 << 20,
                     );
                     match &pool {
@@ -532,6 +598,10 @@ mod compression_tests {
                 let (blocks, _, count, _, _) = track.finish().unwrap();
                 assert_eq!((blocks.len(), count), (2, 8));
             }
+            if let Some(pool) = pool {
+                let count = encoders.count(TrackKind::Midrate, crate::BALANCED_MIDRATE_LEVEL);
+                assert!((1..=1 + pool.worker_count()).contains(&count));
+            }
             store.take_files()
         }
         let serial = write(None);
@@ -542,6 +612,7 @@ mod compression_tests {
 
     #[test]
     fn explicit_presets_remain_unchanged() {
+        let mut encoders = Encoders::default();
         let raw = [58, 182, 111, 255].repeat(65_536);
         for level in [1, 14] {
             let opts = ConvertOptions {
@@ -550,8 +621,9 @@ mod compression_tests {
             };
             let expected = zstd::bulk::compress(&raw, level).unwrap();
             for kind in [TrackKind::Midrate, TrackKind::PointCloud] {
-                let encode = cell_compressor(kind, &opts).unwrap().unwrap();
+                let encode = encoders.for_track(kind, &opts).unwrap().unwrap();
                 assert_eq!(encode(&raw).unwrap(), expected);
+                assert_eq!(encoders.count(kind, level), 1);
             }
         }
     }

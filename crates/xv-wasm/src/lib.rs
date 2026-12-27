@@ -1257,6 +1257,34 @@ impl XvpPackage {
         format!("[{}]", items.join(","))
     }
 
+    /// Index only, one row per track in tracks_json order. Each row contains
+    /// track ID, messages, block bytes, raw and stored payload bytes, first
+    /// and last block times (ns). Empty tracks have no time range.
+    pub fn track_totals(&self) -> Vec<u64> {
+        let mut totals = Vec::with_capacity(self.index.tracks.len() * 7);
+        for track in &self.index.tracks {
+            let blocks = self.index.track_blocks(track);
+            let mut row = [track.track_id as u64, 0, 0, 0, 0, 0, 0];
+            for b in blocks {
+                row[1] = row[1].saturating_add(b.message_count);
+                row[2] = row[2].saturating_add(b.block_length);
+                // An unknown payload size in even one block invalidates the
+                // ratio. The UI rejects saturated (unsafe) integer totals.
+                if b.message_count > 0 && (b.uncompressed_size == 0 || b.stored_size == 0) {
+                    row[3] = u64::MAX;
+                }
+                row[3] = row[3].saturating_add(b.uncompressed_size);
+                row[4] = row[4].saturating_add(b.stored_size);
+            }
+            if let (Some(first), Some(last)) = (blocks.first(), blocks.last()) {
+                row[5] = first.start_time_ns;
+                row[6] = last.end_time_ns;
+            }
+            totals.extend_from_slice(&row);
+        }
+        totals
+    }
+
     /// 需要的 pack 文件名（用于 JS 侧预取决策）。
     pub fn pack_paths_json(&self) -> String {
         let items: Vec<String> = self.index.file_paths.iter().map(|p| json_str(p)).collect();
@@ -6239,6 +6267,33 @@ mod sliding_window_tests {
             .numeric_series_inner(7, t0, t1, "v", "", 0)
             .unwrap_err()
             .contains(&format!("{} 块", SERIES_BATCH_BLOCKS)));
+    }
+
+    #[test]
+    fn track_totals_use_only_index_and_preserve_clock_precision() {
+        let (idx, _) = json_package_parts(2);
+        let mut pkg = XvpPackage::new(&idx).unwrap();
+        pkg.set_block_lazy(true);
+        let start = 1_800_000_000_000_000_001;
+        let end = start + 400_000_003;
+        pkg.index.blocks[0].start_time_ns = start;
+        pkg.index.blocks[0].end_time_ns = start + 150_000_000;
+        pkg.index.blocks[1].start_time_ns = start + 200_000_000;
+        pkg.index.blocks[1].end_time_ns = end;
+        pkg.index
+            .tracks
+            .push(TrackRecord::new(11, TrackKind::State));
+        assert_eq!(pkg.track_totals()[3], u64::MAX);
+        for block in &mut pkg.index.blocks {
+            block.uncompressed_size = 150;
+            block.stored_size = 75;
+        }
+        let bytes = pkg.index.blocks.iter().map(|b| b.block_length).sum();
+        assert_eq!(
+            pkg.track_totals(),
+            [9, 4, bytes, 300, 150, start, end, 11, 0, 0, 0, 0, 0, 0]
+        );
+        assert!(faults(&pkg).is_empty());
     }
 
     #[test]
