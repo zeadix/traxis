@@ -23,6 +23,7 @@ from camera_input import inspect_image, static_key
 from camera_policy import estimate, probe_encoders, validate
 from camera_stream import CameraStream
 from sources import SOURCES
+from recording_store import Retention, directory_lock, interrupted, publish_metadata, recover_all
 
 # Only enable a mode once its streaming writer is available.
 WRITABLE = ('raw', 'jpeg', 'h264', 'hevc')
@@ -70,6 +71,9 @@ class Segment:
         env["TRAXIS_PREVIEW_ORIGINS"] = "\n".join(cfg.origin)
         self.proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
         self.pending = collections.Counter()
+        self.input_counts = collections.Counter()
+        self.input_bytes = collections.Counter()
+        self.committed_counts = collections.Counter()
         self.streams = {}
         self.jobs = collections.deque()
         self.backlog = 0
@@ -112,6 +116,8 @@ class Segment:
         name = item[1]["topic"]
         self.last_input = item[3]
         size = len(item[2])
+        self.input_counts[name] += 1
+        self.input_bytes[name] += size
         while self.jobs and (len(self.jobs) >= 512 or self.backlog+size > self.backlog_limit):
             self.waits += 1
             self.drain(one=True)
@@ -220,6 +226,7 @@ class Segment:
     def acknowledge(self):
         if self.on_commit:
             self.on_commit(self.pending, self.pending_bytes)
+            self.committed_counts.update(self.pending)
         self.pending.clear()
         self.pending_bytes = 0
 
@@ -272,9 +279,13 @@ class Segment:
             raise error
         if self.error:
             raise RuntimeError(self.error)
-        temp = self.path / "recording.partial"
-        temp.write_bytes(line(self.metadata))
-        temp.rename(self.path / "recording.json")
+        if self.on_commit:
+            self.metadata["topics"] = {
+                name: dict(selected=n, inputBytes=self.input_bytes[name],
+                           committed=self.committed_counts[name])
+                for name, n in self.input_counts.items()
+            }
+        publish_metadata(self.path, self.metadata)
         self.measure()
 
 
@@ -305,6 +316,12 @@ class Recorder:
         self.error = ""
         self.space_warning = ""
         self.active = cfg.mode == "record"
+        self.paused = False
+        self.running_since = time.monotonic() if self.active else None
+        self.elapsed = 0.0
+        self.retention = Retention(getattr(cfg, "keep_segments", 0))
+        self.recovery_candidates = sum(1 for _ in interrupted(cfg.output))
+        self.peak_queued = self.segment_count = 0
         self.selected = []
         self.session = self.event = None
         self.event_selection = []
@@ -355,7 +372,7 @@ class Recorder:
             self.total += len(data)
             self.count += 1
             scope = self.capture_topics()
-            if scope and topic not in scope:
+            if self.paused or (scope and topic not in scope):
                 info["filtered"] += 1
                 return
             if self.queued + len(data) > self.cfg.queue_bytes or self.items.full():
@@ -367,6 +384,7 @@ class Recorder:
             self.queued += len(data)
             try:
                 self.items.put_nowait((now, desc, data, stamp, publish, info["count"] % (2**32)))
+                self.peak_queued = max(self.peak_queued, self.queued)
             except queue.Full:
                 self.queued -= len(data)
                 info["dropped"] += 1
@@ -383,7 +401,7 @@ class Recorder:
                 samples.popleft()
 
     def write_rate(self, now):
-        if not (self.active or self.event):
+        if self.paused or not (self.active or self.event):
             return None
         if self.active and (not self.committed or any(
                 not self.topics[name]["committed"] for name in self.camera_policies)):
@@ -416,7 +434,13 @@ class Recorder:
             measured = self.write_rate(now)
             output = measured or predicted["rate"]
             current = self.session
+            since = self.running_since
+            elapsed = self.elapsed + (max(0, now-since) if since is not None else 0)
             return dict(device=self.cfg.device, source=self.cfg.source, active=self.active, event=bool(self.event),
+                        paused=self.paused, recordingSeconds=round(elapsed, 3),
+                        queuedPeak=self.peak_queued, queueLimit=self.cfg.queue_bytes, segments=self.segment_count,
+                        keepSegments=self.retention.keep, removedSegments=self.retention.removed,
+                        protectedSegments=self.retention.protected, interruptedAtStartup=self.recovery_candidates,
                         encoders=self.encoders, cameraCodecs=WRITABLE, cameraPolicies=self.camera_policies,
                         selectedTopics=scope,eventTopics=self.event_selection,estimatedRate=predicted["rate"],
                         writeRate=measured, minFree=self.cfg.min_free,
@@ -473,9 +497,13 @@ class Recorder:
             if field == "event":
                 self.event_selection = []
                 segment.metadata.update(eventEndReason=reason, lastLogTimeNs=str(segment.last))
+            if field == "session":
+                segment.metadata.setdefault("endReason", reason)
             segment.close()
             if field == "session":
                 self.waits += segment.waits
+                self.segment_count += 1
+                self.retention.sealed_segment(segment.path)
 
     def pop_ring(self):
         item = self.ring.popleft()
@@ -502,7 +530,7 @@ class Recorder:
 
     def monitor_space(self):
         now = time.monotonic()
-        if not (self.active or self.event) or now-self.checked < .5:
+        if self.paused or not (self.active or self.event) or now-self.checked < .5:
             return
         self.checked = now
         if self.check_space():
@@ -513,6 +541,7 @@ class Recorder:
             self.session.metadata["endReason"] = "diskReserve"
         self.close("session")
         self.close("event", "diskReserve")
+        self.freeze_elapsed()
         self.active = False
         self.selected = []
         self.reset_ring()
@@ -553,8 +582,16 @@ class Recorder:
         self.until = now + self.cfg.post
         self.last_trigger = now
 
+    def freeze_elapsed(self):
+        with self.lock:
+            if self.running_since is not None:
+                self.elapsed += max(0, time.monotonic()-self.running_since)
+                self.running_since = None
+
     def control(self, cmd):
         action = cmd["action"]
+        if self.paused and action in ("split", "trigger"):
+            raise ValueError("resume the recording first")
         if action in ('start', 'estimate'):
             if action == 'start' and (self.active or self.event):
                 raise ValueError("already recording")
@@ -581,17 +618,40 @@ class Recorder:
                 self.committed = self.committed_bytes = self.snapshots = self.reordered = self.waits = 0
                 for info in self.topics.values():
                     info.update(committed=0, selected=0, dropped=0, encoded=0, skipped=0, outputBytes=0)
-            self.split_size = cmd.get("size", self.cfg.split_size)
-            self.split_duration = cmd.get("duration", self.cfg.split_duration)
-            self.active = True
+                self.split_size = cmd.get("size", self.cfg.split_size)
+                self.split_duration = cmd.get("duration", self.cfg.split_duration)
+                self.elapsed = 0.0
+                self.segment_count = 0
+                self.running_since = time.monotonic()
+                self.active = True
+        elif action == "pause":
+            if not self.active or self.paused or self.event:
+                raise ValueError("pause requires continuous recording without a pending event")
+            # The command queue is drained through this boundary before sealing.
+            self.paused = True
+            self.freeze_elapsed()
+            self.close("session", "pause")
+            self.reset_ring()
+            self.latest_stamp = None
+        elif action == "resume":
+            if not self.active or not self.paused:
+                raise ValueError("no paused recording")
+            if not self.check_space():
+                raise ValueError(self.space_warning)
+            self.space_warning = ""
+            with self.lock:
+                self.running_since = time.monotonic()
+                self.write_samples = collections.deque([(self.running_since, 0)])
+                self.paused = False
         elif action == "stop":
-            self.close("session")
+            self.freeze_elapsed()
+            self.close("session", "manualStop")
             self.close("event", "manualStop")
-            self.active = False
+            self.active = self.paused = False
             self.selected = []
             self.reset_ring()
         elif action == "split":
-            self.close("session")
+            self.close("session", "manualSplit")
         elif action == "trigger":
             if not self.ring:
                 raise ValueError("no buffered data")
@@ -633,7 +693,7 @@ class Recorder:
             self.queued -= len(data)
             info = self.topics[topic]
             scope = self.capture_topics()
-            if scope and topic not in scope:
+            if self.paused or (scope and topic not in scope):
                 info["filtered"] += 1
                 return
             if self.active:
@@ -654,10 +714,14 @@ class Recorder:
             image = inspect_image(desc,data) if policy else None
             if s:
                 s.drain()
-            if s and (s.size+incoming >= self.split_size or now-s.start >= self.split_duration or
-                      (s.last_input is not None and stamp < s.last_input) or
-                      (topic in s.input_formats and s.input_formats[topic] != image)):
-                self.close("session")
+                if s.last_input is not None and stamp < s.last_input:
+                    self.close("session", "clockReset")
+                elif topic in s.input_formats and s.input_formats[topic] != image:
+                    self.close("session", "formatChanged")
+                elif s.size+incoming >= self.split_size:
+                    self.close("session", "splitSize")
+                elif now-s.start >= self.split_duration:
+                    self.close("session", "splitDuration")
             if not self.session:
                 self.session = self.new_segment(item)
             self.session.record(item, policy, info, image)
@@ -721,9 +785,10 @@ class Recorder:
             raise
         finally:
             self.done.set()
-            self.active = False
+            self.freeze_elapsed()
+            self.active = self.paused = False
             try:
-                self.close("session")
+                self.close("session", "error" if self.error else "recordingEnded")
             finally:
                 self.close("event")
                 self.source.join(timeout=6)
@@ -737,10 +802,12 @@ class Recorder:
 
 def main():
     parser = argparse.ArgumentParser(description="traxis Agent · XVP recorder")
-    parser.add_argument("mode", choices=["record", "manage", "recover"])
+    parser.add_argument("mode", choices=["record", "manage", "recover", "recover-all"])
     parser.add_argument("journal", nargs="?")
     parser.add_argument("-o","--output", required=True, type=Path)
     parser.add_argument("--source", choices=SOURCES, default="ros2")
+    parser.add_argument("--keep-segments", type=int, default=0,
+                        help="delete older continuous segments sealed by this process, 0 keeps all (default)")
     parser.add_argument("--topics", type=lambda v:v.split(","))
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--connect", default="")
@@ -762,16 +829,22 @@ def main():
                           ("buffer-bytes","128MB"),("min-free","512MB"),("pre","30s"),("post","30s")):
         parser.add_argument("--"+name, type=quantity, default=default)
     cfg = parser.parse_args()
-    if cfg.mode=="recover":
+    if cfg.mode in ("recover", "recover-all"):
         if not cfg.journal:
             parser.error("missing journal directory")
+        if cfg.mode == "recover-all":
+            try:
+                return recover_all(Path(cfg.journal), cfg.output, writer())
+            except (OSError, RuntimeError, ValueError) as exc:
+                parser.error(str(exc))
         return subprocess.call([writer(),"recover",cfg.journal,"-o",str(cfg.output)])
     if cfg.source in ("rosbridge","foxglove") and not cfg.connect.startswith(("ws://","wss://")):
         parser.error("set --connect ws://... or wss://...")
     if cfg.serve and not re.fullmatch(r"127\.0\.0\.1:[0-9]{1,5}",cfg.serve):
         parser.error("use a loopback address for XVP/1; use a tunnel for remote preview")
-    if cfg.all and cfg.topics or min(cfg.depth,cfg.split_size,cfg.split_duration,cfg.post) < 1:
-        parser.error("invalid selection, depth, or segment size")
+    if (cfg.all and cfg.topics or cfg.keep_segments < 0
+            or min(cfg.depth,cfg.split_size,cfg.split_duration,cfg.post,cfg.queue_bytes) < 1):
+        parser.error("invalid selection, depth, retention, queue or segment size")
     cfg.camera_rules = {}
     if cfg.camera_policy:
         if cfg.mode != "record":
@@ -784,6 +857,12 @@ def main():
                 parser.error("camera policy refers to an unselected topic")
         except (ValueError, OSError) as exc:
             parser.error(str(exc))
+    cfg.output.mkdir(parents=True, exist_ok=True)
+    with directory_lock(cfg.output.resolve()):
+        return supervise(cfg)
+
+
+def supervise(cfg):
     recorder = Recorder(cfg)
     signal.signal(signal.SIGINT, lambda *_: recorder.done.set())
     signal.signal(signal.SIGTERM, lambda *_: recorder.done.set())

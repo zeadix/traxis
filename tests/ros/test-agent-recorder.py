@@ -18,6 +18,7 @@ os.environ.setdefault("TRAXIS_WRITER", str(ROOT/"target/debug/xvp-agent"))
 from camera_input import inspect_image
 from sources import descriptor
 from traxis_agent import Recorder
+from recording_store import directory_lock, interrupted, Retention
 
 
 def ros_image(width=32, height=24, fmt="rgb8", cdr=False):
@@ -99,6 +100,139 @@ class RecorderTests(unittest.TestCase):
         self.rec.emit(self.odom, bytes(513), 1000)
         self.assertTrue(self.rec.done.is_set())
         self.assertEqual(self.rec.topics["/odom"]["dropped"], 1)
+
+    def test_pause_seals_does_not_buffer_and_resume_preserves_selection(self):
+        self.rec.control(dict(action="start",topics=["/odom"]))
+        self.push(self.odom,100)
+        self.rec.drain()
+        self.rec.control(dict(action="pause"))
+        paused = self.rec.status()
+        self.assertTrue(paused["paused"] and paused["active"])
+        self.assertEqual(paused["segments"],1)
+        self.assertIsNone(paused["writeRate"])
+        self.rec.emit(self.odom,b"ignored",150)
+        self.assertTrue(self.rec.items.empty())
+        self.assertFalse(self.rec.ring)
+        for action in ("split","trigger","pause","start"):
+            with self.assertRaises(ValueError):
+                self.rec.control(dict(action=action))
+        self.cfg.min_free = 1 << 60
+        with self.assertRaisesRegex(ValueError,"disk reserve"):
+            self.rec.control(dict(action="resume"))
+        self.assertEqual(self.rec.status()["recordingSeconds"],paused["recordingSeconds"])
+        self.cfg.min_free = 0
+        self.rec.control(dict(action="resume"))
+        self.rec.emit(self.static,b"{}",160)
+        self.assertTrue(self.rec.items.empty())
+        self.push(self.odom,200)
+        self.rec.drain()
+        self.rec.control(dict(action="stop"))
+        self.assertEqual(self.rec.status()["committed"],2)
+        self.assertGreaterEqual(self.rec.status()["queuedPeak"],2)
+        metadata = [json.loads(path.read_bytes()) for path in self.root.glob("*/recording.json")]
+        self.assertEqual({v["endReason"] for v in metadata},{"pause","manualStop"})
+        for row in metadata:
+            self.assertEqual(row["topics"],{"/odom":dict(inputBytes=2,selected=1,committed=1)})
+
+    def test_pause_does_not_interrupt_event_and_stop_clears_pause(self):
+        self.rec.control(dict(action="start"))
+        self.push(self.odom,100)
+        self.rec.drain()
+        self.rec.control(dict(action="trigger"))
+        with self.assertRaisesRegex(ValueError, "pending event"):
+            self.rec.control(dict(action="pause"))
+        self.assertTrue(self.rec.event)
+        self.rec.control(dict(action="stop"))
+        self.rec.control(dict(action="start"))
+        self.rec.control(dict(action="pause"))
+        self.rec.control(dict(action="stop"))
+        self.assertFalse(self.rec.status()["paused"])
+        with self.assertRaises(ValueError):
+            self.rec.control(dict(action="resume"))
+
+    def seal(self, stamp):
+        self.push(self.odom,stamp)
+        self.rec.drain()
+        path = self.rec.session.path
+        self.rec.control(dict(action="split"))
+        return path
+
+    def test_retention_is_opt_in_and_ignores_existing_and_event_packages(self):
+        self.rec.control(dict(action="start"))
+        prior = self.seal(1)
+        self.rec.retention = Retention(1)
+        first = self.seal(2)
+        self.rec.control(dict(action="trigger"))
+        event = self.rec.event.path
+        second = self.seal(3)
+        self.rec.control(dict(action="stop"))
+        self.assertFalse(first.exists())
+        for path in (prior,event,second):
+            self.assertTrue((path/"recording.json").is_file())
+        self.assertEqual(self.rec.status()["removedSegments"],1)
+
+    def test_retention_preserves_busy_modified_and_unrecognized_segments(self):
+        self.rec.retention = Retention(1)
+        self.rec.control(dict(action="start"))
+        busy = self.seal(1)
+        with self.rec.retention.reading(busy):
+            changed = self.seal(2)
+        (changed/"recording.json").write_bytes(b"{}")
+        extra = self.seal(3)
+        (extra/"user-note").write_text("preserve")
+        linked = self.seal(4)
+        (linked/"index.bin").unlink()
+        (linked/"index.bin").symlink_to(busy/"index.bin")
+        self.seal(5)
+        self.assertEqual((extra/"user-note").read_text(),"preserve")
+        self.assertTrue((busy/"index.bin").is_file())
+        self.assertTrue((changed/"recording.json").exists())
+        self.assertTrue((linked/"index.bin").is_symlink())
+        self.assertEqual(self.rec.status()["protectedSegments"],4)
+        self.assertEqual(self.rec.status()["removedSegments"],0)
+
+    def test_recover_all_copies_only_interrupted_sealed_blocks(self):
+        self.rec.control(dict(action="start"))
+        good = self.seal(1)
+        self.push(self.odom,2)
+        self.rec.drain()
+        segment = self.rec.session
+        segment.flush()
+        segment.proc.kill()
+        segment.proc.wait()
+        segment.proc.stdin.close()
+        segment.proc.stdout.close()
+        self.rec.session = None
+        journal = segment.path/"live.xvidxs"
+        original = journal.read_bytes()
+        alias = self.root/"20251230T121314Z-abcdef123456.xvp"
+        alias.symlink_to(segment.path, target_is_directory=True)
+        self.assertEqual(list(interrupted(self.root)), [segment.path])
+        self.assertEqual(Recorder(self.cfg).status()["interruptedAtStartup"],1)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp)/"recovered"
+            args = [sys.executable,str(ROOT/"tools/agent/traxis_agent.py"),"recover-all",
+                    str(self.root),"-o",str(target)]
+            with directory_lock(self.root):
+                result = subprocess.run(args,capture_output=True)
+                self.assertNotEqual(result.returncode,0)
+                self.assertFalse(target.exists())
+            report = json.loads(subprocess.check_output(args))
+            self.assertTrue(report["recovered"])
+            self.assertEqual(report["messages"],"1")
+            recovered = target/segment.path.name
+            self.assertTrue(json.loads((recovered/"recording.json").read_bytes())["recovered"])
+            self.assertFalse((target/good.name).exists())
+            self.assertFalse((target/alias.name).exists())
+            self.assertNotEqual(subprocess.run(args,capture_output=True).returncode,0)
+            self.assertEqual(journal.read_bytes(),original)
+            self.assertFalse((segment.path/"manifest.json").exists())
+            journal.write_bytes(b"invalid")
+            args[-1]=str(Path(tmp)/"damaged")
+            result=subprocess.run(args,capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertFalse(json.loads(result.stdout)["recovered"])
+            self.assertFalse(list(Path(args[-1]).iterdir()))
 
     def test_clock_reordering(self):
         self.rec.control(dict(action="start"))
@@ -217,6 +351,37 @@ class RecorderTests(unittest.TestCase):
                 self.rec.control(dict(action="trigger",topics=["/odom"]))
         self.assertFalse(self.rec.event or self.rec.done.is_set())
         self.assertFalse(list(self.root.iterdir()))
+
+    def test_service_record_mode_and_stop(self):
+        env = dict(os.environ, STATE_DIRECTORY=str(self.root), TRAXIS_MODE="record",
+                   TRAXIS_SOURCE="synthetic", TRAXIS_TOPICS="/demo",
+                   TRAXIS_COMPRESSION="zstd", TRAXIS_MIN_FREE="1MB", TRAXIS_KEEP_SEGMENTS="1")
+        wrapper = str(ROOT/"tools/agent/traxis-service")
+        with subprocess.Popen([wrapper], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+            try:
+                deadline = time.monotonic() + 8
+                while proc.poll() is None and time.monotonic() < deadline:
+                    if any(p.stat().st_size > 0 for p in self.root.glob("*/live.xvidxs")):
+                        break
+                    time.sleep(.05)
+                proc.terminate()
+                stdout, stderr = proc.communicate(timeout=10)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+        self.assertEqual(proc.returncode,0,stderr)
+        report = json.loads(stdout)
+        self.assertEqual(report["keepSegments"],1)
+        self.assertEqual(report["segments"],1)
+        self.assertEqual(report["messages"],report["committed"])
+        self.assertGreater(report["messages"],0)
+        data = json.loads(next(self.root.glob("*/recording.json")).read_bytes())
+        self.assertEqual(data["compression"],"zstd")
+        self.assertEqual(data["topics"]["/demo"]["committed"],report["committed"])
+        for key, bad in (("TRAXIS_SOURCE","unavailable"),("TRAXIS_MODE","recover"),
+                         ("TRAXIS_KEEP_SEGMENTS","-1")):
+            result = subprocess.run([wrapper], env={**env,key:bad}, capture_output=True,timeout=5)
+            self.assertNotEqual(result.returncode,0)
 
     def test_record_cli_fails_before_source_on_low_disk(self):
         self.cfg.mode = "record"

@@ -7,12 +7,12 @@ mkdir -p "$out"
 name="traxis-agent-$version-linux-$arch"
 root="$stage/opt/traxis-agent"
 mkdir -p "$root" "$stage/DEBIAN" "$stage/lib/systemd/system"
-cp tools/agent/*.py tools/agent/traxis-agent "$root/"
+cp tools/agent/*.py tools/agent/traxis-agent tools/agent/traxis-service "$root/"
 cp "$bin" "$root/xvp-agent"
 cp LICENSE NOTICE crates/xvp-agent/README.md "$root/"
 cp packaging/traxis-agent.service "$stage/lib/systemd/system/"
 cp packaging/traxis-agent.service "$root/"
-chmod +x "$root/traxis-agent" "$root/xvp-agent"
+chmod +x "$root/traxis-agent" "$root/xvp-agent" "$root/traxis-service"
 tar czf "$out/$name.tar.gz" -C "$stage/opt" traxis-agent
 case "$arch" in x86_64) deb=amd64;; aarch64) deb=arm64;; *) exit 2;; esac
 cat > "$stage/DEBIAN/control" <<EOF

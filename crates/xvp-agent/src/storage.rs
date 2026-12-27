@@ -21,7 +21,26 @@ pub fn create(dir: &Path) -> io::Result<(File, File)> {
     let mut pack = File::create_new(dir.join(PACK_PATH))?;
     pack.write_all(&PACK_MAGIC)?;
     pack.sync_all()?;
+    // A flushed block is only recoverable if the directory entries of both
+    // the pack and journal also survive an interruption.
+    sync_layout(dir)?;
     Ok((pack, journal))
+}
+
+fn sync_layout(dir: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        File::open(dir.join("tracks"))?.sync_all()?;
+        File::open(dir)?.sync_all()?;
+        let parent = dir
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        File::open(parent)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
 }
 
 fn publish(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
@@ -295,9 +314,7 @@ pub fn finish(dir: &Path, recovery: Option<&Path>) -> io::Result<()> {
     publish(dir, ".build-complete", b"ok")?;
     publish(dir, "manifest.partial", &serde_json::to_vec(&manifest)?)?;
     fs::rename(dir.join("manifest.partial"), dir.join("manifest.json"))?;
-    #[cfg(unix)]
-    File::open(dir)?.sync_all()?;
-    Ok(())
+    sync_layout(dir)
 }
 
 #[cfg(test)]

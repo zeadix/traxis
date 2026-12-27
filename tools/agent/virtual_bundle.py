@@ -13,7 +13,7 @@ _lock = threading.Lock()
 
 
 def identity(path):
-    s = path.stat(follow_symlinks=False)
+    s = path.lstat()
     return s.st_dev, s.st_ino, s.st_mtime_ns, s.st_ctime_ns, s.st_size
 
 

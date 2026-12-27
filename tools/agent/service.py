@@ -8,14 +8,7 @@ import threading
 from virtual_bundle import Bundle, identity, read_part
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-NAME = r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{12}"
-FILES = ("index.bin", "manifest.json", ".build-complete", "tracks/track-000-pack-00000.bin", "recording.json")
-
-
-def complete(path):
-    return (path.is_dir() and not path.is_symlink() and not (path/"tracks").is_symlink()
-            and all((path/f).is_file() and not (path/f).is_symlink() for f in FILES))
+from recording_store import FILES, NAME, complete
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -92,7 +85,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 65536:
                 raise ValueError()
             obj = json.loads(self.rfile.read(length))
-            if not isinstance(obj, dict) or obj.get("action") not in ("start","stop","trigger","split","estimate"):
+            if not isinstance(obj, dict) or obj.get("action") not in ("start","stop","trigger","split","estimate","pause","resume"):
                 raise ValueError()
             topics = obj.get("topics", [])
             if not isinstance(topics, list) or not all(isinstance(t,str) for t in topics):
@@ -139,14 +132,20 @@ class Handler(BaseHTTPRequestHandler):
             rows = []
             for path in sorted(root.glob("*.xvp"),reverse=True):
                 if re.fullmatch(NAME,path.stem) and complete(path):
-                    meta = json.loads((path/"manifest.json").read_bytes())
-                    rows.append(dict(id=path.stem,time=meta["time"],bytes=meta["package_bytes"],
-                                     event=json.loads((path/"recording.json").read_bytes())["event"]))
+                    try:
+                        meta = json.loads((path/"manifest.json").read_bytes())
+                        rows.append(dict(id=path.stem,time=meta["time"],bytes=meta["package_bytes"],
+                                         event=json.loads((path/"recording.json").read_bytes())["event"]))
+                    except (KeyError, TypeError, ValueError, OSError):
+                        # An unreadable or retired segment must not disconnect monitoring.
+                        continue
             return self.reply(200,rows)
         m = re.fullmatch("/v1/files/("+NAME+")/(.+)", self.path)
         if m:
             path = root/(m[1]+".xvp")
-            if complete(path):
+            with rec.retention.reading(path):
+                if not complete(path):
+                    return self.reply(404,{})
                 if m[2] in FILES:
                     return self.stream(path/m[2])
                 if m[2]=="download":

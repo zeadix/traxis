@@ -16,8 +16,28 @@ traxis-agent record --source ros2 --topics /tf,/tf_static,/odom \
 - ROS 2 使用 rclpy 的原始 CDR 订阅，`--qos auto` 对静态 TF 使用 reliable 和 transient local，对其他话题用 best effort。可设置 `--qos reliable` 或 `--qos best-effort` 以及 `--depth 50`。ROS 1 使用 rospy.AnyMsg，先加载对应的 setup.bash 并设置 ROS_MASTER_URI，再指定 `--source ros1`。
 - 也可选 `--source foxglove --connect ws://127.0.0.1:8765` 或 `--source rosbridge --connect ws://127.0.0.1:9090`。需要 Python 包 `websockets>=12`，rosbridge 端需 rosapi。连接断开时自动重订阅。rosbridge 记录桥接 JSON，Foxglove 保留上游编码。
 - `--all` 或省略话题时订阅全部。原生 ROS 和 rosbridge 以系统纳秒时间记录，Foxglove 使用桥接帧时间。缺少发布时间时用记录时间代替，适配器按话题计数生成序号。来源和策略写入 recording.json，原始载荷中的时间戳不变。
-- `--pre 30s --post 30s --buffer-bytes 128MB` 控制事件前后窗口与预录字节上限。用 `--trigger-topic /emergency` 按消息到达触发，JSON 话题可加 `--trigger-field state --trigger-value '"stop"'`。连续录制会另存事件。缓存不足、启动不久或提前停止会缩短窗口。分段按近似字节数及到达时间决定，单条大消息不拆分。默认按原始记录时间在 20 ms 内重排，可用 `--reorder-ms 0..1000` 调整。超出窗口且无法按顺序追加的回拨会换段。每段首帧前复用已选择的 tf_static、camera_info 和 robot_description 话题最新可用消息，原始时间与附加快照单独记入 recording.json。队列超限或磁盘触及保留空间时停止并报错，不自动清理旧录制。
+- `--pre 30s --post 30s --buffer-bytes 128MB` 控制事件前后窗口与预录字节上限。用 `--trigger-topic /emergency` 按消息到达触发，JSON 话题可加 `--trigger-field state --trigger-value '"stop"'`。连续录制会另存事件。缓存不足、启动不久或提前停止会缩短窗口。分段按近似字节数及到达时间决定，单条大消息不拆分。默认按原始记录时间在 20 ms 内重排，可用 `--reorder-ms 0..1000` 调整。超出窗口且无法按顺序追加的回拨会换段。每段首帧前复用已选择的 tf_static、camera_info 和 robot_description 话题最新可用消息，原始时间与附加快照单独记入 recording.json。队列超限或磁盘触及保留空间时停止并报错。默认保留所有分段。
 - 用 Ctrl+C 或 SIGTERM 正常结束。每段为独立的 XVP 目录包。异常中断后执行 `traxis-agent recover ./captures/原录制.xvp -o ./recovered.xvp`，只向新目录复制日志中完整、CRC 正确的块。用 `xvdata validate ./recovered.xvp` 复核。未刷盘的尾部无法恢复。
+
+### 循环录制与意外中断
+
+长时间挂机时可显式启用 `--keep-segments N`。例如每 10 分钟或 4 GB 分段，保留当前进程最近 36 个已封存的普通分段。
+
+```bash
+traxis-agent record --source ros2 --split-duration 10m --split-size 4GB \
+  --keep-segments 36 --min-free 2GB -o ./captures
+```
+
+- **此选项会删除当前进程创建的旧分段**。默认值 0 不执行回收。正在写的分段另计。管理服务进程跨多次开始和停止共用保留队列。
+- 上一次运行留下的录制、事件包、正在通过本服务响应下载请求的包、内容或目录结构发生变化的包不会被回收。跳过的包不再重试。跨请求暂停下载和逐块回放不长期占用保护，请提前复制要保留的录制。
+- 分段上限无法替代磁盘配额。请为正在写的分段、事件副本、编码器缓存、索引及受保护文件预留空间。磁盘不足时管理服务会停录，释放空间后需手动开始。
+- 管理服务启动时统计目录中有日志和数据块但尚未完整封包的托管录制。先停止所有写入者，再用以下命令批量恢复到**源目录外的全新目录**。程序不改写源文件，也不会跟随指向录制的符号链接。
+
+```bash
+traxis-agent recover-all ./captures -o ./recovered
+```
+
+恢复使用 Rust 写入器按日志和 CRC 校验完整块。每项输出一行 JSON。部分失败时保留成功项，命令返回非零。丢失的录制策略和事件标签无法从日志还原，元数据标记为 `recovered`，请结合报告逐项复核。使用 `xvdata validate` 检查后，可将恢复目录交给一个新的管理服务浏览。单独指定文件仍使用 `recover`。
 
 ## 设备与录制
 
@@ -32,7 +52,11 @@ traxis-agent manage --source ros2 --listen 127.0.0.1:9121 \
 
 工作台顶栏打开「设备与录制」，连接 `http://127.0.0.1:9121`。可搜索、选择话题、开始、停止、手动分段、保存事件、回放和下载。设备页选择在入队前过滤，订阅范围由启动时的 `--topics` 决定。status 区分收到、过滤、选中、丢弃和已确认持久化的常规录制条数。事件副本与静态快照不计入 committed。remainingSeconds 优先基于近 15 秒的实际写入速率 writeRate 估算，在测量不足时使用策略估算，未知时返回 null。计算已扣除 minFree，额外备份空间需另行预留。断开不会停录。历史只显示已封包的托管录制。首次下载按块读取各文件并计算 CRC，使用目录映射生成支持 Range 的单文件视图。后续请求可复用同一版本的校验摘要，设备端不再额外写入一份整包。下载按 ETag、总长度和起始偏移确认版本。桌面端流式写入同目录临时文件，完成后以硬链接发布，选择支持硬链接的卷和全新的 .xvp 文件名。浏览器缺少流式文件 API 时限制在 128 MiB 以内。应用内中断最多自动续传两次。跨进程续传可使用 CLI 包的 `scripts/pull.py`，保留同名分片及版本记录，版本已变化时请另选新路径。
 
-带 Bearer 令牌的 HTTP API 提供 GET /v1/status、GET /v1/history、POST /v1/control 和 GET 或 HEAD /v1/files/{id}/download。控制请求 JSON 的 action 可取 start、stop、split、trigger。start 可带 topics 数组、duration 秒数与 size 字节数。历史包支持按字节范围读取。
+带 Bearer 令牌的 HTTP API 提供 GET /v1/status、GET /v1/history、POST /v1/control 和 GET 或 HEAD /v1/files/{id}/download。控制请求 JSON 的 action 可取 start、pause、resume、stop、split、trigger、estimate。start 可带 topics 数组、duration 秒数与 size 字节数。历史包支持按字节范围读取。
+
+普通录制期间可在设备中心暂停和继续。暂停先封存分段，保留选题与相机策略，清空事件前窗。暂停期间继续统计输入速率，不写入新消息。恢复前会复查磁盘，在下一条消息到达时新建分段。保存事件过程中不能暂停，暂停期间不能触发事件或手动分段。
+
+状态中的 `active` 在暂停时仍为真，`paused` 表示暂停，`recordingSeconds` 为扣除暂停的录制秒数，重新连接后可继续显示。`segments` 为本次普通录制已封存的分段数。`queuedPeak` 和 `queueLimit` 分别为进程采集队列峰值和上限，单位为字节。`removedSegments`、`protectedSegments` 分别统计进程累计回收和跳过回收的数量，`interruptedAtStartup` 为启动时发现的中断数量。每个普通分段的 `recording.json` 记录结束原因和各话题选中数、原始输入字节数及成功写入计数。最后一项按原始输入消息计数，不重复计算派生副本。
 
 空闲时发送 trigger 可用 topics 选择独立事件的范围。选中的话题同时约束事件前窗、静态快照和事后采样。选中内容没有缓存时返回错误，不自动录入其他话题。连续录制期间，事件范围不能超出已选话题。空列表在空闲时表示所有订阅话题，录制时沿用当前范围。重复触发只能延长当前事件，不可改变选择。status 中的 selectedTopics 和 eventTopics 分别列出当前采集和事件范围。recording.json 中记录选择范围、静态快照、实际前后窗、触发次数和结束原因。
 
@@ -58,7 +82,29 @@ traxis-agent manage --source ros2 --listen 127.0.0.1:9121 \
 
 ## 部署和验证
 
-DEB 提供 traxis-agent.service，默认不启动。配置仅管理员可读的 `/etc/traxis-agent.env`，设置 ROS_DISTRO、TRAXIS_ORIGIN 和 TRAXIS_AGENT_TOKEN。服务使用动态用户，输出目录为 `/var/lib/traxis`。Docker 构建在源码根目录执行 `docker build -f packaging/agent.Dockerfile -t traxis-agent:local <包含解包后traxis-agent目录的路径>`，挂载 /data 并按照车端 DDS 配置选择网络。原生采集与容器需要单独验证设备权限和 ROS 发现。
+DEB 提供 `traxis-agent.service`，安装后默认不启动。使用动态用户与私有状态目录 `/var/lib/traxis`。用 `sudoedit /etc/traxis-agent.env` 配置仅管理员可读的环境文件，使用 `sudo chmod 600 /etc/traxis-agent.env` 限制权限。以下为无需 ROS 的本地试录配置。启动前替换示意令牌，例如用 `openssl rand -hex 32` 生成独立随机值。
+
+```ini
+TRAXIS_SOURCE=synthetic
+TRAXIS_MODE=manage
+TRAXIS_ORIGIN=http://localhost:5183
+TRAXIS_AGENT_TOKEN=REPLACE_ME
+TRAXIS_COMPRESSION=zstd
+TRAXIS_SPLIT_DURATION=10m
+TRAXIS_SPLIT_SIZE=4GB
+TRAXIS_MIN_FREE=512MB
+TRAXIS_KEEP_SEGMENTS=0
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now traxis-agent.service
+sudo systemctl status traxis-agent.service
+```
+
+- `TRAXIS_SOURCE` 默认为 ros2，使用 ros1 或 ros2 时设置 `ROS_DISTRO`，例如 humble。使用 rosbridge 或 foxglove 时设置 `TRAXIS_CONNECT`。可用 `TRAXIS_TOPICS=/tf,/odom` 限定订阅范围。
+- `TRAXIS_MODE=manage` 默认仅在本机 9121 端口接受工作台指令，预览端口为 9120。`TRAXIS_MODE=record` 随服务启动自动录制，不提供管理接口，允许设置 `TRAXIS_CAMERA_POLICY` 指向动态用户可读的策略文件。
+- 支持 `TRAXIS_QUEUE_BYTES`、`TRAXIS_BUFFER_BYTES`、`TRAXIS_PRE`、`TRAXIS_POST` 和 `TRAXIS_TRIGGER_TOPIC`。配置变更后重启服务生效，重启会结束当前录制。订阅权限、硬件编码和 DDS 发现仍需在目标设备上验证。
 
 兼容入口 `xvp-agent --connect ws://127.0.0.1:8765 --record ./new.xvp --serve 127.0.0.1:9120` 直接连接 Foxglove，不含管理端和分段。XVP/1 以增量索引日志和磁盘块提供回放。长期录制优先使用带分段的 traxis-agent。
 

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Values come from the service environment. Pass each value as one argument.
+set -eo pipefail
+agent="$(dirname "$(readlink -f "$0")")/traxis-agent"
+mode=${TRAXIS_MODE:-manage}
+source_kind=${TRAXIS_SOURCE:-ros2}
+case "$source_kind" in
+  ros1|ros2)
+    if [[ ! ${ROS_DISTRO:-} =~ ^[a-zA-Z0-9_-]+$ ]]; then
+      echo "Configure ROS_DISTRO in /etc/traxis-agent.env" >&2
+      exit 2
+    fi
+    # shellcheck source=/dev/null
+    source "/opt/ros/$ROS_DISTRO/setup.bash"
+    ;;
+  synthetic|rosbridge|foxglove) ;;
+  *) echo "Invalid TRAXIS_SOURCE" >&2; exit 2 ;;
+esac
+set -u
+options=("$mode" --source "$source_kind" --output "${STATE_DIRECTORY:-/var/lib/traxis}"
+         --split-duration "${TRAXIS_SPLIT_DURATION:-10m}" --split-size "${TRAXIS_SPLIT_SIZE:-4GB}"
+         --min-free "${TRAXIS_MIN_FREE:-512MB}" --keep-segments "${TRAXIS_KEEP_SEGMENTS:-0}"
+         --queue-bytes "${TRAXIS_QUEUE_BYTES:-128MB}" --buffer-bytes "${TRAXIS_BUFFER_BYTES:-128MB}"
+         --pre "${TRAXIS_PRE:-30s}" --post "${TRAXIS_POST:-30s}"
+         --compression "${TRAXIS_COMPRESSION:-none}")
+case "$mode" in
+  manage)
+    options+=(--serve 127.0.0.1:9120 --listen 127.0.0.1:9121 --origin "${TRAXIS_ORIGIN:?Set TRAXIS_ORIGIN}")
+    ;;
+  record)
+    if [[ -n ${TRAXIS_CAMERA_POLICY:-} ]]; then options+=(--camera-policy "$TRAXIS_CAMERA_POLICY"); fi
+    ;;
+  *) echo "TRAXIS_MODE must be manage or record" >&2; exit 2 ;;
+esac
+if [[ -n ${TRAXIS_TOPICS:-} ]]; then options+=(--topics "$TRAXIS_TOPICS"); fi
+if [[ -n ${TRAXIS_TRIGGER_TOPIC:-} ]]; then options+=(--trigger-topic "$TRAXIS_TRIGGER_TOPIC"); fi
+if [[ -n ${TRAXIS_CONNECT:-} ]]; then options+=(--connect "$TRAXIS_CONNECT"); fi
+exec "$agent" "${options[@]}"
