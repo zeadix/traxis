@@ -2,7 +2,7 @@
 // never register an installer, replace an installed app or mount a writable DMG.
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {closeSync,existsSync,lstatSync,mkdirSync,mkdtempSync,openSync,readFileSync,readSync,readdirSync,rmSync} from "node:fs";
+import {closeSync,existsSync,lstatSync,mkdirSync,mkdtempSync,renameSync,openSync,readFileSync,readSync,readdirSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {basename,join,resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
@@ -59,6 +59,19 @@ export function attachImage(file,mount,invoke=run){
     {stdio:["pipe","inherit","inherit"],input:"Y\n"});
 }
 
+// WiX stores the main executable as "Path" in the embedded app.cab.
+// Extract without running MSI actions or invoking an interactive installer.
+export function extractMsi(file,root,tool="7z.exe"){
+  const cab=join(root,"app.cab"),payload=join(root,"Path");
+  run(tool,["x","-tCompound","-y","-o"+root,file,"app.cab"]);
+  assert(lstatSync(cab).isFile());
+  run(tool,["x","-tCab","-y","-o"+root,cab,"Path"]);
+  assert(lstatSync(payload).isFile());
+  const exe=join(root,"xvdata-desktop.exe");
+  renameSync(payload,exe);
+  return exe;
+}
+
 export function unpack(file,ext,root){
   mkdirSync(root);
   if(ext==="deb"||ext==="rpm"){
@@ -81,8 +94,8 @@ export function unpack(file,ext,root){
     return join(root,"usr","bin","xvdata-desktop");
   }
   if(process.platform==="win32"){
-    if(ext==="msi")run("msiexec.exe",["/a",file,"/qn","/norestart","TARGETDIR="+root]);
-    else run("7z.exe",["x","-y","-o"+root,file]);
+    if(ext==="msi")return extractMsi(file,root);
+    run("7z.exe",["x","-y","-o"+root,file]);
     return single(root,n=>n.toLowerCase()==="xvdata-desktop.exe");
   }
   assert.equal(process.platform,"darwin");

@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {architecture,attachImage,products,unpack} from "./check-products.mjs";
+import {architecture,attachImage,extractMsi,products,unpack} from "./check-products.mjs";
 import {activate,candidate} from "./update-drill.mjs";
 
 function workspace(t){
@@ -50,6 +50,14 @@ test("RPM conversion must finish before extraction, including trailing padding",
   assert(!existsSync(join(dest,"payload.cpio")));
   tool("rpm2cpio","exit 12");
   assert.throws(()=>unpack("bad.rpm","rpm",join(root,"bad")),e=>e.status===12);
+});
+
+test("MSI acceptance inspects the embedded cabinet and rejects a missing application",{skip:process.platform==="win32"},t=>{
+  const root=workspace(t),tool=join(root,"test extractor");
+  writeFileSync(tool,'#!/bin/sh\nset -eu\ncd "${4#-o}"\ncase "$2:$6" in -tCompound:app.cab) touch app.cab;; -tCab:Path) test -f "$5" && echo application > Path;; *) exit 1;; esac\n',{mode:0o755});
+  assert.equal(readFileSync(extractMsi("build.msi",root,tool),"utf8"),"application\n");
+  writeFileSync(tool,"#!/bin/sh\nexit 0\n");
+  assert.throws(()=>extractMsi("empty.msi",root,tool),/ENOENT/);
 });
 
 test("reject truncated and swapped architectures before running a package",t=>{
