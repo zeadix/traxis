@@ -884,3 +884,31 @@ test("eight early I420 cameras can wait for the ninth through the third sample",
     assert.equal(alive,0);
   }
 });
+
+test("a wall catch-up wait is per decoder and ends on output, reset, timeout or supersession", async () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes = Array.from({length:9}, () => Symbol());
+  for (const lane of lanes) for (const timestamp of [1,2,3])
+    pressure.submit(lane, {decode() {}}, {timestamp} as EncodedVideoChunk, 10);
+  const [a,b] = lanes;
+  assert.equal(pressure.backedUp(a,20), true);
+  assert.equal(pressure.backedUp(a,1011), false);
+  const keep = new Promise<void>(() => {});
+  let released = false;
+  const first = pressure.waitForOutput(a,keep,1000).then(() => { released = true; });
+  pressure.output(b,2,25);
+  pressure.output(a,42,25);
+  await Promise.resolve();
+  assert.equal(released,false);
+  pressure.output(a,2,30);
+  await first;
+  assert.equal(pressure.backedUp(a,31),false);
+
+  const reset = pressure.waitForOutput(b,keep,1000);
+  pressure.reset(b);
+  await reset;
+  await pressure.waitForOutput(lanes[2],Promise.resolve(),1000);
+  await pressure.waitForOutput(lanes[2],keep,1);
+  for (const lane of lanes.slice(5)) pressure.reset(lane);
+  assert.equal(pressure.backedUp(lanes[2],40),false);
+});

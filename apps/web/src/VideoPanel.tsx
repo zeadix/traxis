@@ -189,15 +189,14 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
   });
   const idleUpload = useRef<number | undefined>(undefined);
   // Never upload in the codec callback or extend the current draw task.
-  // Keep one idle request per view and borrow the current head only when
-  // there is enough idle time for an HD upload on the measured backend.
+  // Keep one idle request per view. The surface owns the upload estimate.
   const stageReady = () => {
     if (!stage.current || !ahead.firstReady || idleUpload.current !== undefined ||
         typeof requestIdleCallback !== "function") return;
     idleUpload.current = requestIdleCallback(deadline => {
       idleUpload.current = undefined;
-      if (deadline.timeRemaining() >= 5 && playingRef.current && !group.batch && ahead.firstReady)
-        stage.current?.(ahead.firstReady);
+      if (playingRef.current && !group.batch && ahead.firstReady)
+        stage.current?.(ahead.firstReady, deadline.timeRemaining());
     });
   };
   const decode = (decoder: VideoDecoder, chunk: EncodedVideoChunk) => {
@@ -256,10 +255,14 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     if (!decoder) return;
     if (paintedRun.current === run) return;
     cancelDrain();
+    const drainUntil = performance.now() + 96;
     const check = () => {
       drainTimer.current = null;
       if (decodeRunRef.current !== run || paintedRun.current === run) return;
-      if (decoder.state !== "configured" || decoder.decodeQueueSize === 0) {
+      // An empty input queue can still have several outstanding outputs.
+      // Keep the existing gate registration briefly in that case.
+      if (decoder.state !== "configured" || (decoder.decodeQueueSize === 0 &&
+          (!playingRef.current || !denseWall || performance.now() >= drainUntil || !pressure.backedUp(view)))) {
         playbackGate.ready(view);
         return;
       }
@@ -825,8 +828,20 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           const run = !through && start < frameIndex && pkg && !packets.pending(start)
             ? await Promise.all(Array.from({length: frameIndex - start + 1}, (_, i) => fetchPacket(start + i))) : null;
           let batch: VideoFramePacket[] | null = null;
+          // A long rAF can otherwise submit several dependencies per camera
+          // in a single turn. Share one finite wait across the entire run.
+          const paced = denseWall && playingRef.current && pkg && !wrapping && delta > 1;
+          let until: number | undefined;
           for (let i = start; i <= frameIndex; i++) {
             if (stale()) return;
+            if (paced && pressure.backedUp(view)) {
+              const now = performance.now();
+              until ??= now + 24;
+              if (now < until) {
+                await pressure.waitForOutput(view, superseded, until - now);
+                if (stale() || cancelled) return;
+              }
+            }
             // Consume any queued dependencies first. A delayed clock tick
             // needs one ordered worker batch, not an RPC for every camera
             // and every intermediate frame. Paused steps only read a prefix.
@@ -849,6 +864,9 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             lastPtsUs = rememberPts(pkt.pts);
             decode(decoder, videoChunk(pkt, lastPtsUs));
             lastFrameRef.current = i;
+            // Give sibling cameras their turn on this dependency before
+            // running through another cached packet. No extra display tick.
+            if (paced && i < frameIndex) await Promise.resolve();
           }
           lastTargetPtsRef.current = lastPtsUs;
           catchingUpRef.current = false;

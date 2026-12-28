@@ -20,13 +20,13 @@ export interface MediaRenderer {
   readonly backend: MediaBackend;
   readonly nativeWall?: boolean;
   readonly software?: boolean;
-  stage?(frame: VideoFrame): void;
+  stage?(frame: VideoFrame, idleMs: number): void;
   render(source: MediaPixels, origin?: object): boolean;
   destroy(): void;
 }
 export interface MediaSurface {
   readonly software?: boolean;
-  stage?(frame: VideoFrame): void;
+  stage?(frame: VideoFrame, idleMs: number): void;
   draw(source: MediaPixels, width: number, height: number, origin?: object): boolean;
   redraw(): void;
   dispose(): void;

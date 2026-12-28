@@ -1,0 +1,322 @@
+{
+  "source": {
+    "bytes": 100424883,
+    "sha256": "7dba244e9c3810578cc5f81a597980285ae91cf8282a33c63864c0edf220d779"
+  },
+  "output": {
+    "bytes": 70260651,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  },
+  "measurements": {
+    "turnBaseS": [
+      {
+        "elapsedS": 22.15,
+        "userS": 10.15,
+        "sysS": 0.18,
+        "rssKiB": 30040
+      },
+      {
+        "elapsedS": 20.26,
+        "userS": 10.31,
+        "sysS": 0.19,
+        "rssKiB": 30296
+      },
+      {
+        "elapsedS": 21.22,
+        "userS": 10.66,
+        "sysS": 0.17,
+        "rssKiB": 30568
+      },
+      {
+        "elapsedS": 14.5,
+        "userS": 9.9,
+        "sysS": 0.19,
+        "rssKiB": 30084
+      }
+    ],
+    "turnBase": [
+      {
+        "elapsedS": 17.06,
+        "userS": 10.12,
+        "sysS": 0.17,
+        "rssKiB": 29944
+      },
+      {
+        "elapsedS": 16.47,
+        "userS": 9.93,
+        "sysS": 0.2,
+        "rssKiB": 30472
+      },
+      {
+        "elapsedS": 17.3,
+        "userS": 10.62,
+        "sysS": 0.19,
+        "rssKiB": 30284
+      },
+      {
+        "elapsedS": 16.23,
+        "userS": 10.62,
+        "sysS": 0.17,
+        "rssKiB": 30412
+      }
+    ],
+    "turnTrial": [
+      {
+        "elapsedS": 26.69,
+        "userS": 14.46,
+        "sysS": 0.26,
+        "rssKiB": 28968
+      },
+      {
+        "elapsedS": 27.03,
+        "userS": 14.92,
+        "sysS": 0.29,
+        "rssKiB": 32648
+      },
+      {
+        "elapsedS": 18.43,
+        "userS": 13.2,
+        "sysS": 0.27,
+        "rssKiB": 30456
+      }
+    ],
+    "turnTrialS": [
+      {
+        "elapsedS": 36.18,
+        "userS": 15.76,
+        "sysS": 0.25,
+        "rssKiB": 30088
+      }
+    ],
+    "turnRefS": [
+      {
+        "elapsedS": 37.43,
+        "userS": 16.12,
+        "sysS": 0.26,
+        "rssKiB": 31692
+      },
+      {
+        "elapsedS": 22.77,
+        "userS": 11.3,
+        "sysS": 0.19,
+        "rssKiB": 30580
+      },
+      {
+        "elapsedS": 15.81,
+        "userS": 9.69,
+        "sysS": 0.19,
+        "rssKiB": 29444
+      }
+    ],
+    "turnRef": [
+      {
+        "elapsedS": 17.65,
+        "userS": 10.18,
+        "sysS": 0.19,
+        "rssKiB": 31156
+      },
+      {
+        "elapsedS": 17.15,
+        "userS": 10.33,
+        "sysS": 0.18,
+        "rssKiB": 31364
+      },
+      {
+        "elapsedS": 17.54,
+        "userS": 10.53,
+        "sysS": 0.2,
+        "rssKiB": 30648
+      },
+      {
+        "elapsedS": 14.78,
+        "userS": 9.72,
+        "sysS": 0.18,
+        "rssKiB": 30200
+      }
+    ],
+    "turnNew": [
+      {
+        "elapsedS": 17.22,
+        "userS": 10.2,
+        "sysS": 0.16,
+        "rssKiB": 31052
+      },
+      {
+        "elapsedS": 17.23,
+        "userS": 10.28,
+        "sysS": 0.18,
+        "rssKiB": 32612
+      },
+      {
+        "elapsedS": 16.27,
+        "userS": 10.07,
+        "sysS": 0.18,
+        "rssKiB": 29220
+      },
+      {
+        "elapsedS": 15.68,
+        "userS": 9.98,
+        "sysS": 0.2,
+        "rssKiB": 30732
+      }
+    ],
+    "turnNewS": [
+      {
+        "elapsedS": 20.63,
+        "userS": 10.02,
+        "sysS": 0.18,
+        "rssKiB": 31952
+      },
+      {
+        "elapsedS": 20.83,
+        "userS": 10.38,
+        "sysS": 0.18,
+        "rssKiB": 30572
+      },
+      {
+        "elapsedS": 19.89,
+        "userS": 10.1,
+        "sysS": 0.18,
+        "rssKiB": 30352
+      },
+      {
+        "elapsedS": 14.0,
+        "userS": 9.12,
+        "sysS": 0.19,
+        "rssKiB": 30176
+      }
+    ],
+    "turnExtraBase": [
+      {
+        "elapsedS": 29.45,
+        "userS": 11.12,
+        "sysS": 0.17,
+        "rssKiB": 30328
+      },
+      {
+        "elapsedS": 32.24,
+        "userS": 12.07,
+        "sysS": 0.21,
+        "rssKiB": 30484
+      },
+      {
+        "elapsedS": 16.54,
+        "userS": 9.23,
+        "sysS": 0.2,
+        "rssKiB": 30360
+      }
+    ],
+    "turnExtraNew": [
+      {
+        "elapsedS": 29.03,
+        "userS": 10.84,
+        "sysS": 0.18,
+        "rssKiB": 29932
+      },
+      {
+        "elapsedS": 28.2,
+        "userS": 10.95,
+        "sysS": 0.19,
+        "rssKiB": 29176
+      },
+      {
+        "elapsedS": 19.76,
+        "userS": 10.22,
+        "sysS": 0.21,
+        "rssKiB": 31156
+      }
+    ],
+    "turnFinalS": [
+      {
+        "elapsedS": 20.39,
+        "userS": 10.0,
+        "sysS": 0.15,
+        "rssKiB": 30128
+      },
+      {
+        "elapsedS": 19.6,
+        "userS": 9.95,
+        "sysS": 0.19,
+        "rssKiB": 31420
+      },
+      {
+        "elapsedS": 19.54,
+        "userS": 9.91,
+        "sysS": 0.17,
+        "rssKiB": 29288
+      },
+      {
+        "elapsedS": 15.07,
+        "userS": 9.51,
+        "sysS": 0.19,
+        "rssKiB": 29768
+      }
+    ],
+    "turnFinal": [
+      {
+        "elapsedS": 16.34,
+        "userS": 9.88,
+        "sysS": 0.19,
+        "rssKiB": 30732
+      },
+      {
+        "elapsedS": 17.24,
+        "userS": 10.08,
+        "sysS": 0.19,
+        "rssKiB": 29996
+      },
+      {
+        "elapsedS": 16.7,
+        "userS": 10.12,
+        "sysS": 0.19,
+        "rssKiB": 30036
+      },
+      {
+        "elapsedS": 15.68,
+        "userS": 10.03,
+        "sysS": 0.18,
+        "rssKiB": 31548
+      }
+    ],
+    "turnExtraFinal": [
+      {
+        "elapsedS": 26.32,
+        "userS": 10.19,
+        "sysS": 0.18,
+        "rssKiB": 30252
+      },
+      {
+        "elapsedS": 25.18,
+        "userS": 10.05,
+        "sysS": 0.2,
+        "rssKiB": 31140
+      },
+      {
+        "elapsedS": 22.23,
+        "userS": 10.29,
+        "sysS": 0.17,
+        "rssKiB": 28172
+      }
+    ],
+    "turnExtraRef": [
+      {
+        "elapsedS": 25.28,
+        "userS": 9.77,
+        "sysS": 0.16,
+        "rssKiB": 30336
+      },
+      {
+        "elapsedS": 27.29,
+        "userS": 10.65,
+        "sysS": 0.2,
+        "rssKiB": 31688
+      },
+      {
+        "elapsedS": 24.32,
+        "userS": 11.56,
+        "sysS": 0.2,
+        "rssKiB": 31528
+      }
+    ]
+  }
+}

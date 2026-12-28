@@ -37,13 +37,13 @@ try {
       try {
         const [red, green, blue] = frames;
         surface.draw(red,32,32);
-        surface.stage(green);
+        surface.stage(green, 12);
         surface.redraw();
         const paused = read();
-        surface.stage(green);
+        surface.stage(green, 12);
         surface.draw(green,32,32,green);
         const advanced = read();
-        surface.stage(red);
+        surface.stage(red, 12);
         surface.draw(blue,32,32,blue);
         return [paused,advanced,read()];
       } finally {

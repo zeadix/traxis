@@ -15,6 +15,7 @@ export function largeVideoKey(index: Pick<XvpPackage, "frame_range_for_frame">, 
 // Keep only timestamps, never another reference to a chunk or VideoFrame.
 export class DecodePressure {
   private lanes = new Map<symbol, {pending:Map<number,number>; slow:number}>();
+  private drains = new Map<symbol, () => void>();
   private last = -Infinity;
   private since = -Infinity;
   private until = -Infinity;
@@ -39,6 +40,7 @@ export class DecodePressure {
     const sent = lane?.pending.get(pts);
     if (!lane || sent === undefined) return;
     lane.pending.delete(pts);
+    this.drains.get(view)?.();
     if (this.lanes.size < 6 || now - sent < 150 || now - sent > 1000) return;
     lane.slow = now;
     let slow = 0, pending = 1; // include the frame that just completed
@@ -55,6 +57,35 @@ export class DecodePressure {
     if (now - this.last > 400) this.since = now;
     else if (now - this.since >= 150) this.until = now + 1500;
     this.last = now;
+  }
+
+  // WebCodecs can accept a whole burst (decodeQueueSize === 0) before
+  // delivering a single output. Only pace dense sequential catch-up, never
+  // a seek, a loop IDR, or an isolated decoder. A missing/reordered output
+  // must not starve the decoder of further dependencies.
+  backedUp(view: symbol, now = performance.now()) {
+    const pending = this.lanes.get(view)?.pending;
+    if (this.lanes.size < 6 || !pending || pending.size < 3) return false;
+    let active = 0;
+    for (const at of pending.values()) {
+      if (now - at <= 1000 && ++active === 3) return true;
+    }
+    return false;
+  }
+
+  waitForOutput(view: symbol, superseded: Promise<void>, ms: number) {
+    this.drains.get(view)?.();
+    return new Promise<void>(resolve => {
+      const done = () => {
+        if (this.drains.get(view) !== done) return;
+        this.drains.delete(view);
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      this.drains.set(view, done);
+      void superseded.then(done, done);
+    });
   }
 
   // Drain excess work, then restore the normal window before allowing a
@@ -122,6 +153,7 @@ export class DecodePressure {
   }
 
   reset(view: symbol) {
+    this.drains.get(view)?.();
     this.lanes.delete(view);
     if (this.lanes.size < 6) this.last = this.since = this.until = -Infinity;
   }

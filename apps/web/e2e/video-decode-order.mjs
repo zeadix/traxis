@@ -26,6 +26,7 @@ const result = await page.evaluate(async () => {
   let flushFirst = false;
   let delayTail = false, lateTail;
   let busyTail = false, drainTail;
+  let withheld;
   let pauseKey;
   let keyInFlight;
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
@@ -53,7 +54,9 @@ const result = await page.evaluate(async () => {
       this.needsKey = false;
       decoded.push(chunk.timestamp);
       const send = () => this.init.output({ timestamp: chunk.timestamp, displayWidth: 16, displayHeight: 16, clone() { return {...this}; }, close() {} });
-      if (chunk.timestamp === 0 && flushFirst) {
+      if (withheld) {
+        withheld.push(send);
+      } else if (chunk.timestamp === 0 && flushFirst) {
         this.blocked = send;
         flushFirst = false;
       } else if (busyTail && chunk.timestamp === 9000) {
@@ -440,6 +443,33 @@ const result = await page.evaluate(async () => {
   }};
   const clips = {...pkg, frame_count:()=>10, seek_video:time =>
     JSON.stringify(Object.fromEntries(tracks.map(id => [id, Math.floor(time / 1e6)])))};
+  // The codec accepts all inputs immediately but withholds the outputs.
+  // A long tick must yield before all 63 dependencies enter the codecs.
+  const runStart = decoded.length;
+  busyTail = false;
+  setPlayheadValue(0);
+  root.render(tracks.map(trackId => React.createElement(VideoPanel, {
+    key:trackId, source:batched, pkg:clips, trackId, frameIndex:0, playing:true, denseWall:true,
+  })));
+  await waitFor(()=>decoded.slice(runStart).filter(t=>t===2000).length===9);
+  withheld = [];
+  setPlayheadValue(9e6);
+  // Only drain promise continuations. Do not depend on wall time.
+  for (let n=0;n<100;n++) await Promise.resolve();
+  const pending = withheld;
+  withheld = undefined;
+  if (pending.length !== 27) failures.push("unexpected decode burst "+pending.length);
+  if (decoded.lastIndexOf(4000) > decoded.indexOf(5000,runStart))
+    failures.push("one camera exhausted the batch before its peers");
+  for (const deliver of pending) deliver();
+  await waitFor(()=>el.querySelectorAll('canvas[data-pts-us="9000"]').length===9);
+  for (let i=0;i<10;i++) {
+    if (decoded.slice(runStart).filter(t=>t===i*1000).length!==9)
+      failures.push("missing or repeated dependency "+i);
+  }
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  busyTail = true;
   const lap = decoded.length;
   const keys = () => decoded.slice(lap).filter(t => t === 0).length;
   const painted = pts => el.querySelectorAll('canvas[data-pts-us="' + pts + '"]').length;

@@ -62,6 +62,10 @@ export function createMediaGL(
   let staged: object | undefined;
   let stagingFailed = false;
   let retryAt = 0;
+  let cooldown = 1000, hits = 0;
+  // Keep some headroom for the next animation tick. A slow upload raises
+  // the budget immediately; only sustained fast uploads bring it back down.
+  let uploadBudget = 5;
   let timer: ReturnType<typeof glTimer>;
   let released = false;
   const dispose = () => {
@@ -101,8 +105,14 @@ export function createMediaGL(
     timer = glTimer(g, options.onGpuTime);
     canvas.addEventListener("webglcontextlost", fail);
     let width = 0, height = 0;
-    const upload = (frame: MediaPixels) =>
+    const upload = (frame: MediaPixels) => {
+      const start = nativeWall ? performance.now() : 0;
       g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, frame);
+      if (nativeWall) {
+        const ms = performance.now() - start;
+        uploadBudget = Math.min(10, Math.max(1.5, ms + 0.75, uploadBudget * 0.85));
+      }
+    };
     const redraw = () => {
       if (!width || released || g.isContextLost()) return;
       // The drawing buffer still shows the current image, but the single
@@ -118,8 +128,8 @@ export function createMediaGL(
     };
     return {
       software, dispose, redraw,
-      stage: nativeWall && options.captureFrame ? frame => {
-        if (released || stagingFailed || staged || !width || width * height > 1920 * 1080 ||
+      stage: nativeWall && options.captureFrame ? (frame, idleMs) => {
+        if (!(idleMs >= uploadBudget) || released || stagingFailed || staged || !width || width * height > 1920 * 1080 ||
             frame.displayWidth !== width || frame.displayHeight !== height || g.isContextLost()) return;
         try {
           const start = performance.now();
@@ -142,11 +152,18 @@ export function createMediaGL(
         // Keep the native VideoFrame path at fixed dimensions too.
         // texSubImage2D can force a CPU conversion for I420.
         // PTS can repeat across seeks or loops. Only reuse the exact frame.
-        if (origin && origin === staged && !resize) replayTiming?.("video.reuse", 1);
-        else {
-          // If the clock outpaced lookahead, avoid a second upload on
-          // subsequent ticks until the wall has had time to recover.
-          if (staged) retryAt = performance.now() + 1000;
+        if (origin && origin === staged && !resize) {
+          replayTiming?.("video.reuse", 1);
+          if (cooldown > 1000 && ++hits === 4) cooldown = 1000;
+        } else {
+          // Repeated misses upload twice per presentation. A single hit
+          // between misses isn't enough evidence that the wall recovered.
+          if (staged) {
+            retryAt = performance.now() + cooldown;
+            cooldown = Math.min(8000, cooldown * 2);
+            hits = 0;
+            uploadBudget = Math.max(5, uploadBudget);
+          }
           upload(source);
         }
         staged = undefined;

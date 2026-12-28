@@ -121,11 +121,22 @@ async function traceCompositor(ctx, page) {
 // Browser-only instrumentation. Durations include time until JavaScript receives
 // the worker/decoder callback. Submission timings exclude GPU execution.
 function instrumentStages(watchClock) {
-  const clock = watchClock ? window.clockProbe = {events:[], decoders:new Set(), workers:new Set()} : undefined;
+  const clock = watchClock ? window.clockProbe = {
+    events:[], decoders:new Set(), workers:new Set(), turns:[],
+    outputs:0, uploads:0, uploadMs:0, decodeMaxMs:0,
+  } : undefined;
   const times = window.stageSamples = {};
   function record(name, ms) {
     if (!window.samples || !Number.isFinite(ms)) return;
     (times[name] ??= []).push(ms);
+    if (clock && name === "decode") {
+      clock.outputs++;
+      clock.decodeMaxMs = Math.max(clock.decodeMaxMs, ms);
+    }
+    if (clock && (name === "video.texImage2D" || name === "video.texSubImage2D")) {
+      clock.uploads++;
+      clock.uploadMs += ms;
+    }
     if (clock && name === "gate") {
       const now = performance.now();
       const pending = queues => Array.from(queues).flatMap(m => [...m.values()].map(t => Math.round(now-t)));
@@ -390,6 +401,20 @@ function capture({comparePixels, switchQuality}) {
       heads.push((current + window.loops * duration) * 1000 + origin / 1000);
       last = current;
       sample.push([t, ...Object.values(frames).map((f) => f.at(-1)[1])]);
+      const probe = window.clockProbe;
+      if (probe) {
+        let pending = 0, oldest = Infinity;
+        for (const lane of probe.decoders) {
+          pending += lane.size;
+          if (lane.size) oldest = Math.min(oldest, lane.values().next().value);
+        }
+        probe.turns.push({
+          pending, oldestMs: Math.max(0, Math.round(performance.now()-oldest)),
+          outputs:probe.outputs, decodeMaxMs:Math.round(probe.decodeMaxMs),
+          uploads:probe.uploads, uploadMs:+probe.uploadMs.toFixed(2),
+        });
+        probe.outputs = probe.uploads = probe.uploadMs = probe.decodeMaxMs = 0;
+      }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -422,6 +447,20 @@ function summarize() {
       gapP95ms: p95(gaps(changes)),
     };
   });
+  // Align renderer activity to the same rAF observations as the worst
+  // presentation gap. Include a short lead-in for the onset of a backlog.
+  let worstGap;
+  if (window.clockProbe && tracks.length) {
+    const gap = tracks.flatMap(t => t.longestGaps).sort((a,b) => b.ms-a.ms)[0];
+    if (gap) {
+      const start = rows[0][0] + gap.atMs;
+      const turns = rows.flatMap(([t],i) => {
+        if (t < start - 200 || t > start + gap.ms + 1) return [];
+        return [{offsetMs:Math.round(t-start), ...window.clockProbe.turns[i+1]}];
+      });
+      worstGap = {...gap, turns:turns.slice(-90)};
+    }
+  }
   // Raw presentation timestamps, including samples spanning a loop boundary.
   const spread = rows.map(([, ...pts]) => (Math.max(...pts) - Math.min(...pts)) / 1000);
   // In this forward-only probe count each tile's wraps independently. A late
@@ -456,6 +495,7 @@ function summarize() {
   );
   return {
     stages,
+    worstGap,
     switches: window.switches,
     maxSpreadMs: Math.max(...spread),
     maxFrameLagMs: Math.max(...window.offsets),

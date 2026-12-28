@@ -337,23 +337,67 @@ test("wall stages one exact frame, restores paused capture and backs off after a
   const paused={...a,close(){closed++;}};
   const surface=createMediaGL(canvas,{kind:"video",captureFrame:()=>paused},assert.fail,true);
   surface.draw(a,64,32);
-  surface.stage(b);
-  surface.stage(c);
+  surface.stage(b, 1);
+  assert.equal(uploads.length,1);
+  surface.stage(b, 12);
+  surface.stage(c, 12);
   surface.redraw();
   assert.equal(closed,1);
   assert.equal(uploads[2],paused);
-  surface.stage(b);
+  surface.stage(b, 12);
   surface.draw({...b},64,32,b);
   assert.equal(uploads.length,4);
-  surface.stage(a);
+  surface.stage(a, 12);
   surface.draw(c,64,32,c);
   assert.equal(uploads[5],c);
-  surface.stage(a);
+  surface.stage(a, 12);
   assert.equal(uploads.length,6);
   surface.dispose();
-  surface.stage(a);
+  surface.stage(a, 12);
   assert.equal(uploads.length,6);
   assert.equal(calls.filter(c=>c==="freeTexture").length,1);
+});
+
+test("a slow GL upload defers speculation until a longer idle slot", async t => {
+  const {createMediaGL}=await import("./media-gl.ts");
+  let now=0, count=0;
+  t.mock.method(performance,"now",()=>now);
+  const {canvas}=fakeGL({texImage2D(){count++; now+=8;}});
+  const surface=createMediaGL(canvas,{kind:"video", captureFrame:noop},assert.fail,true);
+  const f={displayWidth:64,displayHeight:32};
+  surface.draw(f,64,32);
+  surface.stage(f, 6);
+  assert.equal(count,1);
+  surface.stage(f, 10);
+  assert.equal(count,2);
+  surface.dispose();
+});
+
+test("repeated wall misses back off without delaying direct draws, then recover", async t => {
+  const {createMediaGL}=await import("./media-gl.ts");
+  let now=0;
+  t.mock.method(performance,"now",()=>now);
+  const {canvas,calls}=fakeGL();
+  const surface=createMediaGL(canvas,{kind:"video", captureFrame:noop},assert.fail,true);
+  const f={displayWidth:64,displayHeight:32};
+  const uploads=()=>calls.filter(c=>c==="upload").length;
+  const stage=(expected:boolean)=>{
+    const before=uploads();
+    surface.stage(f,12);
+    assert.equal(uploads()-before,Number(expected));
+  };
+  const draw=(hit:boolean)=>surface.draw(f,64,32,hit ? f : {});
+  draw(false);
+  stage(true); draw(false);
+  now=999; stage(false); draw(false);
+  now=1000; stage(true); draw(true);
+  stage(true); draw(false);
+  now=2999; stage(false);
+  now=3000;
+  for (let i=0;i<4;i++) { stage(true); draw(true); }
+  stage(true); draw(false);
+  now=4000; stage(true);
+  surface.dispose();
 });
 
 test("wall continues direct uploads after a failed speculative upload",async()=>{
@@ -363,8 +407,8 @@ test("wall continues direct uploads after a failed speculative upload",async()=>
   const surface=createMediaGL(canvas,{kind:"video",captureFrame:noop},assert.fail,true);
   const f={displayWidth:64,displayHeight:32};
   surface.draw(f,64,32);
-  surface.stage(f);
-  surface.stage(f);
+  surface.stage(f, 12);
+  surface.stage(f, 12);
   assert.equal(surface.draw(f,64,32,f),true);
   assert.equal(count,3);
   surface.dispose();
