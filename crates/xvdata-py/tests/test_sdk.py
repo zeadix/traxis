@@ -255,3 +255,24 @@ def test_indexed_video_directory_and_bundle(tmp_path):
         assert list(single.iter_video(channel, hi+1, hi+2, preroll=True)) == []
         with pytest.raises(ValueError):
             list(single.iter_messages(channel))
+
+
+def test_sparse_zip64_metadata_and_messages_past_100gb(tmp_path):
+    """Exercise 64-bit seeking without storing 100 GB of dummy bytes."""
+    import sys
+    if not sys.platform.startswith("linux"):
+        pytest.skip("sparse file test uses Linux filesystem allocation semantics")
+    directory = make_recording(tmp_path, "high-offset", EPOCH)
+    path = tmp_path / "sparse.xvp"
+    with path.open("x+b") as file:
+        file.seek(100_000_000_000)
+        with ZipFile(file, "w", allowZip64=True) as archive:
+            for child in directory.rglob("*"):
+                if child.is_file():
+                    archive.write(child, child.relative_to(directory).as_posix())
+    assert path.stat().st_size > 100_000_000_000
+    assert path.stat().st_blocks * 512 < 16 << 20
+    pkg = xvdata.open(path)
+    assert list(pkg.iter_messages(1, EPOCH + 1, EPOCH + 2)) == list(
+        xvdata.open(directory).iter_messages(1, EPOCH + 1, EPOCH + 2))
+    path.unlink()

@@ -4,8 +4,8 @@ const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e).slice(0, 140)));
-await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
+await page.goto(process.env.APP_URL ?? "http://localhost:5183/", { waitUntil: "domcontentloaded" });
+
 
 const r = await page.evaluate(async () => {
   const { parseGlb } = await import("/src/scene/glbParser.ts");
