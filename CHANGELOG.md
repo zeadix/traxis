@@ -7,6 +7,26 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+### 中文
+
+- 多段 XVP 或索引 MCAP 共用时间轴。跨段定位断采、TF 和标定问题，组合条件并导出事件与复盘报告。
+- 设备录制新增任务、暂停与续录、分段归档和容量控制。轨道分析与 verify、repair、benchmark 帮助核对和恢复录制。
+- 优化单文件首开、断流续读、多路相机循环同步、点云上传和曲线缩放。极限 CPU 竞争下仍可能掉帧。
+- 支持本地保留 GLB、目标联动、GPS 恢复点定位、离线示例、派生话题和 Python 视频包读取。加强扩展校验和更新失败后的工作区恢复。
+
+本版保留 Tauri 更新签名，未使用系统发布者签名或 Apple 公证。Windows 可能提示未知发布者，macOS 可能阻止打开。
+
+### English
+
+- Replay compatible XVP segments or indexed MCAP files on one timeline. Search across segments for gaps, TF and calibration issues, combine conditions and export findings.
+- Save recorder tasks, pause and resume capture, archive segments and set retention limits. Inspect tracks and use verify, repair and benchmark to check recordings.
+- Faster single-file startup, resumable range reads, coordinated camera loops, reusable point-cloud buffers and indexed plot navigation. Heavy CPU contention can still cause dropped frames.
+- Keep local GLB models, follow objects and GPS recovery points, cache examples, share derived topics and read video packets in Python. Extension checks and workspace recovery have also improved.
+
+Updates carry Tauri signatures. This release lacks platform code signing and Apple notarization. Windows may show an unknown publisher and macOS may block launch.
+
 ## [0.2.4] - 2026-12-27
 
 ### 中文

@@ -101,6 +101,7 @@ function renderer(lang, viewer) {
   }
   function index() {
     return page("learn", t.learn, t.intro,
+      link("toolchain", "0.3.0 · " + translator(lang)("从一次录制到一份复盘报告|From capture to a review report|Von der Aufnahme zum Prüfbericht|De la capture au rapport d’analyse|収録から検証レポートまで")),
       '<div class="learn-tracks">', paths.slice(1).map(id => link(id)).join(" "), "</div>",
       open("wall"), screenshot("fusion"),
       ...groups.flatMap(group => [

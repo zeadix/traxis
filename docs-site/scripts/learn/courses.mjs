@@ -1,3 +1,4 @@
+import { reviewWorkflow } from "./review.mjs";
 // The first panel sets the time and initial layout for the exercise.
 const workshops = [
   ["fusion", "wall image plot"], ["lidar", "scene3d"], ["aeb", "demoAssist demoTracking demoCockpit"],
@@ -43,6 +44,7 @@ export function courses({lang, t, tr, link, panelLink, chain, open, screenshot, 
   }));
 
   const toolchain = page("toolchain", t.toolchain, link("learn"),
+    ...reviewWorkflow(tr, code),
     chapter("record"),
     tr("在 Linux 解压设备 Agent，在程序所在目录运行。所有命令都为输出选择全新目录，保留原录制。|Extract the Linux agent and work in its directory. Choose a new output path for every command. Keep original recordings intact.|Linux-Agent entpacken und dort arbeiten. Jeweils ein neues Ziel wählen und Originale behalten.|Décompressez l’agent Linux puis travaillez dans son dossier. Utilisez de nouvelles destinations et conservez vos originaux.|Linux エージェントを展開しその場所で実行します。出力は常に新しい場所にし、元の記録を残します。"),
     code("./traxis-agent record --source synthetic --seconds 5 -o ./sample"),

@@ -290,7 +290,7 @@ wrapRepoDoc({
 });
 wrapRepoDoc({ src: "docs/format-spec.md", out: "zh/reference/format.md", title: "XVP 格式规范", zh: true });
 wrapRepoDoc({ src: "CHANGELOG.md", out: "changelog.md", title: "Changelog", zh: false });
-wrapRepoDoc({ src: "CHANGELOG.md", out: "zh/changelog.md", title: "更新日志", zh: true, note: "::: info\n这一页暂时只有英文版。\n:::" });
+wrapRepoDoc({ src: "CHANGELOG.md", out: "zh/changelog.md", title: "更新日志", zh: true });
 checkFormatSpec();
 checkPairs();
 console.log("OK 练习页与面板清单一致（" + checkTutorials().length + " 页）");

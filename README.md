@@ -29,6 +29,19 @@ In the desktop app, open the multi-camera drive, seek to 14 seconds and select t
 
 [Light themes](#light-themes) · [Highlights](#highlights) · [Project gallery](#project-gallery) · [Local development](#local-development) · [Build and packaging](#build-and-packaging) · [Tests](#tests) · [Using traxis](#using-traxis) · [Extensions](#extensions)
 
+## 0.3.0 · From capture to a review report
+
+- **Segmented recording**　Save a device recording task by topic and message type. Set camera encoding, segment duration and storage limits. Pause and resume a test run. Changing encoding starts a segment and clears the event prebuffer.
+- **Continuous replay**　Use Open to select sealed XVP segments or local indexed MCAP files. Match channel definitions and avoid overlapping times. Scrub across a boundary to compare the cameras and plots.
+- **Global events and diagnostics**　Scan the timeline for missing data, TF gaps and calibration issues. Group up to eight conditions, such as speed above 60 km/h AND braking above 80%. Check field units, jump to a match and export all results.
+- **Inspect the scene**　Follow a target by channel and object ID in 3D and optionally keep its GLB locally. Jump to GPS recovery on the map and check the valid distance. Select a device by ID and zoom into its signal.
+- **Share findings**　Group recordings by project. Filter events, add conclusions and up to six screenshots, then export an HTML report. Team indexes track permissions, revisions and conflicts.
+- **Data tools**　Inspect sizes and rates in Data source → Track analysis. Verify the recording and benchmark reads with the CLI. Use repair only for a truncated directory with intact payloads and choose a new output file.
+- **Online and offline**　Loop the camera wall alongside point clouds and plots. Short clips reuse compressed inputs and point clouds reuse GPU buffers. Interrupted reads can resume on matching resource versions. Cache and verify examples before going offline.
+- **Extensions and development**　Review extension permissions and share derived topics with API 3. Read local XVP video packets by timestamp with optional decoder preroll in Python. Back up the workspace before desktop updates.
+
+[From capture to a review report ↗](https://traxis.zeadix.com/docs/guide/toolchain.html) · [CLI](docs-site/reference/cli/index.md) · [Python SDK](crates/xvdata-py/README.md)
+
 ## Light themes
 
 Click a screenshot to open the same example, layout and theme in English. The shared screenshots show the Chinese interface.

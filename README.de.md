@@ -29,6 +29,19 @@
 
 [Helle Designs](#helle-designs) · [Funktionen](#funktionen) · [Projektgalerie](#projektgalerie) · [Lokale Entwicklung](#lokale-entwicklung) · [Build und Pakete](#build-und-pakete) · [Tests](#tests) · [Arbeiten mit traxis](#arbeiten-mit-traxis) · [Erweiterungen](#erweiterungen)
 
+## 0.3.0 · Von der Aufnahme zum Prüfbericht
+
+- **Segmentierte Aufnahme**　Speichere unter Geräteaufnahme eine Aufgabe mit Topics und Nachrichtentypen. Lege Kameraformat, Segmentdauer und Speicherlimit fest. Pausiere die Probeaufnahme und setze sie fort. Ein Codecwechsel startet ein neues Segment und leert den Ereignisvorlauf.
+- **Dateiübergreifende Wiedergabe**　Wähle unter Öffnen abgeschlossene XVP-Segmente oder lokale MCAP-Dateien mit Index. Die Kanaldefinitionen müssen übereinstimmen und die Zeiten dürfen sich nicht überschneiden. Vergleiche Bilder und Kurven an der Segmentgrenze.
+- **Globale Ereignisse und Diagnose**　Prüfe die Zeitachse auf Datenlücken, TF-Ausfälle und Kalibrierfehler. Gruppiere bis zu acht Bedingungen, etwa Tempo über 60 km/h UND Bremse über 80 %. Prüfe die Einheiten, springe zum Treffer und exportiere alle Ergebnisse.
+- **Szene prüfen**　Verfolge ein Objekt über Kanal und ID in 3D und speichere bei Bedarf das GLB lokal. Springe in der Karte zum nächsten gültigen GPS-Punkt und prüfe die Strecke. Wähle die Geräte-ID und zoome in die Kurve.
+- **Ergebnisse teilen**　Gruppiere Aufnahmen nach Projekt. Filtere Ereignisse, ergänze das Fazit und bis zu sechs Screenshots und exportiere den HTML-Bericht. Der Teamindex verwaltet Rechte, Versionen und Konflikte.
+- **Datenwerkzeuge**　Prüfe Größe und Frequenz in der Spuranalyse der Datenquelle. Validiere die Aufnahme und miss die Lesegeschwindigkeit per CLI. Repariere nur ein abgeschnittenes Verzeichnis mit intakten Daten und wähle eine neue Zieldatei.
+- **Online und offline**　Vergleiche die Kamerawand in der Schleife mit Punktwolken und Kurven. Kurze Clips verwenden komprimierte Daten erneut, Punktwolken ihre GPU-Puffer. Unterbrochene Abrufe können bei gleicher Version fortgesetzt werden. Prüfe die Beispiele vor der Offline-Nutzung.
+- **Erweiterungen und Entwicklung**　Prüfe die Rechte der Erweiterung und teile abgeleitete Topics mit API 3. Lies lokale XVP-Videopakete nach Zeitstempel mit optionalem Decodervorlauf in Python. Sichere vor Updates den Arbeitsbereich.
+
+[Von der Aufnahme zum Prüfbericht ↗](https://traxis.zeadix.com/docs/de/guide/toolchain.html) · [CLI](docs-site/reference/cli/index.md) · [Python SDK](crates/xvdata-py/README.md)
+
 ## Helle Designs
 
 Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf Deutsch. Die gemeinsamen Bildschirmfotos zeigen die chinesische Oberfläche.
