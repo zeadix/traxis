@@ -7,7 +7,7 @@
  * 这里不碰 React；界面通过 subscribeExt 听变更。应用侧的数据访问经 host.ts 的 ExtHostBindings。
  */
 import type { ExtContributes, ExtDependency, ExtManifest } from "./manifest";
-import { parseExtManifest, satisfiesRange } from "./manifest";
+import { parseExtManifest, satisfiesRange, matchesListing } from "./manifest";
 import { broadcastToSandboxes, currentThemeTokens, extHostBindings, Sandbox } from "./host";
 import type { ExtPublished } from "./host";
 import { MAX_EXTENSION_BYTES, readBounded, unzipAll } from "./zipStore";
@@ -284,6 +284,7 @@ export interface InstallOptions {
   review?:boolean;
   expectedName?:string;
   expectedVersion?:string;
+  listing?:Pick<RegistryEntry,"author"|"permissions">;
   requireModels?:boolean;
   restoreModelVersion?:boolean;
 }
@@ -318,6 +319,7 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
     lang.strings=JSON.parse(new TextDecoder().decode(file));
   }
   const manifest=parseExtManifest(parsed);
+  if(opts.listing && !matchesListing(manifest,opts.listing))throw Error(t("ext.registryShape"));
   if(opts.expectedName&&opts.expectedName!==manifest.name)throw Error("Extension name mismatch");
   if(opts.expectedVersion&&opts.expectedVersion!==manifest.version)throw Error("Extension version mismatch");
   const entry = manifest.contributes.models ? new Uint8Array() : files.get(manifest.entry)??(Object.keys(manifest.contributes).every(k=>k==="themes"||k==="languages")?new Uint8Array():undefined);
@@ -325,6 +327,9 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
   const source = new TextDecoder().decode(entry);
   if (source.length > 4 * 1024 * 1024) throw new Error(`入口文件太大（${(source.length / 1024 / 1024).toFixed(1)} MB，上限 4 MB）`);
   const old=getExt(manifest.name);
+  if (old && opts.listing && isOfficial(opts.from) && isOfficial(old.from) && !old.dev &&
+      old.manifest.version===manifest.version && old.sha256 && opts.sha256 &&
+      old.sha256.toLowerCase()!==opts.sha256.toLowerCase()) throw Error(t("ext.registryShape"));
   const previous = old && cmpSemver(old.manifest.version,manifest.version)>0;
   const restoring=previous && opts.restoreModelVersion && manifest.contributes.models && old.manifest.contributes.models
     && isOfficial(old.from) && isOfficial(opts.from) && !old.dev;
@@ -900,7 +905,7 @@ export async function installFromRegistry(registryUrl: string, entry: RegistryEn
   if(isOfficial(registryUrl)&&!validOfficialEntry(entry))throw Error("Invalid package metadata");
   const bytes = await fetchBytes(new URL(entry.url, registryUrl).href, entry.models ? MODEL_PACK_LIMIT : MAX_EXTENSION_BYTES);
   if (entry.models && entry.bytes !== bytes.length) throw Error("Model package size mismatch");
-  return installExt(bytes, { from: registryUrl, sha256: entry.sha256, expectedName:entry.name,expectedVersion:entry.version,requireModels:!!entry.models,restoreModelVersion,review:!isOfficial(registryUrl)||!entry.sha256 });
+  return installExt(bytes, { from: registryUrl, listing:entry, sha256: entry.sha256, expectedName:entry.name,expectedVersion:entry.version,requireModels:!!entry.models,restoreModelVersion,review:!isOfficial(registryUrl)||!entry.sha256 });
 }
 
 // ---- 布局依赖（X1.8） ----

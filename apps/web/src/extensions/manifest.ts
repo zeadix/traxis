@@ -342,3 +342,14 @@ export function satisfiesRange(version: string, range: string | undefined): bool
     return cmpSemver(version, r) === 0;
   });
 }
+
+// The registry preview and the installed archive must describe the same
+// access. This checks consistency, it does not authenticate the publisher.
+export function matchesListing(manifest: ExtManifest, listing: {author?:string; permissions?:string[]}) {
+  if (listing.author !== undefined && listing.author !== manifest.author) return false;
+  const requested = listing.permissions;
+  return requested === undefined || (Array.isArray(requested) &&
+    requested.length === manifest.permissions.length &&
+    new Set(requested).size === requested.length &&
+    manifest.permissions.every(p => requested.includes(p)));
+}

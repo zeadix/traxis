@@ -446,3 +446,28 @@ test("query cap never silently truncates an unsplittable timestamp",async()=>{
     JSON.stringify({messages:Array(n).fill({t:5,value:2})})};
   await assert.rejects(queryBatches(ds,1,5,5,"",new AbortController().signal).next(),AuditLimit);
 });
+
+import {readTeam, publishTeam} from "./teamIndex.ts";
+test("refresh never retains edit access with a missing, changed or unknown role",async()=>{
+  const original=globalThis.fetch;
+  const path="/team/recordings.json";
+  const current={url:"/samples/drive",tag:"",topics:[],start:0,end:10};
+  try{
+    const etag='"1"';
+    globalThis.fetch=async()=>Response.json({format:catalogVersion,recordings:[]},{headers:{etag,"X-Traxis-Role":"editor"}});
+    const editor=await readTeam(path);
+    assert.equal(editor.etag,etag);
+    for(const role of ["reader","unexpected",""]){
+      globalThis.fetch=async(_,opts)=>{
+        assert.notEqual(opts?.method,"PUT");
+        const headers=new Headers({etag});
+        if(role) headers.set("X-Traxis-Role",role);
+        return new Response(null,{status:304,headers});
+      };
+      const updated=await readTeam(path,editor);
+      assert.equal(updated.etag,"");
+      assert.equal(updated.entries,editor.entries);
+      await assert.rejects(publishTeam({...updated,etag},current),/readonly/);
+    }
+  }finally{globalThis.fetch=original;}
+});

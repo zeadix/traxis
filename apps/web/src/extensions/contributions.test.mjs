@@ -46,3 +46,11 @@ test("theme values accept light/dark tokens and reject rules or URLs",()=>{
     assert.throws(()=>parse({themes:[{...theme,light:{"--xv-accent":value}}]}));
   }
 });
+
+import {matchesListing} from "./manifest.ts";
+test("publisher and permissions must match the preview even when a catalog hash is valid",()=>{
+  const m={...parse({}), author:"Team A", permissions:["storage","data:read"]};
+  assert.ok(matchesListing(m,{author:"Team A",permissions:["data:read","storage"]}));
+  for(const listing of [{author:"Other"}, {permissions:[]}, {permissions:["storage","storage"]}, {permissions:"storage"}])
+    assert.equal(matchesListing(m,listing),false);
+});

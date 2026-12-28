@@ -1,4 +1,4 @@
-import { catalogEvents, catalogVersion, parseCatalog, shareable, type Entry } from "./catalog";
+import { catalogEvents, catalogVersion, parseCatalog, shareable, type Entry } from "./catalog.ts";
 
 export const limit = 2 * 1024 * 1024;
 export interface TeamSnapshot {
@@ -8,6 +8,8 @@ export interface TeamSnapshot {
   role?:string;
   revision?:string;
 }
+
+const writable = (role?:string) => role==="editor" || role==="admin";
 
 async function get(path: string, query = "", revision?:string) {
   if (!shareable(path) || !path.startsWith("/") || !path.endsWith(".json")) throw Error("path");
@@ -39,7 +41,7 @@ export async function readTeam(path:string,previous?:TeamSnapshot):Promise<TeamS
   const revision=/^"[^"]{1,128}"$/.test(tag)?tag:undefined;
   // Roles are re-evaluated even on a 304. A reader may cache the same
   // revision, but must not keep an editor's write token.
-  const meta={path,role,revision,etag:role==="reader"?"":revision??""};
+  const meta={path,role,revision,etag:writable(role)?revision??"":""};
   if(response.status===304 && cached)return {...meta,entries:cached.entries};
   const patch=JSON.parse(text);
   if(patch?.format!=="traxis-delta/1") return {...meta,entries:parseCatalog(text)};
@@ -98,7 +100,7 @@ export function publishTeam(snapshot: TeamSnapshot, current: Entry) {
 async function write(snapshot:TeamSnapshot,body:string) {
   if(new Blob([body]).size>limit)throw Error("size");
   parseCatalog(body);
-  if (!snapshot.etag) throw Error("readonly");
+  if (!snapshot.etag || !writable(snapshot.role) || snapshot.etag !== snapshot.revision) throw Error("readonly");
   const response = await fetch(snapshot.path, {
     method: "PUT",
     redirect: "error",

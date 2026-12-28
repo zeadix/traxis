@@ -137,7 +137,7 @@ try {
   await page.route("**/team/recordings.json", async (route) => {
     const req = route.request();
     if (req.method() === "GET")
-      return route.fulfill({ json: { format: "xvdata-recordings/1", recordings: [] }, headers: { etag: '"v1"' } });
+      return route.fulfill({ json: { format: "xvdata-recordings/1", recordings: [] }, headers: { etag: '"v1"', "X-Traxis-Role":"editor" } });
     writes.push([req.headers()["if-match"], req.postDataJSON()]);
     return route.fulfill({ status: writes.length === 1 ? 412 : 204 });
   });
