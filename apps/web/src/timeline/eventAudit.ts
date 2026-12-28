@@ -13,7 +13,9 @@ export type Audit = {
 export type Rule = NonNullable<ReturnType<typeof parseCondition>>;
 
 export function ruleOf(text: string) {
-  const rule = parseCondition(text);
+  const body = text.trim().replace(/^[(]+|[)]+$/g, "");
+  if (/[()]/.test(body)) return;
+  const rule = parseCondition(body);
   return rule?.name && finite(rule.value) && finite(rule.ms) ? rule : undefined;
 }
 
@@ -132,21 +134,52 @@ export async function* auditWindows(start:number,end:number,stats:(from:number,t
 }
 
 
-// Evaluate contiguous AND groups before emitting each OR alternative.
-// Every group retains the contributing topic names and its own time range.
-export function matchGroups(request:ScanRequest, rows:ReviewEvent[][], emit:(e:ReviewEvent)=>void,
-  overflow:()=>void, cap=10000) {
-  let group:ReviewEvent[]=[];
-  for (let i=0;i<rows.length;i++) {
-    const current=rows[i].sort((a,b)=>a.from-b.from);
-    if (!i || (request.rules[i].join??request.combine)==="or") {
-      group.forEach(emit);
-      group=current;
-    } else {
-      const next:ReviewEvent[]=[];
-      overlap(group,current,e=>{ if (next.length<cap) next.push(e); else overflow(); });
-      group=next;
+// Expand into OR alternatives of AND runs. With eight input conditions
+// there can be at most 18 alternatives. Intersect each separately so two
+// overlapping alternatives never lose a contributor in the two-pointer scan.
+export function ruleGroups(rules: RuleInput[], combine: ScanRequest["combine"]) {
+  if (!rules.length || rules.length > 8) return;
+  const ops: ("and"|"or"|"(")[] = [];
+  const groups: number[][][] = [];
+  const reduce = () => {
+    const right = groups.pop()!, left = groups.pop()!;
+    groups.push(ops.pop()==="or" ? left.concat(right) :
+      left.flatMap(a => right.map(b => a.concat(b))));
+  };
+  for (const [i, rule] of rules.entries()) {
+    if (i) {
+      const op = rule.join ?? combine;
+      while (ops.length && ops.at(-1)!=="(" && (op==="or" || ops.at(-1)==="and")) reduce();
+      ops.push(op);
+    }
+    const text = rule.text?.trim() ?? "";
+    const open = text.match(/^[(]+/)?.[0].length ?? 0;
+    const close = text.match(/[)]+$/)?.[0].length ?? 0;
+    if (open + ops.length > 16 || close > 16 || /[()]/.test(text.slice(open,text.length-close))) return;
+    for (let j=0;j<open;j++) ops.push("(");
+    groups.push([[i]]);
+    for (let j=0;j<close;j++) {
+      while (ops.length && ops.at(-1)!=="(") reduce();
+      if (ops.pop()!=="(") return;
     }
   }
-  group.forEach(emit);
+  if (ops.includes("(")) return;
+  while (ops.length) reduce();
+  return groups[0];
+}
+
+export function matchGroups(request:ScanRequest, rows:ReviewEvent[][], emit:(e:ReviewEvent)=>void,
+  overflow:()=>void, cap=10000) {
+  const alternatives=ruleGroups(request.rules,request.combine);
+  if (!alternatives || rows.length!==request.rules.length) throw new RangeError("invalid rule group");
+  for (const row of rows) row.sort((a,b)=>a.from-b.from);
+  for (const [first,...others] of alternatives) {
+    let group=rows[first];
+    for (const index of others) {
+      const next:ReviewEvent[]=[];
+      overlap(group,rows[index],e=>{ if (next.length<cap) next.push(e); else overflow(); });
+      group=next;
+    }
+    group.forEach(emit);
+  }
 }

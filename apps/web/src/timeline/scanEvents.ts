@@ -10,7 +10,7 @@ import { t, getLang, localWords } from "../i18n";
 import { locatePack } from "../sparsePack";
 import { xFetch } from "../xfetch";
 import words from "./eventWords.json";
-import { AuditLimit, auditWindows, matchGroups, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
+import { AuditLimit, auditWindows, matchGroups, ruleGroups, ruleOf, signalRuns, timingAudit, type ScanRequest, type Audit } from "./eventAudit";
 
 // Each MCAP page belongs only to this scan. Do not publish it or let
 // navigation and deferred UI queries retain it via the active resolver.
@@ -150,6 +150,7 @@ export async function scanEvents(source:DataSource, channels:Channel[], request:
   };
   const w=localWords(words[getLang()]);
   const spatial=request.rules.length ? undefined : spatialReader(channels,request.health,w,emit);
+  if (request.rules.length && !ruleGroups(request.rules,request.combine)) throw Error(t("local.invalid"));
   const and=request.rules.some((r,i)=>i && (r.join??request.combine)==="and");
   const rules = request.rules.map(({id,text})=>{
     const rule=ruleOf(text), channel=channels.find(c=>c.id===id);

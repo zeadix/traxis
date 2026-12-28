@@ -6,7 +6,7 @@ import { getLang, localWords, t } from "../i18n";
 import { downloadCsv, htmlReport, type Channel } from "../review";
 import { Button } from "../ui/Button";
 import { TopicSelect } from "../ui/TopicSelect";
-import { filterEvents, ruleOf, type RuleInput, type ScanRequest } from "./eventAudit";
+import { filterEvents, ruleGroups, ruleOf, type RuleInput, type ScanRequest } from "./eventAudit";
 import { scanEvents } from "./scanEvents";
 import words from "./eventWords.json";
 import "./events.css";
@@ -40,7 +40,8 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
   const eligible=channels.filter(ch=>ch.kind!=="video" && ch.kind!=="image");
   const selected=custom ? rules.filter((r,i)=>!i || r.id>=0 || r.text.trim()) : [];
   const {fixed,target}=health;
-  const valid=custom?selected.every(r=>eligible.some(ch=>ch.id===r.id) && ruleOf(r.text)):
+  const balanced=!custom || !!ruleGroups(selected,combine);
+  const valid=custom?balanced && selected.every(r=>eligible.some(ch=>ch.id===r.id) && ruleOf(r.text)):
     (!!fixed.trim()===!!target.trim() && (!fixed.trim() || fixed.trim()!==target.trim()) &&
       Number.isFinite(health.ageMs) && health.ageMs>=1 && health.ageMs<=3600000);
   const catalog=channels.map(c=>c.topic+" "+(c.schemaName??"")).join("\n");
@@ -139,6 +140,7 @@ export default function EventCenter({ds,channels,store,jump,close,mark}:Props) {
         <Button size="sm" disabled={running || rules.length>=8}
           onClick={()=>update(old=>[...old,{id:-1,text:"",join:combine}])}>{w.add}</Button>
         <span>{w.order}</span>
+        {!balanced && <span role="alert">{w.unbalanced}</span>}
       </div>}
       {running && <progress max={1} value={progress||undefined} aria-label={t("lab.scan")}/>}
       {error && <p role="alert">{error}</p>}

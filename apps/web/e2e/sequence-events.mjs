@@ -48,6 +48,15 @@ try {
   await rows.nth(1).waitFor();
   assert.equal(await rows.count(),2);
   assert.match(await rows.nth(1).textContent(),/261\.000 s/);
+  const first=dialog.locator(".xv-audit-rule input").first();
+  const second=dialog.locator(".xv-audit-rule").nth(1);
+  await first.fill("(speed >= 128 for 1 s");
+  assert.ok(await dialog.locator("[data-audit-run]").isDisabled());
+  await second.locator("select").first().selectOption("1");
+  await second.locator("input").fill("speed >= 128 for 1 s)");
+  await dialog.locator("[data-audit-run]").click();
+  await rows.nth(1).filter({hasText:"∩"}).waitFor();
+  assert.equal(await rows.count(),2);
   await dialog.getByRole("searchbox").fill("  UNKNOWN ");
   await rows.first().waitFor({state:"hidden"});
   await dialog.getByRole("button",{name:"关闭",exact:true}).click();

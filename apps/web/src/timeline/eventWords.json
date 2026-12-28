@@ -24,7 +24,8 @@
     "noCalibration": "缺少相机标定",
     "add": "添加条件",
     "remove": "移除条件",
-    "order": "最多 8 条，先计算同时满足的区间，再汇总任一满足的结果。"
+    "order": "最多 8 条，且优先于或。可在首行开头输入 (，末行结尾输入 ) 来分组。",
+    "unbalanced": "请检查条件分组的括号。"
   },
   "en": {
     "title": "Global events and diagnostics",
@@ -51,6 +52,7 @@
     "noCalibration": "Missing camera calibration",
     "add": "Add signal condition",
     "remove": "Remove signal condition",
-    "order": "Up to 8 conditions. AND is evaluated before OR."
+    "order": "Up to 8 conditions. AND precedes OR. Type ( and ) across rows to group conditions.",
+    "unbalanced": "Check the parentheses."
   }
 }

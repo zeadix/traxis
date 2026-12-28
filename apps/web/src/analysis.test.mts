@@ -471,3 +471,19 @@ test("refresh never retains edit access with a missing, changed or unknown role"
     }
   }finally{globalThis.fetch=original;}
 });
+
+import {ruleGroups, ruleOf as groupedRule} from "./timeline/eventAudit.ts";
+test("nested event rows preserve both overlapping alternatives and reject malformed groups",()=>{
+  const rules=[{text:"((a > 0"},{text:"b > 0)",join:"or"},{text:"c > 0)"},{text:"d > 0",join:"or"}];
+  assert.equal(groupedRule(rules[0].text)?.name,"a");
+  assert.equal(groupedRule(rules[1].text)?.name,"b");
+  assert.deepEqual(ruleGroups(rules,"and"),[[0,2],[1,2],[3]]);
+  const row=(from,to,label)=>[{from,to,at:from,label}];
+  const hits=[];
+  matchGroups({rules,combine:"and"},[row(1,5,"a"),row(3,6,"b"),row(2,4,"c"),row(7,8,"d")],
+    e=>hits.push([e.from,e.to,e.label]),()=>assert.fail());
+  assert.deepEqual(hits,[[2,4,"a ∩ c"],[3,4,"b ∩ c"],[7,8,"d"]]);
+  for(const text of ["a > 1)", "(a > 1", "a (> 2)", ")("])
+    assert.equal(ruleGroups([{text}],"or"),undefined);
+  assert.equal(ruleGroups(Array(9).fill({text:"a > 1"}),"and"),undefined);
+});
