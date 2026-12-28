@@ -116,8 +116,22 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     times.set(us,ns);
     return us;
   };
+  const chunks = denseWall && source.video_frame_batch && pkg && pkg.frame_count(trackId) <= 240
+    ? session.chunks : undefined;
+  const encodePacket = (index: number, packet: VideoFramePacket, us = rememberPts(packet.pts)) => {
+    const chunk = videoChunk(packet, us);
+    if (playingRef.current) chunks?.put(view, index, chunk);
+    return chunk;
+  };
   const submit = useRef<(index: number) => void>(() => {});
   const requested = useRef(-1);
+  const requestedGeneration = useRef(-1);
+  const lateDemand = useRef<number | undefined>(undefined);
+  // The normal target and decoder reorder path always paint immediately.
+  // Only rescue an otherwise obsolete picture when the last presentation
+  // is already getting old. A full wall may have just painted between ticks.
+  const lastPaint = useRef(-Infinity);
+  const needsProgress = () => performance.now() - lastPaint.current >= 100;
   const [packets] = useState(() => new PacketWindow());
   const [ahead] = useState(() => new DecodeWindow());
   const pendingWrap = useRef<{
@@ -167,6 +181,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     setErrorMsg(msg);
   };
   const presented = (canvas: HTMLCanvasElement, timestamp:number) => {
+    lastPaint.current = performance.now();
     if (!canvas.dataset.ptsUs) setPainted(canvas);
     if (group.codec && canvas.dataset.mediaCodec !== group.codec) canvas.dataset.mediaCodec = group.codec;
     canvas.dataset.ptsNs = String((sourcePts.get(group)?.get(timestamp) ?? timestamp*1000) - sourceShiftNs);
@@ -195,8 +210,13 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     });
   };
   const decode = (decoder: VideoDecoder, chunk: EncodedVideoChunk) => {
-    if (pkg && playingRef.current && !keyOnlyRef.current) pressure.submit(view, decoder, chunk);
-    else decoder.decode(chunk);
+    try {
+      if (pkg && playingRef.current && !keyOnlyRef.current) pressure.submit(view, decoder, chunk);
+      else decoder.decode(chunk);
+    } catch (error) {
+      session.chunks.release(view);
+      throw error;
+    }
   };
   const outputFrame = (frame: VideoFrame) => {
     pressure.output(view, frame.timestamp);
@@ -218,6 +238,16 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     lastDecodedPtsRef.current = frame.timestamp;
     // 关键帧到目标帧之间的输出仅用于重建解码状态，不应显示。
     if (frame.timestamp < minOutputPtsRef.current) {
+      // At most one previously requested picture may be outstanding when
+      // the clock advances again. It cannot release the current target or
+      // lower the floor for all the remaining catch-up dependencies.
+      if (lateDemand.current === frame.timestamp && playingRef.current && !keyOnlyRef.current &&
+          requestedGeneration.current === seekGeneration() && !needsKeyRef.current &&
+          frame.timestamp > (group.displayedPts ?? -Infinity) && frame.timestamp < wantPtsRef.current && needsProgress()) {
+        lateDemand.current = undefined;
+        group.publish(frame, configRef.current?.codec);
+        return;
+      }
       frame.close();
       return;
     }
@@ -302,7 +332,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
       flushTimerRef.current = null;
     }
   };
-  const scheduleIdleFlush = (expectedRun: number, targetPtsUs: number) => {
+  const scheduleIdleFlush = (expectedRun: number, targetPtsUs: number, coldKey = false) => {
     cancelIdleFlush();
     if (playingRef.current) return;
     if (lastDecodedPtsRef.current >= targetPtsUs) return;
@@ -324,7 +354,10 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           needsKeyRef.current = true;
         }
       });
-    }, 45);
+    // Nine cold codecs can still be starting after 45 ms. Flushing them
+    // all would require a second keyframe decode per lane on Play. Only
+    // extend the grace for an initial wall key, never a pause or a seek.
+    }, coldKey ? 120 : 45);
   };
   // 解码器生命周期
   useEffect(() => {
@@ -354,6 +387,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             },
             error: (e) => {
               if (decoder !== decoderRef.current) return;
+              session.chunks.release(view);
               pressure.reset(view);
               decodeRunRef.current++;
               supersedeRef.current?.();
@@ -378,6 +412,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     return () => {
       joinedGroup.current = null;
       session.cancelUpload(view);
+      session.chunks.release(view);
       pressure.reset(view);
       cancelDrain();
       cancelIdleFlush();
@@ -473,7 +508,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             const key = packets.take(at);
             if (!key) return;
             minOutputPtsRef.current = target + 1; // already visible before flush
-            decode(decoder, videoChunk(key, rememberPts(key.pts)));
+            decode(decoder, encodePacket(at, key));
             needsKeyRef.current = false;
           }
           const period = (pkg.frame_pts(at + 1) - pkg.frame_pts(at)) / 1e6;
@@ -483,7 +518,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             if (!ahead.canSubmit(i, pts, target, framePixels.current, target, 0, pressure.speculativeLimit()) || decoder.decodeQueueSize > 2) return;
             const packet = packets.take(i);
             if (!packet) return;
-            const chunk = videoChunk(packet, rememberPts(packet.pts));
+            const chunk = encodePacket(i, packet);
             ahead.submit(i, pts, () => decode(decoder, chunk));
             lastFrameRef.current = i;
           }
@@ -501,6 +536,10 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
   const requestFrame = (frameIndex: number) => {
     const decoder = decoderRef.current;
     if (!decoder || frameIndex < 0 || requested.current === frameIndex) return;
+    lateDemand.current = undefined;
+    const advancing = denseWall && playingRef.current && !keyOnlyRef.current && requested.current >= 0 &&
+      frameIndex > requested.current && frameIndex - requested.current <= 16 && requestedGeneration.current === seekGeneration();
+    requestedGeneration.current = seekGeneration();
     // Fence delayed speculative output immediately. A reverse seek can
     // otherwise clear its slots long before the replacement keyframe arrives.
     const reverse = frameIndex < requested.current;
@@ -596,7 +635,8 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           const continuing = handoff && next === groupStart + 1 && lastFrameRef.current === groupStart;
           const boundary = !!loopEndUs || (groupStart !== first && !continuing);
           if (boundary && (groupStart !== next || !source.residentKey)) return;
-          const pts = Math.trunc(pkg.frame_pts(next) / 1000);
+          const ns = pkg.frame_pts(next);
+          const pts = Math.trunc(ns / 1000);
           const largeKey = !!handoff && next === frameIndex + 3 &&
             pressure.earlyKey(view,pts) && largeVideoKey(pkg,groupStart);
           // Keep the last few dependencies and the loop IDR on the normal
@@ -616,16 +656,18 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           // A primed loop also needs its first deltas on the same tick in
           // every camera. Reuse only the resident prefix of the new GOP.
           const prefix = !!handoff || (!!loopEndUs && !!denseWall && !!source.video_frame_batch);
-          const resident = boundary
+          const cached = chunks?.get(view, next, pts);
+          const resident = boundary && !cached
             ? await Promise.race([source.residentKey!(trackId, next, prefix), superseded.then(() => undefined)])
             : undefined;
           let packet = boundary ? resident : packets.take(next);
-          if (boundary && (!packet?.isKey || Math.trunc(packet.pts / 1000) !== pts)) return;
+          if (boundary && (cached ? cached.type !== "key" :
+              !packet?.isKey || Math.trunc(packet.pts / 1000) !== pts)) return;
           while (ahead.probingLoop && !room()) {
             if (stale() || cancelled || !playingRef.current || needsKeyRef.current) return;
             await Promise.race([ahead.nextOutput(), superseded]);
           }
-          if (!packet && source.video_frame_batch) {
+          if (!cached && !packet && source.video_frame_batch) {
             const batch = await Promise.race([
               packets.start(next, () => source.video_frame_batch!(trackId, next, 8)),
               superseded.then(() => null),
@@ -634,14 +676,21 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             packet = batch[0];
             packets.fill(next + 1, batch.slice(1));
           }
-          packet ??= (await fetchPacket(next)) ?? undefined;
-          if (!packet || stale() || !playingRef.current || keyOnlyRef.current || needsKeyRef.current) return;
-          const chunk = videoChunk(packet, rememberPts(packet.pts));
+          if (!cached) packet ??= (await fetchPacket(next)) ?? undefined;
+          if (stale() || !playingRef.current || keyOnlyRef.current || needsKeyRef.current) return;
+          let chunk = cached;
+          if (chunk) rememberPts(ns);
+          else if (packet) chunk = encodePacket(next, packet);
+          else return;
           ahead.submit(next, pts, () => decode(decoder, chunk), !!loopEndUs);
           if (loopEndUs) packets.clear();
           if (prefix && resident?.deltas) packets.fill(next + 1, resident.deltas);
           lastFrameRef.current = next;
           if (boundary) return;
+          // A warm wall can feed several decoders synchronously. Share
+          // the first dependency across views before submitting another.
+          if (cached && !loop) await Promise.resolve();
+          if (stale() || cancelled || !playingRef.current) return;
         }
       } catch { /* Keep earlier output. Retry the failed packet on demand. */ }
       finally { if (ahead.probingLoop) ahead.endProbe(); }
@@ -743,6 +792,14 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           group.publish(resumed.frame, configRef.current?.codec);
         }
         const primed = ahead.hasLoopKey;
+        if (advancing && !wrapping && !needsKeyRef.current && requestedGeneration.current === seekGeneration() && needsProgress()) {
+          const floor = Math.max(minOutputPtsRef.current, group.displayedPts ?? -Infinity);
+          const due = ahead.takeDueBefore(frameIndex, floor, wantPtsRef.current);
+          if (due) {
+            minOutputPtsRef.current = due.timestamp;
+            group.publish(due, configRef.current?.codec);
+          }
+        }
         const ready = ahead.take(frameIndex, primedWrap);
         // A seek, edited range or late tick may miss the prepared key. The
         // decoder is already on a different GOP and cannot accept old deltas.
@@ -802,7 +859,12 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           // Keep one frame of presentation slack for hardware reorder. Older
           // dependencies still decode, but do not repaint every canvas.
           if (playingRef.current && pkg && delta > 1 && resumed === undefined) {
-            minOutputPtsRef.current = Math.trunc(pkg.frame_pts(frameIndex - 1) / 1000);
+            const previous = Math.trunc(pkg.frame_pts(frameIndex - 1) / 1000);
+            const last = lastTargetPtsRef.current;
+            if (advancing && !wrapping && last < previous && last >= minOutputPtsRef.current &&
+                last > (group.displayedPts ?? -Infinity) && wantPtsRef.current - last <= 220_000)
+              lateDemand.current = last;
+            minOutputPtsRef.current = previous;
           }
           if (!playingRef.current && (catchingUpRef.current || delta > 1)) {
             const targetPts = pkg ? pkg.frame_pts(frameIndex) : await source.frame_pts(trackId, frameIndex);
@@ -825,10 +887,11 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           // A long rAF can otherwise submit several dependencies per camera
           // in a single turn. Share one finite wait across the entire run.
           const paced = denseWall && playingRef.current && pkg && !wrapping && delta > 1;
+          const periodMs = paced ? (target - pkg.frame_pts(prevFrame)) / (1e6 * delta) : 0;
           let until: number | undefined;
           for (let i = start; i <= frameIndex; i++) {
             if (stale()) return;
-            if (paced && pressure.backedUp(view)) {
+            if (paced && pressure.backedUp(view, performance.now(), periodMs)) {
               const now = performance.now();
               until ??= now + 24;
               if (now < until) {
@@ -840,23 +903,31 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
             // needs one ordered worker batch, not an RPC for every camera
             // and every intermediate frame. Paused steps only read a prefix.
             let pkt = batch?.shift() ?? run?.[i - start];
-            if (!pkt && through) {
-              pkt = packets.take(i);
-              if (!pkt && !packets.pending(i)) {
-                const end = playingRef.current && !wrapping ? undefined : frameIndex;
-                batch = await Promise.race([
-                  packets.start(i, () => through.call(source, trackId, i, refill ? 8 : frameIndex - i + 1, end)),
-                  superseded.then(() => null),
-                ]);
-                if (stale() || !batch?.length) return;
-                pkt = batch.shift();
-                if (refill) packets.fill(i + 1, batch);
+            const ns = chunks && playingRef.current ? pkg?.frame_pts(i) : undefined;
+            const cached = ns === undefined ? undefined : chunks?.get(view, i, Math.trunc(ns / 1000));
+            if (cached && ns !== undefined) {
+              if (!pkt) packets.take(i);
+              lastPtsUs = rememberPts(ns);
+              decode(decoder, cached);
+            } else {
+              if (!pkt && through) {
+                pkt = packets.take(i);
+                if (!pkt && !packets.pending(i)) {
+                  const end = playingRef.current && !wrapping ? undefined : frameIndex;
+                  batch = await Promise.race([
+                    packets.start(i, () => through.call(source, trackId, i, refill ? 8 : frameIndex - i + 1, end)),
+                    superseded.then(() => null),
+                  ]);
+                  if (stale() || !batch?.length) return;
+                  pkt = batch.shift();
+                  if (refill) packets.fill(i + 1, batch);
+                }
               }
+              pkt ??= await fetchPacket(i);
+              if (stale() || !pkt) return;
+              lastPtsUs = rememberPts(pkt.pts);
+              decode(decoder, encodePacket(i, pkt, lastPtsUs));
             }
-            pkt ??= await fetchPacket(i);
-            if (stale() || !pkt) return;
-            lastPtsUs = rememberPts(pkt.pts);
-            decode(decoder, videoChunk(pkt, lastPtsUs));
             lastFrameRef.current = i;
             // Give sibling cameras their turn on this dependency before
             // running through another cached packet. No extra display tick.
@@ -975,7 +1046,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
         noteNetOk();
         // 播放态绝不 flush（避免置位 needsKeyRef 导致下一帧又 reset）；
         // 暂停态仅在短空闲后解码器仍未吐出目标帧时补一次 flush。
-        if (!playingRef.current) scheduleIdleFlush(myRun, targetPtsUs);
+        if (!playingRef.current) scheduleIdleFlush(myRun, targetPtsUs, !!denseWall && firstConfig && first === frameIndex);
         settleWhenDrained();
         await prepareNext();
       } catch (e) {

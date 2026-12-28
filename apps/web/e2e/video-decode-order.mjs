@@ -452,10 +452,13 @@ const result = await page.evaluate(async () => {
     key:trackId, source:batched, pkg:clips, trackId, frameIndex:0, playing:true, denseWall:true,
   })));
   await waitFor(()=>decoded.slice(runStart).filter(t=>t===2000).length===9);
+  await new Promise(resolve=>setTimeout(resolve,110));
   withheld = [];
   setPlayheadValue(9e6);
   // Only drain promise continuations. Do not depend on wall time.
   for (let n=0;n<100;n++) await Promise.resolve();
+  if (el.querySelectorAll('canvas[data-pts-us="2000"]').length !== 9)
+    failures.push("a delayed target discarded the entire decoded window");
   const pending = withheld;
   withheld = undefined;
   if (pending.length !== 27) failures.push("unexpected decode burst "+pending.length);
@@ -511,6 +514,96 @@ const result = await page.evaluate(async () => {
   await waitFor(() => painted(9000) === 1);
   if (decoded.length !== stopped || playbackGate.deferLoop(1016, 16, 1))
     failures.push("same-index pause did not release the loop probe for flush");
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  // Two full laps of a short recording. Only the first lap may ask the
+  // worker for the resident loop IDR and deltas. Decode every sample again.
+  let coldKeys = 0;
+  const short = {...looping, residentKey(...args) {
+    coldKeys++;
+    return looping.residentKey(...args);
+  }};
+  const firstInput = decoded.length;
+  setPlayheadValue(0,true);
+  root.render(React.createElement(VideoPanel, {
+    key:"short",source:short,pkg:clips,trackId:1,frameIndex:0,playing:true,denseWall:true,
+  }));
+  await waitFor(()=>decoded.length >= firstInput+3 && painted(0)===1);
+  let coldReads;
+  for (let lap=0;lap<2;lap++) {
+    for (let i=1;i<10;i++) {
+      setPlayheadValue(i*1e6,false,i>=8 ? loop : undefined);
+      await waitFor(()=>painted(i*1000)===1);
+    }
+    await waitFor(()=>decoded.at(-1)===0);
+    setPlayheadValue(0,false,{...loop,wrapped:true});
+    await waitFor(()=>painted(0)===1 && decoded.at(-1)===2000);
+    if (!lap) coldReads = batches.length;
+  }
+  const sequence = decoded.slice(firstInput);
+  if (sequence.length !== 23 || sequence.some((time,i)=>time!==i%10*1000) ||
+      batches.length !== coldReads || coldKeys !== 1)
+    failures.push("warm-loop input order or duplicate reads "+[sequence,coldKeys,coldReads,batches.length]);
+  // The decoder is two ticks behind. The previous demand can still
+  // advance the picture once, without redrawing its entire dependency run.
+  await new Promise(resolve=>setTimeout(resolve,110));
+  withheld = [];
+  setPlayheadValue(3e6);
+  await waitFor(()=>withheld.length === 3 && painted(2000)===1);
+  setPlayheadValue(7e6);
+  await waitFor(()=>withheld.length === 7);
+  const overdue = withheld;
+  withheld = undefined;
+  await new Promise(resolve=>setTimeout(resolve,110));
+  const latePaints = drawn.length;
+  for (const deliver of overdue) deliver();
+  if (drawn.slice(latePaints).join() !== "3000,6000,7000")
+    failures.push("late demand stalled or repainted obsolete dependencies "+drawn.slice(latePaints));
+  setPlayheadValue(0,true);
+  await waitFor(()=>decoded.at(-1)===2000 && painted(0)===1);
+  // Even after a long gap a manual seek must not borrow the last frame.
+  await new Promise(resolve=>setTimeout(resolve,110));
+  withheld = [];
+  const seekPaints = drawn.length;
+  setPlayheadValue(6e6,true);
+  await waitFor(()=>withheld.length >= 4);
+  if (drawn.length !== seekPaints) failures.push("manual seek borrowed an earlier surface");
+  const releaseSeek = withheld;
+  withheld = undefined;
+  for (const deliver of releaseSeek) deliver();
+  await waitFor(()=>painted(6000)===1);
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  // A cold wall key accepted after the ordinary idle-flush delay must
+  // not make Play re-seed the decoder. Release from a real delayed task.
+  const coldStart = decoded.length;
+  setPlayheadValue(0,true);
+  withheld = [];
+  const coldView = playing => root.render(React.createElement(VideoPanel, {
+    key:"cold-wall",source:batched,pkg:clips,trackId:1,frameIndex:0,playing,denseWall:true,
+  }));
+  coldView(false);
+  await waitFor(()=>withheld.length===1);
+  const [releaseCold] = withheld;
+  withheld = undefined;
+  await new Promise(resolve=>setTimeout(resolve,65));
+  releaseCold();
+  await waitFor(()=>painted(0)===1);
+  coldView(true);
+  await waitFor(()=>decoded.at(-1)===2000);
+  if (decoded.slice(coldStart).join() !== "0,1000,2000")
+    failures.push("cold wall forced a second key decode");
+  // A refresh just painted the key. Reordering should now use only the
+  // normal output path rather than uploading an extra stale surface.
+  const fresh = drawn.length;
+  withheld = [];
+  setPlayheadValue(4e6);
+  await waitFor(()=>withheld.length>=2);
+  if (drawn.length !== fresh) failures.push("redundant upload right after paint");
+  const deliverFresh = withheld;
+  withheld = undefined;
+  for (const deliver of deliverFresh) deliver();
+  await waitFor(()=>painted(4000)===1);
   root.unmount();
   el.remove();
   return { drawn:previous, decoded, batches, failures };

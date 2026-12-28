@@ -40,6 +40,57 @@ export function createMediaGL(
   canvas: HTMLCanvasElement, options: MediaOptions, fail: () => void,
   nativeWall = false,
 ): MediaSurface | null {
+  if (!nativeWall || !options.onRestored) return openGL(canvas, options, fail, nativeWall);
+  // A transient GPU reset invalidates every texture at once. Give the
+  // original canvas a single chance to restore during the playback grace
+  // period. The track owns the latest frame throughout, including on pause.
+  let failed = false;
+  const fallback = () => {
+    if (failed) return;
+    failed = true;
+    fail();
+  };
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const stopWaiting = () => {
+    clearTimeout(wait);
+    wait = undefined;
+    canvas.removeEventListener("webglcontextrestored", restore);
+  };
+  function restore() {
+    stopWaiting();
+    // No further retries. A failed rebuild or a second loss goes straight
+    // to the usual worker fallback, as do explicit renderer selections.
+    active = openGL(canvas, options, fallback, true);
+    if (!active || active.software) return fallback();
+    replayTiming?.("video.contextRestored", performance.now() - lostAt);
+    options.onRestored?.();
+  }
+  let lostAt = 0;
+  let active = openGL(canvas, options, fail, true, event => {
+    event.preventDefault();
+    lostAt = performance.now();
+    replayTiming?.("video.contextLost", 1);
+    active?.dispose();
+    active = null;
+    canvas.addEventListener("webglcontextrestored", restore);
+    wait = setTimeout(() => { stopWaiting(); fallback(); }, 120);
+  });
+  if (!active) return null;
+  return {
+    get software() { return active?.software; },
+    stage: active.stage ? (frame, remaining) => active?.stage?.(frame, remaining) : undefined,
+    draw: (frame,w,h,origin) => active?.draw(frame,w,h,origin) ?? false,
+    redraw: () => active?.redraw(),
+    dispose() {
+      stopWaiting();
+      active?.dispose();
+      active = null;
+    },
+  };
+}
+
+function openGL(canvas: HTMLCanvasElement, options: MediaOptions, fail: () => void,
+  nativeWall: boolean, lost?: (event: Event) => void): MediaSurface | null {
   if (live >= MEDIA_GL_LIMIT) {
     options.onBudget?.();
     return null;
@@ -73,7 +124,7 @@ export function createMediaGL(
     released = true;
     live--;
     staged = undefined;
-    canvas.removeEventListener("webglcontextlost", fail);
+    canvas.removeEventListener("webglcontextlost", lost ?? fail);
     timer?.dispose();
     g.deleteTexture(texture);
     g.useProgram(null);
@@ -103,7 +154,7 @@ export function createMediaGL(
     const software = softwareAdapter(debug && g.getParameter(debug.UNMASKED_RENDERER_WEBGL));
     const limit = Math.min(g.getParameter(g.MAX_TEXTURE_SIZE),g.getParameter(g.MAX_RENDERBUFFER_SIZE));
     timer = glTimer(g, options.onGpuTime);
-    canvas.addEventListener("webglcontextlost", fail);
+    canvas.addEventListener("webglcontextlost", lost ?? fail);
     let width = 0, height = 0;
     const upload = (frame: MediaPixels) => {
       const start = nativeWall ? performance.now() : 0;
@@ -140,7 +191,12 @@ export function createMediaGL(
         } catch { stagingFailed = true; }
       } : undefined,
       draw(source, w, h, origin) {
-        if (g.isContextLost() || w > limit || h > limit) throw Error("GL surface unavailable");
+        // The browser can flag the loss before dispatching the event.
+        if (g.isContextLost()) {
+          if (lost) return false;
+          throw Error("GL context lost");
+        }
+        if (w > limit || h > limit) throw Error("GL surface unavailable");
         const resize = width !== w || height !== h;
         if (resize) {
           if (canvas.width !== w) canvas.width = w;

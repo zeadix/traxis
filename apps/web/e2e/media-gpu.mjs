@@ -221,12 +221,37 @@ try {
         check(!renderer.render(img), name + " draw after dispose");
         canvas.remove();
         records.push({name,software:renderer.software,times});
+        if (backend === "webgl2" && video && renderer.software === false) {
+          const {createMediaGL} = await import("/src/gpu/media-gl.ts");
+          const wall = makeCanvas(1,1);
+          document.body.appendChild(wall);
+          const next = Promise.withResolvers();
+          const recovered = createMediaGL(wall, {kind:"video",onRestored:next.resolve},
+            ()=>next.reject(Error("native wall did not recover")), true);
+          try {
+            check(recovered?.draw(img,64,32),"native wall first draw");
+            const extension = wall.getContext("webgl2").getExtension("WEBGL_lose_context");
+            wall.addEventListener("webglcontextlost", () => setTimeout(()=>extension.restoreContext(),0), {once:true});
+            extension.loseContext();
+            await timeout(next.promise,"native wall restore");
+            const restoredFrame = new VideoFrame(input,{timestamp:42});
+            try { check(recovered.draw(restoredFrame,64,32),"native wall redraw"); }
+            finally { restoredFrame.close(); }
+            sample(wall,"restored wall pixels");
+            records.push({name:"native wall restore",software:recovered.software,times:[]});
+          } finally {
+            recovered?.dispose();
+            wall.remove();
+          }
+        }
       }
     }
     await tick();
     return {records, failures};
   });
   assert.deepEqual([...errors, ...result.failures], []);
+  if (result.records.some(item=>item.name==="native wall restore"))
+    console.log("PASS native wall context restoration and pixel checks");
   for (const backend of ["webgl2","webgpu"]) {
     const results = result.records.filter(item => item.name.startsWith(backend));
     if (!results.length) console.log("SKIP", backend, "device/context unavailable");

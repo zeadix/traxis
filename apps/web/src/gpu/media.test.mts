@@ -413,3 +413,63 @@ test("wall continues direct uploads after a failed speculative upload",async()=>
   assert.equal(count,3);
   surface.dispose();
 });
+
+test("a native camera wall rebuilds the same canvas once, never reuses a lost texture", async () => {
+  const {createMediaGL} = await import("./media-gl.ts");
+  let missing = false, restored = 0, failed = 0;
+  const {canvas,calls} = fakeGL({isContextLost:()=>missing});
+  const video = {displayWidth:64, displayHeight:32, timestamp:0};
+  const surface = createMediaGL(canvas, {kind:"video", captureFrame:noop, onRestored:()=>restored++},
+    () => failed++, true);
+  assert.ok(surface.draw(video,64,32));
+  surface.stage(video,10);
+  missing = true;
+  assert.equal(surface.draw(video,64,32),false);
+  assert.equal(canvas.dispatchEvent(new Event("webglcontextlost",{cancelable:true})),false);
+  assert.equal(surface.draw(video,64,32),false);
+  surface.redraw();
+  missing = false;
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  assert.equal(restored,1);
+  assert.ok(surface.draw(video,64,32,video));
+  assert.equal(calls.filter(c=>c==="upload").length,3);
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  assert.equal(failed,1);
+  assert.equal(restored,1);
+  surface.dispose();
+  assert.equal(calls.filter(c=>c==="freeTexture").length,2);
+});
+
+test("a native wall timeout falls back once, while unmount cancels pending recovery", async () => {
+  const {createMediaGL} = await import("./media-gl.ts");
+  let failures = 0;
+  const rows = [0,1].map(() => {
+    const {canvas} = fakeGL();
+    const surface = createMediaGL(canvas, {kind:"video",onRestored:assert.fail}, () => failures++, true);
+    canvas.dispatchEvent(new Event("webglcontextlost"));
+    return {surface, canvas};
+  });
+  rows[0].surface.dispose();
+  await new Promise(resolve=>setTimeout(resolve,150));
+  for (const {canvas, surface} of rows) {
+    canvas.dispatchEvent(new Event("webglcontextrestored"));
+    surface.dispose();
+  }
+  assert.equal(failures,1);
+});
+
+test("a refused context rebuild signals fallback only once and leaves no live canvas", async () => {
+  const {createMediaGL} = await import("./media-gl.ts");
+  let failures = 0;
+  const {canvas,calls} = fakeGL();
+  const surface = createMediaGL(canvas, {kind:"video",onRestored:assert.fail}, () => failures++, true);
+  canvas.dispatchEvent(new Event("webglcontextlost"));
+  canvas.getContext = () => null;
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  canvas.dispatchEvent(new Event("webglcontextrestored"));
+  assert.equal(surface.draw(pixels,64,32),false);
+  surface.dispose();
+  assert.equal(failures,1);
+  assert.equal(calls.filter(c=>c==="freeTexture").length,1);
+});

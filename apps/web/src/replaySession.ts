@@ -9,8 +9,43 @@ export function visibleLeaves(tree: MosaicNode<string> | null): string[] {
   return tree.children.flatMap(visibleLeaves);
 }
 
+// EncodedVideoChunk is immutable and decode() does not consume it. Keep only
+// inputs already read for short, dense recordings. No decoded surfaces or
+// additional reads. A long recording still uses the sliding packet window.
+export class LoopChunks {
+  private readonly lanes = new Map<symbol, {bytes:number; chunks:Map<number,EncodedVideoChunk>}>();
+  private bytes = 0;
+  private count = 0;
+
+  get(view: symbol, index: number, ptsUs: number) {
+    const chunk = this.lanes.get(view)?.chunks.get(index);
+    return chunk?.timestamp === ptsUs ? chunk : undefined;
+  }
+
+  put(view: symbol, index: number, chunk: EncodedVideoChunk) {
+    const size = chunk.byteLength;
+    const lane = this.lanes.get(view) ?? {bytes:0, chunks:new Map<number,EncodedVideoChunk>()};
+    if (!(size > 0) || lane.chunks.has(index) || this.count >= 2048 ||
+        lane.bytes + size > 8 * 1024 * 1024 || this.bytes + size > 40 * 1024 * 1024) return;
+    this.lanes.set(view, lane);
+    lane.chunks.set(index, chunk);
+    lane.bytes += size;
+    this.bytes += size;
+    this.count++;
+  }
+
+  release(view: symbol) {
+    const lane = this.lanes.get(view);
+    if (!lane) return;
+    this.bytes -= lane.bytes;
+    this.count -= lane.chunks.size;
+    this.lanes.delete(view);
+  }
+}
+
 // A source owns one startup queue. A broken camera must not starve historical data.
 export class ReplaySession {
+  readonly chunks = new LoopChunks();
   readonly pressure = new DecodePressure();
   private tracks = new Map<number, TrackViews>();
   private wrap?: LoopPresentation;

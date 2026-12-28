@@ -63,14 +63,21 @@ export class DecodePressure {
   // delivering a single output. Only pace dense sequential catch-up, never
   // a seek, a loop IDR, or an isolated decoder. A missing/reordered output
   // must not starve the decoder of further dependencies.
-  backedUp(view: symbol, now = performance.now()) {
+  // Pace a catch-up run before a fourth dependency can pile up. A pair of
+  // fresh inputs is normal priming. A pair still outstanding a frame later
+  // deserves a turn on the media thread, within the same shared deadline.
+  backedUp(view: symbol, now = performance.now(), periodMs = Infinity) {
+    if (this.lanes.size < 6) return false;
     const pending = this.lanes.get(view)?.pending;
-    if (this.lanes.size < 6 || !pending || pending.size < 3) return false;
-    let active = 0;
-    for (const at of pending.values()) {
-      if (now - at <= 1000 && ++active === 3) return true;
+    if (!pending || pending.size < 2) return false;
+    let active = 0, oldest = 0;
+    for (const start of pending.values()) {
+      const age = now - start;
+      if (age > 1000) continue;
+      oldest = Math.max(oldest, age);
+      active++;
     }
-    return false;
+    return active >= 3 || (active === 2 && periodMs > 0 && oldest >= Math.max(16, periodMs));
   }
 
   waitForOutput(view: symbol, superseded: Promise<void>, ms: number) {
@@ -242,6 +249,23 @@ export class DecodeWindow {
     this.pending.pop();
     this.clear();
     return {pts:key.pts, frame:key.frame};
+  }
+
+  // A long refresh may pass decoded samples and land on an input still
+  // queued in WebCodecs. Transfer the newest due surface before take()
+  // releases the superseded window. Never displace an exact ready frame.
+  takeDueBefore(index: number, floor: number, target: number) {
+    if (this.hasLoopKey) return;
+    for (let i = this.pending.length - 1; i >= 0; --i) {
+      const entry = this.pending[i];
+      if (!entry.frame) continue;
+      if (entry.index === index) return;
+      if (entry.index < index && entry.pts > floor && entry.pts < target) {
+        const frame = entry.frame;
+        entry.frame = undefined;
+        return frame;
+      }
+    }
   }
 
   take(index: number, wrapped = false) {

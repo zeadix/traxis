@@ -949,3 +949,72 @@ test("nine views share idle slices, replace queued work and yield to a short dea
     Reflect.deleteProperty(globalThis, "cancelIdleCallback");
   }
 });
+
+test("loop inputs require the same view, index and codec timestamp and have hard byte and entry ceilings", () => {
+  const {chunks} = new ReplaySession();
+  const lanes = Array.from({length:6}, () => Symbol());
+  const input = (timestamp:number, byteLength=1) => ({timestamp, byteLength} as EncodedVideoChunk);
+  const large = input(70, 8 * 1024 * 1024);
+  const [a,b] = lanes;
+  chunks.put(a,0,input(0,0));
+  chunks.put(a,0,input(0,large.byteLength+1));
+  assert.equal(chunks.get(a,0,0),undefined);
+  chunks.put(a,0,large);
+  chunks.put(a,0,input(70));
+  chunks.put(a,1,input(70));
+  assert.equal(chunks.get(a,0,70),large);
+  assert.equal(chunks.get(a,0,71),undefined);
+  assert.equal(chunks.get(b,0,70),undefined);
+  assert.equal(chunks.get(a,1,70),undefined);
+  for (const lane of lanes.slice(1)) chunks.put(lane,0,{...large});
+  assert.equal(chunks.get(lanes[4],0,70)?.byteLength,large.byteLength);
+  assert.equal(chunks.get(lanes[5],0,70),undefined);
+  chunks.release(a);
+  chunks.release(a);
+  assert.equal(chunks.get(a,0,70),undefined);
+  for (let i = 0; i < 2045; i++) chunks.put(a,i,input(i));
+  assert.ok(chunks.get(a,2043,2043));
+  assert.equal(chunks.get(a,2044,2044),undefined);
+  chunks.release(b);
+  chunks.put(a,2044,input(2044));
+  assert.ok(chunks.get(a,2044,2044));
+});
+
+test("a late display turn borrows only the newest due output and still waits for its target", () => {
+  const pending = new DecodeWindow();
+  const closed:number[] = [];
+  const output = (timestamp:number) => ({timestamp,close:()=>closed.push(timestamp)} as VideoFrame);
+  for (let i = 1; i <= 3; i++) pending.submit(i, i*1000, () => {});
+  pending.retain(output(1000));
+  pending.retain(output(2000));
+  assert.equal(pending.takeDueBefore(2,0,2000),undefined);
+  assert.equal(pending.takeDueBefore(3,2000,3000),undefined);
+  const earlier = pending.takeDueBefore(3,0,3000);
+  assert.equal(earlier?.timestamp,2000);
+  assert.equal(pending.take(3)?.frame,undefined);
+  assert.deepEqual(closed,[1000]);
+  earlier?.close();
+  assert.equal(pending.retain(output(3000)),false);
+  pending.submit(9,9000,()=>{});
+  pending.retain(output(9000));
+  pending.submit(0,0,()=>{},true);
+  assert.equal(pending.takeDueBefore(10,3000,10000),undefined);
+  pending.clear();
+  assert.deepEqual(closed,[1000,2000,9000]);
+});
+
+test("pace two outstanding dependencies only after a full frame on a dense wall", () => {
+  const {pressure} = new ReplaySession();
+  const lanes = Array.from({length:6},()=>Symbol());
+  for (const lane of lanes) for (const timestamp of [1,2])
+    pressure.submit(lane,{decode(){}},{timestamp} as EncodedVideoChunk,10);
+  assert.equal(pressure.backedUp(lanes[0],70,66),false);
+  assert.equal(pressure.backedUp(lanes[0],76,66),true);
+  assert.equal(pressure.backedUp(lanes[0],76),false);
+  assert.equal(pressure.backedUp(lanes[0],20,1),false);
+  assert.equal(pressure.backedUp(lanes[0],1100,66),false);
+  pressure.output(lanes[0],1,80);
+  assert.equal(pressure.backedUp(lanes[0],81,66),false);
+  pressure.reset(lanes[0]);
+  assert.equal(pressure.backedUp(lanes[1],81,66),false);
+});
