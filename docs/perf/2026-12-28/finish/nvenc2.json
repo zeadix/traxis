@@ -1,0 +1,92 @@
+{
+  "conditions": {
+    "duration": 30,
+    "split": 10,
+    "cameras": 4,
+    "width": 1920,
+    "height": 1080,
+    "max_width": 0,
+    "fps": 15,
+    "codec": "h264",
+    "encoder": "auto",
+    "bitrate": 2000,
+    "queue_mib": 128,
+    "report_every": 2
+  },
+  "host": {
+    "platform": "Linux-6.8.0-40-generic-x86_64-with-glibc2.35",
+    "logicalCPUs": 20,
+    "loadavg": [
+      1.16455078125,
+      7.03564453125,
+      7.703125
+    ]
+  },
+  "encoders": [
+    "mjpeg",
+    "h264_nvenc",
+    "libx264",
+    "hevc_nvenc",
+    "libx265"
+  ],
+  "selected": {
+    "/camera/0": {
+      "codec": "h264",
+      "encoder": "h264_nvenc",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    },
+    "/camera/1": {
+      "codec": "h264",
+      "encoder": "h264_nvenc",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    },
+    "/camera/2": {
+      "codec": "h264",
+      "encoder": "h264_nvenc",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    },
+    "/camera/3": {
+      "codec": "h264",
+      "encoder": "h264_nvenc",
+      "bitrate": 2000,
+      "gop": 1,
+      "fps": 15,
+      "width": 0
+    }
+  },
+  "peak": {
+    "queuedBytes": 59098692,
+    "encoderBytes": 130639213,
+    "rssKiB": 1052068,
+    "bufferSeconds": 0.685
+  },
+  "inputDelayP95Ms": 0,
+  "inputDelayMaxMsCapped60000": 0,
+  "wallSeconds": 30.309,
+  "cpuCores": 0.456,
+  "encoderWaits": 7,
+  "inputBytes": 5598822940,
+  "committed": 2250,
+  "drops": 0,
+  "validated": {
+    "segments": 3,
+    "messages": 2250,
+    "encoded": {
+      "/camera/0": 450,
+      "/camera/1": 450,
+      "/camera/2": 450,
+      "/camera/3": 450
+    },
+    "bytes": 31633609,
+    "GBperHour": 3.796
+  }
+}

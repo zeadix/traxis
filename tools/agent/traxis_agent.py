@@ -264,6 +264,10 @@ class Segment:
         for task, _, _ in self.jobs:
             if task:
                 task.cancel()
+        # Issue all shutdowns before waiting. Commit final GOPs in the
+        # original deterministic order only after that lane has drained.
+        for stream in self.streams.values():
+            stream.begin_close()
         for name, stream in self.streams.items():
             try:
                 stream.close()

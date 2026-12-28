@@ -93,6 +93,25 @@ class RecorderTests(unittest.TestCase):
         self.rec.emit(desc, data, stamp)
         self.rec.ingest(self.rec.items.get_nowait())
 
+    def test_segment_drains_camera_contexts_in_parallel_and_waits_for_all(self):
+        from camera_stream import CameraStream
+        from traxis_agent import Segment
+        from threading import Barrier
+        rendezvous = Barrier(4,timeout=3)
+        finished = []
+        def close(n):
+            rendezvous.wait()
+            finished.append(n)
+        segment = Segment(self.cfg)
+        segment.push((0,self.odom,b"{}",1,1,1))
+        for n in range(4):
+            stream = CameraStream({},f"/cam/{n}",15)
+            stream.encoder = SimpleNamespace(close=lambda n=n:close(n))
+            segment.streams[str(n)] = stream
+        segment.close()
+        self.assertEqual(sorted(finished),list(range(4)))
+        self.assertTrue(all(s.closing.done() for s in segment.streams.values()))
+
     def test_static_and_commits(self):
         self.push(self.static, 100)
         self.rec.drain()

@@ -158,6 +158,7 @@ class CameraStream:
         self.output_topic = topic+"/traxis" if policy.get("keepOriginal") else topic
         self.fps = min(policy.get("fps") or 240, source_hz or policy.get("fps") or 30)
         self.encoder = None
+        self.closing = None
         self.limit = Fraction(str(policy.get("fps") or 0))
         self.origin = None
         self.slot = -1
@@ -225,7 +226,17 @@ class CameraStream:
         self.gop.extend(packet)
         return completed
 
-    def close(self):
-        self.worker.shutdown(wait=True)
+    def begin_close(self):
+        # Run behind any active encode on this stream. Other cameras can
+        # drain their own hardware contexts without waiting for this one.
+        if self.closing is None:
+            self.closing = self.worker.submit(self._finish)
+
+    def _finish(self):
         if self.encoder:
             self.encoder.close()
+
+    def close(self):
+        self.begin_close()
+        self.worker.shutdown(wait=True)
+        self.closing.result()
