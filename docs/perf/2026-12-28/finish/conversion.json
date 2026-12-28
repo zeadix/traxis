@@ -1,0 +1,102 @@
+{
+  "source": {
+    "bytes": 100424883,
+    "sha256": "7dba244e9c3810578cc5f81a597980285ae91cf8282a33c63864c0edf220d779"
+  },
+  "output": {
+    "bytes": 70260651,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  },
+  "measurements": {
+    "finishMain": [
+      {
+        "elapsedS": 31.18,
+        "userS": 16.86,
+        "sysS": 0.33,
+        "rssKiB": 30364
+      },
+      {
+        "elapsedS": 31.27,
+        "userS": 16.84,
+        "sysS": 0.31,
+        "rssKiB": 31724
+      },
+      {
+        "elapsedS": 20.58,
+        "userS": 18.26,
+        "sysS": 0.26,
+        "rssKiB": 30248
+      }
+    ],
+    "finishStress": [
+      {
+        "elapsedS": 41.21,
+        "userS": 17.68,
+        "sysS": 0.29,
+        "rssKiB": 30976
+      },
+      {
+        "elapsedS": 28.85,
+        "userS": 13.84,
+        "sysS": 0.24,
+        "rssKiB": 30576
+      }
+    ],
+    "finishExtra": [
+      {
+        "elapsedS": 37.64,
+        "userS": 13.57,
+        "sysS": 0.26,
+        "rssKiB": 30016
+      },
+      {
+        "elapsedS": 42.74,
+        "userS": 18.67,
+        "sysS": 0.37,
+        "rssKiB": 32988
+      }
+    ],
+    "finishRef": [
+      {
+        "elapsedS": 37.51,
+        "userS": 16.43,
+        "sysS": 0.28,
+        "rssKiB": 31348
+      },
+      {
+        "elapsedS": 32.7,
+        "userS": 15.14,
+        "sysS": 0.25,
+        "rssKiB": 30892
+      }
+    ],
+    "finishRefS": [
+      {
+        "elapsedS": 40.12,
+        "userS": 15.26,
+        "sysS": 0.27,
+        "rssKiB": 30300
+      },
+      {
+        "elapsedS": 30.15,
+        "userS": 12.04,
+        "sysS": 0.25,
+        "rssKiB": 29612
+      }
+    ],
+    "finishRefX": [
+      {
+        "elapsedS": 37.08,
+        "userS": 13.41,
+        "sysS": 0.22,
+        "rssKiB": 30196
+      },
+      {
+        "elapsedS": 35.13,
+        "userS": 13.78,
+        "sysS": 0.29,
+        "rssKiB": 30568
+      }
+    ]
+  }
+}

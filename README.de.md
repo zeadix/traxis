@@ -511,6 +511,8 @@ Beim lokalen Import von MAVLink, PX4 ULog, NMEA 0183/2000, AIS und candump gelte
 
 Die Karte erkennt `NavSatFix`, `LocationFix` sowie Breiten- und Längengrade. Über die Feldzuordnung lassen sich bis zu acht Spuren überlagern. Ein Klick auf die Spur springt zur Messzeit. Das Standardraster ist offline. Online-Kartenanbieter sehen den abgerufenen Kartenausschnitt.
 
+Die Fußzeile zeigt doppelte Zeitstempel und die Strecke im geladenen Fenster an. **Nächste Position nach Lücke** springt zum ersten gültigen Punkt nach einem Ausfall. Lücken und ungültige Intervalle zählen nicht zur Strecke.
+
 ### Mehrere Kameras streamen
 
 Erstellen Sie schmalere Vorschauspuren in einem neuen Verzeichnis. Das Werkzeug liest die Aufzeichnung zweimal.
@@ -525,6 +527,8 @@ target/release/xvdata serve drive-web --port 8081
 ### Vergleichen und teilen
 
 Richten Sie zwei Aufzeichnungen am Start, am Spitzenwert oder manuell aus. Für die zweite Quelle gilt `B = A − offset`. Prüfen Sie vor dem Teilen Adressen, Layouttexte und Felder. Links enthalten weder Medien noch Anmerkungen. Empfänger benötigen Datenzugriff. Bei Speicherfehlern exportieren Sie die Anmerkungen als JSON.
+
+Im Ereigniszentrum lassen sich bis zu acht Bedingungen gruppieren. Für `(A ODER B) UND C` die erste Zeile mit `(` beginnen, die zweite mit `)` abschließen und in Zeile zwei und drei die Operatoren wählen. Ohne Klammern hat UND Vorrang.
 
 ### [Plugin-Store](https://traxis.zeadix.com/de/plugins/)
 

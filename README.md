@@ -521,6 +521,8 @@ Local MAVLink, PX4 ULog, NMEA 0183/2000, AIS and candump imports accept up to 25
 
 The map detects `NavSatFix`, `LocationFix` and latitude/longitude pairs. Bind fields manually to overlay up to eight tracks. Click a track to seek. The default grid is offline. Online tile providers can see the area you view.
 
+The footer counts duplicate timestamps and measures travel within the loaded window. Choose **Next fix after gap** to jump to the first valid fix after an outage. The distance excludes gaps and invalid intervals.
+
 ### Multi-camera streaming
 
 Create reduced-width preview tracks in a new directory. The converter reads the recording twice.
@@ -535,6 +537,8 @@ Open `http://127.0.0.1:8081` in the viewer. Deploy `preview/` with the main pack
 ### Compare and share
 
 Open the event center to scan the recording for gaps, warnings and signal conditions. Review incomplete topics before exporting. Filter the report, add a conclusion and attach up to six images. Check screenshots for sensitive content.
+
+In the event center, group up to eight conditions across rows. For `(A OR B) AND C`, start the first expression with `(`, end the second with `)` and select the operators on rows two and three. Without parentheses AND takes precedence.
 
 Projects and favorites are local to your device. The optional team index shares metadata and annotations. Run `python3 scripts/team-index.py index.sqlite` for local administration. For multiple users, put it behind an authenticated same-origin proxy, configure `--roles roles.json` and set `TRAXIS_TEAM_PROXY_SECRET` to a random secret of at least 32 ASCII characters. The proxy must overwrite both `X-Traxis-Proxy` and `X-Traxis-User` with the shared secret and authenticated user ID. Roles are `reader`, `editor` and `admin`. Administrators can restore up to 32 previous revisions. Forward `If-None-Match` and `X-Traxis-Delta` to refresh only changed rows. Use `--backup NEW_FILE` for a separate snapshot. Verify and restore it with `python3 scripts/team-index.py fresh.sqlite --restore-from NEW_FILE`. The destination must be new. Check roles before serving the restored database.
 
