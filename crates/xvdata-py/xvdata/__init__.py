@@ -16,10 +16,10 @@ from __future__ import annotations
 from typing import Any
 
 from . import _native
-from ._reader import Message, Package, open, open_sequence
+from ._reader import Message, Package, VideoPacket, open, open_sequence
 
 __version__ = "0.2.4"
-__all__ = ["open", "open_sequence", "Package", "Message", "convert", "series", "show", "McapRecorder", "__version__"]
+__all__ = ["open", "open_sequence", "Package", "Message", "VideoPacket", "convert", "series", "show", "McapRecorder", "__version__"]
 
 
 def show(path: str, base: str = "https://xvdata.example", height: int = 540):

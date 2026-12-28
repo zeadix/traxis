@@ -25,6 +25,18 @@ class Message(NamedTuple):
     data: bytes
 
 
+class VideoPacket(NamedTuple):
+    channel_id: int
+    pts_ns: int
+    dts_ns: int
+    keyframe: bool
+    data: bytes
+    codec: str
+    codec_config: str
+    extradata: bytes
+    preroll: bool
+
+
 def _manifest(path: Path):
     with path.open("rb") as source:
         raw = source.read(_MAX_MANIFEST + 1)
@@ -115,6 +127,25 @@ class Package:
         for part, block in self._blocks(channel, lo, hi):
             for item in part.messages(channel, block, lo, hi):
                 yield Message(channel, *item)
+
+    def iter_video(self, channel: int, t0=None, t1=None, *, preroll=False) -> Iterator[VideoPacket]:
+        """Read encoded packets by inclusive PTS. Optionally include the decoding prefix.
+
+        Timestamps are media nanoseconds, independent of message log time.
+        Codec configuration belongs to the packet's segment. No transcoding.
+        """
+        lo, hi = _bounds(t0, t1)
+        if not isinstance(channel, int) or isinstance(channel, bool) or not 0 <= channel <= 65535:
+            raise ValueError(f"invalid channel {channel}")
+        if not isinstance(preroll, bool):
+            raise TypeError("preroll must be a boolean")
+        for _, _, part in self._parts:
+            # Do not prune by log time. PTS can use a different origin.
+            bounds = part.video_range(channel, lo, hi)
+            codec, config, extra = part.video_config(channel)
+            for group in range(*bounds):
+                for pts, dts, key, data in part.video_packets(channel, group, lo, hi, preroll):
+                    yield VideoPacket(channel, pts, dts, key, data, codec, config, extra, pts < lo)
 
     def iter_series(self, channel: int, path: str = "__size", t0=None, t1=None,
                     filter=None) -> Iterator[Tuple[int, float]]:

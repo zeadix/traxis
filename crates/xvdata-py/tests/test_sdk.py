@@ -28,7 +28,7 @@ def make_recording(root, name, start, count=4, topic="/py/test"):
 
 
 def bundle(directory):
-    path = directory.with_suffix(".xvp")
+    path = directory.with_suffix(".single.xvp") if directory.suffix == ".xvp" else directory.with_suffix(".xvp")
     with ZipFile(path, "w") as archive:
         for child in directory.rglob("*"):
             if child.is_file():
@@ -211,3 +211,47 @@ def test_reject_symlink_outside_manifest_root(tmp_path):
     manifest.write_text(json.dumps({"format":"traxis-sequence/1","segments":["escape/"]}))
     with pytest.raises(ValueError, match="escapes"):
         xvdata.open(manifest)
+
+
+def test_media_api_rejects_non_video_and_invalid_queries(tmp_path):
+    p = xvdata.open(make_recording(tmp_path, "ordinary", EPOCH))
+    for channel in (1, True, -1, 65536):
+        with pytest.raises(ValueError):
+            list(p.iter_video(channel))
+    with pytest.raises(ValueError):
+        list(p.iter_video(1, 2, 1))
+    with pytest.raises(TypeError):
+        list(p.iter_video(1, preroll=1))
+
+
+def test_indexed_video_directory_and_bundle(tmp_path):
+    import os
+    import subprocess
+    import sys
+    root = Path(__file__).resolve().parents[3]
+    writer = Path(os.environ.get("TRAXIS_WRITER", root / "target/debug/xvp-agent"))
+    if not writer.is_file():
+        pytest.skip("build xvp-agent to generate synthetic H.264 and HEVC tracks")
+    paths = json.loads(subprocess.check_output([
+        sys.executable, "-B", str(root/"tests/ros/generate-camera-smoke.py"), str(tmp_path)
+    ]))
+    for codec, source in paths.items():
+        codec = "avc" if codec == "h264" else codec
+        directory = Path(source)
+        pkg = xvdata.open(directory)
+        channel = next(c["id"] for c in pkg.channels() if c.get("video_codec") == codec)
+        packets = list(pkg.iter_video(channel))
+        assert len(packets) == 60
+        assert sum(p.keyframe for p in packets) == 4
+        assert all(p.codec == codec and p.data and not p.preroll for p in packets)
+        assert all(p.pts_ns == p.dts_ns == EPOCH-1+i*1_000_000_000//15 for i,p in enumerate(packets))
+        single = xvdata.open(bundle(directory))
+        assert list(single.iter_video(channel)) == packets
+        lo, hi = packets[18].pts_ns, packets[31].pts_ns
+        assert list(single.iter_video(channel, lo, hi)) == packets[18:32]
+        assert list(single.iter_video(channel, lo, lo, preroll=True)) == [
+            p._replace(preroll=i<3) for i,p in enumerate(packets[15:19])]
+        assert list(single.iter_video(channel, 0, packets[0].pts_ns-1)) == []
+        assert list(single.iter_video(channel, hi+1, hi+2, preroll=True)) == []
+        with pytest.raises(ValueError):
+            list(single.iter_messages(channel))

@@ -75,3 +75,16 @@ rec.finish()
 xvdata.convert("recording.mcap", "out_dir")
 pkg = xvdata.open("out_dir")
 ```
+
+## 按时间读取视频包
+
+`iter_video` 支持单通道视频轨，时间范围使用整数纳秒 PTS，包含区间两端。按分段顺序读取，跨分段时读取各段独立的编码配置。每次最多读取一个 GOP，上限为 128 MiB 和 65,536 帧。返回原编码字节，像素解码由调用方完成。
+
+```python
+camera = next(ch for ch in pkg.channels() if ch.get("video_codec"))
+for packet in pkg.iter_video(camera["id"], t0=start, t1=end, preroll=True):
+    print(packet.codec, packet.pts_ns, packet.dts_ns, packet.keyframe,
+          packet.preroll, len(packet.data))
+```
+
+默认仅返回窗口内的帧。中途开始解码时设置 `preroll=True`，将标记为 `packet.preroll` 的前置帧送入解码器，但在目标时间前不展示。编码标识、配置和解码器额外数据分别见 `codec`、`codec_config`、`extradata`。视频与消息的时间原点可能不同，使用前请核对。普通 JPEG 消息通过 `iter_messages` 读取。

@@ -13,9 +13,21 @@ use xv_format::{BlockHeader, ChannelRecord, MessageRecord, PackageIndex, TrackKi
 struct Package {
     index: PackageIndex,
     source: LocalPackage,
+    gop_offsets: Vec<usize>,
 }
 
+type Packet<'py> = (u64, u64, bool, Bound<'py, PyBytes>);
+
 impl Package {
+    fn video_track(&self, channel: u16) -> PyResult<&xv_format::TrackRecord> {
+        let id = self.channel(channel)?.track_id;
+        self.index
+            .tracks
+            .iter()
+            .find(|t| t.track_id == id && t.kind == TrackKind::Video && t.channel_ids == [channel])
+            .ok_or_else(|| PyValueError::new_err("expected a single-channel video track"))
+    }
+
     fn channel(&self, id: u16) -> PyResult<&ChannelRecord> {
         self.index
             .channels
@@ -100,7 +112,41 @@ impl Package {
                 return Err(PyValueError::new_err("invalid block order"));
             }
         }
-        Ok(Package { index, source })
+        // Precompute once so sequential iteration never rescans preceding GOPs.
+        let mut gop_offsets = Vec::with_capacity(index.gops.len());
+        let mut offset = 0;
+        for gop in &index.gops {
+            if gop.frame_count > (index.frames.len() - offset) as u64 {
+                return Err(PyValueError::new_err("invalid GOP frame count"));
+            }
+            gop_offsets.push(offset);
+            offset += gop.frame_count as usize;
+        }
+        if offset != index.frames.len() {
+            return Err(PyValueError::new_err("incomplete GOP frame table"));
+        }
+        for track in index
+            .tracks
+            .iter()
+            .filter(|t| t.kind == TrackKind::Video && t.gop_count > 0)
+        {
+            let start = track.gop_first as usize;
+            let end = start + track.gop_count as usize;
+            let limit = gop_offsets.get(end).copied().unwrap_or(offset);
+            if gop_offsets[start] as u64 != track.frame_first
+                || (limit - gop_offsets[start]) as u64 != track.frame_count
+                || index.gops[start..end]
+                    .windows(2)
+                    .any(|pair| pair[0].start_pts_ns > pair[1].start_pts_ns)
+            {
+                return Err(PyValueError::new_err("invalid video track range"));
+            }
+        }
+        Ok(Package {
+            index,
+            source,
+            gop_offsets,
+        })
     }
 
     fn compatible(&self, other: &Package) -> bool {
@@ -142,7 +188,93 @@ impl Package {
             d.set_item("encoding", &ch.message_encoding)?;
             d.set_item("schema", schema)?;
             d.set_item("track_id", ch.track_id)?;
+            if let Ok(track) = self.video_track(ch.channel_id) {
+                d.set_item("video_codec", &track.codec)?;
+            }
             out.push(d);
+        }
+        Ok(out)
+    }
+
+    fn video_range(&self, channel: u16, t0: u64, t1: u64) -> PyResult<(usize, usize)> {
+        let track = self.video_track(channel)?;
+        let base = track.gop_first as usize;
+        let gops = &self.index.gops[base..base + track.gop_count as usize];
+        let first = gops
+            .partition_point(|g| g.start_pts_ns < t0)
+            .saturating_sub(1);
+        let end = gops.partition_point(|g| g.start_pts_ns <= t1);
+        Ok((base + first, base + end))
+    }
+
+    fn video_config<'py>(
+        &self,
+        py: Python<'py>,
+        channel: u16,
+    ) -> PyResult<(&str, &str, Bound<'py, PyBytes>)> {
+        let track = self.video_track(channel)?;
+        Ok((
+            &track.codec,
+            &track.codec_config,
+            PyBytes::new(py, &track.extradata),
+        ))
+    }
+
+    fn video_packets<'py>(
+        &self,
+        py: Python<'py>,
+        channel: u16,
+        g: usize,
+        t0: u64,
+        t1: u64,
+        preroll: bool,
+    ) -> PyResult<Vec<Packet<'py>>> {
+        let track = self.video_track(channel)?;
+        let base = track.gop_first as usize;
+        if !(base..base + track.gop_count as usize).contains(&g) {
+            return Err(PyValueError::new_err("GOP and channel mismatch"));
+        }
+        let entry = &self.index.gops[g];
+        let start = self.gop_offsets[g];
+        let frames = &self.index.frames[start..start + entry.frame_count as usize];
+        if !frames.iter().any(|f| (t0..=t1).contains(&f.pts_ns)) {
+            return Ok(Vec::new());
+        }
+        if entry.byte_length > 128 << 20 || frames.len() > 65536 {
+            return Err(PyValueError::new_err("video GOP exceeds SDK budget"));
+        }
+        let name = self
+            .index
+            .file_paths
+            .get(entry.pack_path_id as usize)
+            .ok_or_else(|| PyValueError::new_err("unknown video pack"))?;
+        let bytes = self
+            .source
+            .read(name, Some((entry.pack_offset, entry.byte_length)))
+            .map_err(PyIOError::new_err)?;
+        let mut out = Vec::new();
+        let mut previous_end = 0;
+        for frame in frames {
+            if frame.pts_ns > t1 || (!preroll && frame.pts_ns < t0) {
+                continue;
+            }
+            let end = frame
+                .byte_offset
+                .checked_add(frame.byte_length)
+                .filter(|end| {
+                    *end <= entry.byte_length
+                        && frame.byte_length > 0
+                        && frame.byte_offset >= previous_end
+                })
+                .ok_or_else(|| PyValueError::new_err("invalid video packet span"))?;
+            previous_end = end;
+            let data = &bytes[frame.byte_offset as usize..end as usize];
+            out.push((
+                frame.pts_ns,
+                frame.dts_ns,
+                frame.is_keyframe(),
+                PyBytes::new(py, data),
+            ));
         }
         Ok(out)
     }
