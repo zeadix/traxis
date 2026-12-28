@@ -912,3 +912,40 @@ test("a wall catch-up wait is per decoder and ends on output, reset, timeout or 
   for (const lane of lanes.slice(5)) pressure.reset(lane);
   assert.equal(pressure.backedUp(lanes[2],40),false);
 });
+
+test("nine views share idle slices, replace queued work and yield to a short deadline", () => {
+  const queue = new Map<number, IdleRequestCallback>();
+  const source = new ReplaySession();
+  const views = Array.from({length: 9}, () => Symbol());
+  const calls: number[] = [];
+  let id = 0;
+  const run = (...budgets: number[]) => {
+    assert.equal(queue.size, 1);
+    const cb = queue.get(id)!;
+    queue.delete(id);
+    cb({didTimeout: false, timeRemaining: () => budgets.shift() ?? 0});
+  };
+  source.queueUpload(views[0], () => assert.fail("missing idle API"));
+  Object.assign(globalThis, {
+    requestIdleCallback(cb: IdleRequestCallback) { queue.set(++id, cb); return id; },
+    cancelIdleCallback(key: number) { queue.delete(key); },
+  });
+  try {
+    views.forEach((v, i) => source.queueUpload(v, () => calls.push(i)));
+    source.queueUpload(views[1], () => calls.push(11));
+    source.cancelUpload(views[3]);
+    run(9, 0);
+    source.queueUpload(views[0], () => calls.push(10));
+    run(8, 7, 5, 4);
+    assert.deepEqual(calls, [0, 11, 2, 4]);
+    run(6, 5, 4);
+    run(4, 2);
+    assert.deepEqual(calls, [0, 11, 2, 4, 5, 6, 7, 8, 10]);
+    source.queueUpload(views[0], () => assert.fail("unmounted view"));
+    source.cancelUpload(views[0]);
+    assert.equal(queue.size, 0);
+  } finally {
+    Reflect.deleteProperty(globalThis, "requestIdleCallback");
+    Reflect.deleteProperty(globalThis, "cancelIdleCallback");
+  }
+});

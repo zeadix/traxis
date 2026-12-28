@@ -15,6 +15,42 @@ export class ReplaySession {
   private tracks = new Map<number, TrackViews>();
   private wrap?: LoopPresentation;
 
+  // One speculative queue per source. Never hold a VideoFrame here. The
+  // owner borrows its live head only when the browser grants idle time.
+  private uploads = new Map<symbol, (remaining: number) => void>();
+  private idle?: number;
+  queueUpload(view: symbol, stage: (remaining: number) => void) {
+    if (typeof requestIdleCallback !== "function") return;
+    this.uploads.set(view, stage);
+    this.schedule();
+  }
+  cancelUpload(view: symbol) {
+    this.uploads.delete(view);
+    if (!this.uploads.size && this.idle !== undefined) {
+      cancelIdleCallback(this.idle);
+      this.idle = undefined;
+    }
+  }
+  private schedule() {
+    if (this.idle !== undefined || !this.uploads.size) return;
+    this.idle = requestIdleCallback(deadline => {
+      try {
+        // Re-check the browser budget after each synchronous texture copy.
+        // Yield to input and pending decodes even on a long idle deadline.
+        let count = Math.min(3, this.uploads.size);
+        for (const [view, stage] of this.uploads) {
+          const remaining = deadline.timeRemaining();
+          if (remaining < 1 || !count--) break;
+          this.uploads.delete(view);
+          stage(remaining);
+        }
+      } finally {
+        this.idle = undefined;
+        this.schedule();
+      }
+    });
+  }
+
   // Register synchronously during the shared tick. Actual decoder work runs
   // after every subscriber has seen the same LoopWindow object.
   joinLoop(track: TrackViews, tick: object, current: () => boolean) {

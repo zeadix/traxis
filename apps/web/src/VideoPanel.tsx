@@ -187,16 +187,11 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     displayed: presented,
     error: error => setUiError(String(error)),
   });
-  const idleUpload = useRef<number | undefined>(undefined);
-  // Never upload in the codec callback or extend the current draw task.
-  // Keep one idle request per view. The surface owns the upload estimate.
   const stageReady = () => {
-    if (!stage.current || !ahead.firstReady || idleUpload.current !== undefined ||
-        typeof requestIdleCallback !== "function") return;
-    idleUpload.current = requestIdleCallback(deadline => {
-      idleUpload.current = undefined;
+    if (!stage.current || !ahead.firstReady) return;
+    session.queueUpload(view, remaining => {
       if (playingRef.current && !group.batch && ahead.firstReady)
-        stage.current?.(ahead.firstReady, deadline.timeRemaining());
+        stage.current?.(ahead.firstReady, remaining);
     });
   };
   const decode = (decoder: VideoDecoder, chunk: EncodedVideoChunk) => {
@@ -382,8 +377,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     joinedGroup.current = group;
     return () => {
       joinedGroup.current = null;
-      if (idleUpload.current !== undefined) cancelIdleCallback(idleUpload.current);
-      idleUpload.current = undefined;
+      session.cancelUpload(view);
       pressure.reset(view);
       cancelDrain();
       cancelIdleFlush();
