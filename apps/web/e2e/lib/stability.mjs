@@ -1,5 +1,14 @@
 import { nineMixedLayout } from "./nine-layout.mjs";
 
+// Renderer choice is sampled at startup, while a context loss can switch
+// to raster workers during playback. Check both ends and in-run traffic.
+export function retainedWallGL(result) {
+  const videos = result.graphics?.videos;
+  return videos?.length === 9 && videos.every(v => v.backend === "webgl2" && v.software === "false") &&
+    result.surfaces?.length === 9 && result.surfaces.every(s => s.backend === "webgl2") &&
+    result.play?.raster?.sent === 0;
+}
+
 export function stabilityTarget(app, cameras, pkg) {
   if (![4, 9].includes(cameras)) throw Error("Expected --cameras=4 or --cameras=9");
   const url = new URL(app);

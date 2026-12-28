@@ -90,7 +90,7 @@ export class DecodePressure {
   // Keep compressed packet refill, demand and the loop IDR independent.
   availableAhead(view: symbol, now = performance.now()) {
     const limit = this.speculativeLimit(now);
-    if (limit !== 1) return limit;
+    if (this.lanes.size < 6) return limit;
     const pending = this.lanes.get(view)?.pending;
     if (pending && pending.size >= 2) {
       let active = 0, late = false;
@@ -98,7 +98,11 @@ export class DecodePressure {
         const age = now - start;
         if (age > 1000) continue;
         if (age >= 100) late = true;
-        if (++active >= 2 && late) return 0;
+        // A long display tick can enqueue several dependencies per camera
+        // before any one of them crosses the slow-output threshold. Don't
+        // pile speculative work on top of that catch-up burst.
+        active++;
+        if (active >= 3 || (limit === 1 && active >= 2 && late)) return 0;
       }
     }
     return limit;
@@ -187,6 +191,7 @@ export class DecodeWindow {
     }
   }
 
+  get firstReady() { return this.pending[0]?.frame; }
   retain(frame: VideoFrame) {
     const entry = this.pending.find(item => item.pts === frame.timestamp);
     this.wake?.(!!entry?.loop);

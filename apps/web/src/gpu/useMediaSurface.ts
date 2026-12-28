@@ -36,11 +36,12 @@ export function useMediaSurface(options: Options) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const callbacks = useRef(options);
   useLayoutEffect(() => { callbacks.current = options; });
-  const sink = useRef<((frame: Pixels) => void) | undefined>(undefined);
-  const present = useCallback((frame: Pixels) => {
+  const stage = useRef<MediaRenderer["stage"]>(undefined);
+  const sink = useRef<((frame: Pixels, origin?:object) => void) | undefined>(undefined);
+  const present = useCallback((frame: Pixels, origin?:object) => {
     // A previous decoder can still call its captured output after a source switch.
     // Preference changes keep the same decoder and redirect it to the new canvas.
-    if (callbacks.current.source === source && sink.current) sink.current(frame);
+    if (callbacks.current.source === source && sink.current) sink.current(frame,origin);
     else release(frame);
   }, [source]);
   const id = useMemo(() => ++nextSurface, [source, preference, kind, wall, denseWall]);
@@ -76,7 +77,7 @@ export function useMediaSurface(options: Options) {
       callbacks.current.displayed(canvas, time);
       noteMediaContent(canvas);
     };
-    const draw = (frame: Pixels) => {
+    const draw = (frame: Pixels, origin?:object) => {
       let transferred = false;
       try {
         if (inactive()) return;
@@ -85,7 +86,7 @@ export function useMediaSurface(options: Options) {
           // The renderer already validates the source dimensions. A device
           // being restored may reject a frame without a permanent failure.
           const began = performance.now();
-          if (gpu.render(frame)) displayed(ts, began);
+          if (gpu.render(frame,origin)) displayed(ts, began);
           return;
         }
         const [width, height] = dimensions(frame);
@@ -133,6 +134,10 @@ export function useMediaSurface(options: Options) {
         try {
           gpu = await createMediaRenderer(canvas, {
             kind, start, denseWall: denseWall && !attempt, signal: abort.signal, onFailure: degrade,
+            captureFrame() {
+              const frame = callbacks.current.source === source && callbacks.current.current();
+              return frame && "timestamp" in frame ? frame : undefined;
+            },
             onRestored() {
               if (inactive()) return;
               delete state.mediaGpuMs;
@@ -153,6 +158,7 @@ export function useMediaSurface(options: Options) {
       }
       if (!gpu) canvas.addEventListener("contextrestored", repaint, {signal:abort.signal});
       state.mediaBackend = gpu?.backend ?? "2d";
+      stage.current = gpu?.stage;
       sink.current = draw;
       repaint();
     };
@@ -161,9 +167,10 @@ export function useMediaSurface(options: Options) {
     return () => {
       abort.abort();
       sink.current = undefined;
+      stage.current = undefined;
       raster?.dispose();
       gpu?.destroy();
     };
   }, [canvasKey, id, start, attempt, preference, kind, wall, denseWall]);
-  return {canvasRef, canvasKey, present};
+  return {canvasRef, canvasKey, present, stage};
 }

@@ -1,16 +1,60 @@
 import { swiftshader } from "./lib/swiftshader.mjs";
+import { gpuLaunchOptions } from "./lib/native-gpu.mjs";
 /** Synthetic image/video probes. No recording, remote media or running workspace required. */
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
 const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183";
-const browser = await chromium.launch({args: swiftshader});
+const native = process.argv.includes("--gpu");
+const browser = await chromium.launch(gpuLaunchOptions(native ? [] : swiftshader));
 try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/media-render-test", route => route.fulfill({contentType:"text/html", body:"<body></body>"}));
   await page.goto(new URL("/media-render-test", base).href);
+  if (native) {
+    const colors = await page.evaluate(async () => {
+      const {createMediaGL} = await import("/src/gpu/media-gl.ts");
+      const canvas = document.createElement("canvas");
+      document.body.appendChild(canvas);
+      const surface = createMediaGL(canvas, {kind:"video",captureFrame:()=>frames[0].clone()}, () => {}, true);
+      if (!surface || surface.software !== false) throw Error("Native GL unavailable");
+      const source = document.createElement("canvas");
+      source.width = source.height = 32;
+      const paint = source.getContext("2d");
+      const gl = canvas.getContext("webgl2");
+      const read = () => {
+        const color = new Uint8Array(4);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, color);
+        return [...color];
+      };
+      const frames = ["red","lime","blue"].map(color => {
+        paint.fillStyle = color;
+        paint.fillRect(0,0,32,32);
+        return new VideoFrame(source, {timestamp:1});
+      });
+      try {
+        const [red, green, blue] = frames;
+        surface.draw(red,32,32);
+        surface.stage(green);
+        surface.redraw();
+        const paused = read();
+        surface.stage(green);
+        surface.draw(green,32,32,green);
+        const advanced = read();
+        surface.stage(red);
+        surface.draw(blue,32,32,blue);
+        return [paused,advanced,read()];
+      } finally {
+        frames.forEach(f=>f.close());
+        surface.dispose();
+        canvas.remove();
+      }
+    });
+    assert.deepEqual(colors, [[255,0,0,255],[0,255,0,255],[0,0,255,255]]);
+    console.log("PASS native wall staged upload, paused redraw and same-PTS replacement");
+  }
   const result = await page.evaluate(async () => {
     const {createMediaRenderer, getSharedDevice, prepareMediaCapture} = await import("/src/gpu/video-pipeline.ts");
     const check = (value, message) => { if (!value) throw Error(message); };

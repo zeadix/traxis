@@ -846,3 +846,41 @@ test("a backed-up wall drains overdue chunks without blocking healthy lanes or l
   assert.equal(pressure.availableAhead(lanes[1],125),1);
   assert.equal(pressure.availableAhead(lanes[2],1200),3);
 });
+
+test("dense lookahead leaves room for a burst of catch-up dependencies", () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes = Array.from({length:9},()=>Symbol());
+  for (const lane of lanes) for (const timestamp of [0,1,2])
+    pressure.submit(lane,{decode() {}},{timestamp} as EncodedVideoChunk, 10);
+  assert.equal(pressure.availableAhead(lanes[0],20),0);
+  pressure.output(lanes[0],0,30);
+  assert.equal(pressure.availableAhead(lanes[0],31),3);
+  assert.equal(pressure.availableAhead(lanes[1],31),0);
+  assert.equal(pressure.availableAhead(lanes[1],1100),3);
+  lanes.slice(4).forEach(l=>pressure.reset(l));
+  assert.equal(pressure.availableAhead(lanes[1],32),3);
+});
+
+test("eight early I420 cameras can wait for the ninth through the third sample", () => {
+  for (const format of ["I420",null]) {
+    let alive=0;
+    const frame = (timestamp:number): VideoFrame => {
+      alive++;
+      return {timestamp, format, displayWidth:1920, displayHeight:1080,
+        codedWidth:1920, codedHeight:1088, clone(){return frame(timestamp);},
+        close(){alive--;}} as VideoFrame;
+    };
+    const session=new ReplaySession(), tick={};
+    const cameras=Array.from({length:9},(_,i)=>session.track(i));
+    const seen:number[]=[];
+    const leave=cameras.map(cam=>cam.join({promote(){},error(){},
+      receive(f){seen.push(f.timestamp);f.close();}}));
+    for (const c of cameras) session.joinLoop(c,tick,()=>true);
+    for (let i=0;i<3;i++) for (const cam of cameras.slice(0,8)) cam.publish(frame(i));
+    assert.equal(seen.length,format==="I420"?0:24);
+    cameras[8].publish(frame(0));
+    assert.equal(seen.length,25);
+    leave.forEach(f=>f());
+    assert.equal(alive,0);
+  }
+});

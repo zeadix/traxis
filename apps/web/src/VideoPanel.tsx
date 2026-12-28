@@ -120,8 +120,13 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
   const requested = useRef(-1);
   const [packets] = useState(() => new PacketWindow());
   const [ahead] = useState(() => new DecodeWindow());
+  const pendingWrap = useRef<{
+    marker: NonNullable<ReturnType<typeof playheadLoop>>;
+    generation: number;
+    deadline: number;
+  } | undefined>(undefined);
   const framePixels = useRef(0);
-  const discardAhead = () => ahead.clear();
+  const discardAhead = () => { pendingWrap.current = undefined; ahead.clear(); };
   const decoderRef = useRef<VideoDecoder | null>(null);
   const configRef = useRef<VideoDecoderConfig | null>(null);
   const lastFrameRef = useRef<number>(-1);
@@ -175,13 +180,26 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     sessionFor(source).presented(trackId);
     if(wallSource && wallSource!==source) sessionFor(wallSource).presented(trackId);
   };
-  const {canvasRef, canvasKey, present} = useMediaSurface({
+  const {canvasRef, canvasKey, present, stage} = useMediaSurface({
     kind: "video", source: group, preference: mediaRenderer, wall: wallSource, denseWall,
     // A joining mirror gets its initial frame from join() itself.
     current: () => joinedGroup.current === group ? group.currentFrame() : undefined,
     displayed: presented,
     error: error => setUiError(String(error)),
   });
+  const idleUpload = useRef<number | undefined>(undefined);
+  // Never upload in the codec callback or extend the current draw task.
+  // Keep one idle request per view and borrow the current head only when
+  // there is enough idle time for an HD upload on the measured backend.
+  const stageReady = () => {
+    if (!stage.current || !ahead.firstReady || idleUpload.current !== undefined ||
+        typeof requestIdleCallback !== "function") return;
+    idleUpload.current = requestIdleCallback(deadline => {
+      idleUpload.current = undefined;
+      if (deadline.timeRemaining() >= 5 && playingRef.current && !group.batch && ahead.firstReady)
+        stage.current?.(ahead.firstReady);
+    });
+  };
   const decode = (decoder: VideoDecoder, chunk: EncodedVideoChunk) => {
     if (pkg && playingRef.current && !keyOnlyRef.current) pressure.submit(view, decoder, chunk);
     else decoder.decode(chunk);
@@ -199,6 +217,7 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     // A primed IDR belongs to the next lap, so its PTS is below the
     // presentation floor of the current lap. Retain before applying it.
     if (ahead.hasLoopKey && ahead.retain(frame)) {
+      stageReady();
       lastDecodedPtsRef.current = Math.max(lastDecodedPtsRef.current, frame.timestamp);
       return;
     }
@@ -209,18 +228,21 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
       return;
     }
     framePixels.current = frame.displayWidth * frame.displayHeight;
-    if (ahead.retain(frame)) return;
+    if (ahead.retain(frame)) {
+      stageReady();
+      return;
+    }
     // Do not repaint an older callback after a delayed decoder catches up.
     // An actual seek or wrap explicitly resets this presentation floor.
     minOutputPtsRef.current = frame.timestamp;
     group.publish(frame, configRef.current?.codec);
   };
-  const receive = (frame: VideoFrame) => {
+  const receive = (frame: VideoFrame, origin?:object) => {
     if (decoderErrRef.current) {
       decoderErrRef.current = false;
       setErrorMsg("");
     }
-    present(frame);
+    present(frame,origin);
   };
   // J2 片段导出：录制中状态 + recorder/chunks 引用
   const [recording, setRecording] = useState(false);
@@ -357,6 +379,8 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     joinedGroup.current = group;
     return () => {
       joinedGroup.current = null;
+      if (idleUpload.current !== undefined) cancelIdleCallback(idleUpload.current);
+      idleUpload.current = undefined;
       pressure.reset(view);
       cancelDrain();
       cancelIdleFlush();
@@ -482,11 +506,22 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
     if (!decoder || frameIndex < 0 || requested.current === frameIndex) return;
     // Fence delayed speculative output immediately. A reverse seek can
     // otherwise clear its slots long before the replacement keyframe arrives.
-    const loopAtRequest = frameIndex < requested.current && playingRef.current ? playheadLoop() : undefined;
+    const reverse = frameIndex < requested.current;
+    const marker = reverse && playingRef.current ? playheadLoop() : undefined;
+    // A forward tick may supersede the first sample before the primed IDR
+    // returns. Transfer that wait, including its original absolute deadline.
+    // Never join the presentation batch twice or transfer across a seek.
+    let handover = pendingWrap.current;
+    if (reverse || !playingRef.current || !ahead.hasLoopKey || keyOnlyRef.current ||
+        (handover && handover.generation !== seekGeneration())) handover = undefined;
+    if (marker?.wrapped && ahead.hasLoopKey && !keyOnlyRef.current)
+      handover = {marker, generation:seekGeneration(), deadline:performance.now()+32};
+    pendingWrap.current = handover;
+    const loopAtRequest = marker ?? handover?.marker;
     const wrapping = loopAtRequest?.wrapped;
     const generation = wrapping ? seekGeneration() : undefined;
-    if (loopAtRequest?.wrapped && pkg && !keyOnlyRef.current) {
-      sessionFor(source).joinLoop(group, loopAtRequest, () => generation === seekGeneration());
+    if (marker?.wrapped && pkg && !keyOnlyRef.current) {
+      sessionFor(source).joinLoop(group, marker, () => generation === seekGeneration());
     }
     const primedWrap = !!wrapping && ahead.hasLoopKey;
     if (frameIndex < requested.current) {
@@ -686,15 +721,17 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
         // The wrap marker lasts one rAF. The next ordinary tick can still
         // request this exact sample while the key is in flight. Only a seek
         // or another wrap changes its generation.
-        if (primedWrap && ahead.waitingForLoop && playingRef.current &&
+        if (handover && ahead.waitingForLoop && playingRef.current &&
             !needsKeyRef.current && generation === seekGeneration()) {
           let timer: number | undefined;
           try {
-            const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 32); });
+            const remaining = Math.max(0, handover.deadline - performance.now());
+            const limit = new Promise<void>(resolve => { timer = window.setTimeout(resolve, remaining); });
             await Promise.race([ahead.nextOutput(true), superseded, limit]);
           } finally { window.clearTimeout(timer); }
           if (stale()) return;
         }
+        pendingWrap.current = undefined;
         // A same-index seek can replace the wrap while the decoder queue
         // drains. Check the current range in this source's clock as well.
         if (primedWrap && (!pkg || !playingRef.current || generation !== seekGeneration() ||
@@ -735,6 +772,8 @@ function VideoPanelView({ mediaRenderer, wallSource, denseWall, onPlaybackError,
           }
           if (ready.frame) group.publish(ready.frame, configRef.current?.codec);
           else if (!playingRef.current) scheduleIdleFlush(myRun, ready.pts);
+          // A second decoded frame can become the head only after take().
+          stageReady();
           settleWhenDrained();
           await (filling ?? prepareNext());
           return;

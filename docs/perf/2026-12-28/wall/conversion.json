@@ -1,0 +1,416 @@
+{
+  "source": {
+    "bytes": 100424883,
+    "sha256": "7dba244e9c3810578cc5f81a597980285ae91cf8282a33c63864c0edf220d779"
+  },
+  "output": {
+    "bytes": 70260651,
+    "sha256": "78d27bb4f4f33cbac89891440153df76862aae66e3ddc0afef5cb67e3ed6fe1a"
+  },
+  "measurements": {
+    "gpuPrev1": [
+      {
+        "elapsedS": 33.99,
+        "userS": 15.87,
+        "sysS": 0.27,
+        "rssKiB": 31096
+      },
+      {
+        "elapsedS": 32.04,
+        "userS": 15.54,
+        "sysS": 0.27,
+        "rssKiB": 28564
+      },
+      {
+        "elapsedS": 19.72,
+        "userS": 15.23,
+        "sysS": 0.26,
+        "rssKiB": 29772
+      }
+    ],
+    "gpuTraceA": [
+      {
+        "elapsedS": 26.31,
+        "userS": 13.82,
+        "sysS": 0.29,
+        "rssKiB": 31028
+      }
+    ],
+    "gpuAlpha": [
+      {
+        "elapsedS": 28.36,
+        "userS": 14.26,
+        "sysS": 0.3,
+        "rssKiB": 32112
+      }
+    ],
+    "gpuStorage": [
+      {
+        "elapsedS": 26.42,
+        "userS": 15.42,
+        "sysS": 0.22,
+        "rssKiB": 30608
+      }
+    ],
+    "gpuStage": [
+      {
+        "elapsedS": 21.81,
+        "userS": 11.49,
+        "sysS": 0.17,
+        "rssKiB": 29084
+      }
+    ],
+    "gpuTraceB": [
+      {
+        "elapsedS": 26.04,
+        "userS": 13.29,
+        "sysS": 0.27,
+        "rssKiB": 29660
+      }
+    ],
+    "gpuStage1": [
+      {
+        "elapsedS": 25.37,
+        "userS": 13.92,
+        "sysS": 0.24,
+        "rssKiB": 30276
+      },
+      {
+        "elapsedS": 30.21,
+        "userS": 15.23,
+        "sysS": 0.27,
+        "rssKiB": 30144
+      },
+      {
+        "elapsedS": 15.64,
+        "userS": 10.33,
+        "sysS": 0.18,
+        "rssKiB": 31576
+      }
+    ],
+    "gpuTest1": [
+      {
+        "elapsedS": 17.24,
+        "userS": 10.21,
+        "sysS": 0.17,
+        "rssKiB": 29632
+      },
+      {
+        "elapsedS": 17.67,
+        "userS": 10.46,
+        "sysS": 0.18,
+        "rssKiB": 30408
+      },
+      {
+        "elapsedS": 17.17,
+        "userS": 10.37,
+        "sysS": 0.18,
+        "rssKiB": 30732
+      },
+      {
+        "elapsedS": 14.9,
+        "userS": 9.86,
+        "sysS": 0.17,
+        "rssKiB": 31776
+      }
+    ],
+    "gpuPrev2": [
+      {
+        "elapsedS": 17.54,
+        "userS": 10.44,
+        "sysS": 0.15,
+        "rssKiB": 31204
+      },
+      {
+        "elapsedS": 23.05,
+        "userS": 13.17,
+        "sysS": 0.28,
+        "rssKiB": 31160
+      },
+      {
+        "elapsedS": 24.38,
+        "userS": 13.73,
+        "sysS": 0.22,
+        "rssKiB": 31048
+      }
+    ],
+    "gpuTest2": [
+      {
+        "elapsedS": 28.76,
+        "userS": 13.0,
+        "sysS": 0.22,
+        "rssKiB": 30200
+      },
+      {
+        "elapsedS": 26.63,
+        "userS": 10.87,
+        "sysS": 0.17,
+        "rssKiB": 30248
+      },
+      {
+        "elapsedS": 16.0,
+        "userS": 10.27,
+        "sysS": 0.2,
+        "rssKiB": 31468
+      }
+    ],
+    "gpuEnd1": [
+      {
+        "elapsedS": 25.03,
+        "userS": 14.11,
+        "sysS": 0.25,
+        "rssKiB": 30036
+      },
+      {
+        "elapsedS": 26.21,
+        "userS": 14.68,
+        "sysS": 0.26,
+        "rssKiB": 29824
+      },
+      {
+        "elapsedS": 20.39,
+        "userS": 13.92,
+        "sysS": 0.29,
+        "rssKiB": 30408
+      }
+    ],
+    "gpuPrev3": [
+      {
+        "elapsedS": 28.82,
+        "userS": 15.34,
+        "sysS": 0.26,
+        "rssKiB": 32036
+      },
+      {
+        "elapsedS": 26.86,
+        "userS": 14.61,
+        "sysS": 0.34,
+        "rssKiB": 31912
+      },
+      {
+        "elapsedS": 18.76,
+        "userS": 14.0,
+        "sysS": 0.26,
+        "rssKiB": 30592
+      }
+    ],
+    "gpuEnd2": [
+      {
+        "elapsedS": 33.66,
+        "userS": 14.64,
+        "sysS": 0.27,
+        "rssKiB": 29928
+      },
+      {
+        "elapsedS": 34.13,
+        "userS": 14.91,
+        "sysS": 0.27,
+        "rssKiB": 29992
+      }
+    ],
+    "gpuTraceC": [
+      {
+        "elapsedS": 22.68,
+        "userS": 12.28,
+        "sysS": 0.24,
+        "rssKiB": 30732
+      }
+    ],
+    "gpuTraceD": [
+      {
+        "elapsedS": 18.94,
+        "userS": 9.92,
+        "sysS": 0.18,
+        "rssKiB": 29932
+      },
+      {
+        "elapsedS": 11.63,
+        "userS": 9.81,
+        "sysS": 0.18,
+        "rssKiB": 31124
+      }
+    ],
+    "gpuNew1": [
+      {
+        "elapsedS": 18.51,
+        "userS": 10.82,
+        "sysS": 0.19,
+        "rssKiB": 29956
+      },
+      {
+        "elapsedS": 22.1,
+        "userS": 12.95,
+        "sysS": 0.23,
+        "rssKiB": 30892
+      },
+      {
+        "elapsedS": 16.97,
+        "userS": 10.36,
+        "sysS": 0.2,
+        "rssKiB": 30640
+      },
+      {
+        "elapsedS": 13.08,
+        "userS": 9.89,
+        "sysS": 0.22,
+        "rssKiB": 31456
+      }
+    ],
+    "gpuPrev4": [
+      {
+        "elapsedS": 28.23,
+        "userS": 15.38,
+        "sysS": 0.34,
+        "rssKiB": 30928
+      },
+      {
+        "elapsedS": 27.58,
+        "userS": 15.5,
+        "sysS": 0.31,
+        "rssKiB": 29928
+      },
+      {
+        "elapsedS": 20.26,
+        "userS": 15.44,
+        "sysS": 0.3,
+        "rssKiB": 28620
+      }
+    ],
+    "gpuNew2": [
+      {
+        "elapsedS": 30.68,
+        "userS": 16.4,
+        "sysS": 0.28,
+        "rssKiB": 31372
+      },
+      {
+        "elapsedS": 28.35,
+        "userS": 15.65,
+        "sysS": 0.24,
+        "rssKiB": 31052
+      },
+      {
+        "elapsedS": 12.19,
+        "userS": 9.33,
+        "sysS": 0.18,
+        "rssKiB": 30732
+      }
+    ],
+    "gpuStressOld": [
+      {
+        "elapsedS": 20.47,
+        "userS": 9.87,
+        "sysS": 0.19,
+        "rssKiB": 30412
+      },
+      {
+        "elapsedS": 19.26,
+        "userS": 9.85,
+        "sysS": 0.2,
+        "rssKiB": 30444
+      },
+      {
+        "elapsedS": 20.94,
+        "userS": 10.53,
+        "sysS": 0.21,
+        "rssKiB": 29924
+      },
+      {
+        "elapsedS": 15.77,
+        "userS": 10.09,
+        "sysS": 0.21,
+        "rssKiB": 31156
+      }
+    ],
+    "gpuStressNew": [
+      {
+        "elapsedS": 34.23,
+        "userS": 15.11,
+        "sysS": 0.23,
+        "rssKiB": 29288
+      },
+      {
+        "elapsedS": 33.22,
+        "userS": 15.14,
+        "sysS": 0.31,
+        "rssKiB": 30380
+      }
+    ],
+    "gpuTraceE": [
+      {
+        "elapsedS": 25.3,
+        "userS": 13.49,
+        "sysS": 0.22,
+        "rssKiB": 30116
+      }
+    ],
+    "gpuTraceF": [
+      {
+        "elapsedS": 20.87,
+        "userS": 11.04,
+        "sysS": 0.17,
+        "rssKiB": 30800
+      }
+    ],
+    "gpuStressNew2": [
+      {
+        "elapsedS": 22.52,
+        "userS": 10.84,
+        "sysS": 0.2,
+        "rssKiB": 30948
+      },
+      {
+        "elapsedS": 31.23,
+        "userS": 14.21,
+        "sysS": 0.27,
+        "rssKiB": 30252
+      },
+      {
+        "elapsedS": 22.35,
+        "userS": 12.89,
+        "sysS": 0.27,
+        "rssKiB": 30316
+      }
+    ],
+    "gpuStressOld2": [
+      {
+        "elapsedS": 33.6,
+        "userS": 14.94,
+        "sysS": 0.22,
+        "rssKiB": 30196
+      },
+      {
+        "elapsedS": 32.01,
+        "userS": 14.67,
+        "sysS": 0.23,
+        "rssKiB": 30572
+      },
+      {
+        "elapsedS": 23.66,
+        "userS": 17.24,
+        "sysS": 0.31,
+        "rssKiB": 29720
+      }
+    ],
+    "gpuNew3": [
+      {
+        "elapsedS": 24.59,
+        "userS": 13.76,
+        "sysS": 0.25,
+        "rssKiB": 30160
+      },
+      {
+        "elapsedS": 27.47,
+        "userS": 15.08,
+        "sysS": 0.28,
+        "rssKiB": 30304
+      },
+      {
+        "elapsedS": 20.84,
+        "userS": 14.72,
+        "sysS": 0.29,
+        "rssKiB": 31220
+      }
+    ]
+  }
+}

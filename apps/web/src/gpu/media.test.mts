@@ -326,3 +326,46 @@ test("GL elapsed queries filter disjoint clocks, support paused images and relea
     assert.deepEqual(results,[4.125]);
   } finally { delete globalThis.document; }
 });
+
+test("wall stages one exact frame, restores paused capture and backs off after a miss", async () => {
+  const {createMediaGL}=await import("./media-gl.ts");
+  const uploads=[];
+  const {canvas,calls}=fakeGL({texImage2D(...args){uploads.push(args.at(-1));}});
+  const a={displayWidth:64,displayHeight:32,timestamp:300};
+  const b={...a}, c={...a};
+  let closed=0;
+  const paused={...a,close(){closed++;}};
+  const surface=createMediaGL(canvas,{kind:"video",captureFrame:()=>paused},assert.fail,true);
+  surface.draw(a,64,32);
+  surface.stage(b);
+  surface.stage(c);
+  surface.redraw();
+  assert.equal(closed,1);
+  assert.equal(uploads[2],paused);
+  surface.stage(b);
+  surface.draw({...b},64,32,b);
+  assert.equal(uploads.length,4);
+  surface.stage(a);
+  surface.draw(c,64,32,c);
+  assert.equal(uploads[5],c);
+  surface.stage(a);
+  assert.equal(uploads.length,6);
+  surface.dispose();
+  surface.stage(a);
+  assert.equal(uploads.length,6);
+  assert.equal(calls.filter(c=>c==="freeTexture").length,1);
+});
+
+test("wall continues direct uploads after a failed speculative upload",async()=>{
+  const {createMediaGL}=await import("./media-gl.ts");
+  let count=0;
+  const {canvas}=fakeGL({texImage2D(){if (++count===2) throw Error("upload");}});
+  const surface=createMediaGL(canvas,{kind:"video",captureFrame:noop},assert.fail,true);
+  const f={displayWidth:64,displayHeight:32};
+  surface.draw(f,64,32);
+  surface.stage(f);
+  surface.stage(f);
+  assert.equal(surface.draw(f,64,32,f),true);
+  assert.equal(count,3);
+  surface.dispose();
+});

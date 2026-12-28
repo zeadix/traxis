@@ -466,11 +466,12 @@ export async function createMediaRenderer(canvas: HTMLCanvasElement, options: Me
     backend,
     nativeWall: triedGL && backend === "webgl2",
     get software() { return surface?.software; },
-    render(source) {
+    stage:surface.stage,
+    render(source, origin) {
       if (disposed) return false;
       const [width,height] = dimensions(source);
       if (!width || !height) return false;
-      try { return surface!.draw(source,width,height); }
+      try { return surface!.draw(source,width,height,origin); }
       catch { fail(); return false; }
     },
     destroy,

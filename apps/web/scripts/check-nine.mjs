@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus, loadavg } from "node:os";
 import { join } from "node:path";
+import { retainedWallGL } from "../e2e/lib/stability.mjs";
 
 // Independent pressure captures have no preview or switch phases. Evaluate
 // them against the very same dense thresholds, outside the full matrix.
@@ -11,7 +12,9 @@ const [, , action, dir] = process.argv;
 const loops = action === "--check-loop" || action === "--check-latency";
 if (["--check-dense", "--check-video", "--check-loop", "--check-latency"].includes(action) && dir) {
   const mode = action === "--check-video" ? "video" : "dense";
-  const captures = process.argv.slice(3).map(file => {
+  const files = process.argv.slice(3).filter(arg => arg !== "--require-wall-gl");
+  if (!files.length) throw Error("No captures specified");
+  const captures = files.map(file => {
     const data = JSON.parse(readFileSync(file, "utf8"));
     const r = data.results[0];
     const kind = !loops ? mode : r.name === "nine" ? "video" :
@@ -101,6 +104,7 @@ function check(name, mode, data) {
     gap: gap > 0 && gap <= 100,
     spread: Number.isFinite(p.spreadP95ms) && p.spreadP95ms <= 1000/15,
   };
+  if (process.argv.includes("--require-wall-gl")) ok.wallGL = retainedWallGL(r);
   const peak = Math.max(...p.tracks.map(t => t.maxGapMs ?? NaN));
   if (action === "--check-latency") {
     ok.peak = nine(p.tracks) && p.tracks.every(t => t.maxGapMs > 0 &&

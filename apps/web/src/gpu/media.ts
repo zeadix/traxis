@@ -5,6 +5,8 @@ export interface MediaOptions {
   kind: "image" | "video";
   /** Automatic routing only. Never set for manual overrides or fallback attempts. */
   denseWall?: boolean;
+  /** Caller owns the returned clone. Only used for capture after a staged upload. */
+  captureFrame?(): VideoFrame | undefined;
   start?: MediaBackend;
   signal?: AbortSignal;
   /** Called only after a canvas was claimed. Retry on a fresh canvas. */
@@ -18,12 +20,14 @@ export interface MediaRenderer {
   readonly backend: MediaBackend;
   readonly nativeWall?: boolean;
   readonly software?: boolean;
-  render(source: MediaPixels): boolean;
+  stage?(frame: VideoFrame): void;
+  render(source: MediaPixels, origin?: object): boolean;
   destroy(): void;
 }
 export interface MediaSurface {
   readonly software?: boolean;
-  draw(source: MediaPixels, width: number, height: number): boolean;
+  stage?(frame: VideoFrame): void;
+  draw(source: MediaPixels, width: number, height: number, origin?: object): boolean;
   redraw(): void;
   dispose(): void;
 }

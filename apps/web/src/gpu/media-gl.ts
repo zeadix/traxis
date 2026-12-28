@@ -1,5 +1,6 @@
+import {replayTiming} from "../perf.ts";
 import {glTimer} from "./media-timer.ts";
-import { softwareAdapter, type MediaOptions, type MediaSurface } from "./media.ts";
+import { softwareAdapter, type MediaOptions, type MediaPixels, type MediaSurface } from "./media.ts";
 
 // Chromium typically evicts older contexts when a page exceeds its GL budget.
 // Leave room for 3D scenes and other overlays before hitting that limit.
@@ -57,12 +58,17 @@ export function createMediaGL(
   live++;
   let program: WebGLProgram | null = null;
   let texture: WebGLTexture | null = null;
+  // A non-owning identity only. DecodeWindow owns and closes this frame.
+  let staged: object | undefined;
+  let stagingFailed = false;
+  let retryAt = 0;
   let timer: ReturnType<typeof glTimer>;
   let released = false;
   const dispose = () => {
     if (released) return;
     released = true;
     live--;
+    staged = undefined;
     canvas.removeEventListener("webglcontextlost", fail);
     timer?.dispose();
     g.deleteTexture(texture);
@@ -95,12 +101,35 @@ export function createMediaGL(
     timer = glTimer(g, options.onGpuTime);
     canvas.addEventListener("webglcontextlost", fail);
     let width = 0, height = 0;
+    const upload = (frame: MediaPixels) =>
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, frame);
     const redraw = () => {
-      if (width && !released && !g.isContextLost()) g.drawArrays(g.TRIANGLES, 0, 3);
+      if (!width || released || g.isContextLost()) return;
+      // The drawing buffer still shows the current image, but the single
+      // texture may already contain the next one. Restore from the track
+      // only for capture. Never publish a future frame to a screenshot.
+      if (staged) {
+        const current = options.captureFrame?.();
+        if (!current) return;
+        try { upload(current); staged = undefined; }
+        finally { current.close(); }
+      }
+      g.drawArrays(g.TRIANGLES, 0, 3);
     };
     return {
       software, dispose, redraw,
-      draw(source, w, h) {
+      stage: nativeWall && options.captureFrame ? frame => {
+        if (released || stagingFailed || staged || !width || width * height > 1920 * 1080 ||
+            frame.displayWidth !== width || frame.displayHeight !== height || g.isContextLost()) return;
+        try {
+          const start = performance.now();
+          if (start < retryAt) return;
+          upload(frame);
+          staged = frame;
+          replayTiming?.("video.stage", performance.now()-start);
+        } catch { stagingFailed = true; }
+      } : undefined,
+      draw(source, w, h, origin) {
         if (g.isContextLost() || w > limit || h > limit) throw Error("GL surface unavailable");
         const resize = width !== w || height !== h;
         if (resize) {
@@ -112,7 +141,15 @@ export function createMediaGL(
         }
         // Keep the native VideoFrame path at fixed dimensions too.
         // texSubImage2D can force a CPU conversion for I420.
-        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, source);
+        // PTS can repeat across seeks or loops. Only reuse the exact frame.
+        if (origin && origin === staged && !resize) replayTiming?.("video.reuse", 1);
+        else {
+          // If the clock outpaced lookahead, avoid a second upload on
+          // subsequent ticks until the wall has had time to recover.
+          if (staged) retryAt = performance.now() + 1000;
+          upload(source);
+        }
+        staged = undefined;
         const timed = timer?.start();
         try { g.drawArrays(g.TRIANGLES, 0, 3); }
         finally { if (timed) timer?.stop(); }

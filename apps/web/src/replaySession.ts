@@ -99,7 +99,7 @@ export function sessionFor(source: FrameSource) {
 // Only views driven by the same source, track and workspace clock can share.
 // A single retained frame allows late subscribers to join even while paused.
 interface Output {
-  receive(frame: VideoFrame): void;
+  receive(frame: VideoFrame, origin?: object): void;
   promote(): void;
   error(message: string): void;
 }
@@ -135,7 +135,12 @@ class LoopPresentation {
     const queue = this.queues.get(track)!;
     if (!queue.length) this.waiting--;
     queue.push({frame,codec});
-    this.bytes += frame.displayWidth * frame.displayHeight * 4;
+    // Count retained decoder surfaces, not the RGBA render target. I420
+    // uses 1.5 bytes per coded pixel. Round to 2 for padding, and retain
+    // the conservative RGBA estimate for unknown or opaque surfaces.
+    const area = Math.max(frame.displayWidth * frame.displayHeight,
+      (frame.codedWidth || 0) * (frame.codedHeight || 0));
+    this.bytes += area * (frame.format === "I420" ? 2 : 4);
     // A missing camera must never stall a whole lap. Don't build another
     // decode window or pin a large set of high-resolution surfaces.
     // At 15 Hz the third output can arrive only 133 ms into the 220 ms
@@ -212,7 +217,7 @@ export class TrackViews {
     this.latest = frame;
     this.codec = codec;
     this.failure = "";
-    for (const view of this.views) view.receive(frame.clone());
+    for (const view of this.views) view.receive(frame.clone(),frame);
   }
   fail(message: string) {
     this.batch?.remove(this);

@@ -148,6 +148,18 @@ function instrumentStages(watchClock) {
   }
   window.__xvReplayTiming = record;
   if (watchClock) {
+    // CPU time inside the WebGL entry points, not GPU execution time.
+    // Only measure video canvases, never the scene or image overlays.
+    const gl = window.WebGL2RenderingContext?.prototype;
+    for (const name of ["texImage2D","texSubImage2D","drawArrays"]) {
+      const op = gl?.[name];
+      if (op) gl[name] = function(...args) {
+        if (this.canvas.dataset?.mediaKind !== "video") return op.apply(this, args);
+        const start = performance.now();
+        try { return op.apply(this, args); }
+        finally { record("video." + name, performance.now() - start); }
+      };
+    }
     for (const [proto, name] of [
       [window.GPUDevice?.prototype, "importExternalTexture"],
       [window.GPUCanvasContext?.prototype, "getCurrentTexture"],

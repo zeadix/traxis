@@ -314,6 +314,20 @@ const result = await page.evaluate(async () => {
     if (drawn.slice(paints).join() !== (seek ? "2000" : "0,2000") ||
         (!seek && decoded.slice(since).includes(0))) failures.push("late loop key or stale seek");
   }
+  // A new tick that advances to a delta can arrive during the short wait.
+  // It inherits the same primed IDR without rejoining the wrap barrier.
+  deferLoopKey = true;
+  deliverLoopKey = undefined;
+  setPlayheadValue(8e6, false, loop);
+  await waitFor(()=>deliverLoopKey && drawn.at(-1) === 8000);
+  const transfer = decoded.length, transferDraw = drawn.length;
+  setPlayheadValue(0, false, {...loop,wrapped:true});
+  await Promise.resolve();
+  setPlayheadValue(2e6);
+  deliverLoopKey();
+  await waitFor(()=>drawn.at(-1) === 2000);
+  if (decoded.slice(transfer).includes(0) || drawn.slice(transferDraw).join() !== "0,2000")
+    failures.push("forward tick lost an in-flight loop IDR");
   // A dropped IDR must still force a clean decoder boundary.
   holdLoopKey = true;
   setPlayheadValue(8e6, false, loop);

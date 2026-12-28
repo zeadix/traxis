@@ -1,8 +1,24 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { sampleProgress, stabilityTarget } from "../e2e/lib/stability.mjs";
+import { retainedWallGL, sampleProgress, stabilityTarget } from "../e2e/lib/stability.mjs";
 import { largeReport, review } from "./check-acceptance.mjs";
 import { stabilityReport } from "./stability-report.mjs";
+
+test("GPU comparisons reject a late switch to raster workers or incomplete evidence", () => {
+  const r = {
+    graphics:{videos:Array.from({length:9},()=>({backend:"webgl2",software:"false"}))},
+    surfaces:Array.from({length:9},()=>({backend:"webgl2"})),
+    play:{raster:{sent:0}},
+  };
+  assert.ok(retainedWallGL(r));
+  assert.ok(!retainedWallGL({}));
+  assert.ok(!retainedWallGL({...r,play:{}}));
+  r.surfaces[8].backend = "worker";
+  assert.ok(!retainedWallGL(r));
+  r.surfaces[8].backend = "webgl2";
+  r.play.raster.sent++;
+  assert.ok(!retainedWallGL(r));
+});
 
 test("four cameras retain the supplied package, nine force original mixed layout", () => {
   const base = "http://localhost:5183/?pkg=/samples/drive&theme=dark";
