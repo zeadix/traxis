@@ -40,6 +40,39 @@ def camera(cdr=False):
     return descriptor("/cam", "sensor_msgs/msg/Image", "cdr" if cdr else "ros1")
 
 
+class EncoderDeadlineTests(unittest.TestCase):
+    def exchange(self, script):
+        from camera_stream import Encoder
+        from camera_input import Frame
+        frame = Frame(2, 2, "rgb8", 6, memoryview(bytes(12)), b"", 0)
+        encoder = Encoder.__new__(Encoder)
+        encoder.fmt = "rgb24"
+        encoder.source = 2, 2, "rgb8"
+        with subprocess.Popen([sys.executable, "-c", "import os,time;os.read(0,12);" + script],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, bufsize=0) as child:
+            encoder.proc = child
+            os.set_blocking(child.stdin.fileno(), False)
+            try:
+                return encoder.packet(frame, timeout=.4)
+            finally:
+                child.kill()
+
+    def test_unterminated_header_never_blocks_rotation(self):
+        start = time.monotonic()
+        with self.assertRaisesRegex(RuntimeError, "output timeout"):
+            self.exchange("os.write(2,b'#incomplete');time.sleep(4)")
+        self.assertLess(time.monotonic()-start, 3)
+
+    def test_partial_payload_cannot_extend_frame_deadline(self):
+        with self.assertRaisesRegex(RuntimeError, "frame timeout"):
+            self.exchange(r"os.write(2,b'0,0,0,1,20,0\n');exec('for i in range(20): os.write(1,bytes(1));time.sleep(.08)')")
+
+    def test_split_metadata_and_binary_payload(self):
+        result = self.exchange(r"os.write(2,b'#crc\n0,');time.sleep(.01);os.write(2,b'0,0,1,3,0\n');os.write(1,b'abc')")
+        self.assertEqual(result, (b"abc", True))
+
+
 class RecorderTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

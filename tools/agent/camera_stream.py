@@ -6,6 +6,7 @@ import os
 import select
 import struct
 import subprocess
+import time
 
 from camera_input import PIXELS, image_frame
 from camera_policy import clean_env, codec_args, command, geometry
@@ -85,15 +86,40 @@ class Encoder:
             raise RuntimeError("camera resolution or format changed; start a new segment")
         data = memoryview(packed(frame,self.fmt))
         proc = self.proc
+        # One monotonic deadline covers the complete exchange. A codec that
+        # trickles bytes or omits a newline cannot keep the capture worker
+        # (and segment rotation) waiting forever. Never use blocking readline.
+        end = time.monotonic() + timeout
+
+        def ready(stream, stage, write=False):
+            left = end - time.monotonic()
+            if left > 0:
+                r, w, _ = select.select([] if write else [stream], [stream] if write else [], [], left)
+                if r or w:
+                    return
+            raise RuntimeError("encoder " + stage + " timeout")
+
         while data:
-            if not select.select([], [proc.stdin], [], timeout)[1]:
-                raise RuntimeError("encoder input timeout")
-            data = data[os.write(proc.stdin.fileno(),data):]
+            ready(proc.stdin, "input", True)
+            n = os.write(proc.stdin.fileno(),data)
+            if not n:
+                raise RuntimeError("encoder input closed")
+            data = data[n:]
+        metadata = bytearray()
         while True:
-            if not select.select([proc.stderr], [], [], timeout)[0]:
-                raise RuntimeError("encoder output timeout")
-            header = proc.stderr.readline(4096)
-            if not header.startswith(b"#"):
+            ready(proc.stderr, "output")
+            part = os.read(proc.stderr.fileno(),4096)
+            if not part:
+                raise RuntimeError("encoder metadata truncated")
+            metadata.extend(part)
+            if len(metadata) > 16384:
+                raise RuntimeError("encoder metadata too large")
+            lines = metadata.split(b"\n")
+            rows = [line for line in lines[:-1] if not line.startswith(b"#")]
+            if rows:
+                if len(rows) != 1 or lines[-1]:
+                    raise RuntimeError("unexpected encoder metadata")
+                header = rows[0]
                 break
         fields = header.split(b",")
         if len(fields) < 6 or fields[0].strip() != b"0" or fields[1].strip()!=fields[2].strip():
@@ -103,8 +129,7 @@ class Encoder:
             raise RuntimeError("invalid encoded frame size")
         data = bytearray()
         while len(data) < size:
-            if not select.select([proc.stdout], [], [], timeout)[0]:
-                raise RuntimeError("encoder frame timeout")
+            ready(proc.stdout, "frame")
             part = os.read(proc.stdout.fileno(), size-len(data))
             if not part:
                 raise RuntimeError("encoded frame truncated")
