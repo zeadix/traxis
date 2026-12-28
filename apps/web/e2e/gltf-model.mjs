@@ -8,7 +8,8 @@ await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUn
 await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
 
 const r = await page.evaluate(async () => {
-  const { parseGlb, loadModel } = await import("/src/scene/gltf.ts");
+  const { parseGlb } = await import("/src/scene/glbParser.ts");
+  const { loadModel } = await import("/src/scene/gltf.ts");
   const { parseSceneUpdate } = await import("/src/scene/parse.ts");
 
   // 构造最小 glb：1 个三角形（3 顶点 POSITION + 3 索引）

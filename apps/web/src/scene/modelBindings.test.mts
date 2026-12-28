@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {mapAngles,readBindings} from "../models/bindings.ts";
 import {placeMesh,cachedMesh,dropMeshes} from "../models/rigidMesh.ts";
 import {resolveSceneStyle} from "./appearance.ts";
-import {modelKey,parseGlb} from "./gltf.ts";
+import {parseGlb} from "./glbParser.ts";
+import {modelKey} from "./gltf.ts";
 import {parseSceneUpdate} from "./parse.ts";
 import type {UrdfJoint} from "../ros/urdf";
 
@@ -140,4 +141,34 @@ test("mirrored GLB honors unlit vertex factors and opacity modes, respecting exp
   assert.ok(Math.abs(blend.colors![11]-.75*128/255)<1e-6);
   assert.equal(parseGlb(colorMesh({normalized:false})),null);
   assert.equal(parseGlb(colorMesh({invalid:true})),null);
+});
+
+test("GLB expands nested static instances, mirrors strips and fans and rejects unsafe counts", () => {
+  const make = (mode:number, count=2) => {
+    const words = [0,0,0, 1,0,0, 0,1,0, 1,1,0, 2,0,0, 4,0,0, 1,1,1, -1,1,1];
+    const model = {
+      asset:{version:"2.0"}, buffers:[{byteLength:words.length*4}],
+      bufferViews:[{buffer:0,byteLength:words.length*4}],
+      accessors:[0,48,72].map((byteOffset,i)=>({bufferView:0,componentType:5126,byteOffset,
+        count:i===0?4:i===1?count:2,type:"VEC3"})),
+      meshes:[{primitives:[{mode,attributes:{POSITION:0}}]}],
+      nodes:[{translation:[10,0,0],children:[1]},{mesh:0,extensions:{
+        EXT_mesh_gpu_instancing:{attributes:{TRANSLATION:1,SCALE:2}}}}],
+    };
+    const json = Buffer.from(JSON.stringify(model));
+    const n = (json.length+3)&~3;
+    const b = Buffer.alloc(28+n+words.length*4,32);
+    [0x46546c67,2,b.length,n,0x4e4f534a].forEach((v,i)=>b.writeUInt32LE(v,i*4));
+    json.copy(b,20);
+    b.writeUInt32LE(words.length*4,20+n); b.writeUInt32LE(0x004e4942,24+n);
+    words.forEach((v,i)=>b.writeFloatLE(v,28+n+4*i));
+    return parseGlb(b);
+  };
+  const strip=make(5)!;
+  assert.equal(strip.triangleCount,4);
+  assert.deepEqual([...strip.indices],[0,1,2,2,1,3,4,6,5,6,7,5]);
+  assert.deepEqual([strip.positions[0],strip.positions[3],strip.positions[12],strip.positions[15]],[12,13,14,13]);
+  assert.deepEqual([...make(6)!.indices],[0,1,2,0,2,3,4,6,5,4,7,6]);
+  for(const count of [0,1,4097]) assert.equal(make(5,count),null);
+  assert.equal(make(1),null);
 });

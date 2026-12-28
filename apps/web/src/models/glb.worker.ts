@@ -1,4 +1,4 @@
-import {parseGlb} from "../scene/gltf";
+import {parseGlb} from "../scene/glbParser";
 
 // Imported files never need a server or network access.
 self.onmessage = ({data}:{data:ArrayBuffer})=>{

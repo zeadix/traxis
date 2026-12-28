@@ -9,7 +9,6 @@ import { urdfToEntities, type UrdfModel } from "../ros/urdf";
 import { t } from "../i18n";
 import { word } from "./robotRead";
 import {jointValues, obj, pose, sampleCursor, type Pose} from "./robotData";
-import { meshPath, parseMesh } from "./mesh";
 import type { GltfMesh } from "../scene/gltf";
 
 import {isRobotDescription as isDescription, robotMatch} from "./robotSignals";
@@ -133,9 +132,11 @@ async function loadMeshes(url:string, model:UrdfModel, files:File[], prefix:stri
   if (!urls.size) return blankMeshes;
   const meshes = new Map<string,GltfMesh>();
   const missing:string[] = [];
+  let decodedBytes = 96 * 1024 * 1024;
   let remainingBytes = 96 * 1024 * 1024;
   for (const name of urls) {
     try {
+      const {meshPath,parseMesh} = await import("./mesh");
       const path = meshPath(name,prefix);
       const matches = files.filter(f=>f.webkitRelativePath === path || f.webkitRelativePath.endsWith("/"+path));
       const candidates = matches.length ? matches : files.filter(f=>f.name===path.split("/").pop());
@@ -146,7 +147,12 @@ async function loadMeshes(url:string, model:UrdfModel, files:File[], prefix:stri
         : local || !url ? null : await readSidecar(url,path);
       if (!bytes || bytes.byteLength > remainingBytes) throw new Error("Missing mesh");
       remainingBytes -= bytes.byteLength;
-      meshes.set(name, parseMesh(name,bytes));
+      const mesh = parseMesh(name,bytes);
+      const size = mesh.positions.byteLength + mesh.indices.byteLength +
+        (mesh.colors?.byteLength ?? 0) + (mesh.normals?.byteLength ?? 0);
+      if (size > decodedBytes) throw Error("Expanded mesh budget exceeded");
+      decodedBytes -= size;
+      meshes.set(name, mesh);
     } catch { missing.push(name); }
   }
   return {meshes,missing};

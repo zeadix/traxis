@@ -1,4 +1,4 @@
-import { parseGlb, type GltfMesh } from "../scene/gltf";
+import { parseGlb, type GltfMesh } from "../scene/glbParser";
 
 // These formats are static link visuals, without skinning, textures or animation.
 // Bound both the source and expansion of malformed indexed faces.
