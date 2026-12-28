@@ -77,3 +77,29 @@ export function distanceMeters(a:GpsPoint,b:GpsPoint) {
 export function gapSeconds(value:unknown) {
   return typeof value==="number" && Number.isFinite(value) ? Math.min(600,Math.max(.1,value)) : 3;
 }
+
+// Distances are measured on the source WGS84 samples, never on map tiles.
+// Repeated timestamps and missing fixes contribute no inferred travel.
+export function trackHealth(points: readonly GpsPoint[], gap: number) {
+  const breaks: number[] = [];
+  let meters = 0, edges = 0, duplicates = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i-1], b = points[i];
+    const dt = a.t === b.t && a.stampNs && b.stampNs
+      ? Number(BigInt(b.stampNs) - BigInt(a.stampNs)) : b.t - a.t;
+    if (dt === 0) duplicates++;
+    if (b.breakBefore || dt > gap) breaks.push(b.t);
+    else if (dt > 0) { meters += distanceMeters(a,b); edges++; }
+  }
+  return {meters: edges ? meters : undefined, duplicates, breaks};
+}
+
+export function nextBreak(times: readonly number[], head: number) {
+  let lo = 0, hi = times.length;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (times[mid] <= head) lo = mid + 1;
+    else hi = mid;
+  }
+  return times[lo] ?? times[0];
+}

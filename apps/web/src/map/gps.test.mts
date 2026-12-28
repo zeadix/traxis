@@ -283,3 +283,16 @@ test("keyboard steps use the displayed fix even between sample times",()=>{
   assert.equal(fixes[gpsIndex(fixes,26)-1].t,10);
   assert.equal(fixes[gpsIndex(fixes,26)+1].t,30);
 });
+
+test("sparse duplicate-time columns never pair unrelated latitudes and longitudes",async()=>{
+  const req=gpsRequest({...json,encoding:"cdr",schemaName:"custom/msg/Route"},{channel:2},0,4);
+  const page=await gpsPage(req, async (_,args)=>{
+    const path=args[3];
+    if(path==="__size") return JSON.stringify({times:[1,1,2,2]});
+    if(path==="position.Lat") return JSON.stringify({times:[1,2,2],values:[1,3,4]});
+    if(path==="position.LNG") return JSON.stringify({times:[1,1,2,2],values:[10,20,30,40]});
+    return JSON.stringify({times:[],values:[]});
+  });
+  assert.deepEqual(page.invalidTimes,[1,1]);
+  assert.deepEqual(page.points.map(p=>[p.lat,p.lon]),[[3,30],[4,40]]);
+});

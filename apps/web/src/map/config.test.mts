@@ -42,3 +42,18 @@ test("age or an explicit loss of fix suppresses comparison, even across the date
   assert.equal(gapSeconds(Infinity),3);
   assert.ok(Math.abs(distanceMeters(point,{...point,lon:-179.99999})-2.224)<.01);
 });
+
+import {trackHealth, nextBreak} from "./config.ts";
+test("track health excludes outages, handles antimeridian and cycles between recovered fixes",()=>{
+  const health=trackHealth([point, {...point,t:2,lon:-179.99999}, {...point,t:2},
+    {...point,t:3,lon:0,breakBefore:true}, {...point,t:20}], 3);
+  assert.equal(health.duplicates,1);
+  assert.deepEqual(health.breaks,[3,20]);
+  assert.ok(Math.abs(health.meters-2.224)<.01);
+  assert.deepEqual([0,3,21].map(t=>nextBreak(health.breaks,t)),[3,20,3]);
+  assert.equal(nextBreak([],0),undefined);
+  assert.equal(trackHealth([],1).meters,undefined);
+  const t=1.7e18;
+  const samples=["1700000000000000000","1700000000000000001"].map(stampNs=>({...point,t,stampNs}));
+  assert.equal(trackHealth(samples,5).duplicates,0);
+});

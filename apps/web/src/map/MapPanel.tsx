@@ -11,7 +11,7 @@ import { useSeries } from "../pro/read";
 import {isProvider,wmts,providerDocs} from "./providers";
 import {ProviderSettings} from "./ProviderSettings";
 import { useProviders,baseKind, BaseOptions, MapTopic, type MapControlsProps } from "./MapControls";
-import { coordSystems, degrees, distanceMeters, gapSeconds, mapSources, speedMps, stale, system } from "./config";
+import { trackHealth, nextBreak, coordSystems, degrees, distanceMeters, gapSeconds, mapSources, speedMps, stale, system } from "./config";
 import { drawGrid, drawNavigation, drawTracks, mapPoints, scaleText } from "./draw";
 import { hitMarker, navLayers, overlaySources } from "./navigation";
 import { fitMap, mapProjection, nearestTrackHit, simplifyTrack, type MapView, type TrackHit } from "./geo";
@@ -47,6 +47,8 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
   const output=kind==="local" || kind==="custom" || kind==="none" ? system(s.mapCRS) : "wgs84";
   const paths=useMemo(()=>tracks.map(track=>mapPoints(track,output,gap)),[tracks,output,gap]);
   const primary=tracks[0], current=gpsAt(primary.points,timeNs);
+  const health=useMemo(()=>trackHealth(primary.points,gap),[primary.points,gap]);
+  const next=nextBreak(health.breaks,timeNs);
   const lost=stale(current,timeNs,gap);
   const state=current ? (lost ? "stale":"ready") : primary.loading ? "loading" :
     primary.error && primary.error!=="missing" ? "error":"missing";
@@ -290,6 +292,10 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
       <span>{t("map.accuracy")} {value(current?.accuracy," m")}</span>
       <span>{t("map.quality")} {value(current?.quality,"",0)}</span>
       <span>{t("map.invalidCount")} {primary.invalid}</span>
+      <span>{t("map.duplicates")} {health.duplicates}</span>
+      <span>{t("map.length")} {value(health.meters," m",1)}</span>
+      <Button size="sm" variant="ghost" disabled={next===undefined || !onSeek}
+        onClick={()=>{if(next!==undefined) onSeek?.(next);}}>{t("map.nextBreak")} ({health.breaks.length})</Button>
     </div>
     {(layers||provider) && <div hidden={!layers} ref={popover} className="xv-map-layers" role="group" aria-label={t("map.layers")}>
       <div className="xv-map-heading"><strong>{t("map.layers")}</strong>

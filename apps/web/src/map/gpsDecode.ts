@@ -144,7 +144,7 @@ export function readGpsPoint(request: GpsRequest, data: unknown, t: number, stam
   const status = isNavSatFix(channel) ? numberAt(data, "status.status") : undefined;
   if (status !== undefined && status < 0) return;
   const point: GpsPoint = { t, ...convertCoord({ lat, lon }, crs, "wgs84") };
-  if (stampNs) point.stampNs = stampNs;
+  if (stampNs && /^[0-9]{1,20}$/.test(stampNs)) point.stampNs = stampNs;
   for (const field of ["alt", "speed", "heading", "quality", "accuracy"] as const) {
     const v = numberAt(data, fields[field]);
     if (v != null && (field !== "accuracy" || v >= 0)) point[field] = v;
@@ -199,11 +199,23 @@ async function columns(req: GpsRequest, read: ReadWindow): Promise<GpsPage> {
     if (!path) continue;
     const sample = await query(path.replace(/\[(\d+)\]/g, ".$1"));
     fields[field] = field;
-    for (let i = 0, j = 0; i < times.length; i++) {
-      while (sample.times[j] < times[i]) j++;
-      if (sample.times[j] !== times[i]) continue;
-      const v = sample.values[j++];
-      if (v != null) values[i][field] = v;
+    // Numeric projections may omit a field entirely. A partial run at
+    // duplicate log times has no row identity. Never combine coordinates
+    // from different fixes or silently attach a status to the wrong fix.
+    for (let i = 0, j = 0; i < times.length;) {
+      const t = times[i];
+      let end = i + 1;
+      while (end < times.length && times[end] === t) end++;
+      while (j < sample.times.length && sample.times[j] < t) j++;
+      const first = j;
+      while (j < sample.times.length && sample.times[j] === t) j++;
+      if (j-first === end-i) {
+        for (let k = i; k < end; k++) {
+          const v = sample.values[first+k-i];
+          if (v != null) values[k][field] = v;
+        }
+      }
+      i = end;
     }
   }
   const flat = { ...req, fields };
