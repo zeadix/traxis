@@ -69,6 +69,7 @@ type Group = {
   target: RangeTarget;
   controller: AbortController;
   waiters: Waiter[];
+  accepting?: boolean;
   timer: ReturnType<typeof setTimeout> | null;
   /** 目前并进来的字节区间（含端） */
   from: number;
@@ -103,8 +104,6 @@ export class RangeLoader {
   private wholes = new Map<string, Promise<Uint8Array>>();
   /** 整个文件的在途读取（单文件包的各个条目共用一个文件） */
   private wholeFiles = new Map<string, Promise<Uint8Array>>();
-  /** 各 pack 上在途的请求数 */
-  private inFlight = new Map<string, number>();
   /** 在途的组（每个 pack 同时最多一个）：取消要找得到它 */
   private active = new Map<string, Group>();
   /** 等某个 pack 上在途请求结束的（waitIdle） */
@@ -152,8 +151,10 @@ export class RangeLoader {
 
   request(tag: string, path: string, from: number, to: number): Promise<Uint8Array> {
     const target = this.targetOf(path);
-    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to + target.offset) || from < 0 || to < from ||
-        (target.len !== null && to >= target.len)) return Promise.reject(new RangeError("Invalid pack interval"));
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || !Number.isSafeInteger(target.offset) ||
+        target.offset < 0 || !Number.isSafeInteger(to + target.offset) || from < 0 || to < from ||
+        (target.len !== null && (!Number.isSafeInteger(target.len) || to >= target.len)) ||
+        (target.whole && to + target.offset >= target.whole.length)) return Promise.reject(new RangeError("Invalid pack interval"));
     if (target.whole) {
       this.stats.cacheBytes += to - from + 1;
       this.stats.usefulBytes += to - from + 1;
@@ -161,6 +162,15 @@ export class RangeLoader {
     }
     if (this.noRange.has(target.url)) return this.wholePack(path, target);
     return new Promise((resolve, reject) => {
+      // A seek has its own cancellation domain. Only attach to a live read
+      // from this same domain, before its waiters have been resolved.
+      const active = this.active.get(path);
+      if (active?.accepting && active.tag === tag && active.from <= from && active.to >= to &&
+          active.target.url === target.url && active.target.offset === target.offset) {
+        active.waiters.push({from, to, resolve, reject});
+        this.stats.coalescedSaved++;
+        return;
+      }
       let group = [...this.groups.values()].find(
         (g) => g.tag === tag && g.path === path && g.waiters.some((w) => this.near(w, { from, to })),
       );
@@ -245,7 +255,11 @@ export class RangeLoader {
     }
     for (const g of [...this.active.values()]) {
       if (pred(spanOf(g))) {
+        this.active.delete(g.path);
         this.kill(g);
+        // Some native resolvers cannot interrupt a read. Detach the old
+        // owner now. A late finally must never retire its successor.
+        this.settled(g.path);
         n += 1;
       }
     }
@@ -293,7 +307,7 @@ export class RangeLoader {
     if (group.timer) clearTimeout(group.timer);
     group.timer = null;
     // 同一 pack 上有请求在途：暂缓（留在 groups 里，见 parked）
-    if ((this.inFlight.get(group.path) ?? 0) > 0) {
+    if (this.active.has(group.path)) {
       this.parked.add(group);
       return;
     }
@@ -302,11 +316,10 @@ export class RangeLoader {
       if (g === group) this.groups.delete(key);
     }
     this.parked.delete(group);
-    this.inFlight.set(group.path, (this.inFlight.get(group.path) ?? 0) + 1);
+    group.accepting = true;
     this.active.set(group.path, group);
     const waiters = group.waiters;
-    const from = Math.min(...waiters.map((w) => w.from));
-    const to = Math.max(...waiters.map((w) => w.to));
+    const {from, to} = group;
     // pack 内的区间换算成资源里的区间（缓存键也是后者：单文件包的各个条目互不重叠）
     const { url, offset } = group.target;
     const absFrom = offset + from;
@@ -325,6 +338,7 @@ export class RangeLoader {
       .then(async (resp) => {
         if (!resp.ok) throw httpError(resp.status, url);
         const body = new Uint8Array(await resp.arrayBuffer());
+        group.accepting = false;
         group.controller.signal.throwIfAborted();
         const network = resp.networkBytes ?? body.length;
         this.stats.bytes += network;
@@ -349,6 +363,7 @@ export class RangeLoader {
         }
       })
       .catch((e) => {
+        group.accepting = false;
         if (String(e?.name) === "AbortError" || String(e?.message).includes("abort")) {
           // 已取消：按空数据 resolve（上层按缺页处理，幂等）
           for (const w of waiters) w.resolve(new Uint8Array(0));
@@ -357,7 +372,8 @@ export class RangeLoader {
         for (const w of waiters) w.reject(e);
       })
       .finally(() => {
-        if (this.active.get(group.path) === group) this.active.delete(group.path);
+        if (this.active.get(group.path) !== group) return;
+        this.active.delete(group.path);
         this.settled(group.path);
       });
   }
@@ -368,12 +384,6 @@ export class RangeLoader {
    * 仍然一个 pack 上一次只发一个：排在前面的发出后，其余的留在暂缓集合里等它结束。
    */
   private settled(path: string): void {
-    const left = (this.inFlight.get(path) ?? 1) - 1;
-    if (left > 0) {
-      this.inFlight.set(path, left);
-      return;
-    }
-    this.inFlight.delete(path);
     const heads: Group[] = [];
     for (const g of [...this.parked]) {
       if (g.path !== path) continue;
@@ -382,6 +392,8 @@ export class RangeLoader {
         heads.push(g);
         continue;
       }
+      head.from = Math.min(head.from, g.from);
+      head.to = Math.max(head.to, g.to);
       head.waiters.push(...g.waiters);
       for (const [key, x] of [...this.groups.entries()]) if (x === g) this.groups.delete(key);
       this.parked.delete(g);

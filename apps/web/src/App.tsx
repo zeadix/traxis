@@ -1,5 +1,5 @@
 import { lazyTool } from "./ui/lazyTool";
-import {McapNavigation, mcapReadLabel} from "./McapNavigation";
+import {mcapReadLabel} from "./mcapLabel";
 /**
  * traxis Web 播放器（M3 版）：
  * - 输入远程 XVP 目录包 URL（也可从启动页选择合成样例）；
@@ -126,6 +126,7 @@ function pushRecent(url: string, file?: File): void {
   }
 }
 
+const McapNavigation = lazyTool("McapNavigation", async () => (await import("./McapNavigation")).McapNavigation);
 const QuickStart = lazyTool("QuickStart", async () => (await import("./QuickStart")).QuickStart, props => props.onClose());
 const DeviceCenter=lazy(()=>import("./DeviceCenter"));
 const VersionCenter=lazy(()=>import("./VersionCenter"));
@@ -2242,10 +2243,10 @@ export function App() {
             }}
           />
           {/* U2 底部状态栏：包统计 + Workspace portal 的加载进度与提示 */}
-      {windowInfo && !isLive && <McapNavigation info={windowInfo} busy={changingWindow}
+      {windowInfo && !isLive && <Suspense fallback={null}><McapNavigation info={windowInfo} busy={changingWindow}
         cancel={() => pauseAt()} open={position => "seconds" in position
           ? onSeek(windowInfo.originNs + Math.round(position.seconds * 1e9))
-          : void openPackage(pkgUrl,position)} />}
+          : void openPackage(pkgUrl,position)} /></Suspense>}
           {loaded && (
             <div className="xv-statusbar">
               {isLive ? <>

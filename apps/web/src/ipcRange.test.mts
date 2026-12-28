@@ -306,3 +306,38 @@ test("a broken range resumes exactly once at the first missing byte, only on the
     }
   } finally {globalThis.fetch=orig;}
 });
+
+test("100 GB bundle shares active subranges and detaches a stalled seek even if transport ignores abort", async () => {
+  const original = globalThis.fetch;
+  const base = 100_000_000_000 - 100;
+  const loader = new RangeLoader("", () => ({url:"https://example.invalid/test",offset:base,len:100}));
+  const calls: string[] = [];
+  const releases: (() => void)[] = [];
+  const started = [Promise.withResolvers<void>(),Promise.withResolvers<void>()];
+  globalThis.fetch = async (_, opts) => {
+    const range = new Headers(opts?.headers).get("range")!;
+    const i = calls.push(range)-1;
+    started[i].resolve();
+    await new Promise<void>(resolve => releases.push(resolve));
+    return new Response(Uint8Array.of(1,2,3,4),{status:206,headers:{"Content-Range":range.replace("="," ")+"/100000000000"}});
+  };
+  try {
+    const old = loader.request("old","p",0,3);
+    await started[0].promise;
+    loader.cancelGroup("old");
+    assert.equal((await old).length,0);
+    const fresh = loader.request("new","p",96,99);
+    await started[1].promise;
+    releases[0]();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    assert.equal(loader.inflight("p")?.tag, "new");
+    const sub = loader.request("new","p",97,98);
+    releases[1]();
+    assert.deepEqual([...(await fresh)], [1,2,3,4]);
+    assert.deepEqual([...(await sub)], [2,3]);
+    assert.deepEqual(calls, ["bytes=99999999900-99999999903","bytes=99999999996-99999999999"]);
+    assert.equal(loader.getStats().usefulBytes,4);
+    await assert.rejects(loader.request("bad","p",99,100), RangeError);
+    await assert.rejects(loader.request("bad","p",0,Number.MAX_SAFE_INTEGER), RangeError);
+  } finally { releases.forEach(done=>done()); globalThis.fetch = original; }
+});
