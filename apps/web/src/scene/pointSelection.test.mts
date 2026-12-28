@@ -101,3 +101,25 @@ test("point quality presets are explicit display limits and do not override sour
     assert.throws(()=>parseSceneStyle({cloudQuality:"customLimit",pointLimit}));
   }
 });
+
+test("repeated large scans refine coarse bounds without losing source IDs, sizes or full-view fidelity", () => {
+  const select = createPointSelector();
+  const vertexData = new Float32Array(8192 * 7);
+  for (let i = 0; i < 8192; i++) vertexData[i*7] = i < 4096 ? 0 : 4;
+  const cloud = {vertexData, vertexCount:8192, sizes:Float32Array.from({length:8192},(_,i)=>i),
+    chunks:[{start:0,count:8192,min:[0,0,0],max:[4,0,0]}]};
+  assert.equal(select(cloud, view()).data, vertexData);
+  const part = select(cloud, view(-4));
+  assert.equal(part.stats.drawn, 4096);
+  assert.equal(part.stats.indices[0], 4096);
+  assert.equal(part.sizes.at(-1), 8191);
+  assert.equal(select(cloud, view(-4.25)), part);
+  assert.equal(select(cloud, view()).stats.indices.at(-1), 4095);
+  const all = view(); all[0] = .2;
+  assert.equal(select(cloud, all).data, vertexData);
+  const replacement = {...cloud, vertexData:new Float32Array(vertexData.length)};
+  select(replacement, view());
+  assert.equal(select(replacement, view()).data, replacement.vertexData);
+  select.clear();
+  assert.equal(select(cloud, view()).data, vertexData);
+});

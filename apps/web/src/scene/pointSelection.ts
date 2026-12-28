@@ -1,3 +1,4 @@
+import {pointsBounds, type PointChunk} from "./pointcloud.ts";
 import type { Mat4, SceneBuffers } from "./renderer";
 
 // WebGPU expands one instance per point. For corners A,B,C,D in counterclockwise
@@ -59,6 +60,28 @@ interface Selection {
 }
 
 export function createPointSelector() {
+  // Streaming scans get one cheap coarse pass. Refine only when the same
+  // immutable scan is drawn again (panning, orbiting or paused inspection).
+  // Never reorder vertices: the picker, attribute lookup and sizes use raw IDs.
+  let scan: WeakRef<Float32Array> | undefined;
+  let detail = new Map<number, PointChunk[]>();
+  function refine(data: Float32Array, chunk: PointChunk, planes: Float32Array) {
+    if (chunk.count <= 2048) return [chunk];
+    // Testing the negative vertex against each plane proves full inclusion.
+    if (aabbInFrustum(planes, chunk.max, chunk.min)) return [chunk];
+    let parts = detail.get(chunk.start);
+    const end = chunk.start + chunk.count;
+    if (!parts || parts.at(-1)!.start + parts.at(-1)!.count !== end) {
+      parts = [];
+      for (let start = chunk.start; start < end; start += 1024) {
+        const count = Math.min(1024, end - start);
+        parts.push({start, count, ...pointsBounds(data.subarray(start * 7, (start + count) * 7))});
+      }
+      detail.set(chunk.start, parts);
+    }
+    const kept = parts.filter(c => aabbInFrustum(planes, c.min, c.max));
+    return kept.length === parts.length ? [chunk] : kept;
+  }
   let scratch = new Float32Array(0);
   let sizeScratch = new Float32Array(0);
   let ids = new Uint32Array(0);
@@ -72,6 +95,8 @@ export function createPointSelector() {
     result: Selection;
   } | undefined;
   function clear() {
+    scan = undefined;
+    detail.clear();
     prior = undefined;
     ids = new Uint32Array(0);
     scratch = sizeScratch = new Float32Array(0);
@@ -79,18 +104,25 @@ export function createPointSelector() {
   function select(points: NonNullable<SceneBuffers["points"]>, mvp: Mat4): Selection {
     const {vertexCount: total, vertexData, chunks} = points;
     const planes = frustumPlanes(mvp);
-    const visible = chunks?.length
+    const coarse = chunks?.length
       ? chunks.filter(c => aabbInFrustum(planes, c.min, c.max))
-      : [{start: 0, count: total}];
+      : [];
+    const repeat = scan?.deref() === vertexData;
+    if (!repeat) {
+      detail.clear();
+      scan = new WeakRef(vertexData);
+    }
+    const visible = !chunks?.length ? [{start:0, count:total}] : repeat && total >= 8192
+      ? coarse.flatMap(c => refine(vertexData, c, planes)) : coarse;
     const count = visible.reduce((n,c) => n + c.count, 0);
     const drawn = Math.min(count, Math.max(0, Math.floor(points.budget ?? total)));
-    const stats:PointDrawStats = {total, drawn, chunks: chunks?.length ?? 0, visibleChunks: chunks?.length ? visible.length : 0};
+    const stats:PointDrawStats = {total, drawn, chunks: chunks?.length ?? 0, visibleChunks: chunks?.length ? coarse.length : 0};
     const sizes = points.sizes?.length === total ? points.sizes : undefined;
     if (drawn === total) return {stats, data: vertexData, sizes};
     // A new camera pose often leaves exactly the same chunks in view. Match
     // their ordered ranges, not just their number or aggregate point count.
     const old = prior?.result.stats;
-    if (prior && old?.drawn === drawn && old.total === total && old.chunks === stats.chunks &&
+    if (prior && old?.drawn === drawn && old.total === total && old.chunks === stats.chunks && old.visibleChunks === stats.visibleChunks &&
         prior.source.deref() === vertexData && !!prior.sizes === !!sizes && prior.sizes?.deref() === sizes &&
         prior.spans.length === 2 * visible.length && visible.every(({start,count},i) =>
           prior!.spans[2*i] === start && prior!.spans[2*i+1] === count)) {
