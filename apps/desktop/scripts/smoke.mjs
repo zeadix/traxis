@@ -1,7 +1,7 @@
 // Local, cross-platform smoke test for an installed or unpacked traxis executable.
 // Use the binary inside a macOS .app, or the unpacked Linux binary, not a launcher.
 import assert from "node:assert/strict";
-import {spawn} from "node:child_process";
+import {spawn,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {once} from "node:events";
 import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from "node:fs";
@@ -24,13 +24,15 @@ const env={...process.env,XV_SMOKE_RESULT:resultPath,HOME:profile,
 if(process.platform==="win32"){
   env.LOCALAPPDATA=join(profile,"Local");
   env.APPDATA=join(profile,"Roaming");
-  env.WEBVIEW2_USER_DATA_FOLDER=join(profile,"WebView");
 }
 if(process.platform==="darwin")env.CFFIXED_USER_HOME=profile;
 delete env.XV_MCP;
 
 async function check(label,path,want="open"){
   writeFileSync(resultPath,"");
+  // WebView2 can keep the previous browser profile locked after the host exits.
+  // Isolate the browser per launch, but retain the native conversion cache.
+  if(process.platform==="win32")env.WEBVIEW2_USER_DATA_FOLDER=mkdtempSync(join(profile,"WebView-"));
   const app=spawn(executable,path?[path]:[],{env,stdio:process.env.TRAXIS_SMOKE_DEBUG==="1"?"inherit":"ignore"});
   const exited=once(app,"exit");
   let failure;
@@ -54,7 +56,11 @@ async function check(label,path,want="open"){
     throw Error(label+" timed out");
   }finally{
     if(app.pid&&app.exitCode===null&&app.signalCode===null){
-      app.kill();
+      if(process.platform==="win32"){
+        // Stop only the smoke process and its WebView descendants.
+        const result=spawnSync("taskkill.exe",["/PID",String(app.pid),"/T","/F"],{timeout:15000});
+        if(result.status!==0)app.kill();
+      }else app.kill();
       const timer=setTimeout(()=>app.kill("SIGKILL"),5000);
       try{await exited;}finally{clearTimeout(timer);}
     }
@@ -95,6 +101,16 @@ async function scenarios(){
   await check("reject invalid package",broken,"error");
   console.log("PASS",process.platform,process.arch,"6 desktop checks");
 }
-try{await scenarios();}finally{
-  rmSync(root,{recursive:true,force:true,maxRetries:8,retryDelay:250});
+try{await scenarios();}catch(error){
+  console.error("Desktop scenario failed:",error);
+  throw error;
+}finally{
+  // Rescan on each retry, including files created during WebView shutdown.
+  for(let attempt=0;;attempt++){
+    try{rmSync(root,{recursive:true,force:true});break;}
+    catch(error){
+      if(attempt>=30||!["EBUSY","ENOTEMPTY","EPERM","EACCES"].includes(error.code))throw error;
+      await delay(500);
+    }
+  }
 }

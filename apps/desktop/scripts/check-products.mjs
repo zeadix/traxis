@@ -52,13 +52,32 @@ function single(root,match){
   return join(root,found[0]);
 }
 
+// Only called for our own freshly built disk images. hdiutil asks for the
+// embedded MIT licence on stdin even when no terminal is attached.
+export function attachImage(file,mount,invoke=run){
+  invoke("hdiutil",["attach","-readonly","-nobrowse","-mountpoint",mount,file],
+    {stdio:["pipe","inherit","inherit"],input:"Y\n"});
+}
+
 export function unpack(file,ext,root){
   mkdirSync(root);
   if(ext==="deb"||ext==="rpm"){
     if(ext==="deb")run("dpkg-deb",["-x",file,root]);
-    else run("bash",["-euo","pipefail","-c",
-      'if command -v rpm2cpio >/dev/null; then rpm2cpio "$1"; else 7z x -so "$1"; fi | cpio -idm --no-absolute-filenames',
-      "extract",file],{cwd:root});
+    else {
+      // cpio can exit at the trailer before rpm2cpio writes the final padding.
+      // Finish the conversion first and check both commands independently.
+      const archive=join(root,"payload.cpio");
+      const fd=openSync(archive,"wx");
+      try{
+        try{run("rpm2cpio",[file],{stdio:["ignore",fd,"inherit"]});}
+        catch(error){
+          if(error.code!=="ENOENT")throw error;
+          run("7z",["x","-so",file],{stdio:["ignore",fd,"inherit"]});
+        }
+      }finally{closeSync(fd);}
+      run("cpio",["-idm","--no-absolute-filenames","-F",archive],{cwd:root});
+      rmSync(archive);
+    }
     return join(root,"usr","bin","xvdata-desktop");
   }
   if(process.platform==="win32"){
@@ -70,7 +89,7 @@ export function unpack(file,ext,root){
   if(ext==="dmg"){
     const mount=join(root,"volume");
     mkdirSync(mount);
-    run("hdiutil",["attach","-readonly","-nobrowse","-mountpoint",mount,file]);
+    attachImage(file,mount);
     try{
       const apps=readdirSync(mount).filter(n=>n.endsWith(".app"));
       assert.equal(apps.length,1);

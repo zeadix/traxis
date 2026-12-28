@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {architecture,products} from "./check-products.mjs";
+import {architecture,attachImage,products,unpack} from "./check-products.mjs";
 import {activate,candidate} from "./update-drill.mjs";
 
 function workspace(t){
@@ -23,6 +23,33 @@ test("all desktop runners check each supported format, signed apps include updat
     assert.deepEqual(formats("windows"),arch==="aarch64"?["exe","portable.zip"]:["exe","msi","portable.zip"]);
   }
   assert.throws(()=>products("unknown","0.1.2",false));
+});
+
+test("mount our own DMG read-only with noninteractive MIT confirmation",()=>{
+  let calls=0;
+  attachImage("our build.dmg","temporary volume",(tool,args,options)=>{
+    calls++;
+    assert.equal(tool,"hdiutil");
+    assert.deepEqual(args,["attach","-readonly","-nobrowse","-mountpoint","temporary volume","our build.dmg"]);
+    assert.equal(options.stdio[0],"pipe");
+    assert.equal(options.input,"Y\n");
+  });
+  assert.equal(calls,1);
+  assert.throws(()=>attachImage("bad.dmg","volume",()=>{throw Error("invalid image");}),/invalid image/);
+});
+
+test("RPM conversion must finish before extraction, including trailing padding",{skip:process.platform!=="linux"},t=>{
+  const root=workspace(t),previous=process.env.PATH;
+  process.env.PATH=root+":"+previous;
+  t.after(()=>{process.env.PATH=previous;});
+  const tool=(name,body)=>writeFileSync(join(root,name),"#!/bin/sh\nset -eu\n"+body+"\n",{mode:0o755});
+  tool("rpm2cpio",'head -c 1048576 /dev/zero');
+  tool("cpio",'test "$3" = "-F" && test "$(wc -c < "$4")" = 1048576 || exit 1');
+  const dest=join(root,"temporary payload");
+  assert.equal(unpack("file.rpm","rpm",dest),join(dest,"usr/bin/xvdata-desktop"));
+  assert(!existsSync(join(dest,"payload.cpio")));
+  tool("rpm2cpio","exit 12");
+  assert.throws(()=>unpack("bad.rpm","rpm",join(root,"bad")),e=>e.status===12);
 });
 
 test("reject truncated and swapped architectures before running a package",t=>{
