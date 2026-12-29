@@ -12,7 +12,7 @@
 | `t` | 起始位置，从包开头起以秒计。超出范围则忽略。 |
 | `layout` | 分享布局或 `layout.json` 文件地址。示例教程使用预设 ID，如 `demo:fusion:0`、`project:arm` 或 `template:minimal`。 |
 | `theme` | `light` 或 `dark`。不指定时跟随系统。 |
-| `skin` | `studio`、`cloud`（云屿，默认）、`paper`（素纸）或 `cockpit`。旧链接中的 `air` 打开云屿。链接指定的皮肤只在本次访问生效。 |
+| `skin` | `studio`（首次使用的默认皮肤）、`cloud`（云屿）、`paper`（素纸）或 `cockpit`。旧链接中的 `air` 打开云屿。链接指定的皮肤只在本次访问生效。 |
 | `lang` | `en`、`zh`、`de`、`fr`、`ja`。 |
 
 ```

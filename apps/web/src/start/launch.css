@@ -195,7 +195,7 @@
 .xv-launch-picker [role=alert] { color: var(--xv-danger); }
 .xv-launch-gallery main {background:var(--xv-bg-elevated)}
 .xv-launch-gallery aside > * {flex:none}
-.xv-launch-gallery aside [data-launch-manual] {margin-top:auto;min-height:34px}
+.xv-launch-sources [data-launch-manual] {white-space:normal}
 .xv-launch .xv-launch-sources .xv-btn--primary {justify-content:center;margin-bottom:6px}
 .xv-launch .xv-launch-card:hover:not(:disabled) {border-color:var(--xv-accent-strong);background:var(--xv-bg-elevated);box-shadow:var(--xv-shadow-panel)}
 .xv-launch-card:focus-visible {outline:2px solid var(--xv-accent-strong);outline-offset:2px}

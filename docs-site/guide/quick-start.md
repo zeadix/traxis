@@ -70,7 +70,7 @@ The file needs ChunkIndex records, repeated channel definitions and up to 16 MiB
 
 ## Open a sample and switch layouts
 
-The start page shows up to 60 projects per page. Scroll inside the list or search for a project, then select its card. You can also open a local file, directory, link or recent recording, or choose **Start manually** for an empty workspace. Data links, associated files, `Ctrl+O` and file drops bypass the start page.
+The start page shows up to 60 projects per page. Scroll inside the list or search for a project, then select its card. You can also open a local file, directory, link or recent recording, or choose **Open empty workspace** to start without data. Layouts, Panels and Topics open on the left. Data links, associated files, `Ctrl+O` and file drops bypass the start page.
 
 Choose **Driving** or search for `LiDAR` to find these three projects. You can also append the sample query to the web viewer address, for example `http://localhost:5183/?sample=fusion`.
 

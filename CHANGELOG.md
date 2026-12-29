@@ -7,6 +7,20 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-29
+
+### 中文
+
+- 首次启动默认使用 Studio，保留已保存的皮肤选择。
+- 启动页新增醒目的「进入空工作区」入口。无需加载数据，左侧即可查看布局列表、功能面板和话题。
+- 应用更新使用 Tauri 签名。系统可能提示未知发布者或阻止直接打开。
+
+### English
+
+- Studio is the default skin for new profiles. Saved skin preferences are preserved.
+- Open an empty workspace directly from the start page. Layouts, Panels and Topics appear on the left without loading a recording.
+- Updates carry Tauri signatures. Windows may report an unknown publisher and macOS may block launch.
+
 ## [0.3.0] - 2026-12-28
 
 ### 中文

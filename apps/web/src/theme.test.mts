@@ -24,10 +24,11 @@ function mockSkinPreferences(t: TestContext) {
   return { values, storage, location, dataset };
 }
 
-test("Cloud replaces Air in preferences and shared links without changing the user's other choices", t => {
+test("Studio is the fresh-profile default and saved or linked skins take precedence", t => {
   const { values, location, dataset } = mockSkinPreferences(t);
   assert.deepEqual(SKINS, ["studio", "cloud", "paper", "cockpit"]);
-  assert.equal(initSkin(), "cloud");
+  assert.equal(initSkin(), "studio");
+  assert.deepEqual(dataset, { skin: "studio", theme: "dark" });
   assert.equal(values.size, 0);
   values.set("xv-skin", "air");
   assert.equal(initSkin(), "cloud");
@@ -61,7 +62,7 @@ test("bad skin IDs are ignored and storage failure does not prevent switching or
   setSkin("cockpit");
   assert.deepEqual(changes, ["studio"]);
   storage.getItem = () => { throw Error("storage unavailable"); };
-  assert.equal(initSkin(), "cloud");
+  assert.equal(initSkin(), "studio");
 });
 
 test("canvas colors keep the same brightness after CSS hex minification", () => {

@@ -25,8 +25,8 @@ function useModal() {
   return ref;
 }
 
-function Sources({app, open, show}: {
-  app: LaunchProps; open: Open; show: (sheet: Sheet) => void;
+function Sources({app, open, show, enterEmpty}: {
+  app: LaunchProps; open: Open; show: (sheet: Sheet) => void; enterEmpty?: () => void;
 }) {
 
   return <div className="xv-launch-sources">
@@ -34,6 +34,9 @@ function Sources({app, open, show}: {
       title={app.desktop ? t("app.openFileDesktop") : t("local.pick")} onClick={() => open({kind:"file"})}>
       {t("local.open")}
     </Button>
+    {enterEmpty && <Button icon="grid" data-launch-manual="" onClick={enterEmpty}>
+      {t("start.enterEmptyWorkspace")}
+    </Button>}
     {app.canDirectory &&
       <Button variant="ghost" icon="folder-open" data-launch-directory="" onClick={() => open({kind:"directory"})}
         title={t("app.openLocalDirTitle")}>{t("start.directory")}</Button>}
@@ -143,12 +146,9 @@ export default function LaunchPage(app:LaunchProps) {
       </header>
       <div className="xv-launch-gallery-body">
         <aside>
-          <Sources app={app} open={open} show={show}/>
+          <Sources app={app} open={open} show={show} enterEmpty={app.source ? undefined : app.onClose}/>
           <Button className="xv-launch-more" data-launch-more="" icon="layers" variant="ghost" onClick={()=>show("source")}>{t("start.more")}</Button>
           <Recordings app={app} open={open}/>
-          {!app.source && <Button data-launch-manual="" icon="plus" onClick={app.onClose}>
-            {t("start.manual")}
-          </Button>}
         </aside>
         <Samples {...app} filter={filter} setFilter={setFilter}/>
       </div>

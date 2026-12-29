@@ -12,7 +12,7 @@ The web viewer is a static page, so it can be framed and driven from another pag
 | `t` | Where to start, in seconds from the start of the package. Out of range is ignored. |
 | `layout` | A shared layout or `layout.json` URL. In sample tutorials use a preset such as `demo:fusion:0`, `project:arm` or `template:minimal`. |
 | `theme` | `light` or `dark`. Without it the viewer follows the system. |
-| `skin` | `studio`, `cloud` (default), `paper` or `cockpit`. Older `air` links open Cloud. A link overrides the saved skin for that visit only. |
+| `skin` | `studio` (default for new users), `cloud`, `paper` or `cockpit`. Older `air` links open Cloud. A link overrides the saved skin for that visit only. |
 | `lang` | `en`, `zh`, `de`, `fr`, `ja`. |
 | `sparse` | `sparse=0` loads remote packages whole instead of by block. Useful as a fallback when a server does not support byte ranges. |
 | `ext` | Comma-separated addresses of `.xvext` extension packages to load for this session only (see [Extensions](/reference/extensions)). |

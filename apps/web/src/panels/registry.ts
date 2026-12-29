@@ -795,7 +795,7 @@ export interface TimelinePrefs {
   loop?: NsRange;
 }
 
-export function defaultOuter(): { outerWindows: Record<string, OuterWindow>; outerTree: MosaicNode<string> } {
+export function defaultOuter(mode: "source" | "blank" = "source"): { outerWindows: Record<string, OuterWindow>; outerTree: MosaicNode<string> } {
   return {
     outerWindows: {
       [SINGLETON_WORKSPACE]: { id: SINGLETON_WORKSPACE, title: "view.workspace" },
@@ -811,8 +811,12 @@ export function defaultOuter(): { outerWindows: Record<string, OuterWindow>; out
       [SINGLETON_COMPARE]: { id: SINGLETON_COMPARE, title: "view.compare" },
       [SINGLETON_LIVE]: { id: SINGLETON_LIVE, title: "view.live" },
       [SINGLETON_TIMELINE]: { id: SINGLETON_TIMELINE, title: "view.timeline" },
+      ...(mode === "blank" ? { [SINGLETON_TOPICS]: VIEW_SINGLETONS[SINGLETON_TOPICS] } : {}),
     },
-    outerTree: split("column", [
+    outerTree: mode === "blank" ? split("row", [
+      split("column", [SINGLETON_LAYOUTS, SINGLETON_PANELS, SINGLETON_TOPICS], [38, 42, 20]),
+      SINGLETON_WORKSPACE,
+    ], [24, 76]) : split("column", [
       typeof window !== "undefined" && window.innerWidth < 860 ? SINGLETON_WORKSPACE :
       split("row", [
         {type:"tabs",tabs:[SINGLETON_LAYOUTS,SINGLETON_PANELS,SINGLETON_TOPICS],activeTabIndex:0},

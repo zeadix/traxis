@@ -9,7 +9,7 @@
 export type Theme = "light" | "dark";
 export const SKINS = ["studio", "cloud", "paper", "cockpit"] as const;
 export type Skin = typeof SKINS[number];
-export const DEFAULT_SKIN: Skin = "cloud";
+export const DEFAULT_SKIN: Skin = "studio";
 /**
  * 皮肤标识：内置皮肤，或扩展贡献的 `<扩展名>.<id>`（扩展装进来后往 <html data-skin> 注入自己的变量表，
  * 皮肤选择、保存、恢复走同一条路）。
@@ -138,7 +138,7 @@ function readStoredSkin(): SkinId | null {
   }
 }
 
-/** 旧 Air 偏好自动迁移到云屿，分享链接只影响当前会话。 */
+/** 链接优先于已保存的皮肤，首次启动使用 Studio。旧 Air 偏好迁移到云屿。 */
 export function initSkin(): SkinId {
   let forced: SkinId | null = null;
   try {

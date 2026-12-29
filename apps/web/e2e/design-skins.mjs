@@ -37,7 +37,8 @@ try {
   };
 
   await load();
-  assert.equal(await root.getAttribute("data-skin"), "cloud");
+  assert.equal(await root.getAttribute("data-skin"), "studio");
+  assert.equal(await stored(), null);
   const panels = () => page.locator("[data-panel-id]").evaluateAll(els => els.map(el => el.dataset.panelId).sort());
   await page.locator('[data-panel-id="demoAssist"]').waitFor();
   const initial = await panels();

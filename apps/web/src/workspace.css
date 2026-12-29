@@ -1,13 +1,13 @@
 /* ============ 设计令牌 ============ */
 /* 单一来源：颜色、字体、间距、圆角、层级、阴影、动效都从这里取，组件里不再写死数值。
  * 双轴主题：<html data-skin="studio|cloud|paper|cockpit"> × <html data-theme="dark|light">，
- * 共 8 种组合运行时可切。默认是云屿 · 浅色（:root 兜底，data-skin 缺省时就是它）。
+ * 共 8 种组合运行时可切。新用户启动时启用 Studio，根元素的云屿浅色令牌提供基础值。
  * 布局令牌（字号/圆角/控件高/面板间距）只按皮肤分档；颜色按皮肤 × 明暗共 8 张表，
  * 每张表都是完整的一套（npm run check:contrast 逐一校验，序列色另按画布底 ≥3:1 校验）。 */
 :root {
   color-scheme: light;
 
-  /* —— 云屿 · 浅色（默认颜色表）—— */
+  /* —— 云屿 · 浅色（基础颜色表）—— */
   --xv-bg: #e9effb;
   --xv-cloud-sky: #c7eaf9;
   --xv-cloud-mist: #e0dcfa;

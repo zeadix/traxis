@@ -731,7 +731,7 @@ export function Workspace({
         onLoopRegionChange?.(loop ? { a: loop[0], b: loop[1] } : null);
       };
       if (pkgKey === "mem:blank") {
-        seed({version:2, ...defaultOuter(), outerTree:SINGLETON_WORKSPACE, inner:{version:1,windows:{},tree:null}});
+        seed({version:2, ...defaultOuter("blank"), inner:{version:1,windows:{},tree:null}});
         return;
       }
       const fromUrl = sampleStart ? null : await layoutFromUrlParam();
@@ -1528,13 +1528,13 @@ export function Workspace({
   const resetOuter = useCallback(() => {
     setLayout(cur=>{
       if(!cur)return cur;
-      const defaults=defaultOuter();
+      const defaults=defaultOuter(pkgKey === "mem:blank" ? "blank" : "source");
       const ids=workspaceIds(cur.outerTree).filter(k=>k!==SINGLETON_WORKSPACE);
       let outerTree=ids.length?mergeWithLeaf(defaults.outerTree,SINGLETON_WORKSPACE,ids)!:defaults.outerTree;
       if(collectIds(cur.outerTree).has(SINGLETON_LIVE))outerTree=ensureSingleton(outerTree,SINGLETON_LIVE);
       return {...cur,...defaults,outerTree:focusSingleton(outerTree,activeId(cur))};
     });
-  }, []);
+  }, [pkgKey, setLayout]);
 
   const detachOuterTab = useCallback(
     (path: MosaicPath) => setLayout((cur) => (cur ? { ...cur, outerTree: detachTab(cur.outerTree, path) as MosaicNode<string> } : cur)),

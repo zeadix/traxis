@@ -44,6 +44,28 @@ try {
     assert.equal(await page.locator("dialog[open],[data-layout-library]").count(),0);
   }
   const workspace = page.locator("[data-xv-workspace]");
+  const sidebar = id => page.locator(`[data-dock-leaf="${id}"]`);
+  async function checkBlankSidebar() {
+    const panes = [];
+    for (const id of ["layouts", "panels", "topics"]) {
+      const pane = sidebar(id);
+      await pane.waitFor();
+      panes.push(await pane.boundingBox());
+    }
+    const center = await workspace.boundingBox();
+    assert.ok(center);
+    for (const [index, pane] of panes.entries()) {
+      assert.ok(pane && pane.x + pane.width <= center.x + 1, "The sidebar stays left of the canvas");
+      if (index > 0) {
+        const previous = panes[index - 1];
+        assert.ok(pane.y >= previous.y + previous.height - 1, "The sidebar lists are stacked");
+      }
+    }
+    await sidebar("layouts").locator("[data-demo-dock]").waitFor();
+    await sidebar("panels").locator("[data-panel-dock]").waitFor();
+    await sidebar("topics").getByText("没有匹配的话题", {exact:true}).waitFor();
+    assert.equal(await sidebar("topics").locator("[data-xv-topic-row]").count(),0);
+  }
   const map = page.locator('[data-panel-type="map"] [data-map-state="ready"]');
   const layout = () => page.evaluate(() =>
     JSON.parse(localStorage.getItem("xv-layout:/samples/drive") ?? "null")?.inner);
@@ -189,13 +211,14 @@ try {
   await closed();
   await start();
   assert.ok(!await skip.isChecked());
-  await gallery.locator("[data-launch-manual]").click();
+  const empty = gallery.getByRole("button",{name:"进入空工作区",exact:true});
+  await empty.press("Enter");
   await closed();
   await workspace.waitFor();
+  await checkBlankSidebar();
   assert.equal(await workspace.locator("[data-panel-id]").count(),0);
   assert.equal(await page.locator(".xv-player__btn--primary").count(),0);
   assert.equal(await page.locator(".xv-statusbar__stat").count(),0);
-  assert.equal(await page.locator("[data-demo-dock]").count(),0);
   assert.deepEqual(await page.evaluate(() => window.blankFetches),[]);
   await workspace.locator(".xv-blank-workspace").getByRole("button",{name:"添加面板"}).click();
   await page.locator(".xv-panel-library").waitFor();
@@ -206,12 +229,17 @@ try {
   await gallery.locator("[data-launch-confirm]").click();
   await page.reload();
   await page.locator(".xv-blank-workspace").waitFor();
+  await checkBlankSidebar();
   assert.equal(await page.locator("[data-xv-quickstart]").count(),0);
   assert.equal(await page.evaluate(() => window.sawLaunch),false);
   await brand.click();
   assert.ok(await skip.isChecked());
   await skip.uncheck();
   await gallery.locator("[data-launch-confirm]").click();
+  await gallery.locator("[data-sample-id=aeb]").click();
+  await page.locator('[data-panel-type="demoCockpit"]').waitFor();
+  await page.locator('[data-dock-tab-id="layouts"]').waitFor();
+  assert.equal(await sidebar("topics").count(),0,"A loaded project keeps its tabbed sidebar");
   await start();
   await gallery.locator("[data-launch-live]").click();
   await closed();
@@ -246,7 +274,7 @@ try {
   await command.press("Enter");
   await gallery.waitFor();
   assert.doesNotMatch(await gallery.innerText(),/[\u4e00-\u9fff]/);
-  console.log("OK manual workspace, confirmed preference, opt-in, source link and English palette");
+  console.log("OK blank sidebar, confirmed preference, sample layout, source link and English palette");
 
   const recording = readFileSync(new URL("../public/convert-fixture.mcap",import.meta.url));
   // Keep interception active across both navigations, including the keyboard shortcut.
