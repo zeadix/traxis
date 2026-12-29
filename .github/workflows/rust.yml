@@ -55,6 +55,10 @@ jobs:
       # 桌面壳（xv-desktop）在 Linux 上要系统的 webkit，单独放在 desktop 这个 job 里
       - name: cargo test
         run: cargo test --workspace --exclude xv-desktop
+      # Keep both suites on ARM64 without queueing a second hosted Mac.
+      - name: Desktop unit tests
+        if: matrix.os == 'macos-latest'
+        run: cargo test -p xv-desktop
 
   desktop:
     name: desktop crate (${{ matrix.os }})
@@ -62,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/restore-fixtures.py

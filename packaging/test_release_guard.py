@@ -42,7 +42,9 @@ class GuardTests(TestCase):
         self.tag = {"type": "commit", "sha": SHA}
         self.main = SHA
         self.runs = {name: dict(info(f".github/workflows/{name}.yml"), id=name) for name in guard.REQUIRED}
-        self.jobs = {name: [dict(name=job, conclusion="success", run_attempt=1, id=1) for job in jobs]
+        self.jobs = {name: [dict(name=job, conclusion="success", run_attempt=1, id=1,
+                                 steps=[dict(name=s, conclusion="success")
+                                        for s in ("cargo test", "Desktop unit tests")]) for job in jobs]
                      for name, jobs in guard.REQUIRED.items()}
         self.release = {"tag_name": TAG, "id": 123, "draft": False, "prerelease": False,
                         "published_at": "2026-01-02", "assets": []}
@@ -119,6 +121,14 @@ class GuardTests(TestCase):
                 guard.guard("prepare")
             with patch.dict(self.jobs, {name: self.jobs[name][1:]}), self.assertRaises(ValueError):
                 guard.guard("prepare")
+
+    def test_both_macos_suites_must_pass_on_the_same_runner(self):
+        mac = next(job for job in self.jobs["rust"] if job["name"] == guard.MAC_JOB)
+        for step in mac["steps"]:
+            with patch.dict(step, conclusion="skipped"), self.assertRaises(ValueError):
+                guard.guard("prepare")
+        with patch.dict(mac, steps=[]), self.assertRaises(ValueError):
+            guard.guard("prepare")
 
     def test_uses_newest_attempt_per_job_after_partial_retries(self):
         jobs = self.jobs["web"]

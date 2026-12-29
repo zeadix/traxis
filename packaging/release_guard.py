@@ -11,13 +11,14 @@ from recover import api, products, run
 
 REPO = "zeadix/traxis"
 WORKFLOW = ".github/workflows/release.yml"
+MAC_JOB = "test (macos-latest)"
 REQUIRED = {
     "web": {"typecheck + gates + build", "traxis Pages preview and tutorial links",
             "文档站（生成物一致 + 构建）", *(f"e2e（公开样例）{n}" for n in range(1, 9))},
     "rust": {"Linux desktop preflight", "fmt + clippy", "format conformance vectors", "wasm32 check",
              "cargo deny（许可证、安全公告、来源）",
              *(f"{job} ({os_name}-latest)" for job in ("test", "desktop crate")
-               for os_name in ("ubuntu", "macos", "windows"))},
+               for os_name in ("ubuntu", "windows")), MAC_JOB},
 }
 
 
@@ -52,10 +53,15 @@ def verify_ci(revision):
         jobs = api(f"actions/runs/{info['id']}/jobs?filter=all&per_page=100")
         latest = {}
         for job in sorted(jobs["jobs"], key=lambda j: (j["run_attempt"], j["id"])):
-            latest[job["name"]] = job["conclusion"]
+            latest[job["name"]] = job
         require(len(jobs["jobs"]) == jobs["total_count"] and required <= latest.keys()
-                and all(conclusion == "success" for conclusion in latest.values()),
+                and all(job["conclusion"] == "success" for job in latest.values()),
                 f"Missing, skipped or unsuccessful {name} jobs")
+        if name == "rust":
+            passed = {step["name"] for step in latest[MAC_JOB].get("steps", [])
+                      if step["conclusion"] == "success"}
+            require({"cargo test", "Desktop unit tests"} <= passed,
+                    "Missing successful macOS workspace or desktop suite")
         print(f"Verified {name} run {info['id']} on main at {revision}")
 
 
