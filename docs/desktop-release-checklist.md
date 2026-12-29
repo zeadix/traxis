@@ -73,7 +73,7 @@ node apps/desktop/scripts/check-products.mjs darwin-universal out --signed
 
 - Windows 使用 7-Zip 解出 NSIS 和免安装 ZIP，用 Windows Installer 管理模式解出 x64 MSI。检查主程序的 PE 架构，再启动解出的应用。ARM64 不要求 MSI。
 - macOS 只读挂载 DMG，复制应用后卸载映像。另验免安装 ZIP。签名更新构建加 `--signed` 校验 `.app.tar.gz` 内的应用。用 `lipo` 核对 Intel、Apple Silicon 或 Universal 双架构。
-- Linux 使用 `dpkg-deb` 和 `rpm2cpio` 配合 `cpio` 解包，缺少 `rpm2cpio` 时可用 7-Zip。验证 ELF 架构后执行应用。AppImage 另行解包并从 AppRun 启动。
+- Linux 使用 `dpkg-deb` 解开 DEB，使用 `bsdtar` 解开 RPM。验证 ELF 架构后执行应用。AppImage 另行解包并从 AppRun 启动。
 - 任一必需产物缺失、架构不符或启动验证失败都会终止当次构建。系统级安装、卸载、签名信任和桌面集成仍需按下文实测。
 
 ## 离线更新与回滚演练

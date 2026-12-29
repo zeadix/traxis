@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 from hashlib import sha256
 from io import StringIO
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -152,6 +153,17 @@ class GuardTests(TestCase):
         self.release["draft"] = True
         with self.assertRaises(ValueError):
             guard.guard("publish")
+
+    def test_platform_selection_is_only_available_for_unpublished_rehearsal(self):
+        os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", PREFLIGHT_PLATFORM="windows-x86_64")
+        recover.plan()
+        line = next(line for line in Path("output").read_text().splitlines()
+                    if line.startswith("desktop="))
+        self.assertEqual([target["platform"] for target in json.loads(line[8:])], ["windows-x86_64"])
+        for overrides in ({"RELEASE_STATE": "draft"}, {"GITHUB_EVENT_NAME": "push"},
+                          {"RECOVERY_TAG": "v0.3.0"}, {"PREFLIGHT_PLATFORM": "unknown"}):
+            with patch.dict(os.environ, overrides), self.assertRaises(ValueError):
+                recover.plan()
 
     def test_draft_receipt_matches_exact_published_attachment_ids(self):
         with patch.dict(self.release, draft=True, published_at=None), TemporaryDirectory() as work:

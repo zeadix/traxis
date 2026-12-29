@@ -44,7 +44,8 @@ async function check(label,path,want="open"){
       assert.equal(app.exitCode,null,label+" exited unexpectedly");
       // Ignore an incomplete final write until the next poll.
       const rows=readFileSync(resultPath,"utf8").split("\n").slice(0,-1).filter(Boolean).map(s=>JSON.parse(s));
-      assert(!rows.some(r=>r.event==="error"&&want!=="error"),label+" reported an error");
+      const errorRow=rows.find(r=>r.event==="error");
+      if(errorRow&&want!=="error")throw Error(label+": "+(errorRow.message??"application reported an error"));
       const row=rows.find(r=>r.event===want);
       if(row){
         if(want==="open")assert(row.channels>0,label+" opened no channels");

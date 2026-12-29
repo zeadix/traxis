@@ -54,9 +54,18 @@ def checked_artifacts(run_id, tag, revision):
 
 
 def plan():
-    published = os.environ.get("RELEASE_STATE") == "published"
+    state = os.environ.get("RELEASE_STATE")
+    published = state == "published"
     tag = os.environ.get("RECOVERY_TAG", "")
     runs = os.environ.get("REUSE_RUNS", "")
+    builds = targets["desktop"]
+    platform = os.environ.get("PREFLIGHT_PLATFORM", "")
+    if platform:
+        if state or tag or runs or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+            raise ValueError("Platform selection requires an unpublished build rehearsal")
+        builds = [item for item in builds if item["platform"] == platform]
+        if not builds:
+            raise ValueError("Unrecognized desktop preflight platform")
     selected = {}
     if runs:
         if published:
@@ -71,7 +80,7 @@ def plan():
                 if "Desktop " + item["platform"] in passed and name in available:
                     selected.setdefault(name, available[name])
     values = {
-        "desktop": [] if published else [v for v in targets["desktop"] if "xvdata-desktop-" + v["platform"] not in selected],
+        "desktop": [] if published else [v for v in builds if "xvdata-desktop-" + v["platform"] not in selected],
         "reuse": selected,
     }
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:

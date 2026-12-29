@@ -38,17 +38,15 @@ test("mount our own DMG read-only with noninteractive MIT confirmation",()=>{
   assert.throws(()=>attachImage("bad.dmg","volume",()=>{throw Error("invalid image");}),/invalid image/);
 });
 
-test("RPM conversion must finish before extraction, including trailing padding",{skip:process.platform!=="linux"},t=>{
+test("RPM extraction checks the archive reader exit status",{skip:process.platform!=="linux"},t=>{
   const root=workspace(t),previous=process.env.PATH;
   process.env.PATH=root+":"+previous;
   t.after(()=>{process.env.PATH=previous;});
   const tool=(name,body)=>writeFileSync(join(root,name),"#!/bin/sh\nset -eu\n"+body+"\n",{mode:0o755});
-  tool("rpm2cpio",'head -c 1048576 /dev/zero');
-  tool("cpio",'test "$3" = "-F" && test "$(wc -c < "$4")" = 1048576 || exit 1');
+  tool("bsdtar",'test "$1" = "-xf" && test "$2" = "file.rpm" && test "$3" = "-C" && test -d "$4"');
   const dest=join(root,"temporary payload");
   assert.equal(unpack("file.rpm","rpm",dest),join(dest,"usr/bin/xvdata-desktop"));
-  assert(!existsSync(join(dest,"payload.cpio")));
-  tool("rpm2cpio","exit 12");
+  tool("bsdtar","exit 12");
   assert.throws(()=>unpack("bad.rpm","rpm",join(root,"bad")),e=>e.status===12);
 });
 

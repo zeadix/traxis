@@ -76,21 +76,7 @@ export function unpack(file,ext,root){
   mkdirSync(root);
   if(ext==="deb"||ext==="rpm"){
     if(ext==="deb")run("dpkg-deb",["-x",file,root]);
-    else {
-      // cpio can exit at the trailer before rpm2cpio writes the final padding.
-      // Finish the conversion first and check both commands independently.
-      const archive=join(root,"payload.cpio");
-      const fd=openSync(archive,"wx");
-      try{
-        try{run("rpm2cpio",[file],{stdio:["ignore",fd,"inherit"]});}
-        catch(error){
-          if(error.code!=="ENOENT")throw error;
-          run("7z",["x","-so",file],{stdio:["ignore",fd,"inherit"]});
-        }
-      }finally{closeSync(fd);}
-      run("cpio",["-idm","--no-absolute-filenames","-F",archive],{cwd:root});
-      rmSync(archive);
-    }
+    else run("bsdtar",["-xf",file,"-C",root]);
     return join(root,"usr","bin","xvdata-desktop");
   }
   if(process.platform==="win32"){
