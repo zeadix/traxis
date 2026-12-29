@@ -20,7 +20,7 @@ on:
         type: string
 
 concurrency:
-  group: release-${{ inputs.resume_tag || github.ref_name }}
+  group: release-${{ inputs.resume_tag || github.ref_name }}${{ inputs.preflight_platform && format('-{0}', inputs.preflight_platform) || '' }}
   cancel-in-progress: false
 
 permissions:

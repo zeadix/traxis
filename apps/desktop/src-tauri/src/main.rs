@@ -84,7 +84,18 @@ fn classify(path: &Path) -> Result<(&'static str, Option<u64>), String> {
 
 #[tauri::command]
 fn probe_path(path: String) -> Result<serde_json::Value, String> {
-    let (kind, size) = classify(Path::new(&path))?;
+    let (kind, size) = classify(Path::new(&path)).map_err(|error| {
+        let Some(expected) = std::env::var_os("XV_SMOKE_INPUT_PATH") else {
+            return error;
+        };
+        let cli_path = std::env::args_os().nth(1);
+        format!(
+            "{error} [smoke: input exists={}, launch matches input={}, request matches launch={}]",
+            Path::new(&expected).exists(),
+            cli_path.as_ref() == Some(&expected),
+            cli_path.as_deref() == Some(std::ffi::OsStr::new(&path))
+        )
+    })?;
     Ok(serde_json::json!({ "kind": kind, "size": size }))
 }
 

@@ -33,6 +33,10 @@ async function check(label,path,want="open"){
   // WebView2 can keep the previous browser profile locked after the host exits.
   // Isolate the browser per launch, but retain the native conversion cache.
   if(process.platform==="win32")env.WEBVIEW2_USER_DATA_FOLDER=mkdtempSync(join(profile,"WebView-"));
+  if(path){
+    assert(existsSync(path),label+" input is missing before launch");
+    env.XV_SMOKE_INPUT_PATH=path;
+  }else delete env.XV_SMOKE_INPUT_PATH;
   const app=spawn(executable,path?[path]:[],{env,stdio:process.env.TRAXIS_SMOKE_DEBUG==="1"?"inherit":"ignore"});
   const exited=once(app,"exit");
   let failure;
