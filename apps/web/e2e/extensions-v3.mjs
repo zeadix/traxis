@@ -142,7 +142,7 @@ try{
   await page.waitForFunction(()=>window.__xvExt.source()?.messages===3);
   await manager();
   await click(card+' [data-ext-package-action="toggle"]');
-  await page.waitForFunction(()=>document.documentElement.dataset.skin==="cloud");
+  await page.waitForFunction(()=>document.documentElement.dataset.skin==="studio");
   assert.equal(await page.locator('[data-shell-menu="Signal Lab"]').count(),0);
   await click(card+' [data-ext-package-action="remove"]');
   await page.locator(card).waitFor({state:"detached"});

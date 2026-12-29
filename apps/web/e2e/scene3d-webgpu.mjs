@@ -21,7 +21,8 @@ page.on("console", (m) => {
   if (m.type() === "error") errors.push(m.text().slice(0, 140));
 });
 
-await page.goto(`${BASE}/?pkg=${PKG}&theme=dark`, { waitUntil: "domcontentloaded" });
+// The pixel probe below uses the Cloud dark palette.
+await page.goto(`${BASE}/?pkg=${PKG}&theme=dark&skin=cloud`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.__xvSceneRef?.appearance && window.__xvCamera &&
   Number(document.querySelector("[data-scene-backend]")?.dataset.mediaFrames) > 0, null, {timeout:60000});
 // Select the panel's flat reference through the real settings drawer so the
