@@ -1,7 +1,6 @@
 /** Desktop updater UI under simulated IPC. Does not install software or contact the release service. */
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
-import {dismissLaunch} from "./lib/launch.mjs";
 
 const browser=await chromium.launch();
 try{
@@ -28,7 +27,8 @@ try{
     };
   });
   await page.goto((process.env.XV_BASE??"http://localhost:5183")+"/?lang=zh");
-  await dismissLaunch(page);
+  await page.locator("[data-launch-manual]").click();
+  await page.locator(".xv-blank-workspace").waitFor();
   const header=page.locator(".xv-version-button");
   const dialog=page.locator("dialog.xv-version");
   const click=name=>dialog.getByRole("button",{name,exact:true}).click();

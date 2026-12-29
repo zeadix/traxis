@@ -119,7 +119,7 @@ for (const skin of skinIds) {
   console.log(skin, JSON.stringify(s));
   darkSkins.push(s.skin === skin && s.theme === "dark" && s.bodyBg === darkBackground[skin] && !s.lowContrast.length);
 }
-await settings.locator('[data-skin-option="cloud"]').click();
+await settings.locator('[data-skin-option="studio"]').click();
 await menu.click();
 
 // ---- 3) 刷新保持 ----
@@ -153,14 +153,14 @@ const backToLight = await snapshot();
 console.log("页面错误:", errors.length ? errors.slice(0, 3) : "无");
 const ok =
   light.theme === "light" &&
-  light.skin === "cloud" &&
-  light.bg.toLowerCase() === "#e9effb" &&
-  light.bodyBg === "rgb(233, 239, 251)" &&
+  light.skin === "studio" &&
+  light.bg.toLowerCase() === "#f1f2f5" &&
+  light.bodyBg === "rgb(241, 242, 245)" &&
   light.lowContrast.length === 0 &&
   dark.theme === "dark" &&
-  dark.skin === "cloud" &&
-  dark.bg.toLowerCase() === "#253142" &&
-  dark.bodyBg === darkBackground.cloud &&
+  dark.skin === "studio" &&
+  dark.bg.toLowerCase() === "#29323e" &&
+  dark.bodyBg === darkBackground.studio &&
   dark.lowContrast.length === 0 &&
   darkSkins.every(Boolean) &&
   persisted === "dark" &&
