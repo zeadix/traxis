@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {spawn,spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {once} from "node:events";
-import {cpSync,existsSync,mkdirSync,mkdtempSync,readFileSync,rmSync,statSync,writeFileSync} from "node:fs";
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,rmSync,statSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {basename,dirname,join,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -14,7 +14,7 @@ assert(process.argv[2],"node apps/desktop/scripts/smoke.mjs <desktop executable>
 const executable=resolve(process.argv[2]);
 assert(statSync(executable).isFile(),"Pass the native executable, not its directory");
 const samples=fileURLToPath(new URL("../../web/public/",import.meta.url));
-const root=mkdtempSync(join(tmpdir(),"traxis desktop 试验 "));
+const root=mkdtempSync(join(realpathSync(tmpdir()),"traxis desktop "));
 const profile=join(root,"profile");
 const recordings=join(root,"录制 data");
 const resultPath=join(root,"observations.jsonl");
@@ -33,10 +33,7 @@ async function check(label,path,want="open"){
   // WebView2 can keep the previous browser profile locked after the host exits.
   // Isolate the browser per launch, but retain the native conversion cache.
   if(process.platform==="win32")env.WEBVIEW2_USER_DATA_FOLDER=mkdtempSync(join(profile,"WebView-"));
-  if(path){
-    assert(existsSync(path),label+" input is missing before launch");
-    env.XV_SMOKE_INPUT_PATH=path;
-  }else delete env.XV_SMOKE_INPUT_PATH;
+  if(path)statSync(path);
   const app=spawn(executable,path?[path]:[],{env,stdio:process.env.TRAXIS_SMOKE_DEBUG==="1"?"inherit":"ignore"});
   const exited=once(app,"exit");
   let failure;
@@ -72,6 +69,18 @@ async function check(label,path,want="open"){
   }
 }
 
+function copyFixtureDirectory(source,target){
+  mkdirSync(target);
+  for(const entry of readdirSync(source,{withFileTypes:true})){
+    const from=join(source,entry.name),to=join(target,entry.name);
+    if(entry.isDirectory())copyFixtureDirectory(from,to);
+    else{
+      assert(entry.isFile(),"Expected a regular file in the restored smoke fixture");
+      copyFileSync(from,to);
+    }
+  }
+}
+
 async function scenarios(){
   mkdirSync(profile);
   await check("startup",undefined,"started");
@@ -81,9 +90,10 @@ async function scenarios(){
   const bundle=join(recordings,"单文件 capture.xvp");
   const mcap=join(recordings,"城市 capture.mcap");
   const broken=join(recordings,"broken.xvp");
-  cpSync(join(samples,"ros-samples/misc-ros2"),dir,{recursive:true});
-  cpSync(join(samples,"ros-samples/misc-ros2.xvp"),bundle);
-  cpSync(join(samples,"convert-fixture.mcap"),mcap);
+  copyFixtureDirectory(join(samples,"ros-samples/misc-ros2"),dir);
+  assert(statSync(join(dir,"index.bin")).size>0,"The copied directory fixture has no index");
+  copyFileSync(join(samples,"ros-samples/misc-ros2.xvp"),bundle);
+  copyFileSync(join(samples,"convert-fixture.mcap"),mcap);
   writeFileSync(broken,"invalid");
   const hash=()=>createHash("sha256").update(readFileSync(mcap)).digest("hex");
   const sha=hash();
