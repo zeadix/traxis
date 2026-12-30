@@ -23,6 +23,8 @@ try {
       return device;
     };
   });
+  // Retain module URLs for the full Vite dependency graph, including HMR queries.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(4096));
   await panelHost(page);
   const hasGPU = await page.evaluate(async () => {
     const {root,h} = window.fixture;

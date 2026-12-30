@@ -54,7 +54,7 @@ try {
   };
   const load=async()=>{
     await showCompare();
-    await entry.locator("input").fill(pkg);
+    await entry.getByRole("textbox").fill(pkg);
     await entry.getByRole("button",{name:"Load",exact:true}).click();
     await b.locator("footer[title='/balance']").waitFor();
     await reading(b,"0.0 N","486.0 N");
