@@ -108,6 +108,9 @@ try {
   url.searchParams.set("lang","en");
   await p.goto(url.href);
   const joints=p.locator(".rb-joints");
+  // A fresh navigation loads the joint table and 3D scene independently.
+  await scene.waitFor({state:"visible"});
+  await p.waitForFunction(()=>window.__xvScene?.meshes.cube.opaque.entityIds.includes("urdf:upper_arm"));
   await joints.getByRole("button",{name:"elbow",exact:true}).click();
   await p.waitForFunction(()=>document.querySelector("[data-robot-joint=elbow]"));
   const point=await p.evaluate(()=>{
