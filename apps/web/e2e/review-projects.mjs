@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
-const base = process.env.APP_URL ?? "http://127.0.0.1:5183";
+const base = process.env.APP_URL ?? "http://localhost:5183";
 const browser=await chromium.launch({args:["--enable-unsafe-swiftshader"]});
 try {
   const page=await browser.newPage({viewport:{width:1500,height:950}});

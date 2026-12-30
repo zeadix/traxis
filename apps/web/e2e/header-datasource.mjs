@@ -152,7 +152,7 @@ try {
   await source.click();
   assert.equal(await bar.locator(".xv-compare-entry").count(),0);
   await pop.locator("[data-open-compare]").click();
-  await bar.locator(".xv-compare-entry input").waitFor();
+  await bar.locator(".xv-compare-entry").getByRole("textbox",{name:"对比包 URL（B）"}).waitFor();
   await page.keyboard.press("Escape");
   assert.equal(await bar.locator(".xv-compare-entry").count(),0);
   const url = new URL(page.url());

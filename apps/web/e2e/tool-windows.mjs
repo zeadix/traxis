@@ -39,7 +39,7 @@ try {
     assert.deepEqual(rows.slice(rows.lastIndexOf("工具")+1), [
       "选中项详情","渲染监控","运行信息",
       "数据与连接","实时连接","批量转换","离线整包","通过本地服务打开 XVP",
-      "截图与录屏","导出选定标签页为 PNG","录制选定的浏览器标签页",
+      "截图与录屏","导出选定标签页为 PNG","保存所选面板截图","录制选定的浏览器标签页",
       "扩展",
     ]);
     await page.keyboard.press("End");
@@ -60,7 +60,7 @@ try {
   await page.keyboard.press("Escape");
   await at("dialog[data-xv-quickstart]").waitFor({state:"hidden"});
   await tools("扩展");
-  const help = at(".xv-ext-manager__how");
+  const help = at(".xv-ext-manager__how").filter({hasText:"开发扩展"});
   await help.waitFor();
   assert.equal(await help.locator("p").isVisible(),false);
   await help.locator("summary").click();

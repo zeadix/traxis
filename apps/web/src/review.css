@@ -298,7 +298,7 @@
 @container plot (height < 170px) or ((width < 480px) and (height < 250px)) {
   .xv-plot[data-empty=false] .xv-plot-toggle { display:flex; position:absolute; right:4px; top:4px; z-index:2; height:24px; }
   .xv-plot[data-empty=false][data-tools=false] .xv-plot-toolbar { display:none; }
-  .xv-plot .xv-plot-legend { margin-right:82px; scrollbar-width:thin; }
+  .xv-plot .xv-plot-legend { margin-right:82px; row-gap:2px; margin-block-end:0; scrollbar-width:thin; }
   .xv-plot .xv-plot-legend > div { padding-block:0; gap:2px; }
   .xv-plot[data-tools=true] .xv-plot-toolbar { margin-right:82px; }
 }

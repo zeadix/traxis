@@ -10,7 +10,7 @@ try {
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   async function open(id) {
-    const url=new URL(process.env.APP_URL??process.env.XV_BASE??"http://127.0.0.1:5183");
+    const url=new URL(process.env.APP_URL??process.env.XV_BASE??"http://localhost:5183");
     url.search=new URLSearchParams({sample:id,lang:"zh"});
     await page.goto(url.href);
     await page.locator("[data-lab-files='"+id+"']").waitFor();

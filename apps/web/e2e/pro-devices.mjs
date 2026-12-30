@@ -97,6 +97,7 @@ try {
   }
   await page.goto(new URL("?sample=biped&lang=en&skin=cloud",base).href);
   // Reopening restores the detailed joint layout selected in the loop.
+  await ready(["R3","R1","C2"]);
   await at('[data-demo-layout="demo:biped:1"][aria-pressed=true]').waitFor();
   await at('[data-demo-layout="demo:biped:0"]').click();
   await ready(["R4","R2"]);

@@ -1684,7 +1684,9 @@ export function Workspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyframeTimes, t0, t1]);
 
-  const landmarks = useMemo(()=>sampleMoments(sample?.id,lang),[sample?.id,lang]);
+  // Direct package links use the recorded layout without gallery exercise controls.
+  const directDrive = useMemo(() => sample?.id==="drive" && !sampleStart && !new URLSearchParams(location.search).has("sample"), [sample?.id,sampleStart,pkgKey]);
+  const landmarks = useMemo(()=>directDrive ? undefined : sampleMoments(sample?.id,lang),[sample?.id,lang,directDrive]);
   const momentProject = project ?? (pkgKey==="/samples/humanoid" ? "humanoid" : undefined);
   const momentTimes = useMemo(() => momentProject
     ? (momentProject==="humanoid"?humanMoments:demos[momentProject].moments).map(([seconds]) => t0 + Math.round(seconds * 1e9))
@@ -1694,7 +1696,7 @@ export function Workspace({
       const inner=analysisView(sample.id,channels,layout.inner);
       if(inner)applyLayout({...singleWorkspace(layout),inner},"");
     }}>{sampleWords(exerciseLabels.analysis,lang)}</Button>;
-  const guideButton=sample && galleryIds.has(sample.id) && <Button size="sm" data-exercise-guide="" icon="book-open"
+  const guideButton=!directDrive && sample && galleryIds.has(sample.id) && <Button size="sm" data-exercise-guide="" icon="book-open"
     title={sampleWords(guideText.guide,lang)} onClick={()=>showProjectGuide(pkgKey)}/>;
   const timelineContent = (
     <div className="xv-timeline-content" data-fixed-height-content>

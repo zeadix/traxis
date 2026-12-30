@@ -90,7 +90,8 @@ export function JointPanel(p:Main) {
     if (!rows.has(name)) return;
     lastFocus.current=token;
     if (collapsed.includes(limb)) set("collapsedLimbs",collapsed.filter(id=>id!==limb));
-    if (robot.selectedJoint!==name) select(robot,input,name);
+    // Following a limb highlights the joint without overriding the layout’s joint source.
+    if (robot.selectedJoint!==name) robot.selectJoint(name);
     const target=Array.from(table.current?.tBodies??[]).find(body=>body.dataset.limb===limb);
     if (target) target.scrollIntoView({block:"nearest",inline:"nearest"});
   },[device,focused,selected,plot,groups,rows,collapsed,set,robot,input]);
