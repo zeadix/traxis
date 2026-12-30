@@ -69,6 +69,7 @@ node my-lab/pack.mjs
 | `displayName`、`description`、`author`、`license`、`homepage` | 显示在「扩展」视图与注册表里。 |
 | `entry` | 入口模块，包内的相对路径。缺省 `main.js`。必须是 ES module，除了自己建的 blob / data 地址外不能 import 任何东西。 |
 | `permissions` | 扩展能做什么，见下表。没写的运行时一律拒绝。 |
+| `dependencies` | 最多 16 条必需扩展，例如 `{ "name": "my-provider", "version": "^1.0.0" }`。版本支持精确值、`>=`、`^` 和 `~`。先安装并启用所需版本。依赖失效时应用暂停使用相关扩展，条件恢复后继续加载。 |
 | `hosts` | 有 `network` 能力时可连的地址，按内容安全策略的来源写法（`https://api.example.com`、`wss://robot.local:9001`、`https://*.example.com`）。不写就是哪儿都不许连。 |
 | `contributes` | `panels`、`layers`、`transforms`、`dataSources`、`themes` 和上方的工作台贡献点。 |
 
@@ -197,6 +198,21 @@ xvdata.registerDataSource("csv", {
 ```
 
 装上的扩展存在浏览器里（IndexedDB，按查看器的源分开）。「扩展」视图列出它们的能力与贡献，可以停用、移除、重新加载，也显示错误与被拒绝的调用。
+同来源、同作者的可执行扩展升级后，可点击「恢复上一版本」切换到本机保留的旧版本，离线时也能操作。切换前会显示旧版本的权限，移除扩展时同时删除回退副本。
+
+可执行扩展的发布者可以用 P-256 私钥为每个目录条目签名。私钥须保存在仓库外。
+
+```sh
+node --experimental-strip-types registry/sign-publisher.mjs package.xvext entry.json /secure/publisher.pem
+```
+
+把输出的 `entry` 加入目录。条目包含独立签名和扩展包摘要。通过可信渠道分发公钥配置 JSON，字段是
+`registry`（完整 HTTPS 目录地址）、`name`、`author` 和 `key`（输出的 `publicKey`）。
+用户在「扩展 → 发布者签名」粘贴配置，与发布者核对 SHA-256 公钥指纹后确认。受信任公钥约束的扩展
+后续只能通过匹配的签名目录安装。安装签名扩展前须先信任公钥，轮换后要重新配置。
+回退时，本机存档的公钥指纹及发布者也须与当前公钥配置一致。
+签名使用 [Web Crypto ECDSA P-256 与 SHA-256](https://www.w3.org/TR/webcrypto/#ecdsa)，
+签名内容是 UTF-8 编码的 JSON 数组 `["traxis.xvext.publisher.v1",name,version,author,sha256]`。
 
 用 CLI：
 

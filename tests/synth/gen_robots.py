@@ -394,10 +394,33 @@ def laser(t, boxes):
                                           ranges.astype(np.float32), np.empty(0, np.float32))
 
 
-def poses(t, end, length):
-    pts = [T["geometry_msgs/msg/PoseStamped"](header(MAP, s), course(s)[0].pose())
+def reference_xy(t):
+    # The original route cuts inwards towards a shelf. The executed path
+    # keeps its safe 2.3 m radius; LiDAR, odometry, TF and wheels agree.
+    margin = .5 * ease((t-4)/1.5) * ease((8-t)/1.5)
+    _, theta, _ = course(t)
+    return ((2.3-margin)*cos(theta), (2.3-margin)*sin(theta))
+
+
+def reference_pose(t):
+    before, after = reference_xy(t-1e-4), reference_xy(t+1e-4)
+    yaw = atan2(after[1]-before[1], after[0]-before[0])
+    return Frame((*reference_xy(t), 0), rotation(Z, yaw))
+
+
+def poses(t, end, length, reference=False):
+    pts = [T["geometry_msgs/msg/PoseStamped"](header(MAP, s), (reference_pose(s) if reference else course(s)[0]).pose())
            for s in np.linspace(0, end, length)]
     return T["nav_msgs/msg/Path"](header(MAP, t), pts)
+
+
+def route_distance(root):
+    # Project onto the exact segments published on /plan, in metres.
+    plan = np.array([reference_xy(t) for t in np.linspace(0, SECONDS, 65)])
+    delta = np.diff(plan, axis=0)
+    rel = np.array(root.point[:2]) - plan[:-1]
+    fraction = np.sum(rel * delta, axis=1) / np.sum(delta**2, axis=1)
+    return float(np.linalg.norm(rel - np.clip(fraction, 0., 1.)[:,None]*delta, axis=1).min())
 
 
 def twist(v, w):
@@ -419,9 +442,17 @@ def amr_messages(t, index, root, boxes):
     if index % 4 == 0:
         yield "/path", poses(t, t, index//4+1)
     if index % 20 == 0:
-        yield "/plan", poses(t, SECONDS, 65)
+        yield "/plan", poses(t, SECONDS, 65, reference=True)
         yield "/map", grid(t, boxes)
         yield "/costmap", grid(t, boxes, True)
+    yield "/amr/tracking", {"frame_id": MAP, "deviation_m": route_distance(root),
+                            "avoiding_shelf": 4 < t < 8}
+
+
+def command_lead(t):
+    # The second transfer briefly demands the next setpoint earlier.
+    # The measured arm and grasped part keep following the same trajectory.
+    return .1 + .24*ease((t-11.3)/.7)*ease((12.7-t)/.7)
 
 
 def arm_messages(t, index, angles, goal, training):
@@ -432,6 +463,11 @@ def arm_messages(t, index, angles, goal, training):
     wrench = T["geometry_msgs/msg/Wrench"](vector(.14*sin(t*3), .12*cos(t*4), -1.2-(2.94 if contact else 0)),
                                             vector(.04*cos(t*2), .03*sin(t*3), .005*sin(t)))
     yield "/wrench", T["geometry_msgs/msg/WrenchStamped"](header("tool0", t), wrench)
+    if not training:
+        error = angles["shoulder_pan"] - goal["shoulder_pan"]
+        yield "/arm/tracking", {"joint": "shoulder_pan", "target_rad": goal["shoulder_pan"],
+                                "feedback_rad": angles["shoulder_pan"], "error_rad": error,
+                                "lead_ms": round(command_lead(t)*1000), "warning": abs(error) > .34}
     if training:
         yield "/episode", {"episode": 1, "step": index, "steps": SECONDS*RATE+1,
                            "stage": stage if t < SECONDS else "done",
@@ -475,8 +511,7 @@ def messages(model, index, curve):
     t = index/RATE
     root = course(t)[0] if model.name == "amr" else Frame()
     angles = curve(t)
-    # The command leads the measured response by 100 ms.
-    command = lambda u: curve(u+.1)
+    command = lambda u: curve(u+(command_lead(u) if model.name == "arm" else .1))
     goal = command(t)
     frames, targets = model.frames(root, angles), model.frames(root, goal)
     assert set(angles) == {j.name for j in model.joints if j.kind != "fixed" and not j.mimic}

@@ -3,6 +3,8 @@
 
 use wasm_bindgen::prelude::*;
 
+mod target_payload;
+
 fn js_err(e: impl std::fmt::Display) -> JsError {
     JsError::new(&format!("{e}"))
 }

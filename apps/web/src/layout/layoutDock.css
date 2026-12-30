@@ -24,6 +24,11 @@
 .xv-demo-dock .xv-layout-item .xv-layout-options {position:absolute;right:2px;top:18px;padding:2px;width:24px}
 .xv-demo-dock .xv-layout-actions {display:flex;gap:1px;flex-wrap:wrap;background:var(--xv-bg);padding:4px;border-radius:var(--xv-radius-sm)}
 .xv-demo-dock .xv-layout-actions .xv-btn {padding-inline:5px}
+.xv-layout-history {display:grid;gap:4px;margin:4px 0;padding:0;list-style:none}
+.xv-layout-history li {display:grid;grid-template-columns:36px minmax(0,1fr);gap:3px 6px;align-items:center;padding:4px;background:var(--xv-bg);border-radius:var(--xv-radius-sm)}
+.xv-layout-history li>svg {width:36px}
+.xv-layout-history li>span {overflow-wrap:anywhere;font-size:var(--xv-font-size-2xs);color:var(--xv-text-mid)}
+.xv-layout-history .xv-btn {grid-column:1/-1;justify-self:end}
 .xv-demo-dock .xv-layout-transfer {
   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:2px;flex:none;
   padding:4px;background:var(--xv-bg);border-radius:var(--xv-radius-md);

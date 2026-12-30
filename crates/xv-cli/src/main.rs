@@ -4,8 +4,12 @@
 //! （src/lib.rs）。退出码：成功 0；用法错误 2；数据错误 1。
 
 mod cli;
+mod cloud_preview;
+mod cloud_text;
 mod ext;
 mod maintenance;
+mod redaction;
+mod redaction_binary;
 
 use cli::{CliError, Handled};
 use std::path::Path;
@@ -28,6 +32,18 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
+    if args.first().is_some_and(|arg| arg == "__cloud-poster") {
+        return match cloud_preview::run(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::from(EXIT_DATA),
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "__cloud-text") {
+        return match cloud_text::run(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::from(EXIT_DATA),
+        };
+    }
     // 补全的内部入口：xvdata __complete <命令名之后、当前词之前的各个词…>
     if args.first().map(String::as_str) == Some("__complete") {
         let words: Vec<&str> = args[1..].iter().map(String::as_str).collect();
@@ -1161,13 +1177,15 @@ fn cmd_export(args: &[String]) -> Result<String, CliError> {
     ))
 }
 
-/// X3.2：把包（或一段时间窗 / 一组话题）导出成标准 MCAP。消息字节与 schema 原样透传。
+/// 把包（或一段时间窗 / 一组话题）导出成标准 MCAP，可选择字段脱敏。
 fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
     let mut pkg: Option<String> = None;
     let mut t0: u64 = 0;
     let mut t1: u64 = u64::MAX;
     let mut topics: Option<Vec<String>> = None;
     let mut output: Option<String> = None;
+    let mut strip_metadata = false;
+    let mut redact_policy = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -1198,6 +1216,21 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
                 );
                 i += 2;
             }
+            "--strip-metadata" => {
+                strip_metadata = true;
+                i += 1;
+            }
+            flag @ ("--redact-json" | "--redact-fields") => {
+                if redact_policy.is_some() {
+                    return Err(CliError::usage("请只提供一份字段脱敏策略"));
+                }
+                let path = args
+                    .get(i + 1)
+                    .filter(|v| !v.starts_with('-'))
+                    .ok_or_else(|| CliError::usage(format!("{flag} 需要 JSON 策略文件")))?;
+                redact_policy = Some((path, flag == "--redact-fields"));
+                i += 2;
+            }
             "-o" | "--output" => {
                 output = Some(
                     args.get(i + 1)
@@ -1215,6 +1248,13 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
     }
     let pkg_path = pkg.ok_or_else(|| CliError::usage("缺少包路径"))?;
     let out_path = output.ok_or_else(|| CliError::usage("缺少 -o 输出路径"))?;
+    if redact_policy.is_some() && topics.is_some() {
+        return Err(CliError::usage("字段脱敏由策略指定话题，无需使用 --topics"));
+    }
+    let include_binary = redact_policy.is_some_and(|(_, binary)| binary);
+    let mut redaction = redact_policy
+        .map(|(path, _)| redaction::Redaction::read(Path::new(path)))
+        .transpose()?;
     let package = xv_cli::package::Package::open(Path::new(&pkg_path))?;
     let index = package.index("")?;
     // 视频轨不导出（原始帧编码不是 ROS/JSON 消息，别处的工具链读不了）
@@ -1228,6 +1268,11 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
         .channels
         .iter()
         .filter(|c| !video_channels.contains(&c.channel_id))
+        .filter(|c| {
+            redaction
+                .as_ref()
+                .is_none_or(|rule| rule.includes(&c.topic))
+        })
         .filter(|c| match &topics {
             None => true,
             Some(list) => list
@@ -1235,6 +1280,37 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
                 .any(|t| t == &c.topic || t.parse::<u16>() == Ok(c.channel_id)),
         })
         .collect();
+    let mut binary_decoders = std::collections::HashMap::new();
+    if let Some(rule) = &redaction {
+        let channels: std::collections::HashSet<_> = selected
+            .iter()
+            .map(|channel| channel.topic.as_str())
+            .collect();
+        for topic in rule.topics() {
+            if !channels.contains(topic) {
+                return Err(data!("策略指定的话题 {topic} 不存在或属于图像/视频轨"));
+            }
+        }
+        if include_binary && channels.len() != selected.len() {
+            return Err(data!("脱敏策略中的话题对应多个通道，请先消除同名通道"));
+        }
+        for channel in &selected {
+            if channel.message_encoding.eq_ignore_ascii_case("json") {
+                continue;
+            }
+            if !include_binary {
+                return Err(data!("话题 {} 的消息编码不支持 JSON 脱敏", channel.topic));
+            }
+            let schema = index
+                .schemas
+                .iter()
+                .find(|s| s.schema_id == channel.schema_id)
+                .ok_or_else(|| data!("话题 {} 缺少二进制消息定义", channel.topic))?;
+            let decoder = redaction_binary::BinaryDecoder::new(&channel.message_encoding, schema)
+                .map_err(|e| data!("话题 {} 无法应用字段脱敏：{e}", channel.topic))?;
+            binary_decoders.insert(channel.channel_id, decoder);
+        }
+    }
     if selected.is_empty() {
         return Err(data!(
             "没有可导出的通道（视频轨不参与；--topics 里没有匹配的话题？）"
@@ -1251,12 +1327,41 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
         .filter(|b| track_ids.contains(&b.track_id) && b.end_time_ns >= t0 && b.start_time_ns <= t1)
         .collect();
     blocks.sort_by_key(|b| b.start_time_ns);
+    // Redacted output must not appear at its destination until every rule
+    // has matched successfully. Keep both recorder stages in a private directory.
+    let destination = Path::new(&out_path);
+    let staging = if redaction.is_some() {
+        if destination
+            .try_exists()
+            .map_err(|e| data!("检查输出路径失败：{e}"))?
+        {
+            return Err(data!("输出已存在，请选择新路径：{out_path}"));
+        }
+        let parent = destination
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        std::fs::create_dir_all(parent).map_err(|e| data!("无法创建输出目录：{e}"))?;
+        Some(
+            tempfile::Builder::new()
+                .prefix(".traxis-export-")
+                .tempdir_in(parent)
+                .map_err(|e| data!("无法创建临时导出目录：{e}"))?,
+        )
+    } else {
+        None
+    };
+    let staged_path = staging.as_ref().map(|dir| dir.path().join("export.mcap"));
     let mut rec = xv_record::McapRecorder::<std::fs::File>::start(
-        Path::new(&out_path),
+        staged_path.as_deref().unwrap_or(destination),
         xv_record::RecordOptions::default(),
     )
     .map_err(|e| format!("写不出 {out_path}：{e}"))?;
-    let manifest = package.manifest("")?;
+    let manifest = if strip_metadata || redaction.is_some() {
+        serde_json::Value::Null
+    } else {
+        package.manifest("")?
+    };
     let source = &manifest["source"];
     // Do not include global attachments in a filtered clip.
     if topics.is_none() && t0 == 0 && t1 == u64::MAX {
@@ -1268,20 +1373,26 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
     let mut total_messages = 0u64;
     let mut schemas = std::collections::HashSet::new();
     for ch in &selected {
-        if let Some(schema) = index
-            .schemas
-            .iter()
-            .find(|s| s.schema_id == ch.schema_id)
-            .filter(|s| schemas.insert(s.schema_id))
-        {
-            rec.add_schema(
-                schema.schema_id,
-                &schema.name,
-                &schema.encoding,
-                &schema.data,
-            )
-            .map_err(|e| format!("写 schema 失败：{e}"))?;
-        }
+        let schema_id = if redaction.is_some() {
+            // MCAP schema ID zero declares the output channel schema-less.
+            0
+        } else {
+            if let Some(schema) = index
+                .schemas
+                .iter()
+                .find(|s| s.schema_id == ch.schema_id)
+                .filter(|s| schemas.insert(s.schema_id))
+            {
+                rec.add_schema(
+                    schema.schema_id,
+                    &schema.name,
+                    &schema.encoding,
+                    &schema.data,
+                )
+                .map_err(|e| format!("写 schema 失败：{e}"))?;
+            }
+            ch.schema_id
+        };
         let metadata = source["channel_metadata"]
             .get(ch.channel_id.to_string())
             .cloned()
@@ -1292,9 +1403,13 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
         rec.add_channel_with_metadata(
             xv_record::RecordingChannel {
                 id: ch.channel_id,
-                schema_id: ch.schema_id,
+                schema_id,
                 topic: ch.topic.clone(),
-                message_encoding: ch.message_encoding.clone(),
+                message_encoding: if include_binary {
+                    "json".into()
+                } else {
+                    ch.message_encoding.clone()
+                },
                 track_id: ch.track_id,
             },
             &metadata,
@@ -1303,6 +1418,10 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
     }
     // 块内按通道分组，多个轨道还可在时间上重叠。只保留尚未越过下一块起点的
     // 消息。相同时间戳沿用原块和 cell 顺序，保留原序列号与两个时钟。
+    let names: std::collections::HashMap<_, _> = selected
+        .iter()
+        .map(|ch| (ch.channel_id, ch.topic.as_str()))
+        .collect();
     let mut pending = std::collections::BTreeMap::<u64, Vec<xv_format::MessageRecord>>::new();
     for (i, block) in blocks.iter().enumerate() {
         let path = index
@@ -1315,7 +1434,25 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
             |id| ids.contains(&id),
             t0,
             t1,
-            |m| {
+            |mut m| {
+                if let Some(rule) = &mut redaction {
+                    let projected = (|| -> Result<Vec<u8>, String> {
+                        if let Some(decoder) = binary_decoders.get(&m.channel_id) {
+                            let decoded = decoder.decode(&m.data)?;
+                            rule.redact(names[&m.channel_id], &decoded)
+                                .map_err(str::to_owned)
+                        } else {
+                            rule.redact(names[&m.channel_id], &m.data)
+                                .map_err(str::to_owned)
+                        }
+                    })();
+                    m.data = projected.map_err(|reason| {
+                        xv_format::FormatError::InconsistentIndex(format!(
+                            "通道 {} 在 {} ns 的脱敏失败：{reason}",
+                            m.channel_id, m.log_time_ns
+                        ))
+                    })?;
+                }
                 pending.entry(m.log_time_ns).or_default().push(m);
                 Ok(true)
             },
@@ -1337,7 +1474,16 @@ fn cmd_export_mcap(args: &[String]) -> Result<String, CliError> {
             }
         }
     }
-    let written = rec.finish().map_err(|e| format!("收尾失败：{e}"))?;
+    if let Some(rule) = &redaction {
+        rule.verify()?;
+    }
+    let mut written = rec.finish().map_err(|e| format!("收尾失败：{e}"))?;
+    if staging.is_some() {
+        tempfile::TempPath::try_from_path(written)
+            .and_then(|path| path.persist_noclobber(destination).map_err(|e| e.error))
+            .map_err(|e| data!("发布脱敏文件失败：{e}"))?;
+        written = destination.to_path_buf();
+    }
     let size = std::fs::metadata(&written).map(|m| m.len()).unwrap_or(0);
     Ok(format!(
         "导出完成：{} 个通道、{total_messages} 条消息 → {}（{:.1} MB）\n时间窗：{} … {}\n视频轨不参与导出。",

@@ -36,8 +36,9 @@ try {
   assert.ok(Number(now[0]) > Number(first[0]));
   await page.locator('button[aria-label="暂停"],button[aria-label="Pause"]').first().click();
   await page.waitForTimeout(350);
+  await page.locator("[data-scene-stats] canvas.xv-scene-canvas").waitFor();
   const target = await page.evaluate(()=>{
-    const canvas = document.querySelector("[data-scene-stats] canvas");
+    const canvas = document.querySelector("[data-scene-stats] canvas.xv-scene-canvas");
     const scene = window.__xvScene;
     const m = window.__xvBuildCamera(scene,window.__xvCam,canvas.clientWidth/canvas.clientHeight);
     const rect = canvas.getBoundingClientRect();
@@ -58,6 +59,23 @@ try {
   await page.waitForFunction(id=>[...document.querySelectorAll("pre")].some(p=>{
     try {return JSON.parse(p.textContent).id===id;} catch {return false;}
   }),target.id,{timeout:4000});
+  await page.getByRole("button",{name:/选中项详情|Selection details/}).click();
+  await page.locator("[data-target-lifecycle]").click();
+  const lifecycle = page.locator(".xv-target-life");
+  const scan = lifecycle.getByRole("button",{name:/扫描整段录制|Scan entire recording/});
+  await scan.click();
+  await lifecycle.getByRole("status").filter({hasText:/已扫描整段|Recording scanned/}).waitFor();
+  const run = lifecycle.locator("[data-target-run]").first();
+  await run.waitFor();
+  assert.match((await run.locator("td").first().getAttribute("title")) ?? "", /^1700000\d{12}$/);
+  const downloading = page.waitForEvent("download");
+  await lifecycle.getByRole("button",{name:"CSV",exact:true}).click();
+  const download = await downloading;
+  const csv = readFileSync(await download.path(),"utf8");
+  assert.match(csv,/from_log_ns/);
+  assert.match(csv,/deadline_clock/);
+  assert.ok(csv.includes(target.id));
+  await run.getByRole("button").click();
   assert.deepEqual(errors,[]);
-  console.log("OK shared decode, mirrored playback and 3D → Raw",target.id);
+  console.log("OK shared decode, mirrored playback, 3D → Raw and target lifecycle scan/export",target.id);
 } finally { await browser.close(); }

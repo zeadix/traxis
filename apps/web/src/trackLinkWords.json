@@ -1,0 +1,38 @@
+{
+  "zh": {
+    "title": "地图与曲线目标联动",
+    "hint": "为选中目标绑定含相同 ID 的话题。地图字段使用 WGS84 经纬度。",
+    "mapTopic": "目标定位话题",
+    "signalTopic": "目标信号话题",
+    "array": "列表路径（留空取根）",
+    "id": "目标 ID 路径",
+    "lat": "纬度路径",
+    "lon": "经度路径",
+    "value": "数值路径",
+    "gap": "最大连续间隔（秒）",
+    "scan": "扫描并联动目标",
+    "choose": "请先在 3D 或图像中选中目标。",
+    "failed": "无法读取目标历史。",
+    "result": "地图 {route} 点 · 曲线 {plot} 点 · 歧义 {ambiguous}",
+    "incomplete": "结果不完整",
+    "matchId": "替代 ID（可选）"
+  },
+  "en": {
+    "title": "Link target to map and plot",
+    "hint": "Bind topics that carry the selected ID. Map fields use WGS84 latitude and longitude.",
+    "mapTopic": "Target position topic",
+    "signalTopic": "Target signal topic",
+    "array": "List path (blank for root)",
+    "id": "Target ID path",
+    "lat": "Latitude path",
+    "lon": "Longitude path",
+    "value": "Value path",
+    "gap": "Maximum continuous gap (s)",
+    "scan": "Scan and link target",
+    "choose": "Select a target in 3D or an image first.",
+    "failed": "Unable to read the target history.",
+    "result": "Map {route} · Plot {plot} · Ambiguous {ambiguous}",
+    "incomplete": "Partial results",
+    "matchId": "Alternate ID (optional)"
+  }
+}

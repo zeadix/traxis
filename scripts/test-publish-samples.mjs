@@ -120,3 +120,35 @@ test("no activation after upload failure, conflicts and redirects are final, nev
   await assert.rejects(publish(activate,{env,build,send:async()=>{throw Error(env.TRAXIS_SAMPLES_TOKEN);}}),
     error=>!error.message.includes(env.TRAXIS_SAMPLES_TOKEN));
 });
+
+test("stream bundles are opt-in, locked and verified before any network write", async()=>{
+  const rejected=[];
+  await assert.rejects(buildPack({withStreams:true,read:async(name,size)=>{
+    if(name.startsWith("stream-")) {
+      rejected.push(name);
+      return Buffer.alloc(size);
+    }
+    return readFile(new URL("../apps/web/public/"+name,import.meta.url));
+  }}),/verification failed/);
+  assert.deepEqual(rejected,["stream-light.xvp"]);
+  await assert.rejects(publish(["--with-streams",...rollback]),/entire previous pack/);
+  const dry=await publish(["--with-streams","--dry-run"],{build:async opts=>{
+    assert.equal(opts.withStreams,true);
+    return pack;
+  }});
+  assert.equal(dry.samples,14);
+});
+
+test("revised robot files use the reviewed directory only when explicitly selected",async()=>{
+  const attempted=[];
+  await assert.rejects(buildPack({withRobots:true,read:async(name,size,base)=>{
+    if(name.startsWith("samples/amr/")) {
+      attempted.push(name);
+      assert.ok(base.endsWith("/.dev-samples/robot-review/"));
+      return Buffer.alloc(size);
+    }
+    return readFile(new URL("../apps/web/public/"+name,import.meta.url));
+  }}),/verification failed/);
+  assert.deepEqual(attempted,["samples/amr/.build-complete"]);
+  await assert.rejects(publish(["--with-robots",...rollback]),/entire previous pack/);
+});

@@ -82,6 +82,7 @@ const emptyDevice:DeviceStatus={mode:"missing",frame:"",ids:[]};
 
 export interface Scene3DPanelProps extends ObjectLink {
   playing?: boolean;
+  comparisonCamera?: { group: object; enabled: boolean; initial?: { yaw:number; pitch:number; dist:number; target:number[] } };
   ds: DataSource | null;
   /** 可选通道清单（面板内选择场景/TF 绑定） */
   channels: { id: number; topic: string; encoding: string; kind?: string; schemaName?: string; sceneBounds?: number[] | null }[];
@@ -189,7 +190,7 @@ const colorLabels = {
 const cropLabels = {lo:"scene3d.clipLo",hi:"scene3d.clipHi",radius:"scene3d.clipRadius"} as const;
 type PickedShape = "cube" | "sphere" | "cylinder" | "cone";
 
-export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, channels, channelId: initialChannelId, timeNs, visibility, onGridChange, sceneChannels, onTopicSolo, pkgUrl, panelId, robotFixedFrame }: Scene3DPanelProps) {
+export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, comparisonCamera, ds, channels, channelId: initialChannelId, timeNs, visibility, onGridChange, sceneChannels, onTopicSolo, pkgUrl, panelId, robotFixedFrame }: Scene3DPanelProps) {
   const lang = getLocale();
   // 绑定自治：场景通道 / TF 通道 / fixed frame 全部面板内管理
   const [channelId, setChannelId] = useState<number | null>(initialChannelId);
@@ -231,15 +232,17 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   const persistCam = () => {
     axis.current?.changed();
     saveCameraState(camKey, cameraRef.current, lastFitRef.current, fixedFrameRef.current, userMovedRef.current);
-    publishCamera(camKey, cameraRef.current); // U6 相机同步：开启时广播给其他 3D 面板
+    if (!comparisonCamera || comparisonCamera.enabled)
+      publishCamera(camKey, cameraRef.current, comparisonCamera?.group); // U6 相机同步：开启时广播给其他 3D 面板
   };
   // U6 相机同步：收到其他面板的相机 → 套用并重绘（key 相同的是自己，跳过）
   const [camSync, setCamSync] = useState(isCameraSync);
   useEffect(() => {
-    if (!camSync) return;
-    return subscribeSyncCameras((cam, key) => {
-      if (key === camKey) return;
-      cameraRef.current = { ...cameraRef.current, ...cam };
+    if (!(comparisonCamera?.enabled ?? camSync)) return;
+    return subscribeSyncCameras((cam, key, group) => {
+      if (group !== comparisonCamera?.group || key === camKey) return;
+      const target = group ? cameraRef.current.target : cam.target;
+      cameraRef.current = { ...cameraRef.current, ...cam, target };
       axis.current?.changed();
       setMode2D(cam.mode2D);
       userMovedRef.current = true;
@@ -248,7 +251,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
       if (r && sc) r.render(sc, cameraRef.current);
       saveCameraState(camKey, cameraRef.current, lastFitRef.current, fixedFrameRef.current, userMovedRef.current);
     });
-  }, [camSync, camKey]);
+  }, [camSync, camKey, comparisonCamera]);
   const cameraRef = useRef<{ yaw: number; pitch: number; dist: number; mode2D: boolean; target?: [number, number, number] }>(
     savedCam?.camera ?? { yaw: 0.8, pitch: 0.6, dist: 30, mode2D: false },
   );
@@ -331,7 +334,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
   };
   // A layout can suggest an opening view for a wide survey or a small object.
   // It must never overwrite a saved user camera or a change during playback.
-  const initial = controls?.win.settings?.initialView as Partial<typeof cameraRef.current> | undefined;
+  const initial = (comparisonCamera?.initial ?? controls?.win.settings?.initialView) as Partial<typeof cameraRef.current> | undefined;
   const initialView = initial && [initial.yaw,initial.pitch,initial.dist].every(Number.isFinite)
     && initial.dist! > 0 && Array.isArray(initial.target) && initial.target.length===3 && initial.target.every(Number.isFinite)
     ? {yaw:initial.yaw,pitch:initial.pitch,dist:initial.dist,target:[...initial.target]} : undefined;
@@ -2138,11 +2141,11 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, ds, 
                   rendererRef.current?.render(sceneRef.current, cameraRef.current);
                 }
               }} />
-            <SceneTool icon="sync" label={t("scene3d.syncView")} title={t("scene3d.syncTitle")}
+            {!comparisonCamera && <SceneTool icon="sync" label={t("scene3d.syncView")} title={t("scene3d.syncTitle")}
               active={camSync} aria-pressed={camSync} onClick={() => {
                 setCamSync(!camSync);
                 setCameraSync(!camSync);
-              }} />
+              }} />}
             <SceneTool icon="ground-grid" label={t("settings.visGrid")} data-scene-grid
               active={vis.grid} aria-pressed={vis.grid} onClick={() => onGridChange(!vis.grid)} />
           </div>

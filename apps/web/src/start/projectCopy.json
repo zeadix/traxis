@@ -1,0 +1,10 @@
+{
+  "guide":"练习指南|Quick guide|Kurzanleitung|Exercice|演習ガイド",
+  "goal":"核对结果|What to look for|Ergebnis prüfen|Résultat attendu|確認ポイント",
+  "events":"关键事件|Key moments|Ereignisse|Moments clés|注目シーン",
+  "layout":"推荐布局|Recommended layout|Empfohlenes Layout|Disposition conseillée|推奨レイアウト",
+  "focus":"定位练习|Jump to exercise|Zur Übung|Aller à l’exercice|演習へ移動",
+  "tutorial":"完整教程|Full tutorial|Anleitung|Tutoriel complet|チュートリアル",
+  "generated":"内置合成|Generated|Synthetisch|Synthèse|内蔵合成",
+  "streamMissing":"环视样例暂不可用。可先打开本地合成的多相机行车。|The camera bundle is unavailable. Try the built-in multi-camera drive.|Das Kamerapaket fehlt. Die integrierte Kamerafahrt ist verfügbar.|Exemple indisponible. Essayer le trajet multi-caméras intégré.|カメラデータがありません。内蔵の複数カメラ走行例をお試しください。"
+}

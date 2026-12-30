@@ -2,7 +2,7 @@
 
 # Rust dependency licences
 
-Every crate in `Cargo.lock` (551 in total), including the ones only used for building, testing or on
+Every crate in `Cargo.lock` (557 in total), including the ones only used for building, testing or on
 platforms other than the one you are on. The licence is the expression declared in the crate's manifest, which is
 the same declaration `cargo deny` checks against the list in `deny.toml`. The project's own crates are not listed:
 `xv-bundle`, `xv-cli`, `xv-codec-video`, `xv-convert`, `xv-convert-wasm`, `xv-desktop`, `xv-format`, `xv-io`, `xv-mcap`, `xv-mcp`, `xv-plan`, `xv-playback1`, `xv-query`, `xv-record`, `xv-rosmsg`, `xv-wasm`, `xvdata-py`, `xvp-agent`.
@@ -11,7 +11,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 
 | Licence (as declared)                               | Crates |
 | --------------------------------------------------- | ------ |
-| MIT OR Apache-2.0                                   | 255    |
+| MIT OR Apache-2.0                                   | 258    |
 | MIT                                                 | 121    |
 | Apache-2.0 OR MIT                                   | 40     |
 | MIT/Apache-2.0                                      | 26     |
@@ -20,9 +20,9 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | Unlicense OR MIT                                    | 9      |
 | BSD-3-Clause                                        | 7      |
 | MPL-2.0                                             | 7      |
+| Apache-2.0                                          | 6      |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 5      |
 | Apache-2.0/MIT                                      | 5      |
-| Apache-2.0                                          | 3      |
 | Apache-2.0 OR ISC OR MIT                            | 3      |
 | CDLA-Permissive-2.0                                 | 3      |
 | ISC                                                 | 3      |
@@ -145,6 +145,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | dtoa-short                       | 0.3.5                         | MPL-2.0                                             | https://github.com/upsuper/dtoa-short                                         |
 | dunce                            | 1.0.5                         | CC0-1.0 OR MIT-0 OR Apache-2.0                      | https://gitlab.com/kornelski/dunce                                            |
 | dyn-clone                        | 1.0.20                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/dyn-clone                                          |
+| either                           | 1.19.0                        | MIT OR Apache-2.0                                   | https://github.com/rayon-rs/either                                            |
 | embed-resource                   | 3.0.11                        | MIT                                                 | https://github.com/nabijaczleweli/rust-embed-resource                         |
 | embed_plist                      | 1.2.2                         | MIT OR Apache-2.0                                   | https://github.com/nvzqz/embed-plist-rs                                       |
 | equivalent                       | 1.0.2                         | Apache-2.0 OR MIT                                   | https://github.com/indexmap-rs/equivalent                                     |
@@ -228,6 +229,7 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | indexmap                         | 2.14.1                        | Apache-2.0 OR MIT                                   | https://github.com/indexmap-rs/indexmap                                       |
 | infer                            | 0.22.0                        | MIT                                                 | https://github.com/bojand/infer                                               |
 | ipnet                            | 2.12.1                        | MIT OR Apache-2.0                                   | https://github.com/krisprice/ipnet                                            |
+| itertools                        | 0.14.0                        | MIT OR Apache-2.0                                   | https://github.com/rust-itertools/itertools                                   |
 | itoa                             | 1.0.18                        | MIT OR Apache-2.0                                   | https://github.com/dtolnay/itoa                                               |
 | javascriptcore-rs                | 1.1.2                         | MIT                                                 | https://github.com/tauri-apps/javascriptcore-rs                               |
 | javascriptcore-rs-sys            | 1.1.1                         | MIT                                                 | https://github.com/tauri-apps/javascriptcore-rs                               |
@@ -339,6 +341,10 @@ the same declaration `cargo deny` checks against the list in `deny.toml`. The pr
 | proc-macro-error-attr            | 1.0.4                         | MIT OR Apache-2.0                                   | https://gitlab.com/CreepySkeleton/proc-macro-error                            |
 | proc-macro2                      | 0.4.30                        | MIT/Apache-2.0                                      | https://github.com/alexcrichton/proc-macro2                                   |
 | proc-macro2                      | 1.0.107                       | MIT OR Apache-2.0                                   | https://github.com/dtolnay/proc-macro2                                        |
+| prost                            | 0.13.5                        | Apache-2.0                                          | https://github.com/tokio-rs/prost                                             |
+| prost-derive                     | 0.13.5                        | Apache-2.0                                          | https://github.com/tokio-rs/prost                                             |
+| prost-reflect                    | 0.14.7                        | MIT OR Apache-2.0                                   | https://github.com/andrewhickman/prost-reflect                                |
+| prost-types                      | 0.13.5                        | Apache-2.0                                          | https://github.com/tokio-rs/prost                                             |
 | pyo3                             | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
 | pyo3-build-config                | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |
 | pyo3-ffi                         | 0.29.3                        | MIT OR Apache-2.0                                   | https://github.com/pyo3/pyo3                                                  |

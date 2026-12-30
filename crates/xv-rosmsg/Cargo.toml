@@ -11,6 +11,7 @@ default = ["bz2", "sqlite"]
 # bz2 用纯 Rust 解码器（bzip2-rs，wasm32 可用）；sqlite 依赖 C 库（wasm32 关闭默认特性）
 bz2 = ["dep:bzip2-rs"]
 sqlite = ["dep:rusqlite"]
+exact-wasm = []
 
 [dependencies]
 serde_json = "1"

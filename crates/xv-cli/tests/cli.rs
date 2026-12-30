@@ -623,6 +623,31 @@ fn unchunked_no_summary_preserves_source_context_and_rejects_stale_cache() {
         dir.join("bad.mcap").to_str().unwrap(),
     ]);
     assert_ne!(code(&result), 0);
+    let filtered_mcap = dir.join("stripped.mcap");
+    let result = xv(&[
+        "export-mcap",
+        pkg.to_str().unwrap(),
+        "--strip-metadata",
+        "-o",
+        filtered_mcap.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+    let filtered = std::fs::read(&filtered_mcap).unwrap();
+    for field in [b"rpm".as_slice(), b"custom", b"calibration"] {
+        assert!(!filtered.windows(field.len()).any(|slice| slice == field));
+    }
+    let filtered_pkg = dir.join("stripped-reopened");
+    let result = xv(&[
+        "convert",
+        filtered_mcap.to_str().unwrap(),
+        "-o",
+        filtered_pkg.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+    let reopened: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(filtered_pkg.join("manifest.json")).unwrap())
+            .unwrap();
+    assert_eq!(reopened["message_count"], "1");
     bytes[30] ^= 1;
     std::fs::write(src, bytes).unwrap();
     assert_ne!(code(&batch()), 0);
@@ -692,4 +717,472 @@ fn recover_only_an_intact_store_with_truncated_directory() {
     drop(f);
     assert_eq!(code(&xv(&args)), 1);
     assert!(!new.exists());
+}
+
+#[test]
+fn export_mcap_redacts_json_fields_without_publishing_failed_exports() {
+    use xv_record::{McapRecorder, RecordOptions, RecordingChannel, RecordingMessage};
+
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.mcap");
+    let package = dir.path().join("package");
+    let dest = dir.path().join("share.mcap");
+    let policy = dir.path().join("policy.json");
+    let mut rec = McapRecorder::<std::fs::File>::start(&source, RecordOptions::default()).unwrap();
+    rec.add_schema(
+        7,
+        "source-secret",
+        "jsonschema",
+        br#"{"properties":{"secret":{"type":"string"}}}"#,
+    )
+    .unwrap();
+    rec.add_channel_with_metadata(
+        RecordingChannel {
+            id: 1,
+            schema_id: 7,
+            topic: "/drive".into(),
+            message_encoding: "json".into(),
+            track_id: 0,
+        },
+        &std::collections::BTreeMap::from([("source-key".into(), "not for export".into())]),
+    )
+    .unwrap();
+    rec.add_channel(RecordingChannel {
+        id: 2,
+        schema_id: 0,
+        topic: "/opaque".into(),
+        message_encoding: "custom".into(),
+        track_id: 0,
+    })
+    .unwrap();
+    for (i, (channel_id, data)) in [
+        (
+            1,
+            br#"{"speed":7,"secret":"omit","actors":[{"id":12,"token":"omit"}]}"#.as_slice(),
+        ),
+        (2, b"opaque payload"),
+        (1, br#"{"speed":8,"actors":[{"id":13},{"name":"omit"}]}"#),
+        (1, br#"{"speed":9,"speed":20}"#),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let stamp = (i as u64 + 1) * 1_000_000_000;
+        rec.record_message(RecordingMessage {
+            channel_id,
+            sequence: i as u32 + 100,
+            log_time_ns: stamp,
+            publish_time_ns: stamp - 25,
+            data: data.to_vec(),
+        })
+        .unwrap();
+    }
+    rec.finish().unwrap();
+    let convert = xv(&[
+        "convert",
+        source.to_str().unwrap(),
+        "-o",
+        package.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&convert), 0, "{}", stderr(&convert));
+
+    let export = |output: &std::path::Path, extra: &[&str]| {
+        let mut flags = vec![
+            "export-mcap",
+            package.to_str().unwrap(),
+            "--redact-json",
+            policy.to_str().unwrap(),
+            "-o",
+            output.to_str().unwrap(),
+        ];
+        flags.extend_from_slice(extra);
+        xv(&flags)
+    };
+
+    let good_rules = br#"{"/drive":["/speed","/actors/*/id"]}"#;
+    std::fs::write(&policy, good_rules).unwrap();
+    let result = export(&dest, &["--t1", "3000000000"]);
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+    let summary = xv_mcap::read_summary(&dest).unwrap();
+    assert!(summary.schemas.is_empty());
+    assert_eq!(summary.channels.len(), 1);
+    assert_eq!(summary.channels[0].topic, "/drive");
+    assert_eq!(summary.channels[0].schema_id, 0);
+    assert!(summary.channels[0].metadata.is_empty());
+    let mut stream = xv_mcap::MessageStream::open(&dest).unwrap();
+    let first = stream.next_ref().unwrap().unwrap();
+    assert_eq!(first.data, br#"{"actors":[{"id":12}],"speed":7}"#);
+    assert_eq!(
+        (first.sequence, first.log_time_ns, first.publish_time_ns),
+        (100, 1_000_000_000, 999_999_975)
+    );
+    let second = stream.next_ref().unwrap().unwrap();
+    assert_eq!(second.data, br#"{"actors":[{"id":13},null],"speed":8}"#);
+    assert!(stream.next_ref().unwrap().is_none());
+    drop(stream);
+    let original_output = std::fs::read(&dest).unwrap();
+    assert_eq!(code(&export(&dest, &["--t1", "3000000000"])), 1);
+    assert_eq!(std::fs::read(&dest).unwrap(), original_output);
+
+    let failure = dir.path().join("failure.mcap");
+    let cases = [
+        (good_rules.as_slice(), vec![], "重复字段"),
+        (
+            br#"{"/drive":["/misspelled"]}"#,
+            vec!["--t1", "3000000000"],
+            "从未找到",
+        ),
+        (br#"{"/unknown":["/speed"]}"#, vec![], "不存在"),
+        (br#"{"/opaque":["/speed"]}"#, vec![], "不支持 JSON 脱敏"),
+    ];
+    for (rules, flags, error) in cases {
+        std::fs::write(&policy, rules).unwrap();
+        let result = export(&failure, &flags);
+        assert_eq!(code(&result), 1, "{}", stderr(&result));
+        assert!(stderr(&result).contains(error), "{}", stderr(&result));
+        assert!(!failure.exists());
+        assert!(!std::fs::read_dir(dir.path()).unwrap().any(|entry| entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".traxis-export-")));
+    }
+}
+
+#[test]
+fn export_mcap_projects_binary_messages_without_publish_on_failure() {
+    use prost_reflect::prost::Message;
+    use prost_reflect::prost_types::{
+        field_descriptor_proto::{Label, Type},
+        DescriptorProto, FieldDescriptorProto, FileDescriptorProto, FileDescriptorSet,
+    };
+    use xv_record::{McapRecorder, RecordOptions, RecordingChannel, RecordingMessage};
+
+    let field = |name: &str, number, kind: Type| FieldDescriptorProto {
+        name: Some(name.into()),
+        number: Some(number),
+        r#type: Some(kind as i32),
+        ..Default::default()
+    };
+    let descriptors = FileDescriptorSet {
+        file: vec![FileDescriptorProto {
+            name: Some("redaction.proto".into()),
+            package: Some("synthetic".into()),
+            syntax: Some("proto3".into()),
+            message_type: vec![
+                DescriptorProto {
+                    name: Some("Frame".into()),
+                    field: vec![
+                        field("measurement", 1, Type::Uint64),
+                        field("secret", 2, Type::String),
+                        FieldDescriptorProto {
+                            label: Some(Label::Repeated as i32),
+                            type_name: Some(".synthetic.Actor".into()),
+                            ..field("actors", 3, Type::Message)
+                        },
+                    ],
+                    ..Default::default()
+                },
+                DescriptorProto {
+                    name: Some("Actor".into()),
+                    field: vec![
+                        field("id", 1, Type::Int32),
+                        field("secret", 2, Type::String),
+                    ],
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        }],
+    }
+    .encode_to_vec();
+    let ros_def = b"uint64 measurement\nstring secret\nexample/Actor[] actors\n==============\nMSG: example/Actor\nint32 id\nstring secret\n";
+    let mut protobuf = vec![0x08];
+    protobuf.extend([0xff; 9]); // UINT64_MAX, all bits preserved in the JSON output.
+    protobuf.extend([0x01, 0x12, 1, b'x', 0x1a, 5, 8, 12, 0x12, 1, b'x']);
+    protobuf.extend([0x42, 1, b'y']); // Unknown source field, never copied into output.
+    let ros1 = [
+        u64::MAX.to_le_bytes().as_slice(),
+        &1u32.to_le_bytes(),
+        b"x",
+        &1u32.to_le_bytes(),
+        &13i32.to_le_bytes(),
+        &1u32.to_le_bytes(),
+        b"x",
+    ]
+    .concat();
+    let cdr = [
+        [0, 1, 0, 0].as_slice(),
+        &u64::MAX.to_le_bytes(),
+        &2u32.to_le_bytes(),
+        b"x\0",
+        b"12", // CDR alignment bytes must never survive JSON projection.
+        &1u32.to_le_bytes(),
+        &14i32.to_le_bytes(),
+        &2u32.to_le_bytes(),
+        b"x\0",
+    ]
+    .concat();
+    let mut malformed = cdr.clone();
+    malformed[1] = 3; // PL_CDR is not the sequential CDR layout in the .msg.
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.mcap");
+    let pkg = dir.path().join("package");
+    let output = dir.path().join("share.mcap");
+    let policy = dir.path().join("fields.json");
+
+    let mut rec = McapRecorder::<std::fs::File>::start(&source, RecordOptions::default()).unwrap();
+    for (id, name, encoding, schema_name, schema_encoding, schema, bytes) in [
+        (
+            1,
+            "/proto",
+            "protobuf",
+            "synthetic.Frame",
+            "protobuf",
+            descriptors.as_slice(),
+            protobuf,
+        ),
+        (
+            2,
+            "/ros1",
+            "ros1",
+            "example/Frame",
+            "ros1msg",
+            ros_def.as_slice(),
+            ros1,
+        ),
+        (
+            3,
+            "/ros2",
+            "cdr",
+            "example/msg/Frame",
+            "ros2msg",
+            ros_def.as_slice(),
+            cdr,
+        ),
+        (
+            4,
+            "/incompatible",
+            "cdr",
+            "example/msg/Frame",
+            "ros2msg",
+            ros_def.as_slice(),
+            malformed,
+        ),
+    ] {
+        rec.add_schema(id, schema_name, schema_encoding, schema)
+            .unwrap();
+        rec.add_channel_with_metadata(
+            RecordingChannel {
+                id,
+                schema_id: id,
+                topic: name.into(),
+                message_encoding: encoding.into(),
+                track_id: 0,
+            },
+            &std::collections::BTreeMap::from([("private".into(), "channel context".into())]),
+        )
+        .unwrap();
+        rec.record_message(RecordingMessage {
+            channel_id: id,
+            sequence: u32::from(id) + 10,
+            log_time_ns: u64::from(id) * 1_000_000,
+            publish_time_ns: u64::from(id) * 1_000_000 - 5,
+            data: bytes,
+        })
+        .unwrap();
+    }
+    rec.finish().unwrap();
+    let original = std::fs::read(&source).unwrap();
+    let result = xv(&[
+        "convert",
+        source.to_str().unwrap(),
+        "-o",
+        pkg.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+
+    let policy_for = |names: &[&str]| {
+        let fields: std::collections::BTreeMap<_, _> = names
+            .iter()
+            .map(|name| (*name, ["/measurement", "/actors/*/id"]))
+            .collect();
+        std::fs::write(&policy, serde_json::to_vec(&fields).unwrap()).unwrap();
+    };
+    let export = |destination: &std::path::Path, flag: &str| {
+        xv(&[
+            "export-mcap",
+            pkg.to_str().unwrap(),
+            flag,
+            policy.to_str().unwrap(),
+            "-o",
+            destination.to_str().unwrap(),
+        ])
+    };
+    policy_for(&["/proto", "/ros1", "/ros2"]);
+    let result = export(&output, "--redact-fields");
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+    let summary = xv_mcap::read_summary(&output).unwrap();
+    assert!(summary.schemas.is_empty());
+    assert_eq!(summary.channels.len(), 3);
+    assert!(summary
+        .channels
+        .iter()
+        .all(|ch| ch.message_encoding == "json" && ch.schema_id == 0 && ch.metadata.is_empty()));
+    let mut messages = xv_mcap::MessageStream::open(&output).unwrap();
+    for id in 1..=3 {
+        let message = messages.next_ref().unwrap().unwrap();
+        let expected = serde_json::json!({"measurement":u64::MAX, "actors":[{"id":id + 11}]});
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(message.data).unwrap(),
+            expected
+        );
+        assert_eq!(message.sequence, id + 10);
+        assert_eq!(message.log_time_ns, u64::from(id) * 1_000_000);
+        assert_eq!(message.publish_time_ns, u64::from(id) * 1_000_000 - 5);
+    }
+    assert!(messages.next_ref().unwrap().is_none());
+
+    let rejected = dir.path().join("rejected.mcap");
+    assert_eq!(code(&export(&rejected, "--redact-json")), 1);
+    policy_for(&["/proto", "/incompatible"]);
+    let result = export(&rejected, "--redact-fields");
+    assert_eq!(code(&result), 1, "{}", stderr(&result));
+    assert!(stderr(&result).contains("普通 CDR1"), "{}", stderr(&result));
+    assert!(!rejected.exists());
+    assert_eq!(std::fs::read(&source).unwrap(), original);
+    assert!(!std::fs::read_dir(dir.path()).unwrap().any(|entry| entry
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with(".traxis-export-")));
+}
+
+#[test]
+fn export_mcap_projects_ros_idl_and_xcdr_without_publishing_malformed_messages() {
+    use xv_record::{McapRecorder, RecordOptions, RecordingChannel, RecordingMessage};
+
+    let positional =
+        b"module auto_test { module msg { struct Telemetry { uint32 speed; string secret; }; }; };";
+    let mutable = b"module auto_test { module msg { @mutable struct Telemetry { @id(2) uint32 speed; @id(8) string secret; }; }; };";
+    let plain_cdr2 = [0, 7, 0, 0, 25, 0, 0, 0, 2, 0, 0, 0, b'x', 0];
+    let pl_cdr = [
+        0, 2, 0, 0, // Big endian.
+        0, 8, 0, 6, 0, 0, 0, 2, b'x', 0, 71, 72, 0, 2, 0, 4, 0, 0, 0, 26, 0x7f, 2, 0, 0,
+    ];
+    let pl_cdr2 = [
+        0, 0x0b, 0, 0, 22, 0, 0, 0, 2, 0, 0, 0x20, 27, 0, 0, 0, 8, 0, 0, 0x40, 6, 0, 0, 0, 2, 0, 0,
+        0, b'x', 0,
+    ];
+    let mut unknown_required_member = pl_cdr2;
+    unknown_required_member[8] = 9;
+    unknown_required_member[11] |= 0x80;
+    let mut duplicate_id = pl_cdr2;
+    duplicate_id[16] = 2;
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("synthetic.mcap");
+    let xvp = dir.path().join("synthetic-xvp");
+    let output = dir.path().join("projected.mcap");
+    let policy = dir.path().join("policy.json");
+    let mut recorder =
+        McapRecorder::<std::fs::File>::start(&input, RecordOptions::default()).unwrap();
+    for (index, (topic, schema, payload)) in [
+        ("/plain", &positional[..], &plain_cdr2[..]),
+        ("/pl_cdr", &mutable[..], &pl_cdr[..]),
+        ("/pl_cdr2", &mutable[..], &pl_cdr2[..]),
+        ("/truncated", &mutable[..], &pl_cdr2[..pl_cdr2.len() - 1]),
+        ("/required", &mutable[..], &unknown_required_member[..]),
+        ("/duplicate", &mutable[..], &duplicate_id[..]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let id = index as u16 + 1;
+        recorder
+            .add_schema(id, "auto_test/msg/Telemetry", "ros2idl", schema)
+            .unwrap();
+        recorder
+            .add_channel(RecordingChannel {
+                id,
+                schema_id: id,
+                topic: topic.into(),
+                message_encoding: "cdr".into(),
+                track_id: 0,
+            })
+            .unwrap();
+        recorder
+            .record_message(RecordingMessage {
+                channel_id: id,
+                sequence: u32::from(id) + 10,
+                log_time_ns: u64::from(id) * 1_000_000,
+                publish_time_ns: u64::from(id) * 1_000_000 - 3,
+                data: payload.to_vec(),
+            })
+            .unwrap();
+    }
+    recorder.finish().unwrap();
+    let original = std::fs::read(&input).unwrap();
+    let converted = xv(&[
+        "convert",
+        input.to_str().unwrap(),
+        "-o",
+        xvp.to_str().unwrap(),
+    ]);
+    assert_eq!(code(&converted), 0, "{}", stderr(&converted));
+
+    let project = |topics: &[&str], output: &std::path::Path| {
+        let allowlist = topics
+            .iter()
+            .map(|topic| (*topic, ["/speed"]))
+            .collect::<std::collections::BTreeMap<_, _>>();
+        std::fs::write(&policy, serde_json::to_vec(&allowlist).unwrap()).unwrap();
+        xv(&[
+            "export-mcap",
+            xvp.to_str().unwrap(),
+            "--redact-fields",
+            policy.to_str().unwrap(),
+            "-o",
+            output.to_str().unwrap(),
+        ])
+    };
+
+    let result = project(&["/plain", "/pl_cdr", "/pl_cdr2"], &output);
+    assert_eq!(code(&result), 0, "{}", stderr(&result));
+    let summary = xv_mcap::read_summary(&output).unwrap();
+    assert!(summary.schemas.is_empty());
+    assert_eq!(summary.channels.len(), 3);
+    assert!(summary
+        .channels
+        .iter()
+        .all(|ch| ch.schema_id == 0 && ch.message_encoding == "json"));
+    let mut messages = xv_mcap::MessageStream::open(&output).unwrap();
+    for id in 1..=3 {
+        let message = messages.next_ref().unwrap().unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(message.data).unwrap(),
+            serde_json::json!({"speed":24 + id})
+        );
+        assert_eq!(message.log_time_ns, u64::from(id) * 1_000_000);
+        assert_eq!(message.publish_time_ns, u64::from(id) * 1_000_000 - 3);
+        assert_eq!(message.sequence, id + 10);
+    }
+    assert!(messages.next_ref().unwrap().is_none());
+
+    let rejected = dir.path().join("rejected.mcap");
+    for (topic, expected) in [
+        ("/truncated", "负载截断"),
+        ("/required", "必识别成员"),
+        ("/duplicate", "重复成员 ID"),
+    ] {
+        let result = project(&["/plain", topic], &rejected);
+        assert_eq!(code(&result), 1, "{}", stderr(&result));
+        assert!(stderr(&result).contains(expected), "{}", stderr(&result));
+        assert!(!rejected.exists());
+    }
+    assert_eq!(std::fs::read(&input).unwrap(), original);
+    assert!(!std::fs::read_dir(dir.path()).unwrap().any(|entry| entry
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with(".traxis-export-")));
 }

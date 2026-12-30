@@ -7,8 +7,10 @@ import { initSync, XvpPackage } from "../../apps/web/src/wasm-pkg/xv_wasm.js";
 const read = path => readFileSync(new URL("../../apps/web/" + path, import.meta.url));
 initSync({ module: read("src/wasm-pkg/xv_wasm_bg.wasm") });
 
+const review = process.argv.includes("--review");
 for (const sample of ["amr", "arm", "grasp", "humanoid"]) {
-  const file = path => read("public/samples/" + sample + "/" + path);
+  const upgraded = review && ["amr","arm"].includes(sample);
+  const file = path => read((upgraded?".dev-samples/robot-review":"public")+"/samples/" + sample + "/" + path);
   const pkg = new XvpPackage(file("index.bin"));
   try {
     pkg.load_manifest(file("manifest.json"));
@@ -28,13 +30,23 @@ for (const sample of ["amr", "arm", "grasp", "humanoid"]) {
     const names = get("/joint_states", 0).name;
     const xyz = p => [p.x, p.y, p.z];
     // Read out of order to check the pose after a backwards seek, including one-shot /tf_static.
-    for (const sec of [0, 4, 16, 2.5, 6, 12, 1]) {
+    for (const sec of [0, 4, 16, 2.5, 6, 12, 1, 8, 13]) {
       const feedback = get("/joint_states", sec);
       const command = get("/joint_commands", sec);
       assert.deepEqual(feedback.name, names);
       assert.deepEqual(command.name, names);
       assert.equal(feedback.header.stamp.sec * 1e9 + feedback.header.stamp.nanosec, t(sec));
-      if (sec < 16) assert.deepEqual(command.position, get("/joint_states", sec + .1).position);
+      if (upgraded && sample==="arm" && sec===12) {
+        const event=get("/arm/tracking",sec);
+        const pan=names.indexOf("shoulder_pan");
+        assert.equal(event.feedback_rad,feedback.position[pan]);
+        assert.equal(event.target_rad,command.position[pan]);
+        assert.equal(event.error_rad,event.feedback_rad-event.target_rad);
+        assert.ok(event.warning && event.error_rad>.46 && event.lead_ms===340);
+      } else if (sec < 16) {
+        assert.deepEqual(command.position, get("/joint_states", sec + .1).position);
+        if(upgraded && sample==="arm")assert.equal(get("/arm/tracking",sec).warning,false);
+      }
       for (const key of ["position", "velocity", "effort"]) {
         assert.equal(feedback[key].length, names.length);
         assert.ok(feedback[key].every(Number.isFinite));
@@ -48,6 +60,15 @@ for (const sample of ["amr", "arm", "grasp", "humanoid"]) {
       if (sample === "amr") {
         const { pose, twist } = get("/odom", sec);
         samePosition("base_link", pose.pose.position);
+        if(upgraded && [4,6,8].includes(sec)) {
+          const event=get("/amr/tracking",sec);
+          const {x,y}=pose.pose.position;
+          const plan=get("/plan",sec).poses[sec*4].pose.position;
+          assert.ok(Math.abs(Math.hypot(x-plan.x,y-plan.y)-event.deviation_m)<1e-6);
+          assert.equal(event.deviation_m,sec===6?.5:0);
+          assert.equal(event.avoiding_shelf,sec===6);
+          assert.deepEqual(get("/path",sec).poses.at(-1).pose.position,pose.pose.position);
+        }
         assert.ok(frames.laser);
         assert.equal(get("/robot/speed", sec).speed_mps, twist.twist.linear.x);
         assert.equal(get("/scan", sec).ranges.length, 360);

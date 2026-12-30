@@ -1,0 +1,20 @@
+{
+  "zh": {
+    "generate": "补生成缩略图",
+    "queued": "已提交缩略图生成任务",
+    "busy": "缩略图生成队列已满，稍后可重试",
+    "skipped": "没有新增缩略图任务",
+    "pending": "缩略图生成中",
+    "retry": "可重试生成缩略图",
+    "unavailable": "无法自动生成缩略图"
+  },
+  "en": {
+    "generate": "Generate missing thumbnails",
+    "queued": "Thumbnail jobs queued",
+    "busy": "Thumbnail queue is full. Retry shortly.",
+    "skipped": "No additional thumbnail jobs",
+    "pending": "Generating thumbnail",
+    "retry": "Retry available for thumbnail",
+    "unavailable": "Automatic thumbnail unavailable"
+  }
+}

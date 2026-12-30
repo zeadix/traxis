@@ -1,0 +1,66 @@
+{
+  "tracking": {
+    "group": "vehicle",
+    "duration": 30,
+    "initial": 14,
+    "title": "路口目标复盘|Crosswalk tracking|Objektverfolgung|Suivi au passage piéton|横断歩道の追跡",
+    "description": "行人丢失与重获 · 跨面板联动|Lost and reacquired tracks across views|Verlust und Wiedererfassung in allen Ansichten|Perte et reprise dans les vues liées|見失いと再捕捉・パネル連動",
+    "tags": "Lifecycle ROS1 ROS2 CDR Protobuf GPS 目标生命周期"
+  },
+  "regression": {
+    "group": "vehicle",
+    "duration": 30,
+    "initial": 14,
+    "title": "感知算法 A/B 对比|Detection A/B test|A/B-Erkennungsvergleich|Comparaison de détection A/B|物体検出 A/B 比較",
+    "description": "双源对齐 · 漏检与误检|Align clocks and inspect missed and false detections|Zeitabgleich und Fehlklassifikationen|Synchronisation et erreurs de détection|時刻合わせ・見逃しと誤検出",
+    "tags": "compare regression 双源 对比 算法"
+  },
+  "streaming": {
+    "group": "vehicle",
+    "duration": 12,
+    "initial": 0,
+    "title": "九路环视回放|Nine-camera replay|Neun Kameras|Relecture à neuf caméras|9 台のカメラ再生",
+    "description": "H.264 · 单文件在线点云|H.264 · Streamed point cloud|H.264 · Punktwolken-Stream|H.264 · Nuage de points|H.264・点群ストリーム",
+    "tags": "network cache 九路 在线 1080p XVP"
+  },
+  "faults": {
+    "group": "vehicle",
+    "duration": 30,
+    "initial": 15,
+    "title": "多传感器故障排查|Sensor fault investigation|Sensorfehleranalyse|Diagnostic des capteurs|センサー異常の調査",
+    "description": "时钟漂移 · 断采 · 定位失效|Clock drift, gaps and lost fixes|Drift, Lücken und GPS-Ausfall|Dérive, coupures et perte GPS|時刻ずれ・欠損・測位不能",
+    "tags": "TF GPS LiDAR health 诊断 数据健康 时间同步 日志"
+  },
+  "sequence": {
+    "group": "vehicle",
+    "duration": 30,
+    "initial": 8,
+    "title": "跨文件连续复盘|Multi-file replay|Dateiübergreifende Wiedergabe|Relecture multi-fichiers|複数ファイルの連続再生",
+    "description": "三段 MCAP · 制动与断采|Three MCAPs, braking and a gap|Drei MCAPs, Bremsung und Lücke|Trois MCAP, freinage et coupure|MCAP 3 区間・制動と欠損",
+    "tags": "录制 分段 sequence MCAP"
+  },
+  "gps-recovery": {
+    "group": "vehicle",
+    "duration": 30,
+    "initial": 8,
+    "title": "车队 GPS 定位恢复|Fleet GPS recovery|GPS-Wiedererfassung|Retour du GPS|車両の GPS 復旧",
+    "description": "双车轨迹 · 路线偏差|Two vehicles, route deviation|Zwei Fahrzeuge, Kursabweichung|Deux véhicules, écart de trajet|2 台の走行軌跡・経路偏差",
+    "tags": "地图 定位 轨迹 NavSatFix"
+  },
+  "protocols": {
+    "group": "ros",
+    "duration": 30,
+    "initial": 6,
+    "title": "多协议原始日志|Raw protocol logs|Rohdatenprotokolle|Journaux bruts|プロトコルの生ログ",
+    "description": "CAN + DBC · MAVLink · ULog · AIS|CAN + DBC · MAVLink · ULog · AIS|CAN + DBC · MAVLink · ULog · AIS|CAN + DBC · MAVLink · ULog · AIS|CAN + DBC · MAVLink · ULog · AIS",
+    "tags": "TLog NMEA 解析 导入"
+  },
+  "acoustics": {
+    "group": "robot",
+    "duration": 30,
+    "initial": 9,
+    "title": "电机声画同步|Motor audio and video|Motorbild und Ton|Son et image du moteur|モーターの映像と音",
+    "description": "轴承异响 · 振动曲线|Bearing rattle and vibration|Lagerschaden und Vibration|Bruit de roulement et vibrations|軸受の異音と振動",
+    "tags": "音频 声音 WAV audio"
+  }
+}

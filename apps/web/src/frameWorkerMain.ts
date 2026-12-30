@@ -16,7 +16,7 @@ import { installObjectStoreResolver } from "./objectStore/resolve";
  */
 import { loadXvModule, type XvpPackage } from "./wasm";
 import { VideoPagePool } from "./videoPagePool";
-import { registerVideoPool, enableSparse, ensureFrameBytes, ensureGopForFrame, warmGop, ensureRanges, isKeyframesOnly, isSparseEnabled, isVideoPack, noteVideoPack, prefetchGops, coveredSpansForTrack, readPackBytes, registerBundleEntries, setKeyframesOnly, setPrefetchBudget, setPrefetchSpeed, SPARSE_BUDGET_DEFAULT, takeFetchFault, type BundleEntry, type Fault } from "./sparsePack";
+import { rangeStats, registerVideoPool, enableSparse, ensureFrameBytes, ensureGopForFrame, warmGop, ensureRanges, isKeyframesOnly, isSparseEnabled, isVideoPack, noteVideoPack, prefetchGops, coveredSpansForTrack, readPackBytes, registerBundleEntries, setKeyframesOnly, setPrefetchBudget, setPrefetchSpeed, SPARSE_BUDGET_DEFAULT, takeFetchFault, type BundleEntry, type Fault } from "./sparsePack";
 import { errorText } from "./netError";
 import { SeriesMemo } from "./seriesMemo";
 import { gpsPage, type GpsRequest } from "./map/gpsDecode";
@@ -256,6 +256,9 @@ self.onmessage = async (e: MessageEvent) => {
         post(id, { ok: true, spans: coveredSpansForTrack(pkg!, e.data.trackId as number) });
         return;
       }
+      case "range_stats":
+        post(id, {ok:true,value:rangeStats()});
+        return;
       case "pack_stats": {
         // E1 诊断：worker 视频包的常驻内存（稀疏/稠密同口径）
         const packPaths = JSON.parse(pkg!.pack_paths_json()) as string[];

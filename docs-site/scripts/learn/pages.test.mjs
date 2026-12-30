@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { lessons } from "./lessons.mjs";
+import { projectExercise } from "./workshops.mjs";
 import { checkTutorials, registry, searchSections, tutorialViewer } from "./pages.mjs";
 
 test("exercise links support sibling apps, standalone previews and explicit desktop builds", () => {
@@ -17,7 +18,7 @@ test("exercise links support sibling apps, standalone previews and explicit desk
   }
 });
 
-test("all registered panels and tools have a localized exercise or a bring-your-own-data route", () => {
+test("all registered panels and tools launch a localized sample exercise", () => {
   const pages = checkTutorials();
   const viewer = tutorialViewer();
   const {panels, languages} = registry;
@@ -39,13 +40,11 @@ test("all registered panels and tools have a localized exercise or a bring-your-
       const {searchParams} = new URL(href, "https://example.invalid");
       assert.equal(searchParams.get("lang"), lang);
       assert.ok(!searchParams.has("pkg"));
-      if (panel.id === "audio") {
-        assert.ok(!searchParams.has("sample") && !searchParams.has("panel"));
-      } else {
-        assert.equal(searchParams.get("panel"), panel.id);
-        assert.equal(searchParams.get("sample"), lessons.get(panel.id).sample);
-        assert.equal(searchParams.get("t"), String(lessons.get(panel.id).time));
-      }
+      assert.ok(lessons.get(panel.id).sample);
+      assert.equal(searchParams.get("panel"), panel.id);
+      assert.equal(searchParams.get("sample"), lessons.get(panel.id).sample);
+      assert.equal(searchParams.get("t"), String(lessons.get(panel.id).time));
+      assert.ok(markdown.includes("#case-" + lessons.get(panel.id).sample));
     }
   }
 });
@@ -75,4 +74,39 @@ test("reject incomplete, mistimed, misbound and missing tutorials and restore af
   mutate({ issue: "missing" }, /Missing zh text/);
   mutate(null, /Missing or duplicate panel/);
   assert.doesNotThrow(checkTutorials);
+});
+
+test("each gallery entry opens its own exercise with a concrete result in every locale", () => {
+  assert.equal(lessons.get("audio").sample,"acoustics");
+  assert.equal(lessons.get("compare").sample,"regression");
+  for(const {params,content} of checkTutorials().filter(page=>page.params.tutorial.endsWith("guide/projects"))) {
+    const lang=params.tutorial.startsWith("guide/")?"en":params.tutorial.split("/")[0];
+    const sections=content.split("\n## ").slice(1);
+    assert.equal(sections.length,registry.samples.length);
+    for(const sample of registry.samples) {
+      const section=sections.find(str=>str.startsWith(sample.title[lang]+" {#case-"+sample.id+"}"));
+      assert.ok(section,sample.id);
+      const task=projectExercise(sample.id,registry.languages.indexOf(lang),lessons);
+      assert.ok(section.includes("**"),sample.id);
+      assert.ok(section.includes(task.action)&&section.includes(task.result),sample.id);
+      if(task.analysis)assert.ok(section.includes(task.analysis),sample.id);
+      if(!tutorialViewer())continue;
+      const entry=section.match(/class="learn-open" href="([^"]+)"/);
+      const query=new URL(entry[1].replaceAll("&amp;","&"),"https://example.invalid").searchParams;
+      assert.equal(query.get("sample"),sample.id);
+      assert.equal(Number(query.get("t")),task.time);
+      assert.equal(query.get("lang"),lang);
+    }
+  }
+});
+
+test("all eight launcher labs are discoverable from the localized toolchain tutorial", () => {
+  const pages=checkTutorials().filter(page=>page.params.tutorial.endsWith("guide/toolchain"));
+  assert.equal(pages.length,registry.languages.length);
+  for(const {content} of pages) {
+    for(const name of ["live","record","convert","share","cloud","layout","windows","plugins"])
+      assert.ok(content.includes("{#lab-"+name+"}"));
+    for(const task of ["live","record","convert","cloud"])
+      assert.ok(content.includes("python3 scripts/practice.py "+task));
+  }
 });

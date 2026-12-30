@@ -1,3 +1,12 @@
+import {galleryIds} from "./start/gallery";
+import guideText from "./start/projectCopy.json";
+import exerciseLabels from "./showcase/viewCopy.json";
+import {hasAnalysis,analysisView} from "./showcase/analysis";
+import {words as sampleWords} from "./showcase/guide";
+import {streamLayout} from "./showcase/stream";
+import {scenarioAt} from "./showcase/projects";
+import { moments as sampleMoments } from "./showcase/guide";
+import SampleMoments from "./showcase/Moments";
 import type {DerivedView} from "./extensions/derivedSource";
 import { PanelBoundary } from "./ui/PanelBoundary";
 import { lazyTool } from "./ui/lazyTool";
@@ -16,9 +25,9 @@ import { TelemetryProvider } from "./telemetry/Selection";
 import { humanMoments, DemoDock, DemoMoments, SavePrompt } from "./telemetry/DemoDock";
 
 import { tfChannelIds as projectionTfIds } from "./panels/registry";
-import {SelectionDetails} from "./SelectionDetails";
+import { openReviewWindow } from "./tauri-bridge";
 import {createEventStore,EventContext} from "./EventTrack";
-import {useTabCapture} from "./tabCapture";
+import {canCapturePanel, useTabCapture} from "./tabCapture";
 import {calibrationChannel,cameraLayers,uniqueTopic,cameraCatalog,readWall,sourceOf,visibleWall} from "./panels/wallPlan";
 import {reviewLayout} from "./panels/reviewLayout";
 import type {Version} from "./versions";
@@ -26,6 +35,17 @@ import {lazy, Suspense} from "react";
 import type {ReviewProps} from "./review";
 import renderWords from "./monitor/renderWords.json";
 import "./review.css";
+const ConfigWindow = lazyTool("ConfigWindow", async () => (await import("./ConfigWindow")).ConfigWindow);
+const TrackLinkControls = lazyTool("TrackLinkControls", async () => (await import("./TrackLinkControls")).TrackLinkControls);
+const CommandPalette = lazyTool("CommandPalette", async () => (await import("./CommandPalette")).CommandPalette);
+const SelectionDetails = lazyTool("SelectionDetails", async () => (await import("./SelectionDetails")).SelectionDetails);
+const TopicGraphPanel = lazyTool("TopicGraphPanel", async () => (await import("./TopicGraphPanel")).TopicGraphPanel);
+const VariablesPanel = lazyTool("VariablesPanel", async () => (await import("./VariablesPanel")).VariablesPanel);
+const DataSourcePanel = lazyTool("DataSourcePanel", async () => (await import("./DataSourcePanel")).DataSourcePanel);
+const ShortcutsWindow = lazyTool("ShortcutsWindow", async () => (await import("./ShortcutsWindow")).ShortcutsWindow);
+const TFWindow = lazyTool("TFWindow", async () => (await import("./TFWindow")).TFWindow);
+const SettingsDrawer = lazyTool("SettingsDrawer", async () => (await import("./SettingsDrawer")).SettingsDrawer);
+const ProjectGuide = lazy(()=>import("./start/Guide"));
 const RenderMonitor = lazy(() => import("./monitor/RenderMonitor"));
 const TelemetryPanel = lazy(() => import("./telemetry/TelemetryPanel"));
 const DevicePanel = lazy(() => import("./pro/Panel"));
@@ -42,7 +62,7 @@ const ComparePanel = lazyTool("ComparePanel", async () => (await import("./Compa
 const ReviewPanel = lazy(()=>import("./ReviewPanel"));
 import { AudioPanel } from "./AudioPanel";
 import { TopicGraph } from "./ros/topicGraph";
-import { TopicGraphPanel } from "./TopicGraphPanel";
+import { sameTarget, type TargetTrack } from "./scene/trackLinks";
 import type { ObjectRef } from "./scene/parse";
 import { playbackGate } from "./playbackGate";
 import { sessionFor, visibleLeaves } from "./replaySession";
@@ -55,12 +75,10 @@ import { useContext } from "react";
 import { DockContext, DockWindowContext, DockWindow } from "./dock/DockLayout";
 import { insertBesideId, insertNodeAtIntent, idsOf, placeNewPanel } from "./dock/tree";
 import { classifyChange, emptyHistory, pushHistory, redo as redoHistory, undo as undoHistory, type HistoryState, type PanelEdit } from "./dock/history";
-import { isTypingTarget } from "./shortcuts";
+import { isTypingTarget, matchesWorkspaceKey, workspaceKeyLabel } from "./shortcuts";
 import type { TimeRange } from "./timeline/math";
 import type { DropIntent, MosaicNode, MosaicPath } from "./dock/types";
 import { createPortal } from "react-dom";
-import "./workspace.css";
-import "./workbench.css";
 import { PanelControlsProvider } from "./panels/controls";
 import { deskTree, fitDesk, restoreBindings, workbenchLayout, type DeskMode } from "./panels/workbench";
 import type { XvpPackage } from "./wasm";
@@ -80,13 +98,10 @@ import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { StatesPanel } from "./StatesPanel";
 import { QueryPanel } from "./QueryPanel";
 import { MarkdownPanel } from "./MarkdownPanel";
-import { VariablesPanel } from "./VariablesPanel";
 import { useVariables } from "./variables";
 import { useAnnotations } from "./annotations";
 const AnnotationsPanel = lazyTool("AnnotationsPanel", async () => (await import("./AnnotationsPanel")).AnnotationsPanel);
-import { CommandPalette, type Command } from "./CommandPalette";
-import { TFWindow } from "./TFWindow";
-import { DataSourcePanel } from "./DataSourcePanel";
+import type { Command } from "./CommandPalette";
 
 import {PluginSurface} from "./extensions/PluginSurface";
 import {usePluginShell,pluginIcon} from "./extensions/ShellExtensions";
@@ -109,8 +124,7 @@ import type { LivePanelStatus } from "./LivePanel";
 import { Timeline } from "./Timeline";
 import { PanelMosaic, MaximizePanelButton } from "./PanelMosaic";
 import { TopicsPanel } from "./TopicsPanel";
-import { ShortcutsWindow } from "./ShortcutsWindow";
-import { localWords, t } from "./i18n";
+import { getLocale, localWords, t } from "./i18n";
 import { PanelDock } from "./layout/PanelDock";
 import { PanelGuide } from "./layout/PanelGuide";
 import { buildPanelLibrary } from "./layout/panelLibrary";
@@ -123,8 +137,6 @@ import { getNodeAtPath, mergeWithLeaf } from "./dock/tree";
 import { activeId, activateWorkspace, newWorkspace, closeWorkspace, workspaceTree, workspaceIds, reconcileOuter,
   removeWindow, revealUtility, separateWorkspaceTabs, singleWorkspace, updateWorkspace } from "./dock/workspaces";
 import { ShellMenus, ShellSearch, WindowRail, windowIcons, CloseWorkspace, type Menu, type Action } from "./dock/Shell";
-import { ConfigWindow } from "./ViewsContent";
-import { SettingsDrawer } from "./SettingsDrawer";
 import {
   defaultLayout,
   defaultOuter,
@@ -135,6 +147,8 @@ import {
   focusSingleton,
   collectIds,
   layoutFromUrlParam,
+  layoutToShareParam,
+  shareUrlFor,
   layoutParamRequestsDefault,
   layoutFromPackage,
   nextPanelId,
@@ -234,6 +248,9 @@ export interface WorkspaceProps {
   projectName?: string;
   projectLocation?: string;
   desktop: boolean;
+  openReviewClock?: () => string | undefined;
+  toggleReviewFollow?: () => void;
+  reviewFollow?: boolean;
   sample?: Sample;
   sampleStart?: "sample" | "recent";
   tutorial?: TutorialRequest;
@@ -258,7 +275,7 @@ export interface WorkspaceProps {
   /** H7：界面语言（切语言时强制重渲染窗格标题/菜单文案） */
   lang?: string;
   /** 对比包（C14 多包对比） */
-  compare?: ({pkg: XvpPackage} & Pick<Version, "channels" | "label"> & Partial<Pick<Version, "id" | "offsetMs">>) | null;
+  compare?: ({pkg: XvpPackage} & Pick<Version, "channels" | "label"> & Partial<Pick<Version, "id" | "offsetMs" | "partial">>) | null;
   versions?:Version[];
   offsetVersion?:(id:number,offset:number)=>void;
   /** 顶栏数据源发起的实时连接请求（rosbridge / Foxglove / XVP 流 / disconnect） */
@@ -286,6 +303,7 @@ export interface WorkspaceProps {
   onSpeedChange?: (v: number) => void;
   /** 循环区间（时间轴上框选的 A/B）；null = 整段 */
   loopRegion?: TimeRange | null;
+  initialClip?: TimeRange;
   onLoopRegionChange?: (region: TimeRange | null) => void;
   /** 步进一格的长度（纳秒）与步进回调 */
   stepNs?: number;
@@ -300,10 +318,11 @@ function deskKey(key: string, mode?: DeskMode) {
 
 export function Workspace({
   onShowLaunch, onPickFile, onConnectSource, onShowGuide, projectName, projectLocation, desktop, sample, sampleStart, tutorial, previewLayout,
+  openReviewClock, toggleReviewFollow, reviewFollow,
   pkgKey, pkg, channels:sourceChannels, timeNs, t0, t1, frameSource, videoEntries, onSeek, onPacksReady,
   loaded, compare, versions=[], offsetVersion, liveConnectReq, onLiveStatus, liveSink,
   keyframeTimes = [], playing = false, onTogglePlay, onReplay, loop = false, onToggleLoop, speed = 1, onSpeedChange,
-  loopRegion = null, onLoopRegionChange, onStep, bufferedTracks, dataSource:baseSource, lang = "zh", onXvpPackage,
+  loopRegion = null, initialClip, onLoopRegionChange, onStep, bufferedTracks, dataSource:baseSource, lang = "zh", onXvpPackage,
 }: WorkspaceProps) {
   const extRevision = useSyncExternalStore(subscribeExt, extVersion, extVersion);
   const liveSource=baseSource?.kind==="live"?baseSource:undefined;
@@ -352,10 +371,28 @@ export function Workspace({
   const [graph] = useState(() => new TopicGraph());
   const recordingKey = dataSource?.recordingIdentity ?? pkg;
   const eventStore=useMemo(()=>createEventStore(),[pkgKey,recordingKey]);
+  const [detachedView] = useState(() => new URLSearchParams(location.search).get("view") === "detached");
   const [linkedObject, onLinkObject] = useState<ObjectRef | null>(null);
-  useEffect(() => {
-    if (!dataSource?.continuousWindow) onLinkObject(null);
-  }, [pkgKey, pkg, dataSource?.continuousWindow]);
+  const [targetReports,setTargetReports]=useState<TargetTrack[]>([]);
+  const trackSource=dataSource?.recordingIdentity ?? dataSource?.info;
+  const reports=useMemo(()=>targetReports.filter(report=>report.source===trackSource),[targetReports,trackSource]);
+  const activeTarget=reports.find(report=>sameTarget(report.object,linkedObject));
+  useEffect(() => { onLinkObject(null);setTargetReports([]); }, [recordingKey]);
+  const acceptTarget=useCallback((report:TargetTrack)=>{
+    setTargetReports(current=>[report,...current.filter(old=>old.source===report.source&&!sameTarget(old.object,report.object))].slice(0,4));
+  },[]);
+  useEffect(()=>{
+    if(!linkedObject || activeTarget || !dataSource || sample?.id!=="tracking") return;
+    const task=new AbortController();
+    void import("./telemetry/reviewBindings").then(async ({reviewRole,trackGeo,trackField})=>{
+      if(task.signal.aborted || reviewRole(dataSource)!=="tracking") return;
+      const {scanTargetLinks}=await import("./scene/trackLinkScan");
+      if(task.signal.aborted) return;
+      const report=await scanTargetLinks(dataSource,channels,linkedObject,trackGeo,trackField,5e9,task.signal);
+      if(!task.signal.aborted) acceptTarget(report);
+    }).catch(()=>{if(!task.signal.aborted) toast(t("app.toolFailed"),"danger");});
+    return ()=>task.abort();
+  },[sample?.id,dataSource,channels,linkedObject,activeTarget,acceptTarget]);
   const [pendingLayout,setPendingLayout]=useState<{layout:WorkspaceLayoutV2;id:string}>();
   const [layout, setLayoutState] = useState<WorkspaceLayoutV2 | null>(null);
   const layoutRef = useRef<WorkspaceLayoutV2 | null>(null);
@@ -466,6 +503,7 @@ export function Workspace({
     observer.observe(field);
     return () => observer.disconnect();
   }, [outerRevealKey, pkgKey]);
+  const [guideSource,showProjectGuide]=useState<string>();
   const [details,showDetails]=useState(false);
   const [monitorOpen,setMonitorOpen]=useState(false);
   const closeMonitor=useCallback(()=>setMonitorOpen(false),[]);
@@ -728,7 +766,7 @@ export function Workspace({
         layoutRef.current = initial;
         setLayoutState(initial);
         const loop = pkgKey.startsWith("mem:conv/window-") ? undefined : l.timeline?.loop;
-        onLoopRegionChange?.(loop ? { a: loop[0], b: loop[1] } : null);
+        onLoopRegionChange?.(initialClip ?? (loop ? { a: loop[0], b: loop[1] } : null));
       };
       if (pkgKey === "mem:blank") {
         seed({version:2, ...defaultOuter("blank"), inner:{version:1,windows:{},tree:null}});
@@ -767,6 +805,13 @@ export function Workspace({
       }
       if (project) {
         seed(initialDemoLayout(project, channels));
+        return;
+      }
+      const scenario=scenarioAt(pkgKey);
+      if (scenario) {
+        const {scenarioLayout}=await import("./showcase/open");
+        const initial=await scenarioLayout(scenario,channels,videoTrackIds);
+        if(!cancelled)seed(initial);
         return;
       }
       const fromPkg = pkgKey==="mem:live" || pkgKey.startsWith("mem:local/xvp-") || /\.xvseq(?:[?#]|$)/i.test(pkgKey) || /^wss?:\/\//i.test(pkgKey) ? null : await layoutFromPackage(pkgKey);
@@ -878,7 +923,7 @@ export function Workspace({
 
   // 变更即保存
   useEffect(() => {
-    if (pkgKey !== "mem:blank" && layout && layoutOwner.current === pkgKey && layoutRef.current === layout) {
+    if (!detachedView && pkgKey !== "mem:blank" && layout && layoutOwner.current === pkgKey && layoutRef.current === layout) {
       const persist = layout.desk && collectIds(layout.outerTree).has(SINGLETON_SETTINGS)
         ? dismissSettings(layout) : layout;
       if (!layout.desk && (previousDraft.current || tutorialPreview.current)) {
@@ -887,7 +932,7 @@ export function Workspace({
       } else saveLayoutV2(deskKey(pkgKey,layout.desk), persist);
     }
     return () => { if (previewLayout) previewLayout.current = null; };
-  }, [pkgKey, layout, dismissSettings, previewLayout]);
+  }, [detachedView, pkgKey, layout, dismissSettings, previewLayout]);
 
   // ---- 内层面板画布操作 ----
   const selectWorkspace = useCallback((id:string) => {
@@ -942,6 +987,18 @@ export function Workspace({
 
   /** W3：面板剪贴板。只在内存里——不进系统剪贴板（选中文字时 Ctrl+C 仍归浏览器） */
   const [clipboard, setClipboard] = useState<PanelInstance | null>(null);
+  const clipboardSource = useRef<object | null>(null);
+  const inplaceTargets = (all: boolean) => {
+    const current = layoutRef.current;
+    const active = current && focusedPanelId(current);
+    const win = active && current?.inner.windows[active];
+    if (!current || !win || !clipboard || clipboardSource.current !== recordingKey) return [];
+    const accepts = (panel: PanelInstance | undefined) => panel?.type === clipboard.type &&
+      (panel.type !== "extension" || panel.settings?.extType === clipboard.settings?.extType);
+    return all
+      ? [...idsOf(current.inner.tree)].filter(id => accepts(current.inner.windows[id]))
+      : accepts(win) ? [win.id] : [];
+  };
   /** 所选面板 = 最后一次点过的内层面板（onTilePointerDown 记的 settingsFor）；它不在了就退到画布上第一个面板 */
   const focusedPanelId = useCallback((cur: WorkspaceLayoutV2): string | null => {
     if (settingsFor && idsOf(cur.inner.tree).has(settingsFor) && cur.inner.windows[settingsFor]) return settingsFor;
@@ -954,9 +1011,10 @@ export function Workspace({
       void import("./ui/Toast").then(({ toast }) => toast(t("edit.copyNoFocus"), "danger"));
       return;
     }
+    clipboardSource.current = recordingKey;
     setClipboard({ ...win, settings: win.settings ? structuredClone(win.settings) : undefined });
     void import("./ui/Toast").then(({ toast }) => toast(t("edit.copied"), "ok"));
-  }, [settingsFor]);
+  }, [settingsFor, recordingKey]);
   /** 粘贴：同一类型、同一绑定、同一设置的新面板，贴在所选面板右边（所选面板在 tab 组里就贴在组旁边） */
   const pastePanel = useCallback(() => {
     const clip = clipboard;
@@ -976,6 +1034,56 @@ export function Workspace({
     setSettingsFor(id); // 粘贴出来的面板成为所选：连按 Ctrl+V 一路贴下去
 
   }, [clipboard, focusedPanelId, setLayout]);
+
+  const pasteSettings = (all: boolean) => {
+    const targets = inplaceTargets(all);
+    if (!clipboard || !targets.length) return;
+    if (all && !window.confirm(t("edit.applySettingsConfirm", { count: targets.length }))) return;
+    setLayout(cur => {
+      if (!cur) return cur;
+      const windows = { ...cur.inner.windows };
+      for (const id of targets) {
+        const panel = windows[id];
+        windows[id] = { ...panel, bindId: clipboard.bindId, settings: structuredClone(clipboard.settings) };
+      }
+      return { ...cur, inner: { ...cur.inner, windows } };
+    }, { panel: targets[0], also: targets.slice(1) });
+  };
+
+  const nativeLocalPackage = desktop && /^local:desktop(?:$|-bundle\/)/.test(loaded?.info.url ?? "");
+  const canPopOut = !detachedView && dataSource?.kind !== "live" && (nativeLocalPackage ||
+    /^(?:https?:\/\/|\/(?:samples|ros-samples|cloud\/media)\/)/i.test(pkgKey));
+  const popOut = (onlyPanel: boolean) => {
+    const current = layoutRef.current;
+    if (!current || !canPopOut) return;
+    const panel = onlyPanel ? focusedPanelId(current) : null;
+    if (onlyPanel && !panel) return;
+    const visible = idsOf(panel ?? current.inner.tree);
+    const detached = {
+      ...current,
+      activeWorkspace: undefined,
+      extraWorkspaces: undefined,
+      ...defaultOuter(),
+      inner: {
+        ...current.inner,
+        tree: panel ?? current.inner.tree,
+        windows: Object.fromEntries([...visible].map(id => [id, current.inner.windows[id]])),
+      },
+    };
+    const href = nativeLocalPackage ? new URL(location.pathname, location.origin).href : shareUrlFor(detached, pkgKey);
+    if (!href) return;
+    const url = new URL(href);
+    if (nativeLocalPackage) url.searchParams.set("layout", layoutToShareParam(detached));
+    url.searchParams.set("t", String(Math.max(0, (timeNs - t0) / 1e9)));
+    url.searchParams.set("view", "detached");
+    url.searchParams.set("lang", getLocale());
+    const clock = openReviewClock?.();
+    if (clock) url.searchParams.set("clock", clock);
+    if (desktop) void openReviewWindow(url.searchParams.toString(), nativeLocalPackage ? pkgKey : undefined).catch(() => {
+      void import("./ui/Toast").then(({ toast }) => toast(t("view.popoutFailed"), "danger"));
+    });
+    else window.open(url.href, "_blank", "noopener,popup,width=1152,height=768");
+  };
 
   const addPanel = useCallback((type: PanelType, extType?: string, intent?: DropIntent | null) => {
     // 落点由拖放预览决定时不量：按预览落树
@@ -1355,6 +1463,8 @@ export function Workspace({
           if (deferHistory) return <div className="xv-panel-placeholder">{t("player.loadingHistory")}</div>;
           return (
             <PlotPanel
+              targetCurve={activeTarget?.curve} targetObject={activeTarget?.object}
+              targetReports={reports} onTarget={onLinkObject}
               view={timelineView}
               ds={dataSource ?? null} channels={channels} t0={t0} t1={t1} timeNs={timeNs} onSeek={onSeek} vars={vars} pkgUrl={pkgKey}
               worker={plotWorker}
@@ -1436,10 +1546,11 @@ export function Workspace({
               set={(k,v)=>onSettingChange(win.id,k,v)} />
           </Suspense>;
         case "topicGraph":
-          return <TopicGraphPanel graph={graph} channels={channels} windows={layout!.inner.windows} open={addPanelForChannel} lang={lang}/>;
+          return <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><TopicGraphPanel graph={graph} channels={channels} windows={layout!.inner.windows} open={addPanelForChannel} lang={lang}/></Suspense>;
         case "map":
           return <Suspense fallback={<div className="xv-panel-placeholder">{t("player.loadingHistory")}</div>}>
             <MapPanel key={pkgKey} win={win} ds={dataSource??null} channels={channels} timeNs={timeNs}
+              targetReports={reports} activeTarget={activeTarget} onTarget={onLinkObject}
               t0={t0} t1={t1} worker={plotWorker} onSeek={onSeek}
               bind={channel=>onBindChange(win.id,channel)} set={(key,value)=>onSettingChange(win.id,key,value)}/>
           </Suspense>;
@@ -1499,7 +1610,7 @@ export function Workspace({
         </div>
       </DockWindow>
     );
-  }, [extRevision,onDerived,generated,stopDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
+  }, [extRevision,onDerived,generated,stopDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, reports, activeTarget, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
 
   /**
    * 把标签组里「当前活动 tab」拆成独立窗格：摘出该 key，与剩余组横向并列。
@@ -1573,10 +1684,18 @@ export function Workspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keyframeTimes, t0, t1]);
 
+  const landmarks = useMemo(()=>sampleMoments(sample?.id,lang),[sample?.id,lang]);
   const momentProject = project ?? (pkgKey==="/samples/humanoid" ? "humanoid" : undefined);
   const momentTimes = useMemo(() => momentProject
     ? (momentProject==="humanoid"?humanMoments:demos[momentProject].moments).map(([seconds]) => t0 + Math.round(seconds * 1e9))
-    : undefined, [momentProject, t0]);
+    : landmarks?.map(({at})=>t0+Math.round(at*1e9)), [momentProject, t0, landmarks]);
+  const analysisButton=sample && layout && hasAnalysis(sample.id,channels) && <Button size="sm" data-analysis-view=""
+    icon="line-chart" onClick={()=>{
+      const inner=analysisView(sample.id,channels,layout.inner);
+      if(inner)applyLayout({...singleWorkspace(layout),inner},"");
+    }}>{sampleWords(exerciseLabels.analysis,lang)}</Button>;
+  const guideButton=sample && galleryIds.has(sample.id) && <Button size="sm" data-exercise-guide="" icon="book-open"
+    title={sampleWords(guideText.guide,lang)} onClick={()=>showProjectGuide(pkgKey)}/>;
   const timelineContent = (
     <div className="xv-timeline-content" data-fixed-height-content>
       <PluginSurface kind="timelineTracks" panel="timeline" source={pkgKey} timeNs={timeNs} start={timelineView?.a??t0} end={timelineView?.b??t1}/>
@@ -1603,11 +1722,28 @@ export function Workspace({
         onViewChange={onTimelineViewChange}
         onStep={onStep}
       />
-      {momentProject && <DemoMoments project={momentProject} seconds={(timeNs-t0)/1e9} jump={seconds=>{
+      {guideSource===pkgKey && sample && <Suspense fallback={null}>
+        <ProjectGuide sample={sample} close={()=>showProjectGuide(undefined)} go={seconds=>{
+          if(playing) onTogglePlay?.();
+          onSeek?.(t0+Math.round(seconds*1e9));
+        }}/>
+      </Suspense>}
+      {momentProject && <DemoMoments children={<>{analysisButton}{guideButton}</>} project={momentProject} seconds={(timeNs-t0)/1e9} jump={seconds=>{
         if (playing) onTogglePlay?.();
         onSeek?.(t0+Math.round(seconds*1e9));
       }}/>}
-      {!momentProject&&layout&&dataSource&&dataSource.kind!=="live"&&Object.values(layout.inner.windows).some(w=>isPro(w.type))&&
+      {sample?.id==="streaming" && layout && <div className="xv-panel-tools" data-stream-views="">
+        {(["scene3d","wall","health"] as const).map((type,index)=>
+          <Button key={type} size="sm" data-stream-view={index} onClick={()=>{
+            applyLayout({...singleWorkspace(layout),inner:streamLayout(channels,index)},"");
+          }}>{t(PANEL_LABEL[type])}</Button>)}
+      </div>}
+      {!momentProject && !landmarks && guideButton}
+      {!momentProject && landmarks && <SampleMoments children={<>{analysisButton}{guideButton}</>} id={sample?.id} ds={dataSource??undefined} events={landmarks} seconds={(timeNs-t0)/1e9} jump={seconds=>{
+        if (playing) onTogglePlay?.();
+        onSeek?.(t0+Math.round(seconds*1e9));
+      }}/>}
+      {!momentProject&&!landmarks&&layout&&dataSource&&dataSource.kind!=="live"&&Object.values(layout.inner.windows).some(w=>isPro(w.type))&&
         <Suspense fallback={null}><DeviceEvents key={pkgKey} ds={dataSource} channels={channels} windows={layout.inner.windows}
           time={timeNs} t0={t0} jump={at=>{if(playing)onTogglePlay?.();onSeek?.(at);}}/></Suspense>}
     </div>
@@ -1687,7 +1823,7 @@ export function Workspace({
     if (id === SINGLETON_SETTINGS) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          <SettingsDrawer
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><SettingsDrawer
             wallCatalog={wallCatalog}
             instance={settingsFor ? layout?.inner.windows[settingsFor] ?? null : null}
             demoProject={project}
@@ -1697,7 +1833,7 @@ export function Workspace({
             onSceneChannelsChange={onSceneChannelsChange}
             onSettingChange={onSettingChange}
             onDeselect={() => setSettingsFor(null)}
-          />
+          /></Suspense>
         </DockWindow>
       );
     }
@@ -1720,7 +1856,7 @@ export function Workspace({
     if (id === SINGLETON_VARIABLES) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<><PanelGuide id={id} locale={lang}/><WindowControls /></>}>
-          <VariablesPanel vars={vars} onChange={updateVars} />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><VariablesPanel vars={vars} onChange={updateVars} /></Suspense>
         </DockWindow>
       );
     }
@@ -1757,7 +1893,7 @@ export function Workspace({
     if (id === SINGLETON_TF) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<><PanelGuide id={id} locale={lang}/><WindowControls /></>}>
-          <TFWindow ds={dataSource ?? null} channels={channels} timeNs={timeNs} />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><TFWindow ds={dataSource ?? null} channels={channels} timeNs={timeNs} /></Suspense>
         </DockWindow>
       );
     }
@@ -1774,8 +1910,8 @@ export function Workspace({
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<><PanelGuide id={id} locale={lang}/><WindowControls /></>}>
           {loaded && (pkgKey !== "mem:blank" || dataSource) ? (
-            <DataSourcePanel loaded={loaded} channels={channels} projectName={projectName}
-              location={projectLocation} live={dataSource?.kind === "live"} />
+            <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><DataSourcePanel loaded={loaded} channels={channels} projectName={projectName}
+              location={projectLocation} live={dataSource?.kind === "live"} /></Suspense>
           ) : (
             <div className="xv-panel-placeholder">{t("app.noSource")}</div>
           )}
@@ -1786,7 +1922,7 @@ export function Workspace({
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<><PanelGuide id={id} locale={lang}/><WindowControls /></>}>
           <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
-            <ComparePanel onSeek={onSeek} offsetMs={compare?.offsetMs} setOffsetMs={compare?.id != null && offsetVersion ? ms => offsetVersion(compare.id!, ms) : undefined}
+            <ComparePanel partial={compare?.partial} object={linkedObject} onObject={onLinkObject} playing={playing} onSeek={onSeek} offsetMs={compare?.offsetMs} setOffsetMs={compare?.id != null && offsetVersion ? ms => offsetVersion(compare.id!, ms) : undefined}
               /* A 侧给数据源（按块取数时是带兜底的门面）：曲线与图像要等数据取回，直接查原始包会停在「未装载」 */
               pkgA={dataSource ?? pkg}
               pkgB={compare?.pkg ?? null}
@@ -1805,7 +1941,7 @@ export function Workspace({
     if (id === SINGLETON_SHORTCUTS) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          <ShortcutsWindow />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><ShortcutsWindow /></Suspense>
         </DockWindow>
       );
     }
@@ -1849,14 +1985,16 @@ export function Workspace({
     if (id === SINGLETON_CONFIG) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          <ConfigWindow projectName={projectName} storageKey={pkgKey === "mem:blank" ? undefined : deskKey(pkgKey, layout?.desk)} webgpu={typeof navigator !== "undefined" && !!navigator.gpu} onResetInner={resetInner} />
+          <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}>
+            <ConfigWindow projectName={projectName} storageKey={pkgKey === "mem:blank" ? undefined : deskKey(pkgKey, layout?.desk)} webgpu={typeof navigator !== "undefined" && !!navigator.gpu} onResetInner={resetInner} />
+          </Suspense>
         </DockWindow>
       );
     }
     return <div className="xv-panel-placeholder">{t("win.unknown")} {id}</div>;
     // 依赖必须写全：这里渲染的窗口（时间轴、TF、标注…）拿的都是闭包里的值，
     // 漏一个就只在别的依赖碰巧变化时才更新（曾经漏了播放状态，时间轴的循环区间因此永远不出现）
-  }, [
+  }, [linkedObject,
     layout, project, sample?.name, dirty, saveCurrent, applyLayout, undoLayout,
     onShowLaunch, onPickFile, onConnectSource, onShowGuide, projectName, projectLocation, desktop,
     generateReview,
@@ -1969,11 +2107,11 @@ export function Workspace({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase()==="k") {
+      if (matchesWorkspaceKey("layouts", e)) {
         e.preventDefault();
         setPaletteOpen(false);
         openSingleton(SINGLETON_LAYOUTS);
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
+      } else if (matchesWorkspaceKey("palette", e)) {
         e.preventDefault();
         setPaletteOpen((v) => !v);
       } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !isTypingTarget(e.target)) {
@@ -2054,13 +2192,18 @@ export function Workspace({
       {label:t("edit.redo"),edit:"redo",key:"Ctrl Shift Z",icon:"redo",run:redoLayout,disabled:!canRedo},"",
       {label:t("edit.copyPanel"),edit:"copy",key:"Ctrl C",icon:"copy",run:copyPanel,disabled:!settingsFor||!layout.inner.windows[settingsFor]},
       {label:t("edit.pastePanel"),edit:"paste",key:"Ctrl V",icon:"plus",run:pastePanel,disabled:!clipboard},
+      {label:t("edit.pasteSettings"),icon:"sliders",run:()=>pasteSettings(false),disabled:inplaceTargets(false).length===0},
+      {label:t("edit.batchSettings"),icon:"sliders",run:()=>pasteSettings(true),disabled:inplaceTargets(true).length<2},
     ]},
     {name:t("menu.view"),items:[
       {label:t("shell.new"),icon:"plus",run:()=>addWorkspace(activeId(layout),false)},
       {label:t("shell.duplicate"),icon:"copy",run:()=>addWorkspace(activeId(layout),true)},
+      {label:t("view.popoutWorkspace"),icon:"link",run:()=>popOut(false),disabled:!canPopOut},
+      {label:t("view.popoutPanel"),icon:"link",run:()=>popOut(true),disabled:!canPopOut||!focusedPanelId(layout)},
+      ...(toggleReviewFollow ? [{label:t("view.followReviewClock"),icon:"link" as const,run:toggleReviewFollow,pressed:reviewFollow}] : []),
       {label:t("shell.close"),icon:"close",disabled:!layout.extraWorkspaces,run:()=>setClosing(activeId(layout))},"",
       ...[SINGLETON_TOPICS,SINGLETON_PANELS,SINGLETON_SETTINGS,SINGLETON_LAYOUTS,SINGLETON_TIMELINE].map(id=>({
-        ...winAction(id), key:id===SINGLETON_LAYOUTS?"Ctrl Shift K":undefined, run:()=>toggleWindow(id),
+        ...winAction(id), key:id===SINGLETON_LAYOUTS?workspaceKeyLabel("layouts"):undefined, run:()=>toggleWindow(id),
       })),
       t("shell.tidy"),
       ...(["engineering","focus"] as const).map((mode):Action=>({label:t(mode==="engineering"?"desk.engineer":"desk.focusMode"),mode,icon:mode==="engineering"?"layers":"video",pressed:layout.desk===mode,run:()=>switchDesk(mode)})),
@@ -2080,6 +2223,11 @@ export function Workspace({
       {label:t("app.quickStartTitle"),icon:"book-open",run:onShowGuide},
       t("shell.capture"),
       {label:t("panel.exportCmd"),icon:"image",run:()=>void capture(false)},
+      {label:t("panel.exportSelected"),icon:"image",disabled:capturing||!canCapturePanel()||!focusedPanelId(layout),run:()=>{
+        const id = focusedPanelId(layout);
+        const panel = id && document.querySelector<HTMLElement>('[data-panel-id="' + CSS.escape(id) + '"]');
+        if (panel) void capture(false, panel);
+      }},
       {label:t(capturing?"lab.stopTab":"lab.recordTab"),icon:capturing?"stop":"video",run:()=>void capture(true)},
       "",
       {...winAction(SINGLETON_EXTENSIONS),key:extensionUpdates?t("ext.updates"):undefined},
@@ -2120,7 +2268,7 @@ export function Workspace({
         </>,
         statusSlot,
       )}
-      <CommandPalette source={pkgKey.split(/[?#]/)[0].split("/").pop()??""} channels={channels} openField={openField} open={paletteOpen} commands={[...commands,...plugins.commands]} onClose={() => setPaletteOpen(false)} />
+      {paletteOpen && <Suspense fallback={null}><CommandPalette source={pkgKey.split(/[?#]/)[0].split("/").pop()??""} channels={channels} openField={openField} open={paletteOpen} commands={[...commands,...plugins.commands]} onClose={() => setPaletteOpen(false)} /></Suspense>}
       {monitorOpen && <Suspense fallback={null}><RenderMonitor onClose={closeMonitor}/></Suspense>}
       <div className="xv-desk-body">
         <WindowRail tree={layout.outerTree} toggle={toggleWindow} launch={onShowLaunch} open={openSingleton}
@@ -2157,7 +2305,7 @@ export function Workspace({
               </Button>
             </div>
           )}
-          {!project&&dataSource&&<Suspense fallback={null}><Recommend ds={dataSource} channels={channels} at={timeNs} layout={layout} apply={applyLayout}/></Suspense>}
+          {!project&&!scenarioAt(pkgKey)&&dataSource&&<Suspense fallback={null}><Recommend ds={dataSource} channels={channels} at={timeNs} layout={layout} apply={applyLayout}/></Suspense>}
           <div className="xv-workspace-main">
             <PanelMosaic
               renderTile={renderOuterTile}
@@ -2182,10 +2330,13 @@ export function Workspace({
             />
           </div>
         </div>
-        {details && <SelectionDetails key={pkgKey+"-"+settingsFor+"-"+linkedObject?.id} object={linkedObject} channels={channels} win={layout.inner.windows[focusedPanelId(layout)??""]}
-          source={pkgKey} seconds={(timeNs-t0)/1e9} open={openField}
+        {details && <Suspense fallback={<div className="xv-panel-placeholder">{t("app.loading")}</div>}><SelectionDetails key={pkgKey+"-"+settingsFor} object={linkedObject} ds={dataSource} seek={onSeek} channels={channels} win={layout.inner.windows[focusedPanelId(layout)??""]}
+          source={projectName || pkgKey} seconds={(timeNs-t0)/1e9} timeNs={timeNs} open={openField}
+          mark={(at, note) => addAnnotation(at, note)}
           settings={()=>openSingleton(SINGLETON_SETTINGS)} frames={()=>openSingleton(SINGLETON_TF)}
-          close={()=>{showDetails(false);detailButton.current?.focus();}}/>}
+          close={()=>{showDetails(false);detailButton.current?.focus();}}>
+            <TrackLinkControls ds={dataSource} channels={channels} object={linkedObject} onReport={acceptTarget} playing={playing}/>
+          </SelectionDetails></Suspense>}
       </div>
     </div></EventContext.Provider>
     </TelemetryProvider></DeviceProvider>

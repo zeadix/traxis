@@ -1,8 +1,8 @@
 import type { useSamples } from "./catalog";
 
 export type LaunchTarget =
-  | { kind: "file" | "directory" | "live" }
-  | { kind: "url" | "recent" | "sample"; url: string };
+  | { kind: "file" | "directory" | "live" | "demo-live" }
+  | { kind: "url" | "recent" | "sample"; url: string; seconds?:number };
 
 export interface LaunchProps extends ReturnType<typeof useSamples> {
   source: string;

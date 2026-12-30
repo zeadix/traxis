@@ -1,0 +1,42 @@
+{
+  "zh": {
+    "title": "消息正文检索",
+    "body": "输入消息正文",
+    "submit": "检索消息",
+    "index": "建立正文索引",
+    "empty": "在索引范围内没有匹配消息。",
+    "unavailable": "服务未启用录制正文索引。",
+    "missing": "这份录制尚未建立正文索引。",
+    "pending": "正在建立索引，完成后可重新检索。",
+    "retry": "正文索引未完成，请重试。",
+    "busy": "索引队列已满，请稍后重试。",
+    "quota": "正文索引达到存储配额。",
+    "too-large": "录制超过可索引体积（512 MiB）。",
+    "partial": "达到扫描限制。结果仅覆盖可索引的消息和正文。",
+    "omitted": "未能索引的消息数",
+    "truncated": "仅显示前 50 条，缩小检索条件可查看更多。",
+    "library": "跨录制正文检索",
+    "recordingFilter": "按录制名称或标签限定（可选）",
+    "coverage": "已索引 {indexed}/{recordings} 份录制，其中 {partial} 份为部分索引。"
+  },
+  "en": {
+    "title": "Recording message search",
+    "body": "Search message bodies",
+    "submit": "Find messages",
+    "index": "Build message index",
+    "empty": "No matching messages in the indexed data.",
+    "unavailable": "Message indexing is unavailable on this server.",
+    "missing": "This recording has no message index.",
+    "pending": "Indexing messages. Run the search again when it finishes.",
+    "retry": "Message indexing could not finish. Try again.",
+    "busy": "The indexing queue is busy. Try again shortly.",
+    "quota": "The message index has reached its storage limit.",
+    "too-large": "This recording exceeds the 512 MiB indexing limit.",
+    "partial": "Scan limit reached. Results cover indexed messages and text only.",
+    "omitted": "Messages omitted from the index",
+    "truncated": "Showing the first 50 results. Refine the search to see others.",
+    "library": "Search across recordings",
+    "recordingFilter": "Filter by recording name or tag (optional)",
+    "coverage": "Recordings indexed: {indexed}/{recordings} · Partial indexes: {partial}"
+  }
+}

@@ -73,6 +73,7 @@ A `.xvext` is a zip (stored, not deflated). `manifest.json` sits at the root:
 | `displayName`, `description`, `author`, `license`, `homepage` | Shown in the Extensions view and in registries. |
 | `entry` | Entry module, a relative path inside the package. Default `main.js`. Must be an ES module; it may not import anything but blobs and data URLs it creates itself. |
 | `permissions` | What the extension may do; see below. Anything not listed is refused at run time. |
+| `dependencies` | Up to 16 required packages as `{ "name": "my-provider", "version": "^1.0.0" }`. Use an exact version, `>=`, `^` or `~`. Install and enable the required versions first. If a dependency becomes unavailable, the viewer pauses the dependent package until the requirement is met again. |
 | `hosts` | With the `network` permission: the addresses it may connect to, written as Content-Security-Policy sources (`https://api.example.com`, `wss://robot.local:9001`, `https://*.example.com`). No `hosts` means no connections at all. |
 | `contributes` | `panels`, `layers`, `transforms`, `dataSources`, `themes` and the workbench contributions above. |
 
@@ -265,7 +266,25 @@ In the viewer, **Tools → Extensions**:
 
 Installed extensions are stored in the browser (IndexedDB) per viewer origin. The **Extensions** view
 lists them with their permissions and contributions, lets you disable, remove or reload them, and shows
-errors and refused calls.
+errors and refused calls. After an update from the same source and author, use **Restore previous
+version** to switch to the locally retained executable release, even offline. Confirm the previous
+release's permissions before switching. Removing the package deletes its rollback copy.
+
+To authenticate an executable extension publisher, sign each catalog entry with your P-256
+private key. Keep the private key outside the checkout.
+
+```sh
+node --experimental-strip-types registry/sign-publisher.mjs package.xvext entry.json /secure/publisher.pem
+```
+
+Publish the resulting `entry` in the catalog. It includes the detached signature and the archive digest.
+Give users a trusted JSON descriptor with `registry` (the exact HTTPS catalog URL), `name`, `author`, and
+`key` (the returned `publicKey`). They paste it in **Extensions → Publisher signatures** and compare
+the SHA-256 public key fingerprint with the publisher before confirming. A pinned package requires a
+matching signed catalog entry for future installations. A signed listing requires its key to be pinned first.
+Rotation requires a fresh public key pin. An archived version remains eligible for rollback while its signature
+fingerprint and publisher match the pin. The signature uses [Web Crypto ECDSA P-256 with SHA-256](https://www.w3.org/TR/webcrypto/#ecdsa)
+over the UTF-8 JSON array `["traxis.xvext.publisher.v1",name,version,author,sha256]`.
 
 With the CLI:
 

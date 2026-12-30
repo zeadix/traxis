@@ -64,7 +64,7 @@ function renderer(lang, viewer) {
     if (lesson?.sample) {
       query.set("sample", lesson.sample);
       query.set("t", String(lesson.time));
-      query.set("panel", id);
+      if (id) query.set("panel", id);
       const layout = getLayout(lesson);
       if (layout) query.set("layout", layout);
     }
@@ -96,7 +96,7 @@ function renderer(lang, viewer) {
       "::: tip " + t.problem + "\n" + t.errors[issue] + "\n:::",
       "## " + t.related,
       row(related.split(" ").map(panelLink)),
-      row([link("projects"), link("learn")]),
+      row([link("projects#case-"+sample,t.projects), link("learn")]),
     );
   }
   function index() {

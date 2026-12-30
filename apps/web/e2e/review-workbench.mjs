@@ -112,6 +112,22 @@ try {
     Number(await health.locator("[data-health-results] tbody td").nth(2).innerText()) > 1,
     await health.innerText(),
   );
+  const timing = health.locator("[data-health-sync]");
+  await timing.locator("summary").click();
+  const exportTiming = timing.getByRole("button", { name:"CSV" });
+  assert.equal(await exportTiming.isDisabled(),true);
+  await health.locator("input[type=search]").fill("/vehicle/");
+  await health.locator("select").first().selectOption("log");
+  await health.locator(".xv-btn--primary").click();
+  const reference = timing.getByLabel("参考话题");
+  const peer = timing.getByLabel("对照话题");
+  await reference.selectOption({label:"/vehicle/state"});
+  await peer.selectOption({label:"/vehicle/wheels"});
+  assert.match(await timing.locator("[data-clock-pairs]").innerText(), /配对 [1-9]\d* ·/);
+  const [timeCsv] = await Promise.all([page.waitForEvent("download"),exportTiming.click()]);
+  const timeRows = readFileSync(await timeCsv.path(),"utf8").trim().split(/\r?\n/);
+  assert.match(timeRows[0], /peer_minus_reference_ns/);
+  assert.ok(timeRows.length > 2 && timeRows.slice(1).every(row=>row.startsWith('"/vehicle/state","/vehicle/wheels","log",')));
   const inspect = panel("inspect");
   await inspect.getByRole("button", { name: /上一条|Previous/ }).click();
   await inspect.locator("thead").getByText("A", { exact: true }).waitFor();
@@ -121,6 +137,7 @@ try {
     .click();
   await inspect.locator("tbody button").first().click();
   await inspect.locator("tbody tr[aria-selected=true]").first().waitFor();
+  await timing.getByRole("button",{name:/定位最大偏差/}).click();
   await page.screenshot({ path: "/tmp/xv-workbench.png" });
   layout.inner = {
     version: 1,

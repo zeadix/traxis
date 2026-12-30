@@ -14,6 +14,17 @@ export class ConvertedWindow {
 }
 
 /**
+ * Decode the supplied record payload with its declared schema. This reader
+ * belongs to the lazy module and can be released at each recording segment.
+ */
+export class TargetPayloadDecoder {
+    free(): void;
+    [Symbol.dispose](): void;
+    decode(bytes: Uint8Array): string;
+    constructor(encoding: string, schema: Uint8Array);
+}
+
+/**
  * MCAP 字节 → XVP 虚拟目录（JSON：{files:[{name,base64}], messageCount, blockCount}）。
  */
 export function convert_mcap(mcap: Uint8Array): string;
@@ -33,6 +44,9 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_targetpayloaddecoder_free: (a: number, b: number) => void;
+    readonly targetpayloaddecoder_decode: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly targetpayloaddecoder_new: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly __wbg_convertedwindow_free: (a: number, b: number) => void;
     readonly convert_mcap: (a: number, b: number) => [number, number, number, number];
     readonly convertedwindow_new: (a: number, b: number) => [number, number, number];
@@ -44,6 +58,7 @@ export interface InitOutput {
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_start: () => void;
 }
 

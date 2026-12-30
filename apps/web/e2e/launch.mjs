@@ -11,7 +11,10 @@ try {
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   let reads = 0;
-  page.on("request", r => { if (new URL(r.url()).pathname.startsWith("/samples/drive/")) reads++; });
+  page.on("request", r => {
+    const path=new URL(r.url()).pathname;
+    if (path.startsWith("/samples/drive/") || /\/stream-(light|standard|stress)\.xvp$/.test(path)) reads++;
+  });
   // A source link or desktop launch must never flash the modal, even during loading.
   await page.addInitScript(() => {
     window.sawLaunch = false;
@@ -87,7 +90,9 @@ try {
   assert.equal(await gallery.locator("[data-launch-project],[data-tpl]").count(),0);
   const sampleIds = () => gallery.locator("[data-sample-id]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sampleId));
   const robots=["quadruped","wheel-leg","tracked","hexapod","bimanual","mobile-pick","quad-load","biped"];
+  const scenarios=["tracking","regression","streaming","faults","sequence","gps-recovery","protocols","acoustics"];
   const demos = [
+    ...scenarios,
     "aeb","regen","force","can","omni","steering","motorcycle","lidar","fusion",
     "drive","arm","amr","grasp","humanoid","misc-ros2",...robots,
     "quad-flight","fixed-wing","usv","harbor-ais","gust-flight","shoal",
@@ -97,7 +102,20 @@ try {
   assert.equal(await gallery.locator("[data-launch-previous],[data-launch-next]").count(),0);
   const covers=gallery.locator(".xv-launch-card svg.xv-device-preview");
   assert.equal(await covers.count(),demos.length);
-  assert.equal(await covers.evaluateAll(nodes=>new Set(nodes.slice(0,9).map(el=>el.innerHTML)).size),9);
+  assert.equal(await covers.evaluateAll((nodes,n)=>new Set(nodes.slice(n,n+9).map(el=>el.innerHTML)).size,scenarios.length),9);
+  const shots=gallery.locator(".xv-launch-card img.xv-project-cover");
+  assert.equal(await shots.count(),demos.length);
+  assert.equal(await shots.evaluateAll(images=>new Set(images.filter(img=>img.loading==="lazy").map(img=>img.src)).size),demos.length);
+  const visibleShot=async shot=>{
+    await shot.evaluate(img=>img.decode());
+    assert.ok(await shot.isVisible());
+  };
+  await visibleShot(shots.first());
+  const level=gallery.locator("[data-stream-level]");
+  for (const profile of ["standard","light","stress","standard"]) {
+    await level.selectOption(profile);
+    assert.equal(await gallery.locator("[data-sample-id=streaming]").getAttribute("data-launch-sample"),"/showcase/stream-"+profile+".xvp");
+  }
   const badge = id => gallery.locator('[data-sample-id="'+id+'"] .xv-sample-art > span').last().innerText();
   for (const id of ["misc-ros2","markers-ros2","images-ros2"]) assert.equal(await badge(id),"静态样本");
   assert.equal(await badge("misc-ros2-bundle"),"XVP · 静态样本");
@@ -105,6 +123,7 @@ try {
   const results=gallery.locator(".xv-launch-results");
   const headingY=await gallery.locator(".xv-launch-heading").evaluate(el=>el.getBoundingClientRect().top);
   await gallery.locator("[data-sample-id=simple-ros2]").scrollIntoViewIfNeeded();
+  await visibleShot(shots.last());
   assert.ok(await results.evaluate(el=>el.scrollTop>0));
   assert.equal(await gallery.locator(".xv-launch-heading").evaluate(el=>el.getBoundingClientRect().top),headingY);
   const sampleSearch=gallery.locator("[data-launch-search]");
@@ -115,12 +134,16 @@ try {
   }
   for (const q of ["  点 云  ", "LiDAR", "point cloud", "Punktwolke", "nuage de points", "点群"]) {
     await sampleSearch.fill(q);
-    assert.deepEqual(await sampleIds(),["lidar","fusion","drive"]);
+    assert.deepEqual(await sampleIds(),["tracking","regression","streaming","faults","lidar","fusion","drive"]);
   }
   await sampleSearch.fill("PointCloud2");
   assert.deepEqual(await sampleIds(),["drive"]);
   await sampleSearch.fill("  ca N  ");
-  assert.deepEqual(await sampleIds(),["can"]);
+  assert.deepEqual(await sampleIds(),["protocols","can"]);
+  await sampleSearch.fill("  GPS  ");
+  assert.deepEqual(await sampleIds(),["tracking","faults","gps-recovery"]);
+  await sampleSearch.fill("  LIFECYCLE ");
+  assert.deepEqual(await sampleIds(),["tracking"]);
   await sampleSearch.fill("  电 芯  ");
   assert.deepEqual(await sampleIds(),["regen"]);
   await sampleSearch.fill("nonexistent-project");
@@ -130,7 +153,7 @@ try {
   await gallery.locator("[data-launch-filter=energy]").click();
   assert.deepEqual(await sampleIds(),["regen"]);
   await gallery.locator("[data-launch-filter=robot]").click();
-  assert.deepEqual(await sampleIds(),["force","omni","arm","amr","grasp","humanoid",...robots]);
+  assert.deepEqual(await sampleIds(),["acoustics","force","omni","arm","amr","grasp","humanoid",...robots]);
   await gallery.locator("[data-launch-filter=all]").click();
   assert.equal(await results.evaluate(el=>el.scrollTop),0);
   await gallery.locator("[data-launch-url]").click();

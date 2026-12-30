@@ -11,6 +11,7 @@ export interface Version {
   channels: ChannelLike[];
   pkg: DataSource;
   offsetMs: number;
+  partial?: boolean;
   video: () => Promise<FrameSource>;
   dispose: () => void;
 }
@@ -53,6 +54,29 @@ export async function openVersion(
         (s) => s.dispose?.(),
         () => {},
       );
+    },
+  };
+}
+
+// Compare one independently loaded MCAP window. Its in-memory packs never
+// replace the active recording's mem: resolver.
+export async function openMcapVersion(input: File | string, seconds: number, signal: AbortSignal): Promise<Version> {
+  const [{ prepareMcapWindow }, { XvpPackage }] = await Promise.all([import("./convertClient"), loadXvModule()]);
+  const converted = await prepareMcapWindow(input, { seconds }, signal);
+  const loaded = converted.open(XvpPackage, true);
+  const { pkg, info, packPaths } = loaded;
+  const label = typeof input === "string" ? input.split(/[?#]/)[0].split("/").pop() || "MCAP" : input.name;
+  let video: Promise<FrameSource> | undefined;
+  return {
+    id: nextVersion++,
+    pkg: xvpDataSource(pkg, converted.base, packPaths, info),
+    channels: JSON.parse(pkg.channels_json()),
+    label,
+    offsetMs: 0,
+    partial: !!converted.info && (converted.info.first > 0 || converted.info.next < converted.info.total),
+    video: () => (video ??= createFrameSource(pkg, converted.base, info, undefined, false)),
+    dispose() {
+      void video?.then(source => source.dispose?.(), () => {});
     },
   };
 }

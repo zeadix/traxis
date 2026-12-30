@@ -99,6 +99,8 @@ Without a selected or saved layout, the workspace opens with panels chosen for w
 
 Press <kbd>Space</kbd> to play, <kbd>←</kbd> and <kbd>→</kbd> to step one frame (<kbd>Shift</kbd> for ten), and drag the timeline to scrub. <kbd>?</kbd> lists every shortcut.
 
+Choose **Window → Open workspace in a separate window** or **Open selected panel in a separate window**. The desktop app can open the same local XVP package in each window, including cached packages converted from recordings. For one XVP recording opened in both windows, the detached view follows the main window’s seek, play, pause and speed. Turn off **Follow main window playback** in the detached window’s **Window** menu to review independently. Seeking or using the playback controls in the detached view also stops following. Live connections and segmented playback are outside this mode.
+
 ## Navigate a 3D scene
 
 Choose the scene topic, TF stream and fixed frame across the top. Switch between perspective and top-down projection with **3D / 2D**. Open **View** to choose a direction or temporarily store and recall a camera position.
@@ -134,6 +136,12 @@ Select **Robots** on the start page and choose a 16-second synthetic recording. 
 The layout saves the description topic, motion mode, joint and goal topics, end link and trail visibility. All 3D panels share these preferences. Use `Ctrl+Z` to undo and `Ctrl+Shift+Z` to redo. Local model files and resource directories stay in the current session. Select them again after reopening the viewer.
 
 The viewer compares feedback with the most recent command at or before its log time, up to 100 ms earlier. The history window supports 2, 5 or 10 seconds. A notice appears when the viewer keeps only the most recent 1,024 samples. Navigation layers must share a reference frame. GLB support covers the first primitive of the first mesh.
+
+In the mobile navigation example, pause at a turn and read **Pose to plan**. The line from the pose to the nearest point on the plan shows the shortest distance on the ground plane in metres. **Export track deviation CSV** compares every point in the current track message with the current plan. The file includes both topics, their log timestamps and the frame. The result describes the geometry of this pair of messages. For a route that replans during playback, seek to another time to compare a different pair.
+
+To link a selected 3D or image object to GPS and a signal, open **Selection details → Link target to map and plot**. Bind the list, ID, and value paths independently for each topic. Enter an alternate ID when the position or signal stream uses a different identifier. The position fields must be WGS84 latitude and longitude. Scan, then pick the result from either panel to switch both panels and the 3D selection.
+
+In **Target lifecycle**, choose a topic and enter its business ID. Use **SceneUpdate deltas** for incremental updates with deletion and expiry, or **Complete target lists** to detect presence and absence. Complete lists need the array path and the ID path within each item. The scanner reads JSON, ROS1 and plain ROS2 CDR1 with embedded `.msg` definitions, and Protobuf with an embedded descriptor set. It processes records with equal log times separately. Unavailable definitions are reported as partial coverage, and invalid payloads interrupt confirmed observations. Select an event to seek or export its exact log timestamps.
 
 ## Review a GPS track on the map
 
@@ -175,8 +183,8 @@ Open the wall’s **Panel settings** at the top right. Settings appear on the ri
 
 1. Double-click a camera header to focus it. Drag a header to reorder cameras and hover to read pixel values. **Solo primary** unmounts the other views.
 2. In **Signal analysis**, select `speed_kph` on `/vehicle/state`. Enable **Dual cursors** and click two points to measure an interval, or enter `> 30 for 2 s` to find events. Choose **Mark** to add the interval to the timeline.
-3. Scan **Data health** for gaps, duplicate timestamps and reversals. The missing sample estimate assumes a periodic signal. Select an anomaly to jump to it.
-4. Load another XVP with **Compare**. In **Linked sources**, align starts or enter a millisecond offset. A positive offset delays the second recording.
+3. Scan **Data health** for gaps, duplicate timestamps and reversals. The missing sample estimate assumes a periodic signal. Select an anomaly to jump to it. Expand **Compare topic timestamps** and select two scanned topics that share a timebase. Set a pairing tolerance and check unmatched samples and P95 absolute skew. Jump to the greatest skew or export all pairs and unmatched timestamps. Pairing uses mutually nearest samples with the earlier sample winning ties.
+4. Use **Open → Compare** to load a second XVP or an MCAP recording. For a large MCAP, choose its start position in seconds to load a window. Align the starts or set the offset in milliseconds. A positive offset delays the second recording. Use **Bind B separately** when the names differ, read the B − A curve, and export the table as CSV or HTML. **3D comparison** synchronizes orbit and zoom while each recording keeps its own scene origin. Open **Detection comparison** and select two complete lists for the current instant. Set each array path, shared business ID field and optional 3D entity ID field. Compare matches, one-sided and duplicate IDs. Designate A as ground truth only if it is complete. The CSV includes both recording timestamps.
 5. Use **Recording library** to index recordings. An exported JSON catalog includes shareable addresses and event notes. Preview a catalog before merging. Searching across recordings reads the listed sources, so recipients need access to them.
 
 If a browser model is available locally, **Suggest rule** can turn a request into a numeric condition. Check the condition before running the search. You can type conditions directly at any time. Export a PNG or recording from the camera wall. Capturing the whole tab from the command palette requires browser permission.

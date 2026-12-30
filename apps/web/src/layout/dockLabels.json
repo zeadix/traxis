@@ -12,7 +12,10 @@
     "examples": "通用示例",
     "fileError": "部分示例加载失败",
     "filter": "筛选保存范围",
-    "actions": "当前布局操作"
+    "actions": "当前布局操作",
+    "savedVersions": "布局历史版本",
+    "restoreCopy": "恢复为副本",
+    "restoredCopy": "历史副本"
   },
   "en": {
     "search": "Find panels or categories",
@@ -27,6 +30,9 @@
     "examples": "General examples",
     "fileError": "Some examples could not be loaded",
     "filter": "Filter by save scope",
-    "actions": "Current layout actions"
+    "actions": "Current layout actions",
+    "savedVersions": "Saved layout versions",
+    "restoreCopy": "Restore as a copy",
+    "restoredCopy": "Restored layout"
   }
 }

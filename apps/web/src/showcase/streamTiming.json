@@ -1,0 +1,6 @@
+{
+  "network": "网络|Network|Netzwerk|Réseau|ネットワーク",
+  "cache": "缓存命中|Cache hits|Cachetreffer|Cache utilisé|キャッシュ利用",
+  "requests": "分页请求|Page requests|Seitenanfragen|Requêtes de pages|ページ要求",
+  "note": "主线程和视频线程累计读取的数据页，不含索引和清单。解码方式及逐路帧率见工具中的渲染监控。|Data pages read by the main and video threads, excluding the index and manifest. See Tools → Render monitor for decoders and frame rates.|Von Haupt- und Videothread gelesene Seiten ohne Index und Manifest. Decoder und Bildraten unter Werkzeuge → Render-Monitor.|Pages lues par les fils principal et vidéo, hors index et manifeste. Les décodeurs et cadences sont visibles dans Outils → Moniteur de rendu.|メインと映像スレッドの読込ページの累計。索引とマニフェストを除きます。デコーダーとフレームレートはツールのレンダリングモニターで確認できます。"
+}

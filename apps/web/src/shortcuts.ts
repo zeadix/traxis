@@ -49,3 +49,43 @@ export function isTimelineCanvas(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   return !!el && el.tagName === "CANVAS" && el.classList.contains("xv-timeline");
 }
+
+export type WorkspaceShortcut = "palette" | "layouts";
+export const workspaceKeyOptions = ["", "j", "k", "m", "u"] as const;
+type WorkspaceKey = typeof workspaceKeyOptions[number];
+type WorkspaceKeys = Record<WorkspaceShortcut, WorkspaceKey>;
+const keyStorage = "traxis.workspace-shortcuts";
+let workspaceKeys: WorkspaceKeys = { palette: "", layouts: "" };
+try {
+  const value = JSON.parse(localStorage.getItem(keyStorage) ?? "{}") as Partial<WorkspaceKeys>;
+  for (const id of ["palette", "layouts"] as const) {
+    const key = value[id];
+    if (workspaceKeyOptions.includes(key ?? "")) workspaceKeys[id] = key ?? "";
+  }
+  if (workspaceKeys.layouts && workspaceKeys.layouts === workspaceKeys.palette) workspaceKeys.layouts = "";
+} catch { /* Invalid preferences use the defaults. */ }
+const keyListeners = new Set<() => void>();
+export const getWorkspaceKeys = () => workspaceKeys;
+export function subscribeWorkspaceKeys(listener: () => void) {
+  keyListeners.add(listener);
+  return () => { keyListeners.delete(listener); };
+}
+export function setWorkspaceKey(id: WorkspaceShortcut, key: WorkspaceKey) {
+  if (!workspaceKeyOptions.includes(key)) return;
+  const other = id === "palette" ? "layouts" : "palette";
+  if (key && workspaceKeys[other] === key) return;
+  workspaceKeys = { ...workspaceKeys, [id]: key };
+  try { localStorage.setItem(keyStorage, JSON.stringify(workspaceKeys)); } catch { /* Session-only preference. */ }
+  for (const listener of keyListeners) listener();
+}
+export const workspaceCustomLabel = (key: string) => "Ctrl+Alt+" + key.toUpperCase();
+export function workspaceKeyLabel(id: WorkspaceShortcut) {
+  const key = workspaceKeys[id];
+  return key ? workspaceCustomLabel(key) : id === "palette" ? "Ctrl+K" : "Ctrl+Shift+K";
+}
+export function matchesWorkspaceKey(id: WorkspaceShortcut, e: KeyboardEvent) {
+  if (!(e.ctrlKey || e.metaKey) || e.repeat || e.isComposing || e.getModifierState("AltGraph")) return false;
+  const key = workspaceKeys[id];
+  if (key) return e.altKey && !e.shiftKey && e.key.toLowerCase() === key && !isTypingTarget(e.target);
+  return !e.altKey && e.shiftKey === (id === "layouts") && e.key.toLowerCase() === "k";
+}

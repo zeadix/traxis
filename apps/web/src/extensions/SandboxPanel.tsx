@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n";
 import { Sandbox, sandboxDocumentUrl } from "./host";
-import { preferences,extensionSettings, getExt, noteExtError, subscribeExt } from "./manager";
+import { preferences,extensionSettings, getActiveExt, noteExtError, subscribeExt } from "./manager";
 import { splitExtType } from "./manifest";
 
 export interface SandboxPanelProps {
@@ -39,8 +39,8 @@ export function SandboxPanel({ extType, instance,settings }: SandboxPanelProps) 
   const extState = useSyncExternalStore(
     subscribeExt,
     () => {
-      const e = getExt(extName);
-      return e ? `${e.installedAt}:${e.disabled}:${e.manifest.version}` : "missing";
+      const e = getActiveExt(extName);
+      return e ? `${e.installedAt}:${e.manifest.version}` : "missing";
     },
     () => "missing",
   );
@@ -52,9 +52,9 @@ export function SandboxPanel({ extType, instance,settings }: SandboxPanelProps) 
       setPhase({ state: "missing", what: extType });
       return;
     }
-    const installed = getExt(parts.ext);
+    const installed = getActiveExt(parts.ext);
     const def = installed?.manifest.contributes.panels?.find((p) => p.type === parts.type);
-    if (!installed || installed.disabled || !def) {
+    if (!installed || !def) {
       setPhase({ state: "missing", what: `${parts.ext}/${parts.type}` });
       return;
     }

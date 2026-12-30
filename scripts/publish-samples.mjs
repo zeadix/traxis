@@ -6,6 +6,8 @@ import {constants} from "node:fs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {join} from "node:path";
 import approved from "../apps/web/src/start/sampleDigests.json" with {type:"json"};
+import streams from "../apps/web/src/showcase/streamDigests.json" with {type:"json"};
+import robots from "../apps/web/src/showcase/robotDigests.json" with {type:"json"};
 import lock from "./fixtures.lock.json" with {type:"json"};
 import {STRINGS} from "../apps/web/src/i18n.ts";
 import {builtins,localUrl} from "../apps/web/src/start/releaseSamples.ts";
@@ -14,6 +16,8 @@ import fr from "../apps/web/src/locales/fr.json" with {type:"json"};
 import ja from "../apps/web/src/locales/ja.json" with {type:"json"};
 
 const root=fileURLToPath(new URL("../apps/web/public/",import.meta.url));
+const generated=fileURLToPath(new URL("../apps/web/.dev-samples/showcase/",import.meta.url));
+const reviews=fileURLToPath(new URL("../apps/web/.dev-samples/robot-review/",import.meta.url));
 const hash=data=>createHash("sha256").update(data).digest("hex");
 const digest=/^[a-f0-9]{64}$/;
 const budget=32*1024*1024;
@@ -25,8 +29,8 @@ function translated(key) {
   return values;
 }
 
-async function readReviewed(name,size) {
-  const file=join(root,name);
+async function readReviewed(name,size,base=root) {
+  const file=join(base,name);
   if (await realpath(file)!==file) throw Error("Unexpected sample symlink: "+name);
   const handle=await open(file,constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
@@ -44,32 +48,54 @@ async function readReviewed(name,size) {
   } finally { await handle.close(); }
 }
 
-export async function buildPack({read=readReviewed}={}) {
+export async function buildPack({read=readReviewed,withStreams=false,withRobots=false}={}) {
   if (builtins.length!==11 || Object.keys(approved).length!==11) throw Error("Unexpected sample count");
   const files=new Map();
   let total=0;
   const samples=builtins.map(([id,group,title,description,durationSec,layoutId])=>{
-    const sample=approved[id];
+    const review=withRobots && (id==="amr"||id==="arm");
+    const sample=review?robots[id]:approved[id];
     const entryUrl=localUrl(id,group);
     if (sample?.path!==entryUrl || !sample.files.length || !sample.revision)
       throw Error("Unapproved sample: "+id);
+    // The review can replace only the same five generated files as its
+    // pinned predecessor. It cannot add a new path to the public pack.
+    if(review && sample.files.length!==approved[id].files.length)
+      throw Error("Unexpected robot review files: "+id);
     for (const {path,bytes,sha256} of sample.files) {
       const name=path.slice(1);
       if (!(entryUrl.endsWith(".xvp")?path===entryUrl:path.startsWith(entryUrl+"/")) ||
           !/^(?:samples|ros-samples)\/[a-zA-Z0-9_./-]+$/.test(name) ||
           name.split("/").some(part=>!part || part==="." || part==="..") ||
           files.has(name) || !Number.isSafeInteger(bytes) || bytes<=0 || !digest.test(sha256) ||
-          lock.files["apps/web/public"+path]!==sha256)
+          (review?!approved[id].files.some(f=>f.path===path):lock.files["apps/web/public"+path]!==sha256))
         throw Error("Invalid sample metadata: "+name);
       total+=bytes;
       if (total>budget) throw Error("Sample pack exceeds 32 MiB");
-      files.set(name,{bytes,sha256});
+      files.set(name,{bytes,sha256,review});
     }
     return {id,group,entryUrl,revision:sample.revision,durationSec,layoutId,
       format:entryUrl.endsWith(".xvp")?"xvp-bundle":"xvp-directory", source:"synthetic",license:"MIT",
       bytes:sample.files.reduce((n,f)=>n+f.bytes,0),files:sample.files,
       title:translated(title),description:translated(description)};
   });
+  // Deliberate opt-in. Never walk .dev-samples or copy arbitrary files from it.
+  if (withStreams) for (const level of ["light","standard","stress"]) {
+    const id="stream-"+level;
+    const {bytes,sha256}=streams[level];
+    const name="samples/"+id+".xvp";
+    if(!Number.isSafeInteger(bytes)||bytes<=0||!digest.test(sha256)||files.has(name))
+      throw Error("Invalid reviewed stream metadata: "+id);
+    files.set(name,{bytes,sha256,local:id+".xvp"});
+    total+=bytes;
+    const cameras=level==="light"?"4 × 720p":"9 × 1080p";
+    const summary=cameras+" · H.264 · 15 Hz · LiDAR "+(level==="stress"?"100 000":"10 000");
+    const title={zh:"环视回放",en:"Surround replay",de:"Rundumsicht",fr:"Vue panoramique",ja:"周辺カメラ再生"};
+    samples.push({id,group:"vehicle",entryUrl:"/"+name,revision:sha256,durationSec:12,
+      format:"xvp-bundle",source:"synthetic",license:"MIT",bytes,files:[{path:"/"+name,bytes,sha256}],
+      title:Object.fromEntries(Object.entries(title).map(([lang,label])=>[lang,label+" · "+cameras])),
+      description:Object.fromEntries(Object.keys(title).map(lang=>[lang,summary]))});
+  }
   const revision=hash(Buffer.from(JSON.stringify(samples)));
   const catalog=Buffer.from(JSON.stringify({schemaVersion:1,revision,samples})+"\n");
   if (total+catalog.length>budget) throw Error("Sample pack exceeds 32 MiB");
@@ -79,7 +105,7 @@ export async function buildPack({read=readReviewed}={}) {
   let offset=0;
   for (const name of [...files.keys()].sort()) {
     const meta=files.get(name);
-    const data=meta.catalog??await read(name,meta.bytes);
+    const data=meta.catalog??await read(meta.local??name,meta.bytes,meta.local?generated:meta.review?reviews:root);
     if (data.length!==meta.bytes || hash(data)!==meta.sha256) throw Error("Sample verification failed: "+name);
     bytes.set(data,offset);
     index.files[name]=[offset,data.length,meta.sha256];
@@ -94,15 +120,18 @@ function parse(args) {
   if (mode==="--dry-run" && args.length<=1) return {mode};
   if (!["--activate","--rollback"].includes(mode) || args.length!==3 ||
       args[1]!=="--expected" || !digest.test(args[2]))
-    throw Error("Usage: node scripts/publish-samples.mjs [--dry-run | --activate --expected SHA256 | --rollback --expected SHA256]");
+    throw Error("Usage: node scripts/publish-samples.mjs [--with-streams] [--with-robots] [--dry-run | --activate --expected SHA256 | --rollback --expected SHA256]");
   return {mode,expected:args[2]};
 }
 
 export async function publish(args,{env=process.env,send=fetch,build=buildPack}={}) {
-  const {mode,expected}=parse(args);
+  const withStreams=args[0]==="--with-streams";
+  const withRobots=args[Number(withStreams)]==="--with-robots";
+  const {mode,expected}=parse(args.slice(Number(withStreams)+Number(withRobots)));
+  if((withStreams||withRobots) && mode==="--rollback")throw Error("Rollback always restores the entire previous pack");
   if (mode==="--dry-run") {
-    const {index,bytes}=await build();
-    return {mode,key:index.key,samples:builtins.length,files:Object.keys(index.files).length,bytes:bytes.length};
+    const {index,bytes}=await build({withStreams,withRobots});
+    return {mode,key:index.key,samples:builtins.length+(withStreams?3:0),files:Object.keys(index.files).length,bytes:bytes.length};
   }
   const base=env.TRAXIS_SAMPLES_PUBLISHER?.replace(/\/$/,"");
   const token=env.TRAXIS_SAMPLES_TOKEN;
@@ -124,7 +153,7 @@ export async function publish(args,{env=process.env,send=fetch,build=buildPack}=
     await request("POST","rollback",JSON.stringify({expected}));
     return {mode,expected};
   }
-  const {index,bytes}=await build();
+  const {index,bytes}=await build({withStreams,withRobots});
   const sha=hash(bytes);
   if (index.key!=="data/"+sha+".pack") throw Error("Invalid pack digest");
   if (sha===expected) throw Error("Candidate already matches expected version");

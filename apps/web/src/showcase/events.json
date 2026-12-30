@@ -1,0 +1,216 @@
+{
+  "drive": [
+    [
+      8,
+      "前摄告警|Camera warning|Kamerawarnung|Alerte caméra|前方カメラ警告"
+    ],
+    [
+      18,
+      "激光雷达异常|LiDAR error|LiDAR-Fehler|Erreur LiDAR|LiDAR 異常"
+    ],
+    [
+      20,
+      "车辆移除|Vehicle removed|Fahrzeug entfernt|Véhicule retiré|車両消失"
+    ]
+  ],
+  "tracking": [
+    [
+      11,
+      "通过路口|Crossing|Überquerung|Traversée|横断開始"
+    ],
+    [
+      12.5,
+      "检测中断|Track lost|Spur verloren|Piste perdue|追跡中断"
+    ],
+    [
+      14,
+      "行人重获|Reacquired|Wiedererfasst|Reprise|再捕捉"
+    ]
+  ],
+  "regression": [
+    [
+      8,
+      "偏差 0.8 m|0.8 m error|0,8 m Fehler|Écart 0,8 m|誤差 0.8 m"
+    ],
+    [
+      14,
+      "漏检与误检|Miss and false alarm|Fehlende und falsche Erkennung|Oubli et fausse alerte|見逃しと誤検出"
+    ],
+    [
+      20,
+      "偏差 1.6 m|1.6 m error|1,6 m Fehler|Écart 1,6 m|誤差 1.6 m"
+    ]
+  ],
+  "streaming": [
+    [
+      1,
+      "起步|Start|Start|Départ|開始"
+    ],
+    [
+      6,
+      "同步检查|Check sync|Synchronität|Synchronisation|同期確認"
+    ],
+    [
+      11,
+      "循环边界|Loop boundary|Schleifenende|Fin de boucle|ループ終端"
+    ]
+  ],
+  "faults": [
+    [
+      5,
+      "时钟漂移|Clock drift|Drift|Dérive|時刻ずれ"
+    ],
+    [
+      10,
+      "定位失效|GPS lost|GPS-Ausfall|Perte GPS|測位不能"
+    ],
+    [
+      15,
+      "雷达断采|LiDAR gap|LiDAR-Lücke|Coupure LiDAR|LiDAR 欠損"
+    ],
+    [
+      20,
+      "TF 中断|TF gap|TF-Lücke|Coupure TF|TF 中断"
+    ],
+    [
+      25,
+      "车速异常|Speed error|Tempo-Fehler|Vitesse erronée|速度異常"
+    ],
+    [
+      29,
+      "恢复|Restored|Normal|Retour|復旧"
+    ]
+  ],
+  "sequence": [
+    [
+      9.1,
+      "第二段|Segment 2|Teil 2|Partie 2|区間 2"
+    ],
+    [
+      16,
+      "制动|Brake|Bremsung|Freinage|制動"
+    ],
+    [
+      20,
+      "恢复|Resumed|Fortsetzung|Reprise|再開"
+    ]
+  ],
+  "gps-recovery": [
+    [
+      10,
+      "定位失效|Lost fix|Kein Empfang|Perte GPS|測位不能"
+    ],
+    [
+      16,
+      "重获|Recovery|Empfang|Reprise|再捕捉"
+    ],
+    [
+      23,
+      "弯道偏差|Turn error|Kurvenfehler|Écart en virage|カーブの偏差"
+    ]
+  ],
+  "protocols": [
+    [
+      6,
+      "车辆加速|Acceleration|Beschleunigung|Accélération|加速"
+    ],
+    [
+      15,
+      "飞行横滚|Aircraft roll|Rollwinkel|Roulis|ロール"
+    ],
+    [
+      24,
+      "船舶转向|Ship turn|Kurswechsel|Virage|船舶旋回"
+    ]
+  ],
+  "acoustics": [
+    [
+      8,
+      "正常|Normal|Normal|Normal|正常"
+    ],
+    [
+      12,
+      "轴承异响|Rattle|Rattern|Cliquetis|異音"
+    ],
+    [
+      19,
+      "恢复|Restored|Erholt|Retour|復旧"
+    ]
+  ],
+  "arm": [
+    [
+      11.5,
+      "关节响应|Joint response|Gelenkantwort|Réponse|関節応答"
+    ],
+    [
+      12,
+      "肩关节跟踪|Shoulder tracking|Schultergelenk|Suivi épaule|肩関節の追従"
+    ],
+    [
+      13,
+      "反馈对照|Feedback|Rückmeldung|Retour|フィードバック"
+    ]
+  ],
+  "amr": [
+    [
+      4,
+      "入弯|Turn entry|Kurvenbeginn|Entrée du virage|進入"
+    ],
+    [
+      6,
+      "路线对照|Compare paths|Pfadvergleich|Trajectoires|経路比較"
+    ],
+    [
+      8,
+      "出弯|Exit|Ausfahrt|Sortie|脱出"
+    ]
+  ],
+  "grasp": [
+    [
+      2.2,
+      "夹爪接触|Contact|Kontakt|Contact|接触"
+    ],
+    [
+      4,
+      "搬运|Transfer|Transport|Transfert|搬送"
+    ],
+    [
+      6.1,
+      "释放|Release|Loslassen|Relâchement|開放"
+    ]
+  ],
+  "humanoid": [
+    [
+      2,
+      "支撑|Support|Stütze|Appui|支持"
+    ],
+    [
+      2.5,
+      "右脚|Right|Rechts|Droite|右足"
+    ],
+    [
+      3.5,
+      "左脚|Left|Links|Gauche|左足"
+    ]
+  ],
+  "simple-ros1": [
+    [
+      0,
+      "首帧|Start|Start|Début|先頭"
+    ],
+    [
+      0.5,
+      "姿态|Pose|Pose|Pose|姿勢"
+    ]
+  ],
+  "simple-ros2": [
+    [
+      0,
+      "首条消息|First message|Erste Nachricht|Premier message|先頭"
+    ],
+    [
+      0.5,
+      "字段对照|Compare fields|Feldvergleich|Champs|比較"
+    ]
+  ]
+}

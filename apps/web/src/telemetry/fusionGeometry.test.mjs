@@ -56,7 +56,10 @@ test("all optical frames resolve through the published static poses and every fi
 
 test("auto-matched CameraInfo and 3D detections project to the same pixels as the street renderer", () => {
   const candidates = channels.filter(calibrationChannel);
-  assert.equal(candidates.length, cameras.length);
+  assert.equal(candidates.length, cameras.length+1);
+  const offset=ds.decodedAt(ds.channelIdOf("/exercise/front/shifted_info"),0);
+  assert.equal(offset.k[2],cameras[0].width/2+42);
+  assert.equal(offset.p[2],cameras[0].width/2+42);
   for (const c of cameras) {
     const ch = suggestCalibration("/cameras/" + c.name + "/image", candidates);
     assert.equal(ch.topic, "/cameras/" + c.name + "/camera_info");

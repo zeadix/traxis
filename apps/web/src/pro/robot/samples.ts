@@ -178,6 +178,8 @@ function walking(id: string, t: number) {
   const cop=total>0 && !support.some(s=>s.lost) ? point(weighted(0),weighted(1),weighted(2)) : undefined;
   return {
     deviceType: id, frame_id: "odom", body, rpy: point(roll, pitch, yaw), groundZ:rounded(ground),
+    ...(id==="quadruped" && {missed_contacts:support.filter(f=>f.planned && !f.contact).length,
+      rr_force_n:feet.flatMap(f=>f.id==="RR" && "forceN" in f ? [f.forceN]:[])[0]}),
     demoCourse:track?"ramp":"level",
     center_of_mass: point(x + .011, y+.028 * sin(PI * t * 2.5), height),
     ...(cop?{center_of_pressure:cop}:{}),
@@ -235,7 +237,9 @@ function bipedStride(t: number) {
   const transfer=smooth(phase,0,.175)*(1-smooth(phase,.825,1));
   const sway=-swingSide*sin(PI*phase);
   const x=.2*(step===0 ? .5*phase**2 : step===25 ? 25-.5*(1-phase)**2 : elapsed-.5);
-  const body=point(x,.056*sway,.666+.013*sway**2);
+  // A transient lateral disturbance followed by a damped recovery.
+  const disturbance=t<12 || t>=14 ? 0 : .055*sin(PI*(t-12)) * sin(PI*(t-12)/2)**2;
+  const body=point(x,.056*sway+disturbance,.666+.013*sway**2);
   const twist=swingSide*(2*progress-1)*(step===0 ? phase : step===25 ? 1-phase : 1);
   const rpy=point(.024*sway,.05,-.045*twist);
   const world=bodyFrame(body,rpy);
@@ -268,6 +272,7 @@ function bipedStride(t: number) {
     deviceType:"biped", frame_id:"odom", body, rpy, feet, groundZ:0,
     shoulders, elbows, wrists, head:world(.012,0,.555),
     center_of_mass:point(x+.005,body[1],body[2]+.085), center_of_pressure:point(pressure(0),pressure(1),0),
+    lateral_correction_m:disturbance,com_lateral_m:body[1],cop_lateral_m:pressure(1),
     left_force:left.forceN, right_force:right.forceN, left_contact:left.contact, right_contact:right.contact,
   };
 }

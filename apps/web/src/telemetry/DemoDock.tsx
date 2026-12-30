@@ -9,7 +9,8 @@ import "./demo.css";
 export { LayoutDock as DemoDock } from "../layout/LayoutDock";
 
 export const humanMoments = [[2,"pro.support"],[2.5,"pro.right"],[3.5,"pro.left"]] as const;
-export function DemoMoments({project, seconds, jump}: {
+export function DemoMoments({project, seconds, jump,children}: {
+  children?:React.ReactNode;
   project: DemoId|"humanoid"; seconds: number; jump: (time: number) => void;
 }) {
   const select = useTelemetryMoment();
@@ -30,6 +31,7 @@ export function DemoMoments({project, seconds, jump}: {
         <time>00:{at.toFixed(2).padStart(5,"0")}</time>
         {t(key)}
       </Button>)}
+    {children}
   </section>;
 }
 

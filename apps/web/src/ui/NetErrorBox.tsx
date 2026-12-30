@@ -11,12 +11,14 @@ export function NetErrorBox({
   message,
   urlHint,
   onRetry,
+  children,
 }: {
   /** 原始错误文字（取数链路抛出来的） */
   message: string;
   /** 这次取数的目标地址：错误文字里没带地址时（网络错误）用它判断跨域与混合内容、报出主机 */
   urlHint?: string;
   onRetry?: () => void;
+  children?: React.ReactNode;
 }) {
   const { kind, reason, suggestion, detail } = netErrorPresentation(message, urlHint);
   return (
@@ -25,7 +27,7 @@ export function NetErrorBox({
         <Icon name="warning" size={14} />
         <span>{reason}</span>
       </div>
-      {suggestion && <div className="xv-neterror__hint">{suggestion}</div>}
+      {children ?? (suggestion && <div className="xv-neterror__hint">{suggestion}</div>)}
       {detail && detail !== reason && (
         <details className="xv-neterror__detail">
           <summary>{t("neterr.detail")}</summary>

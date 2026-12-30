@@ -380,3 +380,7 @@ mod tests {
         assert_eq!(v["value"], 3.25);
     }
 }
+
+#[cfg(any(not(target_arch = "wasm32"), feature = "exact-wasm"))]
+#[path = "decode_exact.rs"]
+mod exact;

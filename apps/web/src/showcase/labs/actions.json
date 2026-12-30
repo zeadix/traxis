@@ -1,0 +1,7 @@
+{
+  "files": "下载示例文件|Download sample file|Beispieldatei herunterladen|Télécharger un fichier exemple|サンプルファイルをダウンロード",
+  "protocols": "同时选择 motion.log 和 motion.dbc。其他日志请单独打开。|Open motion.log and motion.dbc together. Open other logs separately.|motion.log und motion.dbc zusammen öffnen. Die anderen Protokolle einzeln öffnen.|Ouvrir motion.log et motion.dbc ensemble. Ouvrir les autres journaux séparément.|motion.log と motion.dbc は一緒に、他のログは個別に開きます。",
+  "sequence": "下载三段 MCAP 后一起打开，定位 17 秒至 20 秒的采集中断。|Download all three MCAPs and open them together. Find the gap from 17 to 20 s.|Alle drei MCAP-Dateien herunterladen und zusammen öffnen. Die Lücke von 17 bis 20 s suchen.|Télécharger les trois fichiers MCAP et les ouvrir ensemble. Repérer la coupure de 17 à 20 s.|3 つの MCAP をダウンロードして一緒に開き、17〜20 秒の欠落を確認します。",
+  "gps-recovery": "导出规划路线和两车定位。缺失的坐标留空。|Export the route and both vehicles. Missing coordinates are blank.|Route und beide Fahrzeuge exportieren. Fehlende Koordinaten bleiben leer.|Exporter le trajet et les deux véhicules. Les coordonnées manquantes restent vides.|ルートと両車の位置を出力します。測位できない座標は空欄です。",
+  "acoustics": "导出与相机同步的 30 秒单声道 WAV。|Export 30 s of mono WAV synchronized with the camera.|30 s Mono-WAV synchron zur Kamera exportieren.|Exporter le fichier WAV mono de 30 s synchronisé avec la caméra.|カメラと同期した 30 秒のモノラル WAV を出力します。"
+}

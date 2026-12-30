@@ -37,6 +37,15 @@ test("vehicle declaration distinguishes MAVLink ground stations and submersibles
   const source=[channel(0,"/sys_1/mavlink/HEARTBEAT",[],"mavlink.HEARTBEAT")];
   assert.equal(devices(source,()=>({type:2,autopilot:3}))[0].profile,"quad-flight");
 });
+test("conflicting device declarations do not auto-select a profile",()=>{
+  const quadruped=channel(0,"/fleet/robot/state",[],"traxis.pro.quadruped");
+  const humanoid=channel(1,"/fleet/robot/other",[],"traxis.pro.biped");
+  const conflicting=devices([quadruped,humanoid])[0];
+  assert.equal(conflicting.conflict,true);
+  assert.equal(conflicting.profile,"");
+  assert.deepEqual(conflicting.types,[]);
+  assert.equal(devices([quadruped,{...humanoid,schemaName:"traxis.pro.quad-load"}])[0].profile,"quadruped");
+});
 test("an exported custom remap retains the original channel, invalidates a changed schema and resolves collisions",()=>{
   const first={channel:ch,ns:11,value:{speed_kph:0,vehicle:{vel:[3,4]}}};
   const other={channel:wheels,ns:9,value:{speed_kph:90}};

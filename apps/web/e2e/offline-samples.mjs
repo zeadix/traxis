@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {chromium} from "playwright";
-import digests from "../src/start/sampleDigests.json" with {type:"json"};
+import original from "../src/start/sampleDigests.json" with {type:"json"};
+import robots from "../src/showcase/robotDigests.json" with {type:"json"};
+const review=process.argv.includes("--review");
+const digests=review?{...original,...robots}:original;
 
 const site="https://traxis.zeadix.com";
 const base=new URL(process.env.XV_BASE??process.env.APP_URL??"http://localhost:5183");
@@ -29,7 +32,7 @@ try{
       requests.push(url.pathname);
       const original=url.pathname.slice(prefix.length);
       if(disconnected||!url.pathname.startsWith(prefix+"/")||!paths.has(original))return route.abort();
-      const body=readFileSync("public"+original);
+      const body=readFileSync((review&&original.startsWith("/samples/arm/")?".dev-samples/robot-review":"public")+original);
       if(damage&&url.pathname.endsWith("robot.urdf"))body[0]^=1;
       return route.fulfill({body});
     }
@@ -59,6 +62,7 @@ try{
   await state("arm","ready");
   await arm.locator("[data-sample-id]").click();
   await page.waitForFunction(()=>document.querySelector("[data-scene-stats]")?.dataset.sceneStats.includes("URDF"));
+  if(review)assert.ok(await page.evaluate(()=>JSON.parse(window.__xvPkg.channels_json()).some(ch=>ch.topic==="/arm/tracking")));
   await page.reload();
   await state(ids[1],"ready");
   await card(ids[1]).locator("[data-sample-id]").click();

@@ -12,6 +12,8 @@ const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:
 try {
   const load=path=>vite.ssrLoadModule("/src/"+path+".ts");
   const {setLocale,t,languageNames}=await load("i18n");
+  const {scenarioAt}=await load("showcase/projects");
+  const {moments,words}=await load("showcase/guide");
   const {localSamples}=await load("start/catalog");
   const {buildPanelLibrary}=await load("layout/panelLibrary");
   const {categories,robotSections}=await load("layout/panelCatalog");
@@ -34,7 +36,12 @@ try {
     for(const [id,key] of Object.entries(categories))(groups[id]??={})[lang]=t(key);
     for(const [id,key] of Object.entries(robotSections))(sections[id]??={})[lang]=t(key);
     for(const sample of localSamples()){
-      const item=row(samples,sample.id,{group:sample.group,duration:sample.duration,description:{},local:!!sample.telemetry});
+      const item=row(samples,sample.id,{group:sample.group,duration:sample.duration,description:{},local:!!sample.telemetry || (!!scenarioAt(sample.url) && sample.id!=="streaming")});
+      const steps=moments(sample.id,lang);
+      if(steps) {
+        const events=item.events??=steps.map(({at})=>({time:at,title:{}}));
+        steps.forEach(({label},i)=>events[i].title[lang]=label);
+      }
       item.title[lang]=sample.name;
       item.description[lang]=sample.desc;
     }
@@ -70,7 +77,12 @@ try {
     }
   }
   const version=JSON.parse(readFileSync("package.json")).version;
-  const data={version,languages,groups,sections,panels:[...panels.values()],samples:[...samples.values()],layouts:[...layouts.values()]};
+  const showcases=JSON.parse(readFileSync("src/start/categories.json")).map(([id,text,list])=>({
+    id,title:Object.fromEntries(languages.map(lang=>[lang,words(text,lang)])),samples:list.split(" "),
+  }));
+  const covered=new Set(showcases.slice(1).flatMap(c=>c.samples));
+  assert.deepEqual(covered,new Set(samples.keys()));
+  const data={version,languages,groups,sections,categories:showcases,panels:[...panels.values()],samples:[...samples.values()],layouts:[...layouts.values()]};
   for(const item of [...data.samples,...data.panels,...data.layouts])for(const l of languages)assert.ok(item.title[l],item.id+" "+l);
   const json=JSON.stringify(data,null,2)+String.fromCharCode(10);
   const path="portal/catalog.json";

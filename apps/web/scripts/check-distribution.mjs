@@ -66,7 +66,7 @@ export async function visit(browser,url,id) {
     const loaded = page.waitForResponse(r=>r.url()===catalog && r.status()===200);
     await Promise.all([loaded,page.goto(url+"?lang=zh",{waitUntil:"domcontentloaded"})]);
     await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.samples?.length>=11,"traxis.samples:"+catalog);
-    assert(await page.locator("[data-sample-id]").count() >= 34);
+    await page.waitForFunction(()=>document.querySelectorAll("[data-sample-id]").length >= 42);
     await page.locator('[data-sample-id="'+id+'"]').click();
     await page.locator("dialog[data-launch]").waitFor({state:"hidden"});
     await page.locator("[data-scene-backend]").first().waitFor();

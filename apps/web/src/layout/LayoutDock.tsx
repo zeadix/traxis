@@ -23,6 +23,7 @@ import { projects } from "./projects";
 import { matchProjects, withProjectLayout, type Project } from "./layouts";
 import { downloadLayout, galleryTitle, unique, userId, layoutBindings } from "./layoutFiles";
 import { layoutOrder, layoutRevision, toggleLayoutPin, updateLayoutRefs } from "./layoutRecent";
+import type {LayoutRevision as SavedRevision} from "./revisions";
 import { LayoutTransfer } from "./LayoutTransfer";
 import { useLayoutGallery } from "./useLayoutGallery";
 import words from "./dockLabels.json";
@@ -51,6 +52,7 @@ interface Entry {
   project?: Project;
   alias?: string;
   missing?: string[];
+  revisions?: SavedRevision[];
 }
 type Draft = {action:"new"|"save"|"rename"; name:string; scope?:string; item?:Entry};
 // Keep the existing data-demo-tab identifiers independent of display order.
@@ -98,6 +100,7 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
   const [draft, edit] = useState<Draft>();
   const [options, toggle] = useState<string>();
   const [removing, confirm] = useState<string>();
+  const [history, showHistory] = useState<string>();
   const [transfer, showTransfer] = useState(false);
   const [scope, setScope] = useState("");
   const [message, notify] = useState("");
@@ -120,7 +123,7 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
     };
   },[]);
   function closeActions() {
-    edit(undefined); toggle(undefined); confirm(undefined); showTransfer(false); notify("");
+    edit(undefined); toggle(undefined); confirm(undefined); showHistory(undefined); showTransfer(false); notify("");
   }
   function switchTab(tab:LayoutTab) {
     closeActions(); select(undefined); search(""); setScope("");
@@ -135,9 +138,10 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
   const entries = useMemo<Entry[]>(() => {
     if (tab==="auto") return [{id:"auto",name:t("demo.autotitle"),saved:{...base,inner:reviewLayout(channels,tracks)}}];
     if (tab==="mine") return [url,sharedScope].flatMap(owner=>listNamedLayouts(owner)
-      .filter(item=>safeLayout(item.layout)).map(({name,layout:source})=>{
+      .filter(item=>safeLayout(item.layout)).map(({name,layout:source,revisions})=>{
         const {inner,missing}=layoutBindings(source,channels,tracks);
-        return {id:userId(owner,name),name,scope:owner,source,saved:{...source,inner},missing};
+        return {id:userId(owner,name),name,scope:owner,source,saved:{...source,inner},missing,
+          revisions:revisions?.filter(version=>version&&Number.isFinite(version.updatedAt)&&safeLayout(version.layout))};
       }));
     const rows:Entry[] = project ? recommendedLayouts(project,channels,base).map((entry,i)=>({
       ...entry, alias:labels(demos[project].layouts[i].title),
@@ -260,6 +264,19 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
     } catch { notify(t("library.storage")); }
   }
 
+  function restoreCopy(item:Entry, version:SavedRevision) {
+    const owner=item.scope;
+    if (!owner) return;
+    const original=version.layout;
+    maintain(()=>{
+      const id=create(owner,item.name+" · "+l.restoredCopy,original);
+      const {inner,missing}=layoutBindings(original,channels,tracks);
+      if(missing.length)toast(t("layouts.unfilled",{slots:missing.join(t("common.listSep"))}));
+      apply(restoreWorkspaces(base,{...original,inner}),id);
+      return id;
+    });
+  }
+
   function row(item:Entry) {
     const {id,name,scope}=item;
     const current=active===id;
@@ -303,6 +320,8 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
           toggle(undefined);
         }}>{t("video.export")}</Button>
         {scope && <>
+          {!!item.revisions?.length&&<Button variant="ghost" icon="history" aria-expanded={history===id}
+            onClick={()=>showHistory(history===id?undefined:id)}>{l.savedVersions}</Button>}
           <Button variant="ghost" onClick={()=>{edit({action:"rename",name,item});toggle(undefined);}}>{t("layouts.rename")}</Button>
           <Button variant="ghost" icon="trash" onClick={()=>{
             if(removing!==id){confirm(id);return;}
@@ -313,6 +332,18 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
           }}>{t(removing===id?"library.deleteConfirm":"panel.delete")}</Button>
         </>}
       </div>}
+      {options===id&&history===id&&<ul className="xv-layout-history" aria-label={l.savedVersions}>
+        {item.revisions?.map((version,index)=>{
+          const date=new Date(version.updatedAt);
+          const timestamp=Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(lang);
+          return <li key={`${version.updatedAt}-${index}`}>
+            <LayoutPreview layout={version.layout.inner} compact/>
+            <span>{timestamp}</span>
+            <Button variant="ghost" size="sm" aria-label={l.restoreCopy+" · "+timestamp}
+              onClick={()=>restoreCopy(item,version)}>{l.restoreCopy}</Button>
+          </li>;
+        })}
+      </ul>}
     </div>;
   }
 

@@ -1,3 +1,4 @@
+import { isBridgeImage, unpackBridgeImage } from "./ros/bridgeImage.ts";
 import {transformSnapshot,transformsOf,type Edge} from "./ros/transformTree.ts";
 /** Bounded live history shared by timeline, sensors, plots and TF. */
 import type { DataSource, DataSourceKind } from "./datasource";
@@ -215,15 +216,16 @@ export class LiveDataSource implements Partial<DataSource> {
   channels_json(): string {
     const items = [...this.channels.values()].map((c) => {
       const ring = this.rings.get(c.id) ?? [];
+      const bridgeImage = isBridgeImage(c);
       return JSON.stringify({
         id: c.id,
         topic: c.topic,
         encoding: c.encoding,
         trackId: 0,
-        kind: "state",
+        kind: bridgeImage ? "image" : "state",
         schemaName: c.schemaName,
         count: ring.length,
-        paths: numericPathsOf(ring),
+        paths: numericPathsOf(ring, bridgeImage),
         summaries: [],
         recommendedPanel: /Image$|CompressedVideo$/.test(c.schemaName)
           ? "image"
@@ -414,8 +416,9 @@ export class LiveDataSource implements Partial<DataSource> {
   image_message_bytes(channelId: number, timeNs: number): Uint8Array {
     const m = this.at(channelId, timeNs);
     if (!m?.bytes.length) throw new Error("Missing image");
-    const bytes = m.bytes;
     const ch = this.channels.get(channelId)!;
+    const bridge = isBridgeImage(ch) ? unpackBridgeImage(m.value) : null;
+    const bytes = bridge?.bytes ?? m.bytes;
     if (["cdr", "ros1", "protobuf"].includes(ch.encoding) && this.mod?.decode_live_image)
       return this.mod.decode_live_image(channelId, ch.topic, m.tNs, ch.encoding, ch.schemaName, bytes);
     const format =
@@ -431,7 +434,7 @@ export class LiveDataSource implements Partial<DataSource> {
       channel: channelId,
       topic: this.channels.get(channelId)?.topic ?? "",
       t: m.tNs,
-      frameId: "",
+      frameId: bridge?.frameId ?? "",
       format,
       size: bytes.length,
     };
@@ -501,13 +504,15 @@ function pathNumber(value: unknown, path: string): number | null {
 }
 
 /** 采样环形缓冲里的数值叶子路径（channels_json 的 paths 字段） */
-function numericPathsOf(ring: LiveMessage[]): string[] {
+function numericPathsOf(ring: LiveMessage[], skipImageData: boolean): string[] {
   const last = ring[ring.length - 1];
   if (!last) return [];
   const out = new Set<string>();
   const walk = (v: unknown, prefix: string, depth: number) => {
     if (depth > 4 || v === null || typeof v !== "object") return;
     for (const [k, sub] of Object.entries(v as Record<string, unknown>)) {
+      // Never enumerate individual bytes as plot fields when a bridge sends an array.
+      if (skipImageData && !depth && k === "data") continue;
       const p = prefix ? `${prefix}.${k}` : k;
       if (typeof sub === "number" && Number.isFinite(sub)) out.add(p);
       else if (sub && typeof sub === "object") walk(sub, p, depth + 1);

@@ -1,5 +1,7 @@
 import {PluginSurface} from "../extensions/PluginSurface";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { targetKey, type TargetTrack } from "../scene/trackLinks";
+import type { ObjectRef } from "../scene/parse";
 import type { PlotPanelProps } from "../PlotPanel";
 import { useElementSize } from "../useElementSize";
 import { subscribeTheme, themeColor } from "../theme";
@@ -14,14 +16,17 @@ import { useProviders,baseKind, BaseOptions, MapTopic, type MapControlsProps } f
 import { trackHealth, nextBreak, coordSystems, degrees, distanceMeters, gapSeconds, mapSources, speedMps, stale, system } from "./config";
 import { drawGrid, drawNavigation, drawTracks, mapPoints, scaleText } from "./draw";
 import { hitMarker, navLayers, overlaySources } from "./navigation";
-import { fitMap, mapProjection, nearestTrackHit, simplifyTrack, type MapView, type TrackHit } from "./geo";
+import { convertCoord, fitMap, mapProjection, nearestTrackHit, simplifyTrack, type MapView, type TrackHit } from "./geo";
 import { gpsAt, gpsIndex, gpsWindowNs, type GpsTrack } from "./gps";
 import { useGpsTracks } from "./gpsTrack";
 import { localTiles, tileCredit, tileCreditUrl, TileLayer, validTileTemplate, type TileOptions } from "./tiles";
 
-type Props=MapControlsProps & Pick<PlotPanelProps,"ds"|"t0"|"t1"|"worker"|"onSeek"> & {timeNs:number};
+type Props=MapControlsProps & Pick<PlotPanelProps,"ds"|"t0"|"t1"|"worker"|"onSeek"> & {
+  timeNs:number; targetReports?:TargetTrack[]; activeTarget?:TargetTrack; onTarget?:(object:ObjectRef|null)=>void;
+};
 
 const MapSettings=lazy(()=>import("./MapSettings"));
+const noTargets:TargetTrack[]=[];
 const empty:MapView={lat:0,lon:0,zoom:2,bearing:0};
 const none:Record<string,unknown>={};
 const feedback={fields:"map.fields",missing:"map.missing",read:"map.read",invalid:"map.invalid"} as const;
@@ -34,7 +39,7 @@ function statusText(track:GpsTrack,ready:boolean,lost:boolean) {
 }
 const value=(v:number|undefined,unit:string,digits=1)=>v===undefined?"—":v.toFixed(digits)+unit;
 
-export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bind,set}:Props) {
+export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bind,set,targetReports=noTargets,activeTarget,onTarget}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null);
   const {ref,width,height}=useElementSize<HTMLDivElement>();
   const s=win.settings ?? none;
@@ -64,7 +69,9 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
   const {data,history}=useSeries(ds??undefined,nav.pool,win.bindId,s,t0,timeNs,nav.ais);
   const overlay=useMemo(()=>navLayers(data,history,(timeNs-t0)/1e9,s,output,gap/1e9),
     [data,history,timeNs,t0,s,output,gap,lang]);
-  const bounds=useMemo(()=>fitMap(paths.flat(),width,height),[paths,width,height]);
+  const route=useMemo(()=>activeTarget?.route.map(p=>({...p,...convertCoord(p,"wgs84",output),breakBefore:p.breakBefore===true}))??[],
+    [activeTarget,output]);
+  const bounds=useMemo(()=>fitMap([...paths.flat(),...route],width,height),[paths,route,width,height]);
   const fitted=useMemo(()=>{
     if(!overlay.markers.length)return bounds;
     if(!bounds)return fitMap(overlay.markers,width,height);
@@ -87,6 +94,12 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
   const projection=useMemo(()=>mapProjection(view,width,height),[view,width,height]);
   const level=Math.ceil(view.zoom);
   const indices=useMemo(()=>paths.map(p=>simplifyTrack(p,level)),[paths,level]);
+  const routeLod=useMemo(()=>simplifyTrack(route,level).map(i=>route[i]),[route,level]);
+  const routeSample=gpsAt(route,timeNs);
+  const routeId=activeTarget && targetKey(activeTarget.object);
+  const routeCurrent=routeSample && activeTarget && timeNs-routeSample.t<=activeTarget.gapNs &&
+    timeNs<((routeSample).invalidAfter??Infinity) ? routeSample : undefined;
+  const trackLinks=useMemo(()=>targetReports.filter(entry=>entry.route.length>0),[targetReports]);
   const scale=scaleText(projection.metersPerPixel);
   const limited=!!ds?.windowSeries || ds?.kind==="live";
   const windowed=limited || (!overview && t1-t0>gpsWindowNs);
@@ -154,7 +167,11 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
     if(failed!==tileError) report(failed);
     if(overlay.markers.length||overlay.footprint.length)drawNavigation(ctx,projection,overlay,selected);
     drawTracks(ctx,projection,paths,indices,rows,timeNs,t0,t1,gap,s);
-  },[width,height,view,projection,paths,indices,rows,timeNs,t0,t1,gap,s,options,tiles,revision,tileError,overlay,selected]);
+    if(routeId && routeLod.length) drawNavigation(ctx,projection,{
+      route:[],footprint:[],trails:new Map([[routeId,routeLod]]),
+      markers:routeCurrent ? [{...routeCurrent,id:routeId,label:activeTarget!.object.id,type:"ship"}] : [],
+    },routeId);
+  },[width,height,view,projection,paths,indices,rows,timeNs,t0,t1,gap,s,options,tiles,revision,tileError,overlay,selected,routeId,routeLod,routeCurrent,activeTarget]);
 
   function zoom(delta:number,x=width/2,y=height/2) {
     if(fitted) move(follows ? projection.zoomAt(delta) : projection.zoomAt(delta,x,y));
@@ -174,6 +191,10 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
   function seek(x:number,y:number) {
     const marker=hitMarker(projection,overlay,x,y);
     if(marker){choose(nav.group,marker);return;}
+    if(activeTarget && route.length){
+      const hit=nearestTrackHit(route,projection,x,y,12,gpsIndex(route,timeNs));
+      if(hit){onTarget?.(activeTarget.object);onSeek?.(hit.t);return;}
+    }
     let best:TrackHit|null=null;
     for(const points of paths) {
       const hit=nearestTrackHit(points,projection,x,y,12,gpsIndex(points,timeNs));
@@ -191,7 +212,7 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
   const headingLabel=oriented ? t("map.north") : t("map.up");
   const navLabel=nav.ais?t("map.ships"):t("map.mission");
   return <div className="xv-map" data-map-state={state} data-map-count={primary.points.length}
-    data-map-markers={overlay.markers.length} data-map-trails={overlay.trails.size} data-map-footprint={overlay.footprint.length}
+    data-map-target={routeId} data-map-target-points={route.length} data-map-markers={overlay.markers.length} data-map-trails={overlay.trails.size} data-map-footprint={overlay.footprint.length}
     onKeyDown={e=>{if(e.key==="Escape" && layers){e.stopPropagation();showLayers(false);}}}>
     <div className="xv-map-bar">
       <MapTopic row={rows[0]} channels={channels} bind={bind}/>
@@ -258,6 +279,12 @@ export default function MapPanel({win,ds,channels,timeNs,t0,t1,worker,onSeek,bin
         {credit && <a target="_blank" rel="noopener noreferrer" href={tdt?providerDocs.tianditu:tileCreditUrl(options.kind)}>{credit}</a>}
       </div>
       <div className="xv-map-notices">
+        {trackLinks.length>0 && <select className="xv-select" data-map-target-select="" aria-label={t("ux.selection")}
+          value={trackLinks.some(entry=>targetKey(entry.object)===routeId)?routeId:""}
+          onChange={e=>onTarget?.(trackLinks.find(entry=>targetKey(entry.object)===e.currentTarget.value)?.object??null)}>
+          <option value="">{t("ux.selection")}</option>
+          {trackLinks.map(entry=><option key={targetKey(entry.object)} value={targetKey(entry.object)}>{entry.object.id}</option>)}
+        </select>}
         {(nav.ais||nav.mission&&s.mapMission!==false)&&<select className="xv-select" aria-label={navLabel}
           data-map-selection="" disabled={!overlay.markers.length} title={navLabel}
           value={overlay.markers.some(mark=>mark.id===selected)?selected:""}

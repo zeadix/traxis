@@ -286,6 +286,11 @@ export class XvpPackage {
      */
     take_faults_json(): string;
     /**
+     * A bounded schema definition for decoding the exact bytes of a query row.
+     * The encoding and name precede the schema data, each terminated by NUL.
+     */
+    target_schema(channel_id: number): Uint8Array | undefined;
+    /**
      * TF 快照（单个通道）。见 tf_snapshot_multi。
      */
     tf_snapshot(channel_id: number, time_ns: number, fixed_frame: string, max_blocks: number): string;
@@ -408,6 +413,7 @@ export interface InitOutput {
     readonly xvppackage_sparse_pack_info: (a: number, b: number, c: number) => [number, number];
     readonly xvppackage_start_time_ns: (a: number) => number;
     readonly xvppackage_take_faults_json: (a: number) => [number, number];
+    readonly xvppackage_target_schema: (a: number, b: number) => [number, number];
     readonly xvppackage_tf_snapshot: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly xvppackage_tf_snapshot_multi: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly xvppackage_track_count: (a: number) => number;

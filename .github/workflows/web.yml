@@ -35,6 +35,13 @@ jobs:
           node scripts/test-index.mjs
           python3 packaging/test_release_guard.py
           python3 packaging/test_capacity_retry.py
+      - name: Check the private recording service
+        run: |
+          python3 scripts/test-cloud-recordings.py
+          python3 scripts/test-cloud-storage.py
+          python3 scripts/test-cloud-thumbnail.py
+          python3 scripts/test-cloud-search.py
+          python3 scripts/test-cloud-library-search.py
       # pnpm workspace 在仓库根（只有 pnpm-workspace.yaml 与 lockfile，没有 package.json）
       - run: pnpm install --frozen-lockfile
       # licenses/web.md 是从锁文件生成后入库的：动了依赖没重新生成就红

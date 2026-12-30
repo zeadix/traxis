@@ -172,3 +172,73 @@ export function robotRecording() {
   const dataEnd=record(15,num(0,4));
   return cat(header,channels,...chunks,dataEnd,channels,...indexes,record(2,num(offset+dataEnd.length),num(0),num(0,4)),magic);
 }
+
+// Different topic layouts with a shared business ID. Array order changes
+// and the scene explicitly deletes the primary object between two runs.
+export function targetRecording({ binary = false, pure = false } = {}) {
+  const header=cat(magic,record(1,str(""),str("traxis-target-link")));
+  const channel=(id,topic,schemaId=0,encoding="json")=>record(4,num(id,2),num(schemaId,2),str(topic),str(encoding),num(0,4));
+  const schema=(id,name,encoding,data=Buffer.alloc(0))=>record(3,num(id,2),str(name),str(encoding),num(data.length,4),data);
+  const variable=n=>n<128 ? Buffer.from([n]) : cat(Buffer.from([(n&127)|128]),variable(Math.floor(n/128)));
+  const integer=(id,n)=>cat(variable(id*8),variable(n));
+  const field=(id,data)=>cat(variable(id*8+2),variable(Buffer.byteLength(data)),Buffer.from(data));
+  const descriptorField=(name,id,type,path)=>
+    cat(field(1,name),integer(3,id),integer(4,path ? 3 : 1),integer(5,type),...(path ? [field(6,path)] : []));
+  const messageDescriptor=(name,...fields)=>cat(field(1,name),...fields.map(data=>field(2,data)));
+  const descriptors=field(1,cat(field(1,"target-test.proto"),field(2,"test"),field(12,"proto3"),
+    field(4,messageDescriptor("SceneUpdate",descriptorField("deletions",1,11,".test.Removal"),
+      descriptorField("entities",2,11,".test.Entity"))),
+    field(4,messageDescriptor("Removal",descriptorField("type",1,13),descriptorField("id",2,9))),
+    field(4,messageDescriptor("Entity",descriptorField("id",1,9),descriptorField("frame_id",2,9)))));
+  const list=Buffer.from("Target[] targets\n============\nMSG: test/Target\nuint64 id\n");
+  const channels=cat(...(pure ? [] : [schema(1,"foxglove.SceneUpdate","jsonschema"),
+    channel(1,"/scene",1),channel(2,"/positions"),channel(3,"/measurements")]),
+    ...(binary ? [
+      schema(4,"test/msg/Targets","ros2msg",list),channel(4,"/cdr-targets",4,"cdr"),
+      schema(5,"test/Targets","ros1msg",list),channel(5,"/ros1-targets",5,"ros1"),
+      schema(6,"test.SceneUpdate","protobuf",descriptors),channel(6,"/protobuf-targets",6,"protobuf"),
+      schema(7,"test.Unknown","protobuf",Buffer.from([0])),channel(7,"/unknown-targets",7,"protobuf"),
+    ] : []));
+  const chunks=[],indexes=[];
+  let offset=header.length+channels.length;
+  for(let i=0;i<(pure ? 4 : 8);i++){
+    const time=num((binary ? 1775000000000000017n : 1000000000n)+BigInt(i)*1000000000n);
+    const msg=(id,value,seq=i)=>record(5,num(id,2),num(seq,4),time,time,
+      Buffer.isBuffer(value) ? value : Buffer.from(JSON.stringify(value)));
+    const present=i!==3&&i!==4;
+    const entity=(id,x,color)=>({id,frame_id:"map",cubes:[{
+      pose:{position:{x,y:0,z:1},orientation:{x:0,y:0,z:0,w:1}},
+      size:{x:2,y:1,z:2}, color,
+    }]});
+    const positions=[{uuid:"B",lat:31.2,lon:121.48}];
+    const values=[{identity:{code:"B"},measurement:100+i}];
+    if(present){
+      positions.push({uuid:"gps-A",lat:31.21+i*.001,lon:121.49+i*.001});
+      values.push({identity:{code:"signal-A"},measurement:10+i});
+    }
+    if(i%2){positions.reverse();values.reverse();}
+    const scene=present ? {entities:[entity("A",0,{r:1,g:.3,b:0,a:1}),entity("B",6,{r:0,g:.3,b:1,a:1})]} :
+      {deletions:[{type:0,id:"A"}]};
+    const exact=[];
+    if (binary && i < 4) {
+      const ros1=present=>cat(num(present ? 1 : 0,4),...(present ? [num(9223372036854775831n)] : []));
+      const cdr=present=>cat(Buffer.from([0,1,0,0]),num(present ? 1 : 0,4),
+        ...(present ? [num(0,4),num(9223372036854775831n)] : []));
+      const update=field(2,cat(field(1,"A"),field(2,"map")));
+      const removed=field(1,field(2,"A"));
+      for (const [id,bytes] of [[4,cdr],[5,ros1]]) {
+        exact.push(msg(id,i===1 ? Buffer.from([1,2]) : bytes(i!==3),i*2));
+        if (i===0) exact.push(msg(id,bytes(false),1));
+      }
+      exact.push(msg(6,i===1 ? Buffer.alloc(0) : i===3 ? removed : update,i*2));
+      if (i===0) exact.push(msg(6,removed,1),msg(7,Buffer.from([0])));
+    }
+    const body=pure ? cat(...exact) : cat(msg(1,scene),msg(2,{positions}),msg(3,{stream:{objects:values}}),...exact);
+    const chunk=record(6,time,time,num(body.length),num(0,4),str(""),num(body.length),body);
+    chunks.push(chunk);
+    indexes.push(record(8,time,time,num(offset),num(chunk.length),num(0,4),num(0),str(""),num(body.length),num(body.length)));
+    offset+=chunk.length;
+  }
+  const end=record(15,num(0,4));
+  return cat(header,channels,...chunks,end,channels,...indexes,record(2,num(offset+end.length),num(0),num(0,4)),magic);
+}

@@ -53,6 +53,10 @@ function invoke(): TauriInvoke {
   return internals().invoke;
 }
 
+export function openReviewWindow(query: string, localPath?: string) {
+  return invoke()("open_review_window", { query, localPath });
+}
+
 export function openPanelGuide(panel: string, locale: string) {
   return invoke()("open_panel_guide", { panel, locale });
 }

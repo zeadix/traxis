@@ -72,6 +72,10 @@ export function tmModel(t: number, joint = 2, lang: Language = "zh") {
   const drop = .00035 * Math.max(0, -amps);
   const volts = cellOffsets.map((v, i) => v + .004 * Math.sin(i * 1.35 + t * .7) - drop);
   const temps = thermalOffsets.map((v, i) => temp + v + .66 * Math.cos(i * 5.4 + t * .33));
+  // Cell 72 develops excess resistance under regenerative load.
+  const imbalance=tmSm(t,18,19.8)*(1-tmSm(t,20,22.6));
+  volts[71]+=.084*imbalance;
+  temps[71]+=6.8*imbalance;
   const voltage = volts.reduce((v, x) => v + x, 0);
   const soc = 78.68 - .015 * t + .09 * tmSm(t, 18, 22);
   const power = -(voltage * amps) / 1000, rpm = Math.round(speed * 72.6);

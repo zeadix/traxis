@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { downloadCsv } from "../review";
 import { subscribeTheme, themeColor } from "../theme";
 import { Button } from "../ui/Button";
-import { display, grid, pathPoints, pose, rpy, sameFrame, valid, type Grid, type Point } from "./robotData";
+import { canMeasurePath, display, grid, nearestPathPoint, pathPoints, pose, rpy, sameFrame, valid, type Grid, type Point } from "./robotData";
 import { useInput, word, type Main } from "./robotRead";
-import { Bar, Binding, Notice, color } from "./RobotUi";
+import { Bar, Binding, Notice, color, metric } from "./RobotUi";
 
 function rgb(name:string, ctx:CanvasRenderingContext2D) {
   ctx.fillStyle=themeColor(name);
@@ -62,6 +63,23 @@ export function Navigation(props:Main) {
   const path=useMemo(()=>pathPoints(actual.value,frame),[actual.value,frame]);
   const plan=useMemo(()=>pathPoints(goal.value,frame),[goal.value,frame]);
   const position=useMemo(()=>pose(current.value),[current.value]);
+  const deviation=useMemo(()=>{
+    if (!position.p || !sameFrame(position.frame,frame) || !plan || !canMeasurePath(1,plan)) return;
+    return nearestPathPoint([position.p[0],position.p[1]],plan);
+  },[position,frame,plan]);
+  const canExport=canMeasurePath(path?.length ?? 0,plan);
+  const tooLarge=!!(path?.length && plan && plan.length>=2 && !canExport);
+  function exportDeviation() {
+    if (!canExport || !path || !plan) return;
+    downloadCsv("navigation-deviation", [
+      ["frame", "track_topic", "track_log_ns", "plan_topic", "plan_log_ns", "point_index", "track_x_m", "track_y_m", "plan_x_m", "plan_y_m", "deviation_m"],
+      ...path.map((point,index)=>{
+        const hit=nearestPathPoint(point,plan);
+        return [frame, actual.channel?.topic, actual.ns, goal.channel?.topic, goal.ns, index,
+          ...point, hit?.point[0], hit?.point[1], hit?.distance];
+      }),
+    ]);
+  }
   const tile=useRaster(base,false,epoch);
   const overlay=useRaster(obstacle,true,epoch);
   const offFrame = (actual.channel && !actual.issue && !path) ||
@@ -111,6 +129,14 @@ export function Navigation(props:Main) {
     stroke(plan,"--xv-series-2",true);
     stroke(path,"--xv-series-1",false);
     if (position.p && sameFrame(position.frame,frame)) {
+      if (deviation) {
+        ctx.beginPath();
+        ctx.moveTo(...deviation.point);
+        ctx.lineTo(position.p[0],position.p[1]);
+        ctx.strokeStyle=themeColor("--xv-series-3");
+        ctx.lineWidth=2/scale;
+        ctx.stroke();
+      }
       ctx.translate(position.p[0],position.p[1]);
       ctx.scale(1/scale,1/scale);
       const yaw=rpy(position.q)?.[2];
@@ -122,7 +148,7 @@ export function Navigation(props:Main) {
       ctx.fillStyle=themeColor("--xv-series-3");ctx.fill();
       ctx.lineWidth=1.5; ctx.strokeStyle=themeColor("--xv-text");ctx.stroke();
     }
-  },[base,obstacle,path,plan,position,frame,epoch,size,view,tile,overlay]);
+  },[base,obstacle,path,plan,position,deviation,frame,epoch,size,view,tile,overlay]);
   return <>
     {props.expanded && <Bar>
       <Binding input={actual} set={set} label="path"/><Binding input={goal} set={set} label="plan"/>
@@ -135,6 +161,10 @@ export function Navigation(props:Main) {
       <span><span className="rb-key" style={{borderColor:color(0)}}/>{word("path")}</span>
       <span><span className="rb-key rb-dashed" style={{borderColor:color(1)}}/>{word("plan")}</span>
       <output>{frame||"—"} · {display(base?.resolution)} m/px</output>
+    </Bar>
+    <Bar>
+      <span>{word("planDistance")} <output data-navigation-deviation="" title={word("planDistanceHint")}>{metric(deviation?.distance,"m")}</output></span>
+      <Button size="sm" disabled={!canExport} title={word("planExportHint")} onClick={exportDeviation}>{word("planExport")}</Button>
     </Bar>
     <canvas ref={canvas} className="rb-map" tabIndex={0} aria-label={word("map")+" · "+word("pan")} title={word("pan")}
       onPointerDown={e=>{
@@ -157,6 +187,7 @@ export function Navigation(props:Main) {
         e.stopPropagation();e.preventDefault();
       }}/>
     <Notice>{(!input.issue && !base) || (cost.channel && !cost.issue && !obstacle) ? word("invalidGrid") :
-      offFrame ? word("unrelated") : [actual,goal,current,cost].filter(s=>s.channel && s.issue).map(s=>s.channel!.topic+" · "+word(s.issue!)).join(" · ")}</Notice>
+      offFrame ? word("unrelated") : tooLarge ? word("planExportLimit") :
+        [actual,goal,current,cost].filter(s=>s.channel && s.issue).map(s=>s.channel!.topic+" · "+word(s.issue!)).join(" · ")}</Notice>
   </>;
 }

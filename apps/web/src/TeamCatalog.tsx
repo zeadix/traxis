@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { type Entry, shareable } from "./catalog";
 import { readTeam, publishTeam, historical, replaceTeam, revisions, type Revision, type TeamSnapshot } from "./teamIndex";
 import { Button } from "./ui/Button";
 import {isDesktop} from "./tauri-bridge";
 import { t } from "./i18n";
 
+const Cloud = lazy(async () => ({ default: (await import("./CloudRecordingLibrary")).CloudRecordingLibrary }));
+
 export function TeamCatalog({ current, preview }: { current: Entry; preview: (entries?: Entry[]) => void }) {
+  const [cloud, setCloud] = useState(false);
   const [path, setPath] = useState("/team/recordings.json");
   const [snapshot, stage] = useState<TeamSnapshot>();
   const [status, show] = useState("");
@@ -61,7 +64,7 @@ export function TeamCatalog({ current, preview }: { current: Entry; preview: (en
     }
   }
   return (
-    <div className="xv-lab-bar" data-team-catalog="">
+    <><div className="xv-lab-bar" data-team-catalog="">
       <input
         className="xv-input"
         aria-label={t("lab.teamPath")}
@@ -102,7 +105,10 @@ export function TeamCatalog({ current, preview }: { current: Entry; preview: (en
           if(window.confirm(t("team.restoreConfirm",{revision:prior.id,count:prior.entries.length})))void publish(prior.entries);
         }}>{t("team.restore")} · {prior.entries.length}</Button>}
       </>}
+      <Button size="sm" aria-expanded={cloud} onClick={() => setCloud(!cloud)}>{t("cloud.title")}</Button>
       <span role="status">{status}</span>
     </div>
+    {cloud && <Suspense fallback={<span>{t("app.loading")}</span>}><Cloud /></Suspense>}
+    </>
   );
 }

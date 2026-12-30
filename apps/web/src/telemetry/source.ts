@@ -68,6 +68,8 @@ const readings = {
   "/battery_state": (s) => ({
     percentage: s.soc / 100, voltage: s.voltage, current: s.amps, temperature: s.temp,
     cell_voltage: s.volts, cell_temperature: s.temps, power_kw: s.power,
+    cell_spread_mv:(Math.max(...s.volts)-Math.min(...s.volts))*1000,
+    thermal_spread_c:Math.max(...s.temps)-Math.min(...s.temps),
   }),
   "/vehicle/motor": (s) => ({rpm: s.rpm, torque_nm: s.torque, output_kw: s.power}),
   "/joint_states": (s) => ({
@@ -107,7 +109,8 @@ const readings = {
 /** ExtDataSource supplies ordered JSON messages, point lookups and series queries.
  * Generated recordings are fully resident and never allocate video or sparse pages.
  */
-class TelemetrySource extends ExtDataSource implements DataSource {
+export class TelemetrySource extends ExtDataSource implements DataSource {
+  readonly recordingIdentity = {};
   readonly block_lazy = false;
   readonly packPaths: string[] = [];
   video_frame_alone() {return new Uint8Array();}
@@ -115,8 +118,9 @@ class TelemetrySource extends ExtDataSource implements DataSource {
   set_sparse_budget() {}
   sparse_budget_stats() {return '{"used":0,"budget":0,"evictedBytes":0,"evictedPages":0}';}
 
+  private cachedInfo?: PackageInfo;
   get info(): PackageInfo {
-    return {
+    return this.cachedInfo ??= {
       url: this.baseUrl, startNs: this.start_time_ns(), endNs: this.end_time_ns(),
       messageCount: this.message_count(), channelCount: this.channel_count(), trackCount: 0, videoTracks: [],
     };
@@ -207,6 +211,7 @@ export async function createTelemetrySource(url: string, signal: AbortSignal): P
     const frame = tmModel(tick / 100, 2, "en");
     return project === "motorcycle" ? motorcycleFrame(frame) : frame;
   };
+  let recoveredWh=0;
   let pose = {x: 0, y: 0, a: 0};
   let start = performance.now();
   for (let tick = 0; tick <= 3000; tick++) {
@@ -228,7 +233,12 @@ export async function createTelemetrySource(url: string, signal: AbortSignal): P
       } else if (tick % (100 / sampleRates[topic]) === 0) {
         sample ??= sampleAt(tick);
         if (topic === "/robot/odom" && tick > 0) pose = tmAdvance(pose, sample);
-        publish(topic, timeNs, readings[topic](sample, pose));
+        const values=readings[topic](sample,pose);
+        if(topic==="/battery_state") {
+          if(tick) recoveredWh+=Math.max(0,-sample.power)/(3.6*sampleRates[topic]);
+          Object.assign(values,{recovered_wh:recoveredWh});
+        }
+        publish(topic,timeNs,values);
       }
     }
     if (sample || tick % (100/sceneHz) === 0) {

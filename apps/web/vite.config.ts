@@ -59,8 +59,20 @@ function serveDir(dir: string): Connect.NextHandleFunction {
  */
 function devSamples(): Plugin {
   const root = path.resolve(fileURLToPath(new URL("./.dev-samples", import.meta.url)));
+  const robots = path.join(root, "robot-review");
   const install = (server: { middlewares: Connect.Server }) => {
     server.middlewares.use((req, res, next) => {
+      // Only the two generated review projects supersede the pinned fixtures.
+      // Never merge a missing part of one generation with the other one.
+      const review = /^\/samples\/(arm|amr)\/(?:\.build-complete|manifest\.json|index\.bin|robot\.urdf|tracks\/track-\d+-pack-\d+\.bin)(?:\?|$)/.exec(req.url ?? "");
+      if (review && existsSync(path.join(robots,"samples",review[1],".build-complete"))) {
+        res.setHeader("Cache-Control","no-store");
+        return serveDir(robots)(req,res,error=>{
+          if(error)return next(error);
+          res.statusCode=404;
+          res.end();
+        });
+      }
       const seg = /^\/([^/]+)(\/.*)?$/.exec(req.url ?? "");
       if (!seg || seg[1] === "." || seg[1] === "..") return next();
       const target = path.resolve(root, seg[1]);

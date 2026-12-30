@@ -1,13 +1,32 @@
 import { reviewWorkflow } from "./review.mjs";
-// The first panel sets the time and initial layout for the exercise.
-const workshops = [
-  ["fusion", "wall image plot"], ["lidar", "scene3d"], ["aeb", "demoAssist demoTracking demoCockpit"],
-  ["regen", "demoPower demoBattery demoMotor"], ["can", "demoBus demoDbc demoDecoded demoGauges"],
-  ["arm", "joints jointplot endpose wrench"], ["grasp", "episode gripper"],
-  ["omni", "demoChassis demoVelocity demoPath"], ["quadruped","proR1 proR2 proR3"],
-  ["biped","proR4"], ["quad-flight","proA1 proA4 proA3"], ["gust-flight","proC4"],
-  ["shoal","proM4 proM5"], ["harbor-ais","proM3"],
-];
+import { workshops } from "./workshops.mjs";
+import practice from "../../../apps/web/src/start/practice.json" with {type:"json"};
+
+// The launcher and these exercises use the same task and success criteria.
+function labs(tr,code,open) {
+  const cli="cargo build -p xv-cli\n";
+  const exercises=[
+    ["live","FFmpeg · Python websockets ≥ 13","python3 scripts/practice.py live"],
+    ["record","Linux · Rust · FFmpeg","cargo build -p xvp-agent\npython3 scripts/practice.py record --width 320"],
+    ["convert","Rust · Python mcap",cli+"python3 scripts/practice.py convert"],
+    ["share"],
+    ["cloud","Linux · prlimit · Rust · Python mcap · pnpm",cli+"pnpm --dir apps/web build\npython3 scripts/practice.py cloud --role editor"],
+    ["layout",null,null,"fusion"], ["windows",null,null,"drive"], ["plugins",null,null,"aeb"],
+  ];
+  return ["## "+tr(practice.title)+" {#labs}",tr(practice.local),
+    tr("命令各自独立。脱敏练习复用转换练习的输出。只想运行自检时，给 Python 命令追加 `--check`，退出时会清理临时数据。|Run each command separately. Redaction reuses the conversion output. For an automated check with cleanup, append `--check` to the Python command.|Befehle einzeln ausführen. Für die Feldfilterung die Konvertierungsausgabe nutzen. `--check` am Ende des Python-Befehls startet einen Selbsttest und entfernt temporäre Daten.|Exécutez les commandes séparément. Le masquage réutilise la sortie de la conversion. Ajoutez `--check` à la commande Python pour tester et supprimer les données temporaires.|各コマンドは個別に実行します。フィールドの除外には変換結果を使います。Python コマンドに `--check` を付けると、自動テスト後に一時データが削除されます。"),
+    ...exercises.flatMap(([key,context,command,sample])=>{
+      const [name,action,result]=practice[key].map(value=>tr(value));
+      const task=["### "+name+" {#lab-"+key+"}"];
+      if(command)task.push(context,code(command));
+      if(sample)task.push(open(null,{sample,time:0,layout:null}));
+      task.push(action);
+      if(key==="live")task.push("`ws://127.0.0.1:9099` · `/speed` · `/camera/image/compressed`");
+      task.push("**"+tr(practice.check)+"**  \n"+result);
+      return task;
+    })];
+}
+
 
 export function courses({lang, t, tr, link, panelLink, chain, open, screenshot, samples, page, lessons, i}) {
   const chapter = key => "## " + t[key];
@@ -29,21 +48,12 @@ export function courses({lang, t, tr, link, panelLink, chain, open, screenshot, 
     tr("用右上角齿轮选择语言和皮肤，旁边按钮切换明暗。切换后再检查文字和曲线是否易读。|Use the top-right settings for language and skin, then the adjacent light/dark toggle. Recheck labels and trace visibility.|Oben rechts Sprache und Design wählen. Daneben Hell/Dunkel wechseln und Kurven prüfen.|Choisissez langue et thème dans les réglages en haut à droite. Basculez en mode sombre ou clair puis vérifiez la lisibilité.|右上の設定で言語とスキンを選び、隣でライトとダークを切り替えます。文字と曲線を確認します。"),
     screenshot("studio-dark-" + lang, "Studio"),
     [link("projects"), link("toolchain"), link("learn")].join(" · "));
-  const projects = page("projects",t.projects,link("learn"),t.projectsIntro,...workshops.flatMap(([sample, ids]) => {
-    const sequence = ids.split(" ");
-    if (sequence.some(id => lessons.get(id).sample !== sample)) throw Error("Exercise source mismatch " + sample);
-    return [
-      "## " + samples[sample].title[lang] + " {#case-" + sample + "}",
-      samples[sample].description[lang],
-      open(sequence[0]),
-      sequence.map((id, n) => {
-        const { translations, time } = lessons.get(id);
-        return (n + 1) + ". " + panelLink(id) + " · " + time + " s  \n   " + translations[i][1];
-      }).join("\n"),
-    ];
+  const projects = page("projects",t.projects,link("learn"),t.projectsIntro,...workshops({
+    samples,panelLink,open,lessons,t,tr,i,lang,screenshot,
   }));
 
   const toolchain = page("toolchain", t.toolchain, link("learn"),
+    ...labs(tr,code,open),
     ...reviewWorkflow(tr, code),
     chapter("record"),
     tr("在 Linux 解压设备 Agent，在程序所在目录运行。所有命令都为输出选择全新目录，保留原录制。|Extract the Linux agent and work in its directory. Choose a new output path for every command. Keep original recordings intact.|Linux-Agent entpacken und dort arbeiten. Jeweils ein neues Ziel wählen und Originale behalten.|Décompressez l’agent Linux puis travaillez dans son dossier. Utilisez de nouvelles destinations et conservez vos originaux.|Linux エージェントを展開しその場所で実行します。出力は常に新しい場所にし、元の記録を残します。"),

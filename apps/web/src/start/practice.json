@@ -1,0 +1,51 @@
+{
+  "title":"操作练习|Hands-on labs|Übungen|Ateliers|操作演習",
+  "check":"核对结果|Check your result|Ergebnis prüfen|Vérifier le résultat|結果を確認",
+  "local":"本地终端 · 在源码根目录运行|Local terminal · Run from the source root|Lokales Terminal · Im Projektordner starten|Terminal local · Depuis la racine du dépôt|ローカル端末・リポジトリのルートで実行",
+  "copy":"复制命令|Copy commands|Befehle kopieren|Copier les commandes|コマンドをコピー",
+  "copied":"已复制|Copied|Kopiert|Copié|コピーしました",
+  "pick":"请选中命令手动复制|Select the commands to copy them|Befehle zum Kopieren markieren|Sélectionner les commandes pour les copier|コマンドを選択してコピーしてください",
+  "complete":"已核对|Verified by me|Selbst geprüft|J’ai vérifié|確認済み",
+  "reset":"重置进度|Reset progress|Zurücksetzen|Réinitialiser|進捗をリセット",
+  "launch":"打开练习|Open exercise|Übung öffnen|Ouvrir l’exercice|演習を開く",
+  "live":[
+    "实时连接与回看|Live replay|Live-Wiedergabe|Relecture en direct|ライブ接続と再生",
+    "启动模拟器，连接本机 ROS Bridge，订阅以下两个话题。暂停后回看，再返回实时位置。|Start the simulator, connect to the local ROS bridge and subscribe to both topics. Pause, rewind and go live again.|Simulator starten, lokale ROS-Bridge verbinden, beide Themen abonnieren. Anhalten, zurückspulen und wieder live gehen.|Lancer le simulateur et connecter le pont ROS local. Suivre les deux sujets, revenir en arrière et reprendre le direct.|シミュレーターを起動してローカル ROS ブリッジに接続し、両トピックを購読します。一時停止、巻き戻し、ライブ復帰を試します。",
+    "画面和速度持续变化。用 Ctrl+C 停止模拟器，检查断开提示。|Watch both image and speed change. Stop with Ctrl+C and check the disconnect notice.|Bild und Geschwindigkeit ändern sich. Mit Strg+C anhalten und die Meldung prüfen.|L’image et la vitesse changent. Arrêter par Ctrl+C et vérifier la déconnexion.|画像と速度が変化します。Ctrl+C で停止し、切断表示を確認します。"
+  ],
+  "record":[
+    "相机录制与容量|Camera recording size|Kamera und Speicher|Volume des vidéos|カメラ収録と容量",
+    "对同一组 40 帧分别录制原画、JPEG、H.264。把宽度改成 160 再运行，原画保持 320 像素。|Record 40 identical inputs as raw, JPEG and H.264. Repeat at width 160. Raw stays at 320 pixels.|40 Bilder als Rohdaten, JPEG und H.264 aufzeichnen. Mit Breite 160 wiederholen. Rohdaten bleiben bei 320 Pixeln.|Enregistrer 40 images en brut, JPEG et H.264. Réessayer à 160 px. Le brut reste à 320 px.|同じ 40 フレームを非圧縮、JPEG、H.264 で収録します。幅 160 で再実行します。非圧縮は 320 のままです。",
+    "比较输出目录的字节数，打开录制检查画质。三份录制都应保留 40 帧。|Compare the bytes and open each folder to inspect quality. All three must contain 40 frames.|Größe und Bildqualität vergleichen. Alle drei benötigen 40 Bilder.|Comparer taille et qualité des trois enregistrements de 40 images.|容量と画質を比較し、各収録が 40 フレームであることを確認します。"
+  ],
+  "convert":[
+    "MCAP 转单文件 XVP|MCAP to one XVP|MCAP in eine XVP-Datei|MCAP vers un XVP|MCAP を単一 XVP に変換",
+    "生成合成录制，转为目录包，再合并成单文件。从输出目录打开原始 MCAP 与 XVP。|Generate a recording, convert it to a package and bundle it. Open the original MCAP and XVP from the output folder.|Aufnahme erzeugen, konvertieren und bündeln. MCAP und XVP im Ausgabeordner öffnen.|Créer une capture, la convertir et la regrouper. Ouvrir le MCAP et le XVP produits.|合成データをディレクトリ形式に変換して単一ファイルにまとめます。出力先の MCAP と XVP を開きます。",
+    "在 4 秒处核对 /vehicle 的 BRAKE_WARN，查看 /motor 的温度。|Find BRAKE_WARN on /vehicle at 4 s and inspect the /motor temperature.|Bei 4 s BRAKE_WARN auf /vehicle und die Temperatur auf /motor prüfen.|À 4 s, vérifier BRAKE_WARN sur /vehicle et la température sur /motor.|4 秒で /vehicle の BRAKE_WARN と /motor の温度を確認します。"
+  ],
+  "share":[
+    "字段脱敏与分享|Redact before sharing|Felder vor Freigabe filtern|Masquer les champs sensibles|共有時のフィールド除外",
+    "查看输出目录的 allowlist.json。对照原始 JSON、ROS2 CDR 消息与 share.mcap 中导出的 JSON。|Inspect allowlist.json in the output folder. Compare the original JSON and ROS 2 CDR messages with JSON in share.mcap.|allowlist.json prüfen. JSON und ROS 2 CDR mit den JSON-Daten in share.mcap vergleichen.|Lire allowlist.json. Comparer JSON et ROS 2 CDR aux messages JSON de share.mcap.|allowlist.json を確認し、元の JSON と ROS 2 CDR を share.mcap の JSON と比較します。",
+    "202 条消息的时间戳保持不变，driver、serial 两个字段消失。|All 202 timestamps remain. The driver and serial fields are absent.|Alle 202 Zeitstempel bleiben. driver und serial fehlen.|Les 202 horodatages restent. driver et serial disparaissent.|202 件の時刻は維持され、driver と serial は除外されます。"
+  ],
+  "layout":[
+    "工作台与布局版本|Workspace versions|Arbeitsbereichsversionen|Versions de disposition|レイアウト履歴",
+    "打开多相机行车，拖动面板分屏。到布局列表保存副本，调整分屏比例后再次保存。|Open the camera drive, split a panel and save a layout copy. Resize the split and save again.|Kamerafahrt öffnen, Ansicht teilen und Layoutkopie speichern. Teilung verschieben und erneut speichern.|Ouvrir le trajet, scinder la vue et enregistrer une copie. Redimensionner puis enregistrer à nouveau.|走行例でパネルを分割してレイアウトを複製します。分割比を変更し、もう一度保存します。",
+    "预览旧版本并还原。检查面板轮廓、话题和分屏比例。|Preview and restore a previous version. Check outlines, topics and proportions.|Frühere Version anzeigen und wiederherstellen. Umrisse, Themen und Größen prüfen.|Prévisualiser et restaurer une version. Vérifier panneaux, sujets et proportions.|以前の版をプレビューして復元し、パネル、トピック、分割比を確認します。"
+  ],
+  "windows":[
+    "多屏同步播放|Synchronized windows|Synchronisierte Fenster|Fenêtres synchronisées|複数ウィンドウの同期",
+    "打开行车录制，在窗口菜单将工作区分离。允许弹窗，打开时间跟随。|Open the drive and detach the workspace from Window. Allow the pop-up and enable time follow.|Fahrt öffnen und Arbeitsbereich im Fenstermenü ablösen. Pop-up und Zeitfolge zulassen.|Ouvrir le trajet, détacher l’espace depuis Fenêtre, autoriser le nouvel écran et suivre le temps.|走行データを開き、ウィンドウメニューで作業領域を分離します。ポップアップを許可し、時刻追従を有効にします。",
+    "在主窗口跳到 18 秒，检查独立窗口的播放头，再关闭跟随。|Seek to 18 s in the main window, check the second playhead and disable follow.|Im Hauptfenster auf 18 s springen, zweite Position prüfen und Folge ausschalten.|Aller à 18 s dans la fenêtre principale, vérifier le second curseur et couper le suivi.|メイン画面で 18 秒に移動し、別画面の再生位置を確認して追従を解除します。"
+  ],
+  "cloud":[
+    "私有录制库与检索|Private recording library|Private Aufnahmen|Bibliothèque privée|非公開収録の検索",
+    "打开终端打印的临时网址。在团队索引的私有库补生成缩略图，在消息正文中搜索 BRAKE_WARN。用 reader 角色再运行一次。|Visit the temporary URL. In the team index, backfill private library thumbnails and search message bodies for BRAKE_WARN. Repeat as reader.|Temporäre URL öffnen. Im Teamindex Vorschaubilder ergänzen und BRAKE_WARN im Text suchen. Als reader wiederholen.|Ouvrir l’adresse temporaire. Générer les miniatures dans l’index d’équipe, chercher BRAKE_WARN dans le contenu. Refaire en reader.|端末の一時 URL を開き、チーム索引でサムネイルを補完し、本文で BRAKE_WARN を検索します。reader でも試します。",
+    "A 在 4 秒、B 在 7 秒命中。只读角色不能补图。Ctrl+C 退出并清理临时库。|A matches at 4 s, B at 7 s. Readers cannot backfill. Ctrl+C removes the sandbox.|A trifft bei 4 s, B bei 7 s. Leser dürfen keine Bilder ergänzen. Strg+C räumt auf.|Résultats A à 4 s et B à 7 s. Le lecteur ne peut pas créer de miniatures. Ctrl+C nettoie le bac.|A は 4 秒、B は 7 秒で一致します。閲覧者は補完できません。Ctrl+C で一時データを消去します。"
+  ],
+  "plugins":[
+    "扩展与模型替换|Extensions and models|Erweiterungen und Modelle|Extensions et modèles|拡張機能とモデル",
+    "在工具菜单打开扩展，查看模型包的发布者、权限与依赖。用已有模型或自行安装选定的包。|Open Extensions from Tools. Review the publisher, permissions and dependencies. Use an existing model or install a chosen pack.|Erweiterungen in Werkzeuge öffnen. Herausgeber, Rechte und Abhängigkeiten prüfen. Modell wählen oder Paket installieren.|Dans Outils, vérifier éditeur, droits et dépendances. Choisir un modèle ou installer un paquet.|ツールの拡張機能で発行者、権限、依存関係を確認します。既存モデルを使うかパックを導入します。",
+    "在 3D 的模型设置切换主车，再恢复自动选择。有已安装旧版本时可验证回滚。|Switch the ego model in 3D, then restore automatic selection. Check rollback if a previous version is installed.|Eigenfahrzeug in 3D wechseln, dann Automatik wählen. Bei vorhandener Vorversion Rollback prüfen.|Changer le véhicule dans la 3D puis rétablir le mode automatique. Vérifier le retour si une version antérieure existe.|3D で自車を切り替え、自動選択に戻します。旧版があればロールバックも確認します。"
+  ]
+}

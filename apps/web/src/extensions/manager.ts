@@ -13,11 +13,17 @@ import type { ExtPublished } from "./host";
 import { MAX_EXTENSION_BYTES, readBounded, unzipAll } from "./zipStore";
 import { checkModelArchive, MODEL_PACK_LIMIT, parseModelSpecs } from "./modelManifest";
 import type { ModelSpec } from "../models/types";
-import { t,setDictionaries,setLocale } from "../i18n";
+import { t,getLocale,setDictionaries,setLocale } from "../i18n";
 import {syncPluginIcons} from "../ui/Icon";
 import {DEFAULT_SKIN,getSkin,setSkin} from "../theme";
 import type {Point,Entry} from "./contributions";
 import {cmpSemver} from "./manifest";
+import {activePackages,dependencyProblem} from "./packageLifecycle";
+import {publisherPin,verifyPublisherClaim} from "./publisherTrust";
+import words from "./modelPackText.json";
+
+const packageText = (key: "dependencyMissing" | "rollback" | "rollbackUnavailable" | "publisherRequired" | "publisherInvalid") =>
+  words[key][["zh", "en", "de", "fr", "ja"].indexOf(getLocale())] ?? words[key][1];
 
 export type Contribution=Entry & {ext:string;uid:string;kind:Point};
 const registry=new Map<Point,Contribution[]>();
@@ -97,14 +103,19 @@ export interface ModelRevision {
   packageBytes?: number;
   sha256?: string;
 }
-export interface InstalledExt extends ModelRevision {
-  /** Retain immutable geometry parameters for layouts pinned to older revisions. */
-  modelHistory?: ModelRevision[];
+interface PackageRevision extends ModelRevision {
   /** 入口模块源码 */
   source: string;
   /** 来源说明（注册表地址 / 文件名 / ?ext= 的地址） */
   from: string;
   installedAt: number;
+  publisherFingerprint?: string;
+}
+export interface InstalledExt extends PackageRevision {
+  /** Retain immutable geometry parameters for layouts pinned to older revisions. */
+  modelHistory?: ModelRevision[];
+  /** One locally installed executable revision, available offline. */
+  previousVersion?: PackageRevision;
   /** 关掉的扩展不启动、不出现在菜单里（留着以便再打开） */
   disabled: boolean;
   /** ?ext= 来的：只在这次会话里，不落盘 */
@@ -137,6 +148,7 @@ export interface RegistryEntry {
   author?: string;
   license?: string;
   bytes?: number;
+  signature?: string;
 }
 
 /** 静态注册表（registry.json）的形状。任何人都能自建一个，托管在任何静态空间上。 */
@@ -222,6 +234,7 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 // ---- 状态 ----
 
 const exts = new Map<string, InstalledExt>();
+let activeExts = new Map<string, InstalledExt>();
 const backgrounds = new Map<string, Sandbox>();
 const errors = new Map<string, string[]>();
 const listeners = new Set<() => void>();
@@ -251,8 +264,42 @@ export const extVersion = (): number => version;
 export const listInstalled = (): InstalledExt[] => [...exts.values()].sort((a, b) => (a.manifest.name < b.manifest.name ? -1 : 1));
 export const errorsOf = (name: string): string[] => errors.get(name) ?? [];
 
-export const enabledExts = (): InstalledExt[] => listInstalled().filter((e) => !e.disabled);
+export const enabledExts = (): InstalledExt[] => listInstalled().filter((e) => activeExts.has(e.manifest.name));
 export const getExt = (name: string): InstalledExt | null => exts.get(name) ?? null;
+export const getActiveExt = (name: string): InstalledExt | undefined => activeExts.get(name);
+export const missingPackageDependency = (ext: InstalledExt) => dependencyProblem(ext, getActiveExt);
+
+let pendingMutation: Promise<unknown> = Promise.resolve();
+function mutate<T>(action: () => Promise<T>): Promise<T> {
+  const next = pendingMutation.then(action);
+  pendingMutation = next.catch(() => {});
+  return next;
+}
+
+async function syncRuntime() {
+  const next = activePackages(exts.values());
+  for (const [name, previous] of activeExts) {
+    if (next.get(name) !== previous) stopExt(name);
+  }
+  activeExts = next;
+  notify();
+  for (const ext of next.values()) await startBackground(ext);
+}
+
+function requireDependencies(ext: InstalledExt) {
+  const next = activePackages([...exts.values(), ext]);
+  const missing = dependencyProblem(ext, name => next.get(name));
+  if (missing) throw Error(packageText("dependencyMissing") + " " + missing.name + " " + missing.version);
+}
+
+function revision({ manifest, source, from, packageBytes, sha256, installedAt, publisherFingerprint }: InstalledExt): PackageRevision {
+  return { manifest, source, from, packageBytes, sha256, installedAt, publisherFingerprint };
+}
+
+function samePublisher(a: PackageRevision, b: PackageRevision) {
+  return a.manifest.author === b.manifest.author &&
+    (a.from === b.from || (isOfficial(a.from) && isOfficial(b.from)));
+}
 
 const hasBackground = (m: ExtManifest): boolean => {
   const c: ExtContributes = m.contributes;
@@ -287,6 +334,7 @@ export interface InstallOptions {
   listing?:Pick<RegistryEntry,"author"|"permissions">;
   requireModels?:boolean;
   restoreModelVersion?:boolean;
+  publisherListing?: RegistryEntry;
 }
 
 /**
@@ -294,6 +342,10 @@ export interface InstallOptions {
  * 同名的扩展会被这一份替换。
  */
 export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promise<InstalledExt> {
+  return mutate(() => installPackage(bytes, opts));
+}
+
+async function installPackage(bytes: Uint8Array, opts: InstallOptions): Promise<InstalledExt> {
   if(blockedSources().includes(opts.from))throw Error(t("ext.blocked"));
   if (bytes.length > (opts.requireModels ? MODEL_PACK_LIMIT : MAX_EXTENSION_BYTES)) throw Error(t("ext.large"));
   if (opts.sha256) {
@@ -326,6 +378,20 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
   if (!entry) throw new Error(`包里没有入口文件 ${manifest.entry}`);
   const source = new TextDecoder().decode(entry);
   if (source.length > 4 * 1024 * 1024) throw new Error(`入口文件太大（${(source.length / 1024 / 1024).toFixed(1)} MB，上限 4 MB）`);
+  const pin = publisherPin(manifest.name);
+  const listing = opts.publisherListing;
+  if (listing?.signature && !pin) throw Error(packageText("publisherRequired"));
+  if (pin) {
+    if (!listing || !opts.sha256 || !listing.signature || manifest.contributes.models) throw Error(packageText("publisherRequired"));
+    try {
+      await verifyPublisherClaim(pin, opts.from, {
+        name: manifest.name, version: manifest.version, author: manifest.author,
+        sha256: opts.sha256, signature: listing.signature,
+      });
+    } catch {
+      throw Error(packageText("publisherInvalid"));
+    }
+  }
   const old=getExt(manifest.name);
   if (old && opts.listing && isOfficial(opts.from) && isOfficial(old.from) && !old.dev &&
       old.manifest.version===manifest.version && old.sha256 && opts.sha256 &&
@@ -350,7 +416,9 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
     installedAt: Date.now(),
     disabled: old?.disabled ?? false,
     dev: opts.dev,
+    publisherFingerprint: pin?.fingerprint,
   };
+  requireDependencies(installed);
   if (old?.manifest.contributes.models && manifest.contributes.models && !old.dev && !opts.dev) {
     const history=old.modelHistory??[];
     const known=[old,...history].find(r=>r.manifest.version===manifest.version);
@@ -368,28 +436,54 @@ export async function installExt(bytes: Uint8Array, opts: InstallOptions): Promi
     }
     installed.modelHistory=[{manifest:old.manifest,packageBytes:old.packageBytes,sha256:old.sha256},...history];
   }
-  if(newOrigin){
-    cachedPrefs.delete(manifest.name);
-    localStorage.removeItem("xv.preferences."+manifest.name);
+  if (old && !old.dev && !opts.dev && !old.manifest.contributes.models && !manifest.contributes.models && !newOrigin) {
+    if (cmpSemver(manifest.version, old.manifest.version) > 0) installed.previousVersion = revision(old);
+    else if (manifest.version === old.manifest.version) installed.previousVersion = old.previousVersion;
   }
-  return putExt(installed, bytes);
+  return putExt(installed, bytes, !!newOrigin);
 }
 
-async function putExt(installed: InstalledExt, bytes: Uint8Array): Promise<InstalledExt> {
-
+async function putExt(installed: InstalledExt, bytes?: Uint8Array, resetPreferences = false): Promise<InstalledExt> {
   if (!installed.dev) {
-    await idbPut({ ...installed, bytes: installed.manifest.contributes.models ? undefined : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+    await idbPut({ ...installed, bytes: bytes && !installed.manifest.contributes.models
+      ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : undefined });
   }
-  stopExt(installed.manifest.name);
+  if (resetPreferences) clearPreferences(installed.manifest.name);
   exts.set(installed.manifest.name, installed);
   errors.delete(installed.manifest.name);
-  notify();
-  if (!installed.disabled) await startBackground(installed);
+  await syncRuntime();
   return installed;
+}
+
+function clearPreferences(name: string) {
+  cachedPrefs.delete(name);
+  try { localStorage.removeItem("xv.preferences." + name); } catch { /* Session only. */ }
+}
+
+export function rollbackExt(name: string): Promise<InstalledExt> {
+  return mutate(async () => {
+    const old = getExt(name);
+    const previous = old?.previousVersion;
+    const pin = publisherPin(name);
+    if (!old || !previous || blockedSources().includes(previous.from) ||
+        (isOfficial(previous.from) && withdrawn.has(name)) ||
+        (pin && (previous.publisherFingerprint !== pin.fingerprint || previous.from !== pin.registry ||
+                 previous.manifest.author !== pin.author))) throw Error(packageText("rollbackUnavailable"));
+    const restored = { ...previous, installedAt: Date.now(), disabled: old.disabled };
+    requireDependencies(restored);
+    const permissions = [...previous.manifest.permissions, ...(previous.manifest.hosts ?? [])].join(" · ");
+    if (!window.confirm(packageText("rollback") + " " + name + " " + old.manifest.version + " → " +
+        previous.manifest.version + (permissions ? "\n" + permissions : ""))) throw Error(t("ext.cancel"));
+    return putExt(restored);
+  });
 }
 
 /** 启动时：把落盘的扩展读回来并启动 */
 export async function loadInstalledExts(onInvalid: (message: string) => void): Promise<void> {
+  return mutate(() => readInstalledExts(onInvalid));
+}
+
+async function readInstalledExts(onInvalid: (message: string) => void): Promise<void> {
   let rows: unknown[];
   try {
     rows = await idbGetAll();
@@ -402,7 +496,8 @@ export async function loadInstalledExts(onInvalid: (message: string) => void): P
     try {
       const manifest = parseExtManifest(r.manifest);
       if (manifest.contributes.models && (r.source !== "" || (r.packageBytes ?? Infinity) > MODEL_PACK_LIMIT)) throw Error("Invalid stored model pack");
-      const installed: InstalledExt = { manifest, source: r.source, packageBytes:r.packageBytes, from: r.from ?? "", sha256: r.sha256, installedAt: r.installedAt ?? 0, disabled: !!r.disabled||blockedSources().includes(r.from??"") };
+      const installed: InstalledExt = { manifest, source: r.source, packageBytes:r.packageBytes, from: r.from ?? "", sha256: r.sha256, installedAt: r.installedAt ?? 0, disabled: !!r.disabled||blockedSources().includes(r.from??""),
+        publisherFingerprint: /^[a-f0-9]{64}$/.test(r.publisherFingerprint ?? "") ? r.publisherFingerprint : undefined };
       if (manifest.contributes.models && r.modelHistory) {
         const seen = new Set([manifest.version]);
         installed.modelHistory=r.modelHistory.map(({manifest:prior,packageBytes,sha256})=>{
@@ -413,8 +508,17 @@ export async function loadInstalledExts(onInvalid: (message: string) => void): P
           return {manifest:saved,packageBytes,sha256};
         });
       }
+      if (!manifest.contributes.models && r.previousVersion && typeof r.previousVersion.source === "string" &&
+          r.previousVersion.source.length <= 4 * 1024 * 1024 && typeof r.previousVersion.from === "string") {
+        try {
+          const prior = {...r.previousVersion, manifest: parseExtManifest(r.previousVersion.manifest)};
+          if (prior.manifest.name === manifest.name && !prior.manifest.contributes.models &&
+              cmpSemver(prior.manifest.version, manifest.version) < 0 && samePublisher(prior, installed)) {
+            installed.previousVersion = prior;
+          }
+        } catch { /* The current version remains available. */ }
+      }
       exts.set(manifest.name, installed);
-      if (!installed.disabled) await startBackground(installed);
     } catch (e) {
       const name = String(r.manifest?.name ?? "?");
       const message = t("ext.badStored", { message: e instanceof Error ? e.message : String(e) });
@@ -422,7 +526,7 @@ export async function loadInstalledExts(onInvalid: (message: string) => void): P
       onInvalid(name + " · " + message);
     }
   }
-  notify();
+  await syncRuntime();
 }
 
 function noteError(name: string, message: string): void {
@@ -436,22 +540,23 @@ function noteError(name: string, message: string): void {
 }
 
 export async function removeExt(name: string): Promise<void> {
-  stopExt(name);
-  exts.delete(name);
-  cachedPrefs.delete(name);
-  localStorage.removeItem("xv.preferences."+name);
-  errors.delete(name);
-  await idbDelete(name);
-  notify();
+  return mutate(async () => {
+    await idbDelete(name);
+    exts.delete(name);
+    clearPreferences(name);
+    errors.delete(name);
+    await syncRuntime();
+  });
 }
 
 export async function setExtDisabled(name: string, disabled: boolean): Promise<void> {
+  return mutate(() => updateExtDisabled(name, disabled));
+}
+
+async function updateExtDisabled(name: string, disabled: boolean): Promise<void> {
   const e = exts.get(name);
   if (!e) return;
   if(!disabled&&blockedSources().includes(e.from))return;
-  if (!disabled) errors.delete(name);
-  e.disabled = disabled;
-  if (disabled) stopExt(name);
   if (!e.dev) {
     const db = await openDb();
     try {
@@ -473,8 +578,9 @@ export async function setExtDisabled(name: string, disabled: boolean): Promise<v
       db.close();
     }
   }
-  notify();
-  if (!disabled) await startBackground(e);
+  if (!disabled) errors.delete(name);
+  exts.set(name, { ...e, disabled });
+  await syncRuntime();
 }
 
 function stopExt(name: string): void {
@@ -761,8 +867,8 @@ let session: (ExtSourceSession & {owner:Sandbox}) | null = null;
 /** 认了某个地址的数据源扩展开始打开；它推来的消息交给这里的 session（publish / finish 由宿主在扩展调用时转过来） */
 export async function openExtDataSource(entry: ExtDataSourceEntry, url: string, hooks: ExtSourceSession,file?:File): Promise<void> {
   closeExtSourceSession();
-  const installed=getExt(entry.ext);
-  if(!installed||installed.disabled||entry.sandbox!==backgroundOf(entry.ext))throw Error(t("ext.sandbox.closed"));
+  const installed=getActiveExt(entry.ext);
+  if(!installed||entry.sandbox!==backgroundOf(entry.ext))throw Error(t("ext.sandbox.closed"));
   // A new source gets a fresh publisher, including when the same URL is opened twice.
   const owner=new Sandbox({manifest:installed.manifest,source:installed.source,settings:extensionSettings(entry.ext)},{onError:msg=>noteError(entry.ext,msg)});
   session = {...hooks,owner};
@@ -882,6 +988,11 @@ async function readRegistry(url:string):Promise<ExtRegistry>{
   if (bad) throw new Error(`注册表条目缺 name / url：${JSON.stringify(bad).slice(0, 120)}`);
   if(new Set(data.extensions.map(e=>e.name)).size!==data.extensions.length)throw Error("Duplicate registry entry");
   for (const e of data.extensions) {
+    if (e.signature !== undefined &&
+        (typeof e.signature !== "string" || !/^[A-Za-z0-9_-]{86}$/.test(e.signature) ||
+         typeof e.author !== "string" || !e.version || !/^[a-f0-9]{64}$/.test(e.sha256 ?? ""))) {
+      throw Error("Invalid publisher signature entry");
+    }
     if (e.models === undefined) continue;
     e.models = parseModelSpecs(e.models);
     if (!e.version || !e.sha256 || e.permissions?.length || !Number.isInteger(e.bytes) || e.bytes! <= 0 || e.bytes! > MODEL_PACK_LIMIT ||
@@ -905,7 +1016,9 @@ export async function installFromRegistry(registryUrl: string, entry: RegistryEn
   if(isOfficial(registryUrl)&&!validOfficialEntry(entry))throw Error("Invalid package metadata");
   const bytes = await fetchBytes(new URL(entry.url, registryUrl).href, entry.models ? MODEL_PACK_LIMIT : MAX_EXTENSION_BYTES);
   if (entry.models && entry.bytes !== bytes.length) throw Error("Model package size mismatch");
-  return installExt(bytes, { from: registryUrl, listing:entry, sha256: entry.sha256, expectedName:entry.name,expectedVersion:entry.version,requireModels:!!entry.models,restoreModelVersion,review:!isOfficial(registryUrl)||!entry.sha256 });
+  return installExt(bytes, { from: registryUrl, listing:entry, sha256: entry.sha256,
+    expectedName:entry.name,expectedVersion:entry.version,requireModels:!!entry.models,restoreModelVersion,
+    review:!isOfficial(registryUrl)||!entry.sha256,publisherListing:entry });
 }
 
 // ---- 布局依赖（X1.8） ----
@@ -914,8 +1027,8 @@ export async function installFromRegistry(registryUrl: string, entry: RegistryEn
 export function missingExtDependencies(deps: ExtDependency[] | undefined): ExtDependency[] {
   if (!deps?.length) return [];
   return deps.filter((d) => {
-    const e = exts.get(d.name);
-    return !e || e.disabled || (d.version && !satisfiesRange(e.manifest.version, d.version));
+    const e = getActiveExt(d.name);
+    return !e || (d.version && !satisfiesRange(e.manifest.version, d.version));
   });
 }
 

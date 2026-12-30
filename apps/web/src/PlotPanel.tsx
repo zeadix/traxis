@@ -1,3 +1,5 @@
+import type { ObjectRef } from "./scene/parse";
+import { targetKey, type TargetCurve, type TargetTrack } from "./scene/trackLinks";
 import { usePanelPackEpoch } from "./panels/controls";
 import { TopicSelect } from "./ui/TopicSelect";
 /**
@@ -12,7 +14,7 @@ import { TopicSelect } from "./ui/TopicSelect";
  */
 import { plotEnvelope } from "./seriesEnvelope";
 import { isPointValue, type SeriesValue } from "./seriesValues";
-import {useCallback, useEffect, useId, useRef, useState, type CSSProperties} from "react";
+import {useCallback, useEffect, useMemo, useId, useRef, useState, type CSSProperties} from "react";
 import { getLocale, t } from "./i18n";
 import { Button } from "./ui/Button";
 import { recordingSeries, type DataSource } from "./datasource";
@@ -39,6 +41,10 @@ export interface PlotChannelOption {
 }
 
 export interface PlotPanelProps {
+  targetCurve?: TargetCurve;
+  targetObject?: ObjectRef;
+  targetReports?: TargetTrack[];
+  onTarget?: (object:ObjectRef|null)=>void;
   ds: DataSource | null;
   channels: PlotChannelOption[];
   t0: number;
@@ -145,7 +151,7 @@ function valueAt(d: SeriesData, t: number): SeriesValue {
   return lo ? d.values[lo - 1] : null;
 }
 
-export function PlotPanel({ ds, channels, t0, t1, view, timeNs, onSeek, vars, pkgUrl, settings, onSettingChange, worker }: PlotPanelProps) {
+export function PlotPanel({ targetCurve,targetObject,targetReports,onTarget,ds, channels, t0, t1, view, timeNs, onSeek, vars, pkgUrl, settings, onSettingChange, worker }: PlotPanelProps) {
   const dataEpoch = usePanelPackEpoch();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -415,11 +421,16 @@ export function PlotPanel({ ds, channels, t0, t1, view, timeNs, onSeek, vars, pk
   // GPU device 丢失后画布可能被清空：重画（见 useGpuLossRedraw）
   const gpuLossEpoch = useGpuLossRedraw();
 
+  const visibleSeries=useMemo<PlotSeries[]>(()=>targetCurve ? [{
+    id:-1,channelId:-1,path:targetCurve.path,topic:targetCurve.topic,filter:"",
+    color:PALETTE[0],data:targetCurve.data,error:"",
+  }] : series,[targetCurve,series]);
+
   // canvas 绘制（共享 Y 轴 = 全部有数据曲线的值域并集）
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const visible = series.filter((s) => s.data && s.data.times.length > 0);
+    const visible = visibleSeries.filter((s) => s.data && s.data.times.length > 0);
     const dpr = window.devicePixelRatio || 1;
     const w = boxW || canvas.clientWidth || 600;
     const h = Math.max(24, boxH);
@@ -469,7 +480,7 @@ export function PlotPanel({ ds, channels, t0, t1, view, timeNs, onSeek, vars, pk
       channels
         .find((c) => c.id === s.channelId)
         ?.summaries?.find((x) => x.path === s.path);
-    for (const s of series) {
+    for (const s of visibleSeries) {
       if (s.data || s.error) continue;
       const sm = summaryOf(s);
       if (!sm) continue;
@@ -612,11 +623,18 @@ export function PlotPanel({ ds, channels, t0, t1, view, timeNs, onSeek, vars, pk
     ctx.fillText(sec(tMin), padL, h - 6);
     const endL = sec(tMax);
     ctx.fillText(endL, w - padR - ctx.measureText(endL).width, h - 6);
-  }, [series, t0, t1, tMin, tMax, cursor, remoteT, timeNs, follow, boxH, boxW, lineWidth, channels, gpuLossEpoch, lang]);
+  }, [visibleSeries, t0, t1, tMin, tMax, cursor, remoteT, timeNs, follow, boxH, boxW, lineWidth, channels, gpuLossEpoch, lang]);
 
+  const linkedCurves=targetReports?.filter(report=>report.curve);
   return (
     <div className="xv-plot" data-tools={tools} data-empty={!series.length} style={{ padding: "var(--xv-space-4)", height: "100%", display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
       <Button size="sm" icon={tools?"close":"sliders"} className="xv-plot-toggle" aria-expanded={tools} onClick={()=>showTools(v=>!v)}>{t("ux.details")}</Button>
+      {!!linkedCurves?.length && <select className="xv-select" aria-label={t("ux.selection")} data-plot-target-select=""
+        value={targetCurve&&targetObject?targetKey(targetObject):""}
+        onChange={e=>onTarget?.(linkedCurves.find(report=>targetKey(report.object)===e.currentTarget.value)?.object??null)}>
+        <option value="">{t("ux.selection")}</option>
+        {linkedCurves.map(report=><option key={targetKey(report.object)} value={targetKey(report.object)}>{report.object.id}</option>)}
+      </select>}
       {/* 添加曲线 */}
       <div className="xv-toolbar xv-plot-toolbar" style={{ marginBottom: "var(--xv-space-6)" }}>
         <TopicSelect
@@ -691,7 +709,9 @@ export function PlotPanel({ ds, channels, t0, t1, view, timeNs, onSeek, vars, pk
       </div>
 
       {/* The legend has its own scrollable row and never intercepts the plot cursor. */}
-        {series.length > 0 && (
+        {targetCurve ? <div className="xv-plot-legend" data-plot-target={targetObject?.id}>
+          <div><span> ID {targetObject?.id} · {targetCurve.topic} · {targetCurve.path} · n={targetCurve.data.count}</span></div>
+        </div> : series.length > 0 && (
           <div
             className="xv-plot-legend"
           >

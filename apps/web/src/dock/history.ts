@@ -17,7 +17,7 @@ export interface LayoutCore<W = unknown> {
   inner: { tree: MosaicNode<string> | null; windows: Record<string, W> };
 }
 
-export interface PanelEdit { panel: string; group?: string }
+export interface PanelEdit { panel: string; group?: string; also?: string[] }
 export type LayoutChangeKind = "structure" | "resize" | "tab" | "settings" | "replace" | PanelEdit;
 
 /** 一个历史条目：提交那一刻的结构（树是不可变的、窗口定义每次替换新对象，直接存引用即可） */
@@ -117,7 +117,10 @@ export function applySnapshot<W>(current: LayoutCore<W>, snapshot: Snapshot<W>):
   if (snapshot.edit) {
     const {panel} = snapshot.edit;
     if (!Object.hasOwn(current.inner.windows,panel) || !Object.hasOwn(snapshot.windows,panel)) return current;
-    const windows = {...current.inner.windows,[panel]:snapshot.windows[panel]};
+    const windows = {...current.inner.windows};
+    for (const id of [panel, ...(snapshot.edit.also ?? [])]) {
+      if (Object.hasOwn(windows, id) && Object.hasOwn(snapshot.windows, id)) windows[id] = snapshot.windows[id];
+    }
     return {...current,inner:{...current.inner,windows}};
   }
   const windows: Record<string, W> = {};

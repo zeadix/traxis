@@ -18,7 +18,7 @@ from typing import Any
 from . import _native
 from ._reader import Message, Package, VideoPacket, open, open_sequence
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 __all__ = ["open", "open_sequence", "Package", "Message", "VideoPacket", "convert", "series", "show", "McapRecorder", "__version__"]
 
 

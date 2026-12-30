@@ -12,7 +12,10 @@ if (!root) throw Error("Usage: node tests/synth/check-distinct-cameras.mjs DIREC
 const read = name => readFileSync(join(root, name));
 const hash = data => createHash("sha256").update(data).digest("hex");
 const fps = 15;
-const frames = fps * 14;
+const profile = process.argv[3];
+if (profile && !["light","standard","stress"].includes(profile)) throw Error("Unknown camera profile");
+const [width,height,count]=profile==="light" ? [1280,720,4] : [1920,1080,9];
+const frames = fps * (profile ? 12 : 14);
 const manifest = JSON.parse(read("manifest.json"));
 assert.equal(Object.keys(manifest.videoPages ?? {}).length, 0, "Unexpected shared video page hints");
 
@@ -40,10 +43,10 @@ async function decode(stream) {
     child.stdin.on("error", reject);
     child.stdin.end(stream);
   });
-  assert.match(report, /^#dimensions 0: 1920x1080$/m);
+  assert.ok(report.split("\n").includes(`#dimensions 0: ${width}x${height}`));
   const digests = report.split("\n").filter(line => line.startsWith("0,")).map(line => {
     const [, , , , length, digest] = line.split(/,\s*/);
-    assert.equal(Number(length), 1920 * 1080 * 3 / 2);
+    assert.equal(Number(length), width * height * 3 / 2);
     assert.match(digest, /^[0-9a-f]{64}$/);
     return digest;
   });
@@ -58,8 +61,19 @@ try {
   const streams = JSON.parse(pkg.tracks_json());
   const channels = JSON.parse(pkg.channels_json()).filter(c => c.kind === "video");
   const cameras = streams.filter(t => t.kind === "video");
-  assert.equal(channels.length, 9);
-  assert.equal(cameras.length, 9);
+  assert.equal(channels.length, count);
+  assert.equal(cameras.length, count);
+  if(profile) {
+    const lidar=JSON.parse(pkg.channels_json()).find(c=>c.topic==="/sensors/lidar/points");
+    assert.ok(lidar);
+    const points=profile==="stress"?100_000:10_000;
+    for(const path of JSON.parse(pkg.pack_paths_for_channels(Uint16Array.of(lidar.id)))) pkg.add_pack(path,read(path));
+    for(let n=0;n<60;n++) {
+      const scan=pkg.ros_pointcloud2_vertices(lidar.id,pkg.start_time_ns()+n*200_000_000);
+      assert.equal(scan.length,4+28*points);
+      assert.equal(Buffer.from(scan).readUInt32LE(),points);
+    }
+  }
   const pictures = new Set();
   const pages = new Set();
   const tracks = [];
@@ -98,7 +112,7 @@ try {
   console.log(JSON.stringify({
     sourceSha256: manifest.source.full_sha256, indexSha256: hash(index),
     stateTrack: streams.find(t => t.kind === "state").id,
-    codec: "avc", width: 1920, height: 1080, fps, framesPerCamera: frames,
+    codec: "avc", width, height, fps, framesPerCamera: frames,
     videoBytes, videoPackMbps: videoBytes * 8 / (frames / fps) / 1e6,
     uniqueDecodedFrames: pictures.size, uniqueFullPages: pages.size,
     duplicateFullPages: 0, sharedPageHints: 0, tracks,

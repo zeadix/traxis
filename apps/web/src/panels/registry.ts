@@ -11,6 +11,7 @@ import { gpsCandidates, gpsFields } from "../map/gps";
 import { useMemo, useState } from "react";
 import type { MosaicNode } from "../dock/types";
 import { STRINGS, t, type StringKey } from "../i18n";
+import {nextNamedLayout,type NamedLayoutState} from "../layout/revisions";
 import { isRosImageChannel, isRosPoseStamped, isRosSceneChannel, isRosTfChannel } from "../ros/scene";
 import {shareable} from "../catalog";
 import { readSidecar } from "../sparsePack";
@@ -971,10 +972,8 @@ export function layoutsIndexKey(pkgUrl: string): string {
   return `xv-layouts:${pkgUrl}`;
 }
 
-export interface NamedLayoutEntry {
+export interface NamedLayoutEntry extends NamedLayoutState {
   name: string;
-  layout: WorkspaceLayoutV2;
-  updatedAt: number;
 }
 
 export function listNamedLayouts(pkgUrl: string): NamedLayoutEntry[] {
@@ -982,7 +981,8 @@ export function listNamedLayouts(pkgUrl: string): NamedLayoutEntry[] {
     const raw = localStorage.getItem(layoutsIndexKey(pkgUrl));
     const map = raw ? (JSON.parse(raw) as Record<string, Omit<NamedLayoutEntry,"name">>) : {};
     return Object.entries(map)
-      .map(([name, v]) => ({ name, layout:v?.layout, updatedAt: v?.updatedAt ?? 0 }))
+      .map(([name, v]) => ({ name, layout:v?.layout, updatedAt: v?.updatedAt ?? 0,
+        revisions:Array.isArray(v?.revisions)?v.revisions:undefined }))
       .sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
@@ -1002,12 +1002,12 @@ export function getNamedLayout(pkgUrl: string, name: string): WorkspaceLayoutV2 
 
 function writeNamed(pkgUrl: string, name: string, layout: WorkspaceLayoutV2 | null) {
   const key = layoutsIndexKey(pkgUrl);
-  let map: Record<string, { updatedAt: number; layout?: WorkspaceLayoutV2 }> = {};
+  let map: Record<string, NamedLayoutState> = {};
   try {
     map = JSON.parse(localStorage.getItem(key) ?? "{}");
   } catch { /* 忽略 */ }
   if (layout === null) delete map[name];
-  else map = {...map, [name]: { updatedAt: Date.now(), layout }};
+  else map = {...map, [name]: nextNamedLayout(Object.hasOwn(map,name)?map[name]:undefined,layout,Date.now())};
   localStorage.setItem(key, JSON.stringify(map));
 }
 
@@ -1020,12 +1020,12 @@ export function deleteNamedLayout(pkgUrl: string, name: string) {
 }
 
 export function renameNamedLayout(pkgUrl: string, oldName: string, newName: string) {
-  const entry = getNamedLayout(pkgUrl, oldName);
-  if (!entry) return;
   const key=layoutsIndexKey(pkgUrl);
-  const map=JSON.parse(localStorage.getItem(key) ?? "{}");
+  const map=JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string,NamedLayoutState>;
+  if (!Object.hasOwn(map,oldName) || !map[oldName]?.layout) return;
+  const entry=map[oldName];
   delete map[oldName];
-  localStorage.setItem(key,JSON.stringify({...map,[newName]:{updatedAt:Date.now(),layout:entry}}));
+  localStorage.setItem(key,JSON.stringify({...map,[newName]:entry}));
 }
 
 

@@ -45,6 +45,8 @@ export interface DataSource extends XvpPackage {
   continuousWindow?: boolean;
   /** One open recording, including manual seeks across its indexed MCAP windows. */
   recordingIdentity?: object;
+  /** Synthetic SceneUpdates that replace the full scene on every frame. */
+  snapshotTopics?: readonly string[];
   windowSeries?: WindowSeries;
   /** E1b：去重装载一个 pack（走 loader 的在途去重表）；worker 协作面板（Plot）取缺失 pack 用 */
   ensurePack?: (path: string) => Promise<void>;

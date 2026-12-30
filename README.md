@@ -25,7 +25,7 @@ In the desktop app, open the multi-camera drive, seek to 14 seconds and select t
 
 [Website](https://traxis.zeadix.com/en/)　·　[Try in your browser](https://traxis.zeadix.com/app/?lang=en&sample=fusion)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
 
-[![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/en/examples/#example-fusion)
+[![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=en&skin=cloud&theme=light)
 
 [Light themes](#light-themes) · [Highlights](#highlights) · [Project gallery](#project-gallery) · [Local development](#local-development) · [Build and packaging](#build-and-packaging) · [Tests](#tests) · [Using traxis](#using-traxis) · [Extensions](#extensions)
 
@@ -48,12 +48,12 @@ Click a screenshot to open the same example, layout and theme in English. The sh
 
 | Steering and lane changes | Quadruped inspection |
 | --- | --- |
-| [![Steering and lane changes — Cockpit · Compare steering input with front wheel angle.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/en/examples/#example-steering) | [![Quadruped inspection — Paper · Check foot placement against the support polygon.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/en/examples/#example-quadruped) |
+| [![Steering and lane changes — Cockpit · Compare steering input with front wheel angle.](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/app/?sample=steering&t=11.95&lang=en&skin=cockpit&theme=light) | [![Quadruped inspection — Paper · Check foot placement against the support polygon.](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/app/?sample=quadruped&t=12.08&lang=en&skin=paper&theme=light&layout=demo:quadruped:1) |
 | Cockpit · Compare steering input with front wheel angle. [Full size](docs/images/projects/steering-light.webp) | Paper · Check foot placement against the support polygon. [Full size](docs/images/projects/quadruped-light.webp) |
 
 | Quadrotor survey | Robot arm force control |
 | --- | --- |
-| [![Quadrotor survey — Cloud · Follow the field of view and altitude on the return flight.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/en/examples/#example-quad-flight) | [![Robot arm force control — Studio · Inspect joint motion and force at the tool tip.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/en/examples/#example-force) |
+| [![Quadrotor survey — Cloud · Follow the field of view and altitude on the return flight.](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/app/?sample=quad-flight&t=24&lang=en&skin=cloud&theme=light) | [![Robot arm force control — Studio · Inspect joint motion and force at the tool tip.](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/app/?sample=force&t=12.48&lang=en&skin=studio&theme=light&layout=demo:force:1) |
 | Cloud · Follow the field of view and altitude on the return flight. [Full size](docs/images/projects/quad-flight-light.webp) | Studio · Inspect joint motion and force at the tool tip. [Full size](docs/images/projects/force-light.webp) |
 
 ## Highlights
@@ -74,7 +74,7 @@ Open **3D → Models and devices**. Try the city braking example, choose **Built
 
 ### Urban LiDAR up close
 
-[![Urban LiDAR point cloud — Street scan colored by return intensity](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/en/examples/#example-lidar)
+[![Urban LiDAR point cloud — Street scan colored by return intensity](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/app/?sample=lidar&t=3&lang=en&skin=cockpit&theme=dark)
 
 ## Project gallery
 
@@ -84,89 +84,89 @@ Open **3D → Models and devices**. Try the city braking example, choose **Built
 
 | Multi-camera drive | Urban LiDAR point cloud |
 | --- | --- |
-| [![Multi-camera drive — Find the oncoming bus in both the image and the scan.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/en/examples/#example-fusion) | [![Urban LiDAR point cloud — Color by height and seek to the stop.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/en/examples/#example-lidar) |
+| [![Multi-camera drive — Find the oncoming bus in both the image and the scan.](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/app/?sample=fusion&lang=en&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![Urban LiDAR point cloud — Color by height and seek to the stop.](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/app/?sample=lidar&lang=en&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
 | Find the oncoming bus in both the image and the scan. [Image](https://traxis.zeadix.com/docs/guide/panels/image.html) · [Full size](docs/images/projects/fusion-alt.webp) | Color by height and seek to the stop. [3D scene](https://traxis.zeadix.com/docs/guide/panels/scene3d.html) · [Full size](docs/images/projects/lidar-alt.webp) |
 
 | ROS2 mixed | Mobile navigation |
 | --- | --- |
-| [![ROS2 mixed — Trace a laser scan to its source message.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/en/examples/#example-misc-ros2) | [![Mobile navigation — Compare the planned route with odometry.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/en/examples/#example-amr) |
+| [![ROS2 mixed — Trace a laser scan to its source message.](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/app/?sample=misc-ros2&lang=en&skin=studio&theme=light&panel=topicGraph) | [![Mobile navigation — Compare the planned route with odometry.](docs/images/projects/amr.webp)](https://traxis.zeadix.com/app/?sample=amr&lang=en&skin=studio&theme=light&t=8) |
 | Trace a laser scan to its source message. [Topic graph](https://traxis.zeadix.com/docs/guide/panels/topicGraph.html) · [Raw](https://traxis.zeadix.com/docs/guide/panels/raw.html) · [Full size](docs/images/projects/misc-ros2.webp) | Compare the planned route with odometry. [Robot navigation](https://traxis.zeadix.com/docs/guide/panels/navigation.html) · [Full size](docs/images/projects/amr.webp) |
 
 ### Vehicles and energy
 
 | Urban emergency braking | Motorcycle cornering |
 | --- | --- |
-| [![Urban emergency braking — When does braking begin as the gap closes?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/en/examples/#example-aeb) | [![Motorcycle cornering — Compare lean angle and wheel speeds.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/en/examples/#example-motorcycle) |
+| [![Urban emergency braking — When does braking begin as the gap closes?](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/app/?sample=aeb&t=19.6&lang=en&skin=cockpit&theme=dark) | [![Motorcycle cornering — Compare lean angle and wheel speeds.](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/app/?sample=motorcycle&t=11.95&lang=en&skin=cloud&theme=light) |
 | When does braking begin as the gap closes? [Driver assistance](https://traxis.zeadix.com/docs/guide/panels/demoAssist.html) · [Full size](docs/images/projects/aeb.webp) | Compare lean angle and wheel speeds. [Cockpit](https://traxis.zeadix.com/docs/guide/panels/demoCockpit.html) · [Vehicle status](https://traxis.zeadix.com/docs/guide/panels/demoWheels.html) · [Full size](docs/images/projects/motorcycle.webp) |
 
 | Regenerative braking | CAN bus decoding |
 | --- | --- |
-| [![Regenerative braking — Check power flow and all 96 cells.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/en/examples/#example-regen) | [![CAN bus decoding — Match raw bytes to a decoded signal.](docs/images/projects/can.webp)](https://traxis.zeadix.com/en/examples/#example-can) |
+| [![Regenerative braking — Check power flow and all 96 cells.](docs/images/projects/regen.webp)](https://traxis.zeadix.com/app/?sample=regen&t=19.8&lang=en&skin=paper&theme=light) | [![CAN bus decoding — Match raw bytes to a decoded signal.](docs/images/projects/can.webp)](https://traxis.zeadix.com/app/?sample=can&t=19.6&lang=en&skin=studio&theme=dark) |
 | Check power flow and all 96 cells. [Battery power](https://traxis.zeadix.com/docs/guide/panels/demoPower.html) · [Cells](https://traxis.zeadix.com/docs/guide/panels/demoCells.html) · [Full size](docs/images/projects/regen.webp) | Match raw bytes to a decoded signal. [CAN frames](https://traxis.zeadix.com/docs/guide/panels/demoBus.html) · [DBC decoder](https://traxis.zeadix.com/docs/guide/panels/demoDbc.html) · [Full size](docs/images/projects/can.webp) |
 
 ### Arms and tactile sensing
 
 | Vision-guided grasp | Six-axis robot arm |
 | --- | --- |
-| [![Vision-guided grasp — Check the wrist camera when the gripper closes.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/en/examples/#example-grasp) | [![Six-axis robot arm — Inspect joint limits and tool pose.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/en/examples/#example-arm) |
+| [![Vision-guided grasp — Check the wrist camera when the gripper closes.](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/app/?sample=grasp&lang=en&skin=cloud&theme=light&t=6) | [![Six-axis robot arm — Inspect joint limits and tool pose.](docs/images/projects/arm.webp)](https://traxis.zeadix.com/app/?sample=arm&lang=en&skin=cockpit&theme=light&t=7) |
 | Check the wrist camera when the gripper closes. [Camera wall](https://traxis.zeadix.com/docs/guide/panels/wall.html) · [Gripper](https://traxis.zeadix.com/docs/guide/panels/gripper.html) · [Episode](https://traxis.zeadix.com/docs/guide/panels/episode.html) · [Full size](docs/images/projects/grasp.webp) | Inspect joint limits and tool pose. [Joint tracking](https://traxis.zeadix.com/docs/guide/panels/jointplot.html) · [Tool pose](https://traxis.zeadix.com/docs/guide/panels/endpose.html) · [Full size](docs/images/projects/arm.webp) |
 
 | Robot arm force control | Mobile manipulation |
 | --- | --- |
-| [![Robot arm force control — Follow the contact force across six axes.](docs/images/projects/force.webp)](https://traxis.zeadix.com/en/examples/#example-force) | [![Mobile manipulation — Track the tool as the base moves.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/en/examples/#example-mobile-pick) |
+| [![Robot arm force control — Follow the contact force across six axes.](docs/images/projects/force.webp)](https://traxis.zeadix.com/app/?sample=force&t=18.32&lang=en&skin=paper&theme=light) | [![Mobile manipulation — Track the tool as the base moves.](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/app/?sample=mobile-pick&t=12&lang=en&skin=cloud&theme=light) |
 | Follow the contact force across six axes. [Joint motion](https://traxis.zeadix.com/docs/guide/panels/demoJointCurve.html) · [Full size](docs/images/projects/force.webp) | Track the tool as the base moves. [Mobile manipulation](https://traxis.zeadix.com/docs/guide/panels/proR8.html) · [Full size](docs/images/projects/mobile-pick.webp) |
 
 | Dual-arm handoff | Dual-arm handoff |
 | --- | --- |
-| [![Dual-arm handoff — Inspect pressure at each fingertip.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/en/examples/#example-bimanual) | [![Dual-arm handoff — Compare both hands during the transfer.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/en/examples/#example-bimanual) |
+| [![Dual-arm handoff — Inspect pressure at each fingertip.](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/app/?sample=bimanual&lang=en&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![Dual-arm handoff — Compare both hands during the transfer.](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/app/?sample=bimanual&t=12&lang=en&skin=cockpit&theme=dark) |
 | Inspect pressure at each fingertip. [Hand & touch](https://traxis.zeadix.com/docs/guide/panels/proR7.html) · [Full size](docs/images/projects/bimanual-alt.webp) | Compare both hands during the transfer. [Dual-arm coordination](https://traxis.zeadix.com/docs/guide/panels/proR6.html) · [Full size](docs/images/projects/bimanual.webp) |
 
 ### Legged robots and humanoids
 
 | Quadruped inspection | Biped weight transfer |
 | --- | --- |
-| [![Quadruped inspection — Which feet carry the load?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/en/examples/#example-quadruped) | [![Biped weight transfer — Compare forces during single support.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/en/examples/#example-biped) |
+| [![Quadruped inspection — Which feet carry the load?](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/app/?sample=quadruped&t=12.08&lang=en&skin=cloud&theme=dark) | [![Biped weight transfer — Compare forces during single support.](docs/images/projects/biped.webp)](https://traxis.zeadix.com/app/?sample=biped&t=12.5&lang=en&skin=studio&theme=light) |
 | Which feet carry the load? [Foot contacts](https://traxis.zeadix.com/docs/guide/panels/proR1.html) · [Full size](docs/images/projects/quadruped.webp) | Compare forces during single support. [Support & balance](https://traxis.zeadix.com/docs/guide/panels/proR4.html) · [Full size](docs/images/projects/biped.webp) |
 
 | Hexapod walk | Humanoid and dual arms |
 | --- | --- |
-| [![Hexapod walk — Watch the middle leg sensor resume reporting.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/en/examples/#example-hexapod) | [![Humanoid and dual arms — Compare hand paths and full-body joint states.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/en/examples/#example-humanoid) |
+| [![Hexapod walk — Watch the middle leg sensor resume reporting.](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/app/?sample=hexapod&lang=en&skin=paper&theme=light&t=14) | [![Humanoid and dual arms — Compare hand paths and full-body joint states.](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/app/?sample=humanoid&lang=en&skin=paper&theme=light&t=7) |
 | Watch the middle leg sensor resume reporting. [Actuators](https://traxis.zeadix.com/docs/guide/panels/proC2.html) · [Full size](docs/images/projects/hexapod.webp) | Compare hand paths and full-body joint states. [Tool paths](https://traxis.zeadix.com/docs/guide/panels/toolpath.html) · [Attitude and balance](https://traxis.zeadix.com/docs/guide/panels/robotstate.html) · [Full size](docs/images/projects/humanoid.webp) |
 
 ### Mobile bases and loads
 
 | Wheel-legged crossing | Tracked ascent |
 | --- | --- |
-| [![Wheel-legged crossing — Follow each wheel as it clears the obstacle.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/en/examples/#example-wheel-leg) | [![Tracked ascent — Compare left and right drive loads on the slope.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/en/examples/#example-tracked) |
+| [![Wheel-legged crossing — Follow each wheel as it clears the obstacle.](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/app/?sample=wheel-leg&lang=en&skin=studio&theme=light&t=12.08) | [![Tracked ascent — Compare left and right drive loads on the slope.](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/app/?sample=tracked&lang=en&skin=cockpit&theme=light&t=12.08) |
 | Follow each wheel as it clears the obstacle. [Wheel & leg motion](https://traxis.zeadix.com/docs/guide/panels/proR5.html) · [Full size](docs/images/projects/wheel-leg.webp) | Compare left and right drive loads on the slope. [Actuators](https://traxis.zeadix.com/docs/guide/panels/proC2.html) · [Full size](docs/images/projects/tracked.webp) |
 
 | Omnidirectional base | Quadruped load shift |
 | --- | --- |
-| [![Omnidirectional base — Check heading and speed during lateral motion.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/en/examples/#example-omni) | [![Quadruped load shift — Inspect the extra load on the front left foot.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/en/examples/#example-quad-load) |
+| [![Omnidirectional base — Check heading and speed during lateral motion.](docs/images/projects/omni.webp)](https://traxis.zeadix.com/app/?sample=omni&t=11&lang=en&skin=paper&theme=dark) | [![Quadruped load shift — Inspect the extra load on the front left foot.](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/app/?sample=quad-load&lang=en&skin=cloud&theme=light&t=13) |
 | Check heading and speed during lateral motion. [Base path](https://traxis.zeadix.com/docs/guide/panels/demoPath.html) · [Attitude](https://traxis.zeadix.com/docs/guide/panels/demoImu.html) · [Full size](docs/images/projects/omni.webp) | Inspect the extra load on the front left foot. [Foot contacts](https://traxis.zeadix.com/docs/guide/panels/proR1.html) · [Plot](https://traxis.zeadix.com/docs/guide/panels/plot.html) · [Full size](docs/images/projects/quad-load.webp) |
 
 ### Aircraft and flight control
 
 | Quadrotor survey | Quadrotor survey |
 | --- | --- |
-| [![Quadrotor survey — Follow the gimbal through a waypoint turn.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/en/examples/#example-quad-flight) | [![Quadrotor survey — Compare stick input and motor speeds.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/en/examples/#example-quad-flight) |
+| [![Quadrotor survey — Follow the gimbal through a waypoint turn.](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/app/?sample=quad-flight&t=14&lang=en&skin=studio&theme=dark) | [![Quadrotor survey — Compare stick input and motor speeds.](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/app/?sample=quad-flight&lang=en&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
 | Follow the gimbal through a waypoint turn. [Flight display](https://traxis.zeadix.com/docs/guide/panels/proA1.html) · [Gimbal & FOV](https://traxis.zeadix.com/docs/guide/panels/proA4.html) · [Full size](docs/images/projects/quad-flight.webp) | Compare stick input and motor speeds. [RC inputs](https://traxis.zeadix.com/docs/guide/panels/proC3.html) · [Flight events](https://traxis.zeadix.com/docs/guide/panels/proA3.html) · [Full size](docs/images/projects/quad-flight-alt.webp) |
 
 | Drone crosswind recovery | Fixed-wing mission |
 | --- | --- |
-| [![Drone crosswind recovery — Relate crosswind to drift and roll.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/en/examples/#example-gust-flight) | [![Fixed-wing mission — Compare altitude and ground track in a turn.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/en/examples/#example-fixed-wing) |
+| [![Drone crosswind recovery — Relate crosswind to drift and roll.](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/app/?sample=gust-flight&t=15&lang=en&skin=cockpit&theme=light) | [![Fixed-wing mission — Compare altitude and ground track in a turn.](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/app/?sample=fixed-wing&t=14&lang=en&skin=cloud&theme=light) |
 | Relate crosswind to drift and roll. [Wind](https://traxis.zeadix.com/docs/guide/panels/proC4.html) · [Map](https://traxis.zeadix.com/docs/guide/panels/map.html) · [Full size](docs/images/projects/gust-flight.webp) | Compare altitude and ground track in a turn. [Route & altitude](https://traxis.zeadix.com/docs/guide/panels/proA2.html) · [Full size](docs/images/projects/fixed-wing.webp) |
 
 ### Marine navigation and sonar
 
 | Catamaran survey | Catamaran survey |
 | --- | --- |
-| [![Catamaran survey — Follow heading and depth as the boat turns.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/en/examples/#example-usv) | [![Catamaran survey — Compare port and starboard thrust commands.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/en/examples/#example-usv) |
+| [![Catamaran survey — Follow heading and depth as the boat turns.](docs/images/projects/usv.webp)](https://traxis.zeadix.com/app/?sample=usv&t=13&lang=en&skin=studio&theme=dark) | [![Catamaran survey — Compare port and starboard thrust commands.](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/app/?sample=usv&lang=en&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
 | Follow heading and depth as the boat turns. [Navigation bridge](https://traxis.zeadix.com/docs/guide/panels/proM1.html) · [Full size](docs/images/projects/usv.webp) | Compare port and starboard thrust commands. [Helm & propulsion](https://traxis.zeadix.com/docs/guide/panels/proM2.html) · [RC inputs](https://traxis.zeadix.com/docs/guide/panels/proC3.html) · [Full size](docs/images/projects/usv-alt.webp) |
 
 | Harbor encounters | Survey boat over a shoal |
 | --- | --- |
-| [![Harbor encounters — Check the distance to nearby vessels.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/en/examples/#example-harbor-ais) | [![Survey boat over a shoal — Match sonar echoes to the depth profile.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/en/examples/#example-shoal) |
+| [![Harbor encounters — Check the distance to nearby vessels.](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/app/?sample=harbor-ais&t=15&lang=en&skin=cloud&theme=light) | [![Survey boat over a shoal — Match sonar echoes to the depth profile.](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/app/?sample=shoal&t=15&lang=en&skin=cloud&theme=dark) |
 | Check the distance to nearby vessels. [AIS encounters](https://traxis.zeadix.com/docs/guide/panels/proM3.html) · [Full size](docs/images/projects/harbor-ais.webp) | Match sonar echoes to the depth profile. [Sonar](https://traxis.zeadix.com/docs/guide/panels/proM5.html) · [Depth profile](https://traxis.zeadix.com/docs/guide/panels/proM4.html) · [Full size](docs/images/projects/shoal.webp) |
 
 ## Local development
@@ -409,7 +409,11 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### Start page and layouts
 
-The start page lists 34 synthetic projects. The browser generates 23 on demand and loads 11 from packages. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. Change the interface language in Settings.
+The start page lists 42 synthetic projects. The browser generates 30 on demand. Eleven use existing sample packages. The camera replay offers three single-file XVP profiles. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. Change the interface language in Settings.
+
+Open **Featured** for tracking, A/B comparison, camera replay or fault diagnosis. Use **By feature** to find other projects. Each **Quick guide** links to a specific time and explains what to check. Reopen it from the timeline. **Hands-on labs** offers eight exercises, including recording, conversion, redaction and private library search. Progress stays on this device.
+
+For local camera replay, run `cargo build --release -p xv-cli`, then `python3 -B tests/synth/gen_stream.py --missing` at the repository root. See the [generator instructions](tests/synth/README.md) for FFmpeg and Python requirements and the updated AMR and arm recordings. To try conversion with synthetic messages, install Python `mcap`, run `cargo build -p xv-cli` and then `python3 scripts/practice.py convert`.
 
 On supported official sample cards, save a copy before disconnecting. Each file is verified against a pinned SHA-256 digest. You can recheck or delete a copy on the same card. You still need the desktop client or a loaded web application to open it.
 
@@ -420,10 +424,18 @@ Use `Ctrl+K` to find panels, topics and fields. Topic search ignores case and su
 [Basics](https://traxis.zeadix.com/docs/guide/basics.html) · [Projects](https://traxis.zeadix.com/docs/guide/projects.html) · [Panel reference](https://traxis.zeadix.com/en/panels/)
 
 <details>
-<summary>Local shortcuts for all 34 projects</summary>
+<summary>Local shortcuts for all 42 projects</summary>
 
 | Project | What to inspect |
 | --- | --- |
+| [Crosswalk tracking](http://localhost:5183/?sample=tracking&lang=en) | Lost and reacquired tracks across views |
+| [Detection A/B test](http://localhost:5183/?sample=regression&lang=en) | Align clocks and inspect missed and false detections |
+| [Nine-camera replay](http://localhost:5183/?sample=streaming&lang=en) | H.264 · Streamed point cloud |
+| [Sensor fault investigation](http://localhost:5183/?sample=faults&lang=en) | Clock drift, gaps and lost fixes |
+| [Multi-file replay](http://localhost:5183/?sample=sequence&lang=en) | Three MCAPs, braking and a gap |
+| [Fleet GPS recovery](http://localhost:5183/?sample=gps-recovery&lang=en) | Two vehicles, route deviation |
+| [Raw protocol logs](http://localhost:5183/?sample=protocols&lang=en) | CAN + DBC · MAVLink · ULog · AIS |
+| [Motor audio and video](http://localhost:5183/?sample=acoustics&lang=en) | Bearing rattle and vibration |
 | [Urban emergency braking](http://localhost:5183/?sample=aeb&lang=en) | Cockpit · Brake response · AEB |
 | [Regenerative braking](http://localhost:5183/?sample=regen&lang=en) | 96 cells · Current · Motor |
 | [Robot arm force control](http://localhost:5183/?sample=force&lang=en) | Joint angles · Wrist force and torque |
@@ -556,6 +568,40 @@ In the event center, group up to eight conditions across rows. For `(A OR B) AND
 Projects and favorites are local to your device. The optional team index shares metadata and annotations. Run `python3 scripts/team-index.py index.sqlite` for local administration. For multiple users, put it behind an authenticated same-origin proxy, configure `--roles roles.json` and set `TRAXIS_TEAM_PROXY_SECRET` to a random secret of at least 32 ASCII characters. The proxy must overwrite both `X-Traxis-Proxy` and `X-Traxis-User` with the shared secret and authenticated user ID. Roles are `reader`, `editor` and `admin`. Administrators can restore up to 32 previous revisions. Forward `If-None-Match` and `X-Traxis-Delta` to refresh only changed rows. Use `--backup NEW_FILE` for a separate snapshot. Verify and restore it with `python3 scripts/team-index.py fresh.sqlite --restore-from NEW_FILE`. The destination must be new. Check roles before serving the restored database.
 
 Align two recordings by start, peak or manual offset. The second source uses `B = A − offset`. Check source URLs, layout text and signal fields before sharing. Links carry no media or annotations. Recipients need access to the data. Export annotations as JSON if saving fails.
+
+#### Private team recordings
+
+In a self-hosted web workspace, open **Recordings and events → Team index → Private team recordings**. Search filenames and tags, upload a single-file XVP or indexed MCAP as an editor, and open results in the range-based player. Editors can retag their uploads and create seven-day bookmarks. Administrators can remove recordings. A bookmark opens a time interval for signed-in team members who already have access to the original recording. Upload a PNG thumbnail up to 512 KiB and 1,024 pixels per side. Share a layout by uploading its exported JSON. The service retains docking geometry, supported display settings, and topic bindings.
+
+Run the optional service with Python 3.10+ and a private directory outside the checkout and website root.
+
+```sh
+python3 scripts/cloud-recordings.py /srv/traxis-private --roles /etc/traxis/roles.json
+```
+
+- Start the service with `TRAXIS_CLOUD_PROXY_SECRET` set to a random secret of at least 32 ASCII characters. The roles file maps verified user IDs to `reader`, `editor` or `admin`, as in `{"alex":"editor","lee":"reader","sam":"admin"}`. Changes apply on the next request.
+- Serve the workspace over HTTPS behind an authenticated same-origin reverse proxy. Preserve and route `/cloud/api/` and `/cloud/media/` to `127.0.0.1:8766`. Replace browser-provided `X-Traxis-User` and `X-Traxis-Proxy` with the verified identity and the server-side secret. Forward `Range` and `If-Range` and disable intermediary caching for these paths. Restrict writes to the authenticated workspace origin. Set proxy body and timeout limits for your intended upload sizes.
+- Data files are stored on the host volume in `objects/`. Metadata and access audit entries are stored in `recordings.sqlite`. Defaults are 1 GiB per recording, 20 GiB of recordings per service and two concurrent uploads. Use `--max-upload-bytes` and `--quota-bytes` to adjust them. Include the database and object directory in private backups. The separate read-only `s3://` source can open recordings from an object store.
+- To share a filtered copy, export selected XVP topics and time bounds with `xvdata export-mcap --topics … --t0 … --t1 … --strip-metadata`, then review and upload the output. The option removes source channel metadata, auxiliary metadata and attachments. Topic names, schemas and fields within the selected messages are retained. The exporter excludes XVP video and image tracks. A bookmark only controls playback position and range.
+- For field-level filtering of JSON-encoded topics, use `xvdata export-mcap source.xvp --redact-json policy.json -o share.mcap`. A policy such as `{"/drive":["/speed","/actors/*/id"]}` keeps speed and each actor ID. A path to a parent keeps its full subtree. Topic names, sequence numbers, and timestamps remain. Redacted channels are exported without a schema. Each path must match at least once in the export window. Select a new output file and inspect its retained fields before sharing.
+- For binary topics, use `xvdata export-mcap source.xvp --redact-fields policy.json -o share.mcap` with the same allowlist. For example, `{"/odom":["/pose/pose/position/x"]}` keeps only the ROS pose's x coordinate. Binary input requires the matching schema. Supported inputs include Protobuf with a descriptor set, ROS1 .msg, plain CDR1/CDR2 with ROS2 .msg, and CDR1/CDR2 with ROS2 IDL, including PL_CDR and PL_CDR2. The shareable MCAP contains JSON channels and omits source schemas, metadata and attachments. [MCAP export options](docs-site/reference/cli/export-mcap.md)
+
+New uploads get a thumbnail when the service can render one. Set `--analysis-cli` to the installed `xvdata` executable and install FFmpeg plus `prlimit` to enable camera previews. XVP uses an indexed H.264, HEVC, JPEG or PNG camera frame or falls back to a channel overview. Indexed MCAP uses ROS compressed camera frames. If the camera is unavailable, the recording remains playable and its owner can upload a PNG thumbnail.
+
+For existing recordings, search the private library by name or tag and select **Generate missing thumbnails**. Editors can queue their own recordings and administrators can queue any result, up to 16 per batch. The list refreshes automatically. Existing images are preserved. S3-backed recordings can be queued for generation up to 512 MiB per file.
+
+Use **Recording message search** on a private recording to search indexed JSON, UTF-8 text, or supported ROS .msg fields and open a hit at its recording time. New uploads queue indexing when `--analysis-cli` and `prlimit` are available. An editor who owns an existing recording or an administrator can build its index. The service indexes up to 512 MiB per recording and 50,000 messages, shows at most 50 hits, and reports omitted data and partial scans. Keep the private database backed up with the recording files.
+
+Use **Search across recordings** in the private library to search the message indexes available to your team. Optionally narrow the search by recording name or tag. Results show the recording, topic, snippet, and playback position. The search reports how many recordings have a complete or partial index. Build an individual recording’s index to include it in later searches.
+
+To put new uploads in a private AWS S3 or S3-compatible bucket, install `boto3>=1.36,<2` in the service environment and pass the bucket and a dedicated prefix. Credentials come from the AWS SDK credential chain. Give the service read, upload, multipart-abort and delete permissions on that prefix. Keep access to the bucket private.
+
+```sh
+python3 scripts/cloud-recordings.py /srv/traxis-private --roles /etc/traxis/roles.json \
+  --s3-bucket private-recordings --s3-prefix team-archive
+```
+
+For other providers, set `--s3-endpoint` to the service HTTPS endpoint and choose its `--s3-region`. For Cloudflare R2 the region is `auto`. The backend stages uploads on disk for validation, then streams playback ranges from the bucket through the same authenticated service. Existing disk recordings stay readable. Back up the SQLite index, disk recordings and bucket objects together. Run one service process per library. If object cleanup fails, the service keeps the delete queued and the space reserved. Restarting with the same S3 settings retries cleanup. Incomplete multipart uploads after a process crash are also subject to the bucket's lifecycle policy. [AWS SDK credentials](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html) · [Cloudflare R2 S3 endpoints](https://developers.cloudflare.com/r2/api/s3/api/)
 
 ### [Plugin store](https://traxis.zeadix.com/en/plugins/)
 

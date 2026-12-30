@@ -1,0 +1,11 @@
+.xv-lab-files {
+  display:inline-flex;
+  align-items:center;
+  gap:var(--xv-space-4);
+  min-width:0;
+}
+.xv-lab-files .xv-select {
+  min-width:0;
+  font-size:var(--xv-font-size-xs);
+}
+.xv-demo-moments .xv-lab-files .xv-btn::before { content:none; }

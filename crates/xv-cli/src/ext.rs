@@ -88,6 +88,20 @@ fn is_semver(s: &str) -> bool {
     core_ok && suffix_ok
 }
 
+fn is_dependency_version(s: &str) -> bool {
+    let core = s
+        .strip_prefix(">=")
+        .or_else(|| s.strip_prefix(['^', '~']))
+        .unwrap_or(s);
+    core.split('.').count() == 3
+        && core.split('.').all(|part| {
+            !part.is_empty()
+                && part.len() <= 9
+                && (part == "0" || !part.starts_with('0'))
+                && part.bytes().all(|c| c.is_ascii_digit())
+        })
+}
+
 fn str_field<'a>(o: &'a Value, k: &str) -> Option<&'a str> {
     o.get(k)
         .and_then(Value::as_str)
@@ -165,6 +179,25 @@ pub fn validate_manifest(raw: &Value) -> Result<ManifestInfo, String> {
             .cloned()
             .unwrap_or_default(),
     );
+    if let Some(raw_dependencies) = raw.get("dependencies") {
+        if let Some(dependencies) = raw_dependencies.as_array().filter(|rows| rows.len() <= 16) {
+            let mut seen = BTreeSet::new();
+            if !dependencies.iter().all(|row| {
+                row.as_object().is_some_and(|object| object.len() == 2)
+                    && str_field(row, "name").is_some_and(|id| {
+                        id.len() <= 128 && Some(id) != name && is_lower_id(id) && seen.insert(id)
+                    })
+                    && str_field(row, "version").is_some_and(is_dependency_version)
+            }) || (!dependencies.is_empty() && contributes.get("models").is_some())
+            {
+                errors.push(
+                    "扩展依赖需要有效且唯一的 name 与 version，模型资源包不能声明依赖".into(),
+                );
+            }
+        } else {
+            errors.push("dependencies 必须是最多包含 16 项的数组".into());
+        }
+    }
     let mut n_panels = 0usize;
     let mut n_layers = 0usize;
     let mut n_transforms = 0usize;

@@ -1,0 +1,64 @@
+{
+  "amr": {
+    "revision": "review-1",
+    "path": "/samples/amr",
+    "files": [
+      {
+        "path": "/samples/amr/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/amr/index.bin",
+        "bytes": 6848,
+        "sha256": "b6adacd7057678e95c6a3485973368a44cc6b52ba4439d8462d822d28822f523"
+      },
+      {
+        "path": "/samples/amr/manifest.json",
+        "bytes": 24538,
+        "sha256": "ce7b611bd870030320c83b323d81477c46b5781735c0a2f23a30048386e19e47"
+      },
+      {
+        "path": "/samples/amr/robot.urdf",
+        "bytes": 4070,
+        "sha256": "6201f6b2a66e008f77182d602c4bf1d9b714bb68ea8fd35303720ad68f1c3ed7"
+      },
+      {
+        "path": "/samples/amr/tracks/track-000-pack-00000.bin",
+        "bytes": 968330,
+        "sha256": "a973e88457b3314629a51088f591e6516a21d94ca3444b3305bdb63cadf8f4d3"
+      }
+    ]
+  },
+  "arm": {
+    "revision": "review-1",
+    "path": "/samples/arm",
+    "files": [
+      {
+        "path": "/samples/arm/.build-complete",
+        "bytes": 2,
+        "sha256": "2689367b205c16ce32ed4200942b8b8b1e262dfc70d9bc9fbc77c49699a4f1df"
+      },
+      {
+        "path": "/samples/arm/index.bin",
+        "bytes": 3327,
+        "sha256": "d5e740e534804297dec0a1ada6af12f437161ba54b405618cfec8f3cf7672af3"
+      },
+      {
+        "path": "/samples/arm/manifest.json",
+        "bytes": 15105,
+        "sha256": "c181f94a1e08f3d5c817321dd143848c6071f91d6f00140052f6798253a1ee84"
+      },
+      {
+        "path": "/samples/arm/robot.urdf",
+        "bytes": 10233,
+        "sha256": "f2840ec8692c7ee9e09863f7e93baa0cead0244c909cd7952cb6b2b0f8bf6588"
+      },
+      {
+        "path": "/samples/arm/tracks/track-000-pack-00000.bin",
+        "bytes": 618235,
+        "sha256": "30535527a9535503edcd93f899666e16edab7707649140cb7264c7464155a713"
+      }
+    ]
+  }
+}

@@ -73,7 +73,7 @@ export function saveCameraState(key: string, camera: StoredCamera, fittedKey: st
 }
 
 // ---- U6 相机同步：多个 3D 面板共享视角（模块级事件，同页即时生效） ----
-const syncListeners = new Set<(cam: StoredCamera, fromKey: string) => void>();
+const syncListeners = new Set<(cam: StoredCamera, fromKey: string, group?: object) => void>();
 let syncOn = false;
 
 /** 开/关相机同步。开启后每个面板 persistCam 都会广播，其他面板即时套用（最后写入者胜）。 */
@@ -84,11 +84,11 @@ export function isCameraSync(): boolean {
   return syncOn;
 }
 /** 面板 persistCam 时调用；未开启同步是空操作。 */
-export function publishCamera(fromKey: string, cam: StoredCamera): void {
-  if (!syncOn) return;
-  for (const fn of syncListeners) fn(cam, fromKey);
+export function publishCamera(fromKey: string, cam: StoredCamera, group?: object): void {
+  if (!group && !syncOn) return;
+  for (const fn of syncListeners) fn(cam, fromKey, group);
 }
-export function subscribeSyncCameras(fn: (cam: StoredCamera, fromKey: string) => void): () => void {
+export function subscribeSyncCameras(fn: (cam: StoredCamera, fromKey: string, group?: object) => void): () => void {
   syncListeners.add(fn);
   return () => {
     syncListeners.delete(fn);

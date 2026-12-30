@@ -2262,6 +2262,40 @@ impl XvpPackage {
         ))
     }
 
+    /// A bounded schema definition for decoding the exact bytes of a query row.
+    /// The encoding and name precede the schema data, each terminated by NUL.
+    pub fn target_schema(&self, channel_id: u16) -> Option<Vec<u8>> {
+        let channel = self
+            .index
+            .channels
+            .iter()
+            .find(|c| c.channel_id == channel_id)?;
+        let schema = self
+            .index
+            .schemas
+            .iter()
+            .find(|s| s.schema_id == channel.schema_id)?;
+        if schema.data.is_empty()
+            || schema.data.len() > 4 * 1024 * 1024
+            || schema.encoding.len() > 32
+            || schema.name.len() > 1024
+            || schema.encoding.contains('\0')
+            || schema.name.contains('\0')
+        {
+            return None;
+        }
+        Some(
+            [
+                schema.encoding.as_bytes(),
+                b"\0",
+                schema.name.as_bytes(),
+                b"\0",
+                schema.data.as_slice(),
+            ]
+            .concat(),
+        )
+    }
+
     /// 查询面板：在 [t0,t1] 内按 xv-query 表达式过滤某通道消息。
     /// 返回 JSON：{total, matched, messages:[{t,size,base64}]}（≤ limit 条，按时间升序）。
     pub fn query_messages(

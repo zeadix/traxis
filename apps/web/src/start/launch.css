@@ -290,3 +290,36 @@
 }
 .xv-sample-download small { flex: 1; overflow-wrap: anywhere; }
 .xv-cloud-card[data-offline-state="ready"] small[role=status] { color: var(--xv-accent-strong); }
+.xv-gallery-modes {display:flex;flex-wrap:wrap;align-items:center;gap:var(--xv-space-8)}
+.xv-gallery-modes h1 {margin-right:var(--xv-space-12)}
+.xv-launch-heading {align-items:flex-start;flex-direction:column;gap:var(--xv-space-12);margin-bottom:var(--xv-space-16)}
+.xv-gallery-modes .xv-btn {min-height:28px;padding-inline:12px;font-weight:var(--xv-weight-semibold)}
+.xv-launch-cards .xv-sample-tile {
+  min-width:0;display:flex;flex-direction:column;border:1px solid var(--xv-border);
+  background:var(--xv-bg-elevated);overflow:hidden;
+}
+.xv-launch-cards .xv-sample-tile:hover {border-color:var(--xv-accent-strong)}
+.xv-sample-tile .xv-launch-card {flex:1;border:0}
+.xv-sample-tile .xv-launch-card:focus-visible {outline-offset:-2px}
+.xv-sample-art > img.xv-project-cover {
+  inset:0; width:100%;height:100%;object-fit:cover;object-position:50% 42%;
+}
+.xv-sample-tile .xv-launch-caption {padding:10px 14px 6px;gap:6px}
+.xv-sample-tile .xv-launch-caption b {font-size:var(--xv-font-size-sm)}
+.xv-sample-tile .xv-launch-caption small {line-height:1.35;color:var(--xv-text-mid)}
+.xv-sample-meta {padding:4px 10px 8px 14px;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.xv-sample-meta small {color:var(--xv-text-mid);font-size:var(--xv-font-size-2xs);overflow-wrap:anywhere}
+.xv-sample-meta .xv-btn {min-height:24px;height:auto;padding:4px 6px;color:var(--xv-accent-strong);white-space:normal}
+.xv-cloud-card .xv-sample-tile {flex:1}
+.xv-sample-meta [data-stream-level] {max-width: min(65%,200px);min-width:0;font-size:var(--xv-font-size-xs);height:26px}
+@media(max-width:940px) {
+  .xv-launch-heading {gap:6px;margin-bottom:10px}
+  .xv-sample-meta {padding:4px 6px;flex-wrap:wrap}
+  .xv-sample-tile .xv-launch-caption {padding:8px}
+}
+@media(max-width:500px) {
+  .xv-gallery-modes h1 {font-size:var(--xv-font-size-lg);width:100%}
+  .xv-gallery-modes {gap:3px}
+  .xv-gallery-modes .xv-btn {padding-inline:5px;font-size:var(--xv-font-size-xs)}
+  .xv-sample-meta small {display:none}
+}

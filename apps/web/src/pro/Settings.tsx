@@ -12,6 +12,7 @@ import {label as l,profileName,type Word} from "./labels";
 import {fieldLabel} from "./fieldLabels";
 import {comparison} from "./replay";
 import {useDevices} from "./context";
+import {confirmableFields,fieldsRule,saveFieldsRule} from "./deviceRules";
 import "./pro.css";
 
 type Props={win:PanelInstance; channels:ChannelLike[]; set:(k:string,v:unknown)=>void;bind:(id:number|null)=>void};
@@ -55,15 +56,20 @@ export default function Settings({win:original,channels:main,set,bind}:Props){
   const device=selected?scope(selected):str(config.device);
   const mapping=obj(config.mapping);
   const model=str(config.bodyType);
-  const detected=groups.find(g=>g.id===(device||"/"))?.profile??"";
+  const group=groups.find(g=>g.id===(device||"/"))??(!device&&groups.length===1?groups[0]:undefined);
+  const detected=group?.profile??"";
   const preview=model||detected;
   const [key,field]=useState("");
   const names=keys[kind]??[];
   const target=names.includes(key)?key:names[0];
   const [chosen,choose]=useState<number>();
+  const [ruleNotice, setRuleNotice]=useState<Word>();
+  const [, refreshRule]=useState(0);
   const saved=obj(mapping[target]);
   const source=pool.find(c=>c.id===chosen)??pool.find(c=>c.topic===saved.topic)??selected??pool[0];
   const member=obj(config.deviceMember);
+  const ruleGroup=group&&!config.deviceMember&&!config.singleTopic&&!name?group:undefined;
+  const rule=ruleGroup?fieldsRule(ruleGroup.id,win.type,ruleGroup.channels):undefined;
   const prefix=str(member.arrayPath)+".";
   const paths=member.arrayPath?[...new Set((source?.paths??[]).filter(p=>p.startsWith(prefix))
     .map(p=>p.slice(prefix.length).replace(/^\d+\./,"")))]:source?.paths??[];
@@ -187,9 +193,33 @@ export default function Settings({win:original,channels:main,set,bind}:Props){
         <small>{l("mapHint")} {l("logTime")}</small>
         <div className="pr-pair">
           <Button data-pro-bind="" type="submit" variant="primary" disabled={!source}>{l("bind")}</Button>
-          <Button disabled={!mapping[target]} onClick={()=>{const next={...mapping};delete next[target];set("mapping",next);}}>{l("remove")}</Button>
+          <Button type="button" disabled={!mapping[target]} onClick={()=>{const next={...mapping};delete next[target];set("mapping",next);}}>{l("remove")}</Button>
         </div>
       </form>
+      {ruleGroup&&<details>
+        <summary>{l("fieldRules")}</summary>
+        <small>{l("fieldsRuleHint")}</small>
+        {rule?.status==="stale"&&<small role="status">{l("stale")}</small>}
+        {rule?.status==="match"&&<small>{Object.keys(rule.fields).map(key=>fieldLabel(key)).join(" · ")}</small>}
+        <div className="pr-pair">
+          <Button size="sm" disabled={!confirmableFields(ruleGroup.channels,mapping)} onClick={()=>{
+            const success=saveFieldsRule(ruleGroup.id,win.type,ruleGroup.channels,mapping);
+            setRuleNotice(success?"ruleSaved":"ruleWriteFailed");
+            if(success)refreshRule(rev=>rev+1);
+          }}>{l("saveFieldsRule")}</Button>
+          <Button size="sm" disabled={rule?.status!=="match"} onClick={()=>{
+            if(rule?.status!=="match")return;
+            set("mapping",{...mapping,...rule.fields});
+            setRuleNotice("fieldsRuleReady");
+          }}>{l("reuseFieldsRule")}</Button>
+          <Button size="sm" disabled={!rule||rule.status==="missing"} onClick={()=>{
+            const success=saveFieldsRule(ruleGroup.id,win.type,ruleGroup.channels);
+            setRuleNotice(success?undefined:"ruleWriteFailed");
+            if(success)refreshRule(rev=>rev+1);
+          }}>{l("forgetRule")}</Button>
+        </div>
+        {ruleNotice&&<small role="status">{l(ruleNotice)}</small>}
+      </details>}
     </section>}
     <section className="xv-settings-section">
       {["maxAge",...(extras[kind]??[])].map(k=><label key={k}>{l(k==="maxAge"?"expiry":k as Word)}

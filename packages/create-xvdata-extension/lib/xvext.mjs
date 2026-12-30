@@ -81,6 +81,18 @@ export function packExtDir(dir) {
   if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(manifest.version ?? "")) errors.push("version 要是语义化版本（1.2.0）");
   const known = ["data:read", "playback:control", "layout:read", "network", "storage"];
   for (const p of manifest.permissions ?? []) if (!known.includes(p)) errors.push(`不认识的能力：${p}`);
+  if (manifest.dependencies !== undefined) {
+    const dependencies = manifest.dependencies;
+    const version = /^(?:>=|\^|~)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/;
+    if (!Array.isArray(dependencies) || dependencies.length > 16 ||
+        (dependencies.length && manifest.contributes?.models !== undefined) ||
+        new Set(dependencies.map(row => row?.name)).size !== dependencies.length ||
+        dependencies.some(row => !row || typeof row !== "object" || Object.keys(row).length !== 2 ||
+          typeof row.name !== "string" || !/^[a-z0-9][a-z0-9-]{0,127}$/.test(row.name) ||
+          row.name === manifest.name || typeof row.version !== "string" || !version.test(row.version))) {
+      errors.push("扩展依赖需要有效且唯一的 name 与 version，模型资源包不能声明依赖");
+    }
+  }
   if (errors.length) throw new Error(`扩展清单不合法：${errors.join("；")}（${dir}）`);
   const entry = manifest.entry ?? "main.js";
   const files = collect(dir, []).filter((f) => f !== "manifest.json");

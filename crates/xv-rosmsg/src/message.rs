@@ -604,3 +604,7 @@ mod r10_non_finite {
         assert_eq!(value_number(&v["n"]), None, "null 仍然是没有值");
     }
 }
+
+#[cfg(any(not(target_arch = "wasm32"), feature = "exact-wasm"))]
+#[path = "message_exact.rs"]
+mod exact;

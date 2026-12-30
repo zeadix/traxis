@@ -1,3 +1,4 @@
+import {scenarioCards,scenarios,scenarioAt} from "../showcase/projects";
 import {useEffect, useMemo, useState} from "react";
 import { localText, getLocale, getLang,STRINGS,t } from "../i18n";
 import {isDesktop} from "../tauri-bridge";
@@ -27,15 +28,15 @@ const cloudAliases="点云 激光雷达 三维点云 3D点云 LiDAR point cloud 
 const driveAliases=cloudAliases+" PointCloud2 /sensors/lidar/points";
 
 function syntheticSamples(): Sample[] {
-  return demoIds.map(id=>({
+  return [...scenarioCards(getLocale()).map(s=>["tracking","regression","streaming","faults"].includes(s.id)?{...s,keywords:s.keywords+" "+cloudAliases}:s),...demoIds.map((id):Sample=>({
     id,group:isProId(id)?proProjects[id].group:groups[id],telemetry:id,url:"/samples/"+id,duration:30,
     name:word(id),desc:word(`${id}Desc`),
     keywords:[...words[id],...words[`${id}Desc`],...words[`${id}Tags`],word(`${id}Tags`),
       id==="lidar"||id==="fusion"?cloudAliases:""].join(" "),
-  }));
+  }))];
 }
 export function bundledSample(url:string) {
-  return !!demoId(url)||builtins.some(([id,group])=>url===localUrl(id,group));
+  return !!scenarioAt(url)||!!demoId(url)||builtins.some(([id,group])=>url===localUrl(id,group));
 }
 
 const official = "https://traxis.zeadix.com/samples/catalog.json";
@@ -52,7 +53,7 @@ function localized(value:unknown) {
 export function readCatalog(data:unknown,base:URL): Sample[] {
   const doc=data as {schemaVersion:number;samples:Record<string,unknown>[]};
   if(doc?.schemaVersion!==1 || !Array.isArray(doc.samples)) return [];
-  const seen=new Set<string>(demoIds);
+  const seen=new Set<string>([...demoIds,...scenarios,"stream-light","stream-standard","stream-stress"]);
   const link=(raw:unknown)=>{
     if(typeof raw!=="string"||!raw.trim())return;
     try {
@@ -144,7 +145,7 @@ export function useSamples(requested:boolean){
     const fallback=localSamples();
     if(status==="offline" && catalog===official){
       // Offline copies survive clearing the metadata cache independently.
-      return fallback.map(row=>row.telemetry?row:{...row,url:new URL(row.url,official).href,revision:"0.2.0"});
+      return fallback.map(row=>row.telemetry||scenarioAt(row.url)?row:{...row,url:new URL(row.url,official).href,revision:"0.2.0"});
     }
     return fallback;
   },[remote,lang,status]);

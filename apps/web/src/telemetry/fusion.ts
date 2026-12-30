@@ -2,7 +2,7 @@ import type {DataSource,PreparedImage} from "../datasource";
 import type {ExtDataSource} from "../extensions/extDataSource";
 import {cameras} from "./cityRig.ts";
 import {drawCityCamera} from "./cityCamera.ts";
-import {addFusionGeometry} from "./fusionGeometry.ts";
+import {addFusionGeometry, type FusionOptions} from "./fusionGeometry.ts";
 import {frameCache} from "./frameCache.ts";
 import {addLidar} from "./lidar.ts";
 import {lastScan,scanPeriodNs} from "./lidarCity.ts";
@@ -27,12 +27,13 @@ function drawExposure(index:number):Exposure {
   return {index,images};
 }
 
-export function openFusion(ds:ExtDataSource & DataSource,signal:AbortSignal):DataSource {
+export function openFusion(ds:ExtDataSource & DataSource,signal:AbortSignal,options:FusionOptions={}):DataSource {
+  const start=options.startNs??0;
   const sources=new Map<number,number>();
   for (const [i,c] of cameras.entries()) {
     const topic="/cameras/"+c.name+"/image";
     for (let index=0;index<=lastScan;index++) {
-      const stamp=index*scanPeriodNs;
+      const stamp=start+index*scanPeriodNs;
       if (!ds.ingestJson(topic,"traxis.demo.CameraImage",stamp,{
         synthetic:true,scan:index,stamp_ns:stamp,frame_id:c.name+"_optical",
         format:"jpeg",width:c.width,height:c.height,
@@ -40,14 +41,15 @@ export function openFusion(ds:ExtDataSource & DataSource,signal:AbortSignal):Dat
     }
     sources.set(ds.channelIdOf(topic)!,i);
   }
-  addFusionGeometry(ds);
-  addLidar(ds,signal,"/fusion/state");
+  ds.snapshotTopics = ["/perception/objects"];
+  addFusionGeometry(ds,options);
+  if(options.cloud!==false) addLidar(ds,signal,"/fusion/state");
   ds.finish();
 
-  const prepareCloud=ds.prewarm!;
+  const prepareCloud=ds.prewarm;
   const shotFor=(channel:number,view:number,frame:Exposure)=>{
     const bytes=frame.images[view], c=cameras[view];
-    const info={channel,topic:"/cameras/"+c.name+"/image",frameId:c.name+"_optical",t:frame.index*scanPeriodNs,
+    const info={channel,topic:"/cameras/"+c.name+"/image",frameId:c.name+"_optical",t:start+frame.index*scanPeriodNs,
       width:c.width,height:c.height,format:"jpeg",pixelEncoding:null,size:bytes.byteLength};
     return {info,bytes};
   };
@@ -110,15 +112,15 @@ export function openFusion(ds:ExtDataSource & DataSource,signal:AbortSignal):Dat
     if (frame) await queue(frame);
     if (wanted===index && groups.get(index)?.ready) visible=index;
   };
-  ds.prewarm=async time=>{await Promise.all([prepareCloud(time),prepareImages(time)]);};
+  ds.prewarm=async time=>{await Promise.all([prepareCloud?.(time),prepareImages(time-start)]);};
   ds.preparedImage=(channel,ns)=>{
-    const group=groups.get(Math.floor(ns/scanPeriodNs));
+    const group=groups.get(Math.floor((ns-start)/scanPeriodNs));
     return group?.ready ? group.shots.get(channel) : undefined;
   };
   const image=(channel:number,ns:number)=>{
     const view=sources.get(channel);
     if (view===undefined) return;
-    const frame=cache.read(ns);
+    const frame=cache.read(ns-start);
     return frame && shotFor(channel,view,frame);
   };
   // Use the same packed image and projection paths as a recorded source,

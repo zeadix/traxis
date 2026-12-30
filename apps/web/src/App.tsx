@@ -1,3 +1,8 @@
+import {streamLevels,streamUrl as sampleStreamUrl} from "./showcase/stream";
+import { scenarioAt,scenarioSpec,scenarios } from "./showcase/projects";
+import projectCopy from "./start/projectCopy.json";
+import { sampleTime,words as trainingText } from "./showcase/guide";
+import { ownCandidate } from "./showcase/session";
 import { lazyTool } from "./ui/lazyTool";
 import {mcapReadLabel} from "./mcapLabel";
 /**
@@ -51,7 +56,7 @@ import { DEFAULT_SKIN, getSkin, getTheme, setSkin, SKINS, subscribeTheme, toggle
 import { ToastHost, toast } from "./ui/Toast";
 import {getLocale,setLocale,t,subscribeLang,getLang,languageNames,localWords,type Lang} from "./i18n";
 import { disableSparse, enableSparse, isSparseEnabled, coveredSpansForTrack, isVideoPack, sparseWanted } from "./sparsePack";
-import {openVersion,type Version} from "./versions";
+import {openMcapVersion,openVersion,type Version} from "./versions";
 import { setResolver } from "./xfetch";
 import { installObjectStoreResolver } from "./objectStore/resolve";
 import { openS3Session } from "./objectStore/sigv4";
@@ -81,7 +86,9 @@ import {
 } from "./extensions/manager";
 import type { McapWindow, McapPosition, ReadProgress } from "./remoteMcap";
 import { prepareMcapWindow, McapPrefetch, releaseMcapWorkers, installMemSourceResolver, type PendingWindow } from "./convertClient";
-import { Workspace, type VideoEntry } from "./Workspace";
+import type { VideoEntry } from "./Workspace";
+import "./workspace.css";
+import "./workbench.css";
 import { createFrameSource, WasmFrameSource, type FrameSource } from "./frame-source";
 import { setRangeProgressHook } from "./rangeLoader";
 import { sessionFor } from "./replaySession";
@@ -126,6 +133,12 @@ function pushRecent(url: string, file?: File): void {
   }
 }
 
+const generateStreamCommand = "python3 -B tests/synth/gen_stream.py --missing";
+
+// Gallery visitors do not need the dock or its panels. Start fetching them
+// alongside the chosen recording so the first frame needn't wait for a second round trip.
+const loadWorkspace = async () => (await import("./Workspace")).Workspace;
+const Workspace = lazyTool("Workspace",loadWorkspace);
 const McapNavigation = lazyTool("McapNavigation", async () => (await import("./McapNavigation")).McapNavigation);
 const QuickStart = lazyTool("QuickStart", async () => (await import("./QuickStart")).QuickStart, props => props.onClose());
 const DeviceCenter=lazy(()=>import("./DeviceCenter"));
@@ -167,6 +180,7 @@ function GateStatus({videoEntries}: {videoEntries: VideoEntry[]}) {
 }
 
 const LaunchPage = lazy(() => import("./start/LaunchPage"));
+const ReviewClock = lazy(() => import("./ReviewClock"));
 
 // Shared links without a source historically referred to the bundled drive.
 function initialPkgUrl(): string {
@@ -187,6 +201,16 @@ function fileSource(file:File){
 export function App() {
   const [pkgUrl, setPkgUrl] = useState(initialPkgUrl);
   const [inputUrl, setInputUrl] = useState(initialPkgUrl);
+  const [reviewLink, setReviewLink] = useState<{ session: string; leader: boolean; recording?: object } | null>(() => {
+    const query = new URLSearchParams(location.search);
+    const session = query.get("clock");
+    return query.get("view") === "detached" && session && /^[0-9a-f-]{36}$/.test(session)
+      ? { session, leader: false } : null;
+  });
+  const [reviewFollow, setReviewFollow] = useState(true);
+  const leaveReview = useCallback(() => {
+    if (reviewLink && !reviewLink.leader) setReviewFollow(false);
+  }, [reviewLink]);
   // Gallery cards show the published example. Recent entries resume the user's
   // workspace. Re-selecting the same source should not reload its data.
   const [sampleStart, setSampleStart] = useState<{url:string; mode:"sample"|"recent"; serial:number; tutorial?:TutorialRequest}>();
@@ -196,14 +220,15 @@ export function App() {
   const [sampleLink]=useState(()=>{
     const params=new URLSearchParams(window.location.search);
     const id=params.get("sample")?.trim();
-    return !pkgUrl&&id?{id,revision:params.get("rev"), tutorial:tutorialRequest(params)}:null;
+    return !pkgUrl&&id?{id,level:streamLevels.find(key=>key===params.get("level")),revision:params.get("rev"), tutorial:tutorialRequest(params)}:null;
   });
+  const jumpToSample = useRef<{url:string;seconds:number}|null>(null);
   const tutorialTarget = useRef<string | null>(null);
   const launch = useLaunch(!pkgUrl && !sampleLink && !isDesktop());
   const [aboutOpen, setAboutOpen] = useState(false);
   const {show:showLaunch,close:closeLaunch,desktopReady}=launch;
   // Direct files and in-memory demos must work without contacting the gallery.
-  const catalog=useSamples(launch.page || !!(sampleLink && !demoId("/samples/"+sampleLink.id)));
+  const catalog=useSamples(launch.page || !!(sampleLink && !demoId("/samples/"+sampleLink.id) && !scenarios.some(id=>id===sampleLink.id)));
   const [frameSource, setFrameSource] = useState<FrameSource | null>(null);
   /** D2：当前帧源引用（换包时 dispose 旧 worker） */
   const frameSourceRef = useRef<FrameSource | null>(null);
@@ -284,6 +309,12 @@ export function App() {
   const [speed, setSpeed] = useState(1);
   // C14 多包对比：第二个包（URL + 已加载实例）
   const [compareUrl, setCompareUrl] = useState("");
+  const [compareStart, setCompareStart] = useState(0);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const compareJob = useRef<AbortController | null>(null);
+  const comparePicker = useRef<HTMLInputElement>(null);
+  useEffect(() => () => compareJob.current?.abort(), []);
+  const compareMcap = /\.mcap(?:[?#]|$)/i.test(compareUrl.trim());
   const [versions,setVersions]=useState<Version[]>([]);
   const comparePkg=versions[0];
   const versionRef=useRef(versions);
@@ -479,9 +510,10 @@ export function App() {
   }, [publishTime, cancelHandoff]);
   const togglePlayback = useCallback(() => {
     if (!dataSourceRef.current && !liveDsRef.current) return;
+    leaveReview();
     if (playingRef.current) pauseAt();
     else setPlaying(true);
-  }, [pauseAt]);
+  }, [leaveReview, pauseAt]);
   /** E6：稀疏模式下各视频轨的已缓冲时间段（1Hz 采样，时间轴画覆盖条） */
   const [bufferedTracks, setBufferedTracks] = useState<{ startNs: number; endNs: number }[][]>([]);
   const [recent, setRecent] = useState<RecentItem[]>(readRecent);
@@ -557,7 +589,8 @@ export function App() {
   ) => {
     if (!pending) {lookahead.clear();closeExtSourceSession();}
     resumeClock.current = null;
-    const file = recording.current?.key === requested ? recording.current.file : undefined;
+    const demoSequence=requested==="/samples/sequence";
+    let file = recording.current?.key === requested ? recording.current.file : undefined;
     const isSequence=file ? /\.xvp$/i.test(file.name) :
       /\.xvseq(?:$|[?#])/i.test(requested) && /^(?:https?:|\/)/i.test(requested);
     const controller = pending?.controller ?? new AbortController();
@@ -569,12 +602,16 @@ export function App() {
     retryRef.current = null;
     let remote: McapWindow | null = null;
     // A tutorial's timestamp belongs to that sample alone.
-    const timeParam = file || (sampleLink?.tutorial && requested !== tutorialTarget.current)
-      ? null : new URLSearchParams(window.location.search).get("t");
+    const link = new URLSearchParams(location.search);
+    if (!position) void loadWorkspace().catch(()=>{}); // The mounted lazy tool owns failure and retry.
+    const jump=jumpToSample.current;
+    jumpToSample.current=null;
+    const timeParam = jump && jump.url===requested ? String(jump.seconds) : (file && !demoSequence) || (sampleLink && requested !== tutorialTarget.current) ||
+      (link.has("clipEnd") && link.get("pkg") !== requested) ? null : link.get("t");
     tutorialTarget.current = null;
     const restore = updateRestore.current;
     updateRestore.current = null;
-    const deepLink = restore?.url === requested ? restore.seconds : Number(timeParam) || 0;
+    const deepLink = restore?.url === requested ? restore.seconds : demoSequence ? sampleTime(timeParam,30,8) : Number(timeParam) || 0;
     if (!position) {
       ++directoryTicket.current;
       if (directory.current?.baseUrl !== requested) directory.current = null;
@@ -603,9 +640,17 @@ export function App() {
     try {
       // Built-in signal projects have a reserved, exact URL. They never probe
       // remote files, clear a user's layouts or accept extension publishers.
+      if (demoSequence && !file) {
+        const {labSequence}=await import("./showcase/labs/sequence");
+        if (controller.signal.aborted || openSeq !== openSeqRef.current) return;
+        file=labSequence();
+        recording.current={key:requested,file};
+      }
       const demo = !file && !position ? demoId(requested) : undefined;
+      const scenario=!file && !position ? scenarioAt(requested) : undefined;
       const log = file && !position && protocolLog.test(file.name) ? file : undefined;
-      if (demo || log) {
+      if (demo || log || (scenario && scenario!=="streaming")) {
+        let candidate:Version|undefined;
         let ds:DataSource;
         if (log) {
           const { openLog, notices }=await import("./pro/formats/open");
@@ -619,6 +664,12 @@ export function App() {
           recording.current.notice=messages.join(" ");
           recording.current.ordinal=source.report.clock==="sequence";
           messages.forEach(message=>toast(message));
+        } else if (scenario) {
+          const {openScenario}=await import("./showcase/open");
+          controller.signal.throwIfAborted();
+          const session=await openScenario(scenario,requested,controller.signal);
+          ds=session.ds;
+          candidate=session.compare;
         } else {
           const { createTelemetrySource } = await import("./telemetry/source");
           controller.signal.throwIfAborted();
@@ -626,10 +677,17 @@ export function App() {
         }
         if (controller.signal.aborted || openSeq !== openSeqRef.current) return;
         const next = JSON.parse(ds.channels_json()) as Channel[];
-        const time = ds.start_time_ns() + (demo ? Math.round(initialSeconds(demo, timeParam) * 1e9) : 0);
+        const seconds = demo ? initialSeconds(demo,timeParam) : scenario ?
+          sampleTime(timeParam,scenarioSpec(scenario).duration,scenarioSpec(scenario).initial) : 0;
+        const time = ds.start_time_ns() + Math.round(seconds*1e9);
         if (ds.prewarm) {
           await ds.prewarm(time);
           if (controller.signal.aborted || openSeq !== openSeqRef.current) return;
+        }
+        if (candidate) {
+          const id=candidate.id;
+          const paired=ownCandidate(candidate,controller.signal,()=>setVersions(list=>list.filter(v=>v.id!==id)));
+          if (paired) setVersions(list=>[paired,...list]);
         }
         closeExtSourceSession();
         extSourceRef.current = null;
@@ -980,7 +1038,7 @@ export function App() {
       }
       const tp = position ? ("seconds" in position ? position.seconds : undefined) : deepLink;
       if (tp !== undefined && Number.isFinite(tp) && tp >= 0) {
-        const target = loadedPkg.info.startNs + Math.round(tp * 1e9);
+        const target = (remote?.originNs ?? loadedPkg.info.startNs) + Math.round(tp * 1e9);
         if (target <= loadedPkg.info.endNs) t0ns = Math.max(t0ns, target);
       }
       curRef.current = t0ns;
@@ -995,11 +1053,11 @@ export function App() {
       setFrameState(hits0);
       if (openSeq !== openSeqRef.current) return; // 已被更新的打开取代
       // Keep the committed package and its resolver together during the next open.
-      const workspaceUrl=sequencePage?.key ?? (remote || file ? loadedPkg.info.url : url);
+      const workspaceUrl=demoSequence?requested:sequencePage?.key ?? (remote || file ? loadedPkg.info.url : url);
       setLoaded({...loadedPkg, workspaceUrl});
       setWindowInfo(remote);
       if (position) return; // Paging is not another user open.
-      if (file) {
+      if (file && !demoSequence) {
         recentFiles.current.set(workspaceUrl,file);
         pushRecent(workspaceUrl,file);
       } else if (!remote || !url.includes("?")) pushRecent(url);
@@ -1049,16 +1107,17 @@ export function App() {
   const pendingSample=useRef(sampleLink);
   useEffect(()=>{
     const request=pendingSample.current;
-    if(!request || (catalog.status==="loading" && !catalog.samples.some(s=>s.telemetry===request.id)))return;
+    if(!request || (catalog.status==="loading" && !scenarios.some(id=>id===request.id) && !catalog.samples.some(s=>s.telemetry===request.id)))return;
     pendingSample.current=null;
     if(pkgUrl||openSeqRef.current||liveDsRef.current||launch.page)return;
     const entry=catalog.samples.find(s=>s.id===request.id&&(!request.revision||s.revision===request.revision));
     if(entry){
-      if(request.tutorial) {
-        tutorialTarget.current = entry.url;
-        setSampleStart({url:entry.url,mode:"sample",serial:1,tutorial:request.tutorial});
+      const url=entry.id==="streaming" && request.level ? sampleStreamUrl(request.level) : entry.url;
+      tutorialTarget.current = url;
+      if(request.tutorial || scenarioAt(entry.url)) {
+        setSampleStart({url,mode:"sample",serial:1,tutorial:request.tutorial});
       }
-      openUrl(entry.url);
+      openUrl(url);
     }
     else fail(new Error(t("samples.unavailable")));
   },[catalog.samples,catalog.status,openUrl,fail,pkgUrl,launch.page]);
@@ -1081,11 +1140,22 @@ export function App() {
   async function launchSource(target: LaunchTarget) {
     if (target.kind === "sample" || (target.kind === "recent" && catalog.samples.some(s => s.url === target.url))) {
       const mode = target.kind;
-      const same = loaded && target.url === loaded.info.url && !liveDsRef.current;
+      const same = loaded && target.url === (loaded.workspaceUrl??loaded.info.url) && !liveDsRef.current;
+      if (mode==="sample" && target.seconds!==undefined && Number.isFinite(target.seconds)) {
+        if(same) {
+          setPlaying(false);
+          seekPlayback(loaded.info.startNs+Math.round(target.seconds*1e9));
+        } else jumpToSample.current={url:target.url,seconds:target.seconds};
+      }
       if (same && mode === "recent" && !previewLayout.current) return closeLaunch();
       if (!same) setLoaded(null);
       setSampleStart(prev => ({url:target.url, mode, serial:(prev?.serial ?? 0) + 1}));
       return launchUrl(target.url);
+    }
+    if (target.kind === "demo-live") {
+      setLiveUrl("ws://127.0.0.1:9099");
+      setSrcKind("rosbridge");
+      return openLiveAddress();
     }
     if (target.kind === "live") return openLiveAddress();
     if (target.kind === "url") return launchUrl(target.url.trim());
@@ -1507,7 +1577,7 @@ export function App() {
   }, [playheadNs, playing]);
 
   // seek：视频帧命中
-  const onSeek = useCallback(
+  const seekPlayback = useCallback(
     (t: number) => {
       if (!loaded) return;
       if(liveDsRef.current){
@@ -1542,6 +1612,10 @@ export function App() {
     },
     [loaded, publishTime, cancelHandoff, windowInfo, openPackage],
   );
+  const onSeek = useCallback((time: number) => {
+    leaveReview();
+    seekPlayback(time);
+  }, [leaveReview, seekPlayback]);
 
   // The embedding bridge uses xvdata.v2. Sandbox RPC is handled separately.
   useEffect(() => {
@@ -1723,21 +1797,29 @@ export function App() {
   }, []);
 
   // C14：加载对比包
-  const loadCompare = useCallback(async () => {
-    if (!compareUrl) return;
+  const loadCompare = useCallback(async (file?: File) => {
+    const url = compareUrl.trim();
+    if ((!url && !file) || compareJob.current) return;
+    const controller = new AbortController();
+    compareJob.current = controller;
+    setCompareBusy(true);
     setCompareError("");
     try {
-      const version=await openVersion(compareUrl,sparseFor(compareUrl),(id,pkg)=>{
-        setVersions(cur=>cur.map(v=>v.id===id?{...v,pkg}:v));
-      });
-      const {label,channels:chs}=version;
-      setVersions(list=>[version,...list]);
-      toast(t("app.compareLoaded", { label, count: chs.length }), "ok"); // U8
-    } catch (e) {
-      setCompareError(String(e).replace("Error:", "").trim().slice(0, 120));
-      // Keep existing comparison sources usable if opening another one fails.
+      const version = file || compareMcap
+        ? await openMcapVersion(file ?? url, compareStart, controller.signal)
+        : await openVersion(url, sparseFor(url), (id, pkg) => {
+          setVersions(cur => cur.map(v => v.id === id ? { ...v, pkg } : v));
+        });
+      if (controller.signal.aborted) { version.dispose(); return; }
+      setVersions(list => [version, ...list]);
+      toast(t("app.compareLoaded", { label: version.label, count: version.channels.length }), "ok");
+    } catch (error) {
+      if (!controller.signal.aborted) setCompareError(String(error).replace("Error:", "").trim().slice(0, 120));
+    } finally {
+      if (compareJob.current === controller) compareJob.current = null;
+      if (!controller.signal.aborted) setCompareBusy(false);
     }
-  }, [compareUrl]);
+  }, [compareUrl, compareMcap, compareStart]);
 
   // 重播：回到开头并保持播放
   const onReplay = useCallback(() => {
@@ -2038,17 +2120,44 @@ export function App() {
   const connected = liveStatus?.state === "open" || liveStatus?.state === "connecting";
   const currentFile = recording.current?.key === pkgUrl ? recording.current.file : undefined;
   const logNotice = currentFile && loaded && !isLive ? recording.current?.notice : undefined;
-  const activeSample = catalog.samples.find(s => s.url === loaded?.info.url);
+  const activeSample = catalog.samples.find(s => s.url === loaded?.info.url) ??
+    (loaded && scenarioAt(pkgUrl)==="streaming" ? catalog.samples.find(s=>s.id==="streaming") : undefined);
   // A streamed XVP package keeps its last frame after disconnect. A file-backed
   // MCAP window, on the other hand, gets an internal conversion URL.
   const streamUrl = loaded && /^wss?:\/\//i.test(loaded.info.url) ? loaded.info.url : undefined;
   const sourceUrl = !loaded || blank || loaded.info.url === "mem:live" ? "" : streamUrl ?? pkgUrl;
   const sampleName = activeSample?.name ?? catalog.samples.find(s => s.url === sourceUrl)?.name;
   const project = useMemo(() => sourceUrl ? projectSource(sourceUrl, {
-    file: streamUrl ? undefined : currentFile, sample: sampleName, webBase: isDesktop() ? undefined : location.href,
+    file: streamUrl || scenarioAt(sourceUrl) ? undefined : currentFile, sample: sampleName, webBase: isDesktop() ? undefined : location.href,
   }) : undefined, [sourceUrl, streamUrl, currentFile, sampleName]);
 
+  const bookmark = new URLSearchParams(location.search);
+  // An authorized shared interval uses the recording clock, including when
+  // the current MCAP facade contains only one conversion window.
+  const clipOrigin = windowInfo?.originNs ?? loaded?.info.startNs;
+  const clipLimit = windowInfo?.endNs ?? loaded?.info.endNs;
+  const clipStart = Number(bookmark.get("t"));
+  const clipEnd = Number(bookmark.get("clipEnd"));
+  const initialClip = loaded && clipOrigin != null && clipLimit != null &&
+    sourceUrl.startsWith("/cloud/media/") && sourceUrl === bookmark.get("pkg") &&
+    clipStart >= 0 && clipEnd > clipStart && clipOrigin + clipEnd * 1e9 <= clipLimit
+    ? { a: clipOrigin + Math.round(clipStart * 1e9), b: clipOrigin + Math.round(clipEnd * 1e9) }
+    : undefined;
   const workspaceKey = loaded?.workspaceUrl ?? loaded?.info.url ?? pkgUrl;
+  const reviewRecording = !windowInfo && !blank && dataSource?.kind === "xvp" ? loaded?.pkg : undefined;
+  useEffect(() => {
+    if (!reviewLink || !reviewRecording) return;
+    if (!reviewLink.recording) setReviewLink({ ...reviewLink, recording: reviewRecording });
+    else if (reviewLink.recording !== reviewRecording) setReviewLink(null);
+  }, [reviewLink, reviewRecording]);
+  const activeReview = reviewRecording && reviewLink?.recording === reviewRecording ? reviewLink : null;
+  const openReviewClock = () => {
+    if (!reviewRecording || typeof BroadcastChannel === "undefined" || !globalThis.crypto?.randomUUID) return;
+    if (activeReview?.leader) return activeReview.session;
+    const session = crypto.randomUUID();
+    setReviewLink({ session, leader: true, recording: reviewRecording });
+    return session;
+  };
   const start = sampleStart?.url === workspaceKey ? sampleStart : undefined;
   const recentProjects = useMemo(() => recent.map(item => {
     const sample = !item.local && catalog.samples.find(entry => entry.url === item.url);
@@ -2144,11 +2253,19 @@ export function App() {
               onKeyDown={(e) => e.key === "Enter" && loadCompare()}
               placeholder={t("app.compareUrl")}
             />
+            <label>{t("compare.mcapStart")} <input className="xv-input" type="number" min={0} step="any"
+              value={compareStart} onChange={e => setCompareStart(Math.max(0, Number(e.target.value) || 0))} /></label>
+            <input type="file" hidden ref={comparePicker} accept=".mcap" onChange={e => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void loadCompare(file);
+            }} />
+            <Button disabled={compareBusy} onClick={() => comparePicker.current?.click()}>{t("compare.localMcap")}</Button>
             {comparePkg&&<><select aria-label={t("lab.source")} className="xv-select" value={comparePkg.id}
               onChange={e=>{const id=+e.target.value;setVersions(list=>[...list.filter(v=>v.id===id),...list.filter(v=>v.id!==id)])}}>
               {versions.map(v=><option key={v.id} value={v.id}>#{v.id} · {v.label}</option>)}</select>
               <Button size="sm" onClick={()=>{comparePkg.dispose();setVersions(list=>list.filter(v=>v.id!==comparePkg.id))}}>{t("lab.unload")}</Button></>}
-            <Button size="lg" onClick={loadCompare} disabled={!compareUrl} title={t("app.compareTitle")}>
+            <Button size="lg" onClick={() => void loadCompare()} disabled={compareBusy || !compareUrl.trim()} title={t("app.compareTitle")}>
               {t("app.load")}
             </Button>
             <Button variant="ghost" onClick={()=>showMenu()}>{t("device.close")}</Button>
@@ -2173,7 +2290,15 @@ export function App() {
       </Suspense>}
       {!launch.page && error && (
         <NetErrorBox message={error} urlHint={currentFile ? undefined : pkgUrl}
-          onRetry={retryRef.current ?? undefined} />
+          onRetry={retryRef.current ?? undefined}>
+          {scenarioAt(pkgUrl)==="streaming" ? <div className="xv-neterror__hint" data-stream-missing="">
+            {trainingText(projectCopy.streamMissing,getLocale())}
+            {import.meta.env.DEV && <div><code>{generateStreamCommand}</code></div>}
+            <Button size="sm" data-stream-fallback="" onClick={()=>launchSource({kind:"sample",url:"/samples/fusion"})}>
+              {catalog.samples.find(s=>s.id==="fusion")?.name ?? t("start.vehicle")}
+            </Button>
+          </div> : undefined}
+        </NetErrorBox>
       )}
       {loading && progress && currentFile && <div className="xv-file-progress">
         <span className="xv-file-name" title={currentFile.name}>{currentFile.name}</span>
@@ -2190,6 +2315,18 @@ export function App() {
       {/* Keep the current workspace mounted while browsing examples. */}
       {loaded && (
         <>
+          {activeReview && <Suspense fallback={null}><ReviewClock key={activeReview.session}
+            session={activeReview.session} source={workspaceKey} leader={activeReview.leader} follow={reviewFollow}
+            startNs={loaded.info.startNs} endNs={loaded.info.endNs}
+            read={() => ({ timeNs:getPlayheadValue(), playing:playingRef.current, speed:speedRef.current })}
+            apply={remote => {
+              if (remote.speed !== speedRef.current) setSpeed(remote.speed);
+              if (!remote.playing && playingRef.current) { pauseAt(remote.timeNs); return; }
+              if (remote.playing !== playingRef.current ||
+                  Math.abs(getPlayheadValue() - remote.timeNs) > (remote.playing ? 250e6 : 0)) seekPlayback(remote.timeNs);
+              if (remote.playing !== playingRef.current) setPlaying(remote.playing);
+            }} /></Suspense>}
+          <Suspense fallback={<div role="status">{t("app.loading")}</div>}>
           <Workspace
             key={start?.serial}
             sampleStart={start?.mode}
@@ -2203,6 +2340,10 @@ export function App() {
             projectName={launchLabel}
             projectLocation={isLive ? displayAddress(liveStatus?.url ?? "") : project?.location}
             desktop={isDesktop()}
+            openReviewClock={openReviewClock}
+            toggleReviewFollow={activeReview && !activeReview.leader && typeof BroadcastChannel !== "undefined"
+              ? () => setReviewFollow(value => !value) : undefined}
+            reviewFollow={reviewFollow}
             sample={blank ? undefined : activeSample ?? catalog.samples.find(s=>!s.telemetry && s.url===pkgUrl)}
             lang={getLocale()}
             dataSource={dataSource ?? undefined}
@@ -2228,10 +2369,11 @@ export function App() {
             loop={loopOn}
             onToggleLoop={blank ? undefined : () => setLoopOn(!loopOn)}
             loopRegion={loopRegion}
+            initialClip={initialClip}
             onLoopRegionChange={setLoopRegion}
             onStep={blank ? undefined : onStep}
             speed={speed}
-            onSpeedChange={blank ? undefined : setSpeed}
+            onSpeedChange={blank ? undefined : rate => { leaveReview(); setSpeed(rate); }}
             onPacksReady={() => {
               // History can finish after the user has already sought. Never replay
               // a time captured when the background request was scheduled.
@@ -2242,6 +2384,7 @@ export function App() {
               setFrameState(JSON.parse(raw) as Record<number, number>);
             }}
           />
+          </Suspense>
           {/* U2 底部状态栏：包统计 + Workspace portal 的加载进度与提示 */}
       {windowInfo && !isLive && <Suspense fallback={null}><McapNavigation info={windowInfo} busy={changingWindow}
         cancel={() => pauseAt()} open={position => "seconds" in position

@@ -189,7 +189,7 @@ export async function prepareMcapWindow(
     base,
     // Build against this window's private buffers. No resolver changes or
     // requests against the previous window while the conversion is pending.
-    open(Package: XvModule["XvpPackage"]) {
+    open(Package: XvModule["XvpPackage"], retainPacks = false) {
       signal.throwIfAborted();
       const pkg = new Package(required("index.bin"));
       pkg.load_manifest?.(required("manifest.json"));
@@ -199,7 +199,7 @@ export async function prepareMcapWindow(
       // Indexed windows are already bounded and resident in memory. Attach
       // their packs before publishing so panels never render an empty package.
       // Whole-file imports (including bags) retain on-demand pack loading.
-      if (info) for (const path of loaded.packPaths) pkg.add_pack(path, required(path));
+      if (info || retainPacks) for (const path of loaded.packPaths) pkg.add_pack(path, required(path));
       return loaded;
     },
     activate() {

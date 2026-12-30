@@ -156,3 +156,20 @@ test("workspace focus is transient, closing a workspace is undoable",()=>{
   assert.deepEqual(back.layout,b);
   assert.deepEqual(redo(back.history,back.layout)!.layout,closed);
 });
+
+test("batch configuration undo and redo restore only the edited panels", () => {
+  const before = layout("plot-1", {
+    "plot-1": win("plot", { color: "blue" }),
+    "plot-2": win("plot", { color: "red" }),
+    "raw-1": win("raw", { depth: 0 }),
+  });
+  const current = layout("plot-1", {
+    "plot-1": win("plot", { color: "green" }),
+    "plot-2": win("plot", { color: "green" }),
+    "raw-1": win("raw", { depth: 4 }),
+  });
+  const history = pushHistory(emptyHistory<Win>(), before, { panel: "plot-1", also: ["plot-2"] }, 1);
+  const previous = undo(history, current)!;
+  assert.deepEqual(previous.layout.inner.windows, { ...before.inner.windows, "raw-1": current.inner.windows["raw-1"] });
+  assert.deepEqual(redo(previous.history, previous.layout)!.layout, current);
+});

@@ -10,6 +10,24 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-30
+
+### 中文
+
+- 启动页提供 42 个示例工程、按功能筛选和 8 项操作练习。可从指南直接跳到行人重获、传感器断采、GPS 恢复等关键时刻。
+- 支持四路或九路相机与点云同步回放。移动机器人和机械臂示例新增路径偏差和关节跟踪误差。修复 ROSBridge 压缩图像无法显示的问题。
+- 跨图像、地图、曲线和 3D 追踪目标，扫描二进制消息中的目标生命周期。双源对比支持同步视角、字段映射及漏检与误检核对。
+- 支持布局版本、独立窗口同步、插件依赖与回滚。私有录制库增加缩略图补生成和跨录制正文检索。导出 MCAP 时可选择保留字段或脱敏受支持的二进制字段。
+- 更新包使用 Tauri 签名。Windows 可能提示未知发布者，macOS 可能阻止直接打开。
+
+### English
+
+- Explore 42 projects by feature and try eight hands-on labs. Jump from a guide to a pedestrian reappearing, a sensor outage or a GPS fix.
+- Replay four or nine cameras alongside point clouds. Inspect route deviations and joint tracking errors in updated robot recordings. Fixed compressed image playback over ROSBridge.
+- Follow objects across images, maps, plots and 3D, and scan their history in binary messages. Compare synchronized 3D views, mapped fields, missed detections and false alarms.
+- Manage layout versions, linked windows, extension dependencies and rollbacks. Backfill thumbnails and search message bodies across private recordings. Select fields or redact supported binary fields for MCAP export.
+- Updates carry Tauri signatures. Windows may report an unknown publisher and macOS may block launch.
+
 ## [0.3.1] - 2026-12-29
 
 ### 中文

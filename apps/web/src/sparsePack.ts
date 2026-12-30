@@ -681,7 +681,13 @@ export function prefetchGops(
   }
 }
 
-/** 量测：RangeLoader 的请求统计（e2e 用）。 */
-export function rangeStats(): RangeStats | null {
+/** A bound readout must not retain the counters of a previous recording. */
+export function rangeStats(pkg?: XvpPackage): RangeStats | null {
+  if (pkg) {
+    const real=baseOf(pkg);
+    const independent=secondary.get(real);
+    if(independent)return independent.getStats();
+    if(real!==loaderPkg)return null;
+  }
   return loader?.getStats() ?? null;
 }

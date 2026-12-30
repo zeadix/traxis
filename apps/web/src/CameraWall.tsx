@@ -1,4 +1,5 @@
 import {noteMediaContent, updateReadout} from "./gpu/contentFrames";
+import StreamTiming from "./showcase/StreamTiming";
 import {PluginSurface} from "./extensions/PluginSurface";
 import {prepareMediaCapture} from "./gpu/video-pipeline";
 import {mediaPreference} from "./gpu/useMediaSurface";
@@ -524,6 +525,7 @@ export function CameraWall({
         </Button>
         <output ref={probe} title={t("lab.wallHint")} />
       </div>
+      {display.streamReadout===true && <StreamTiming key={ds?.baseUrl} pkg={pkg} source={source}/>}
       {sync && <CameraSync key={ds?.baseUrl} root={root} running={running} />}
       {choose && (
         <div className="xv-lab-bar xv-camera-choices">

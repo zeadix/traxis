@@ -25,7 +25,7 @@
 
 [公式サイト](https://traxis.zeadix.com/ja/)　·　[ブラウザで試す](https://traxis.zeadix.com/app/?lang=ja&sample=fusion)　·　[全サンプル](https://traxis.zeadix.com/ja/examples/)　·　[ダウンロード](https://traxis.zeadix.com/ja/download/)　·　[チュートリアル](https://traxis.zeadix.com/docs/ja/guide/learn.html)
 
-[![マルチカメラ走行 — 14 秒時点のカメラ 4 台、街路の点群、車速](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/ja/examples/#example-fusion)
+[![マルチカメラ走行 — 14 秒時点のカメラ 4 台、街路の点群、車速](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=ja&skin=cloud&theme=light)
 
 [ライトテーマ](#ライトテーマ) · [主な機能](#主な機能) · [プロジェクト集](#プロジェクト集) · [ローカル開発](#ローカル開発) · [ビルドとパッケージ作成](#ビルドとパッケージ作成) · [テスト](#テスト) · [基本操作](#基本操作) · [拡張機能](#拡張機能)
 
@@ -48,12 +48,12 @@
 
 | 操舵と車線変更 | 四足ロボットによる点検 |
 | --- | --- |
-| [![操舵と車線変更 — Cockpit · ハンドル操作と前輪の舵角を比較。](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/ja/examples/#example-steering) | [![四足ロボットによる点検 — Paper · 足先の位置と支持多角形を確認。](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/ja/examples/#example-quadruped) |
+| [![操舵と車線変更 — Cockpit · ハンドル操作と前輪の舵角を比較。](docs/images/projects/steering-light.webp)](https://traxis.zeadix.com/app/?sample=steering&t=11.95&lang=ja&skin=cockpit&theme=light) | [![四足ロボットによる点検 — Paper · 足先の位置と支持多角形を確認。](docs/images/projects/quadruped-light.webp)](https://traxis.zeadix.com/app/?sample=quadruped&t=12.08&lang=ja&skin=paper&theme=light&layout=demo:quadruped:1) |
 | Cockpit · ハンドル操作と前輪の舵角を比較。 [原寸](docs/images/projects/steering-light.webp) | Paper · 足先の位置と支持多角形を確認。 [原寸](docs/images/projects/quadruped-light.webp) |
 
 | クアッドコプター測量 | ロボットアームの力制御 |
 | --- | --- |
-| [![クアッドコプター測量 — Cloud · 帰還時の視野と高度の変化を追跡。](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/ja/examples/#example-quad-flight) | [![ロボットアームの力制御 — Studio · 関節の動きと手先にかかる力を確認。](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/ja/examples/#example-force) |
+| [![クアッドコプター測量 — Cloud · 帰還時の視野と高度の変化を追跡。](docs/images/projects/quad-flight-light.webp)](https://traxis.zeadix.com/app/?sample=quad-flight&t=24&lang=ja&skin=cloud&theme=light) | [![ロボットアームの力制御 — Studio · 関節の動きと手先にかかる力を確認。](docs/images/projects/force-light.webp)](https://traxis.zeadix.com/app/?sample=force&t=12.48&lang=ja&skin=studio&theme=light&layout=demo:force:1) |
 | Cloud · 帰還時の視野と高度の変化を追跡。 [原寸](docs/images/projects/quad-flight-light.webp) | Studio · 関節の動きと手先にかかる力を確認。 [原寸](docs/images/projects/force-light.webp) |
 
 ## 主な機能
@@ -72,7 +72,7 @@
 
 ### 街路の LiDAR 点群を拡大
 
-[![市街地のLiDAR点群 — 反射強度で色分けした街路の点群](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/ja/examples/#example-lidar)
+[![市街地のLiDAR点群 — 反射強度で色分けした街路の点群](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/app/?sample=lidar&t=3&lang=ja&skin=cockpit&theme=dark)
 
 ## プロジェクト集
 
@@ -82,89 +82,89 @@
 
 | マルチカメラ走行 | 市街地のLiDAR点群 |
 | --- | --- |
-| [![マルチカメラ走行 — 対向バスを画像と点群の両方で特定。](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/ja/examples/#example-fusion) | [![市街地のLiDAR点群 — 高さで色分けし、停車した時点に移動。](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/ja/examples/#example-lidar) |
+| [![マルチカメラ走行 — 対向バスを画像と点群の両方で特定。](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/app/?sample=fusion&lang=ja&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![市街地のLiDAR点群 — 高さで色分けし、停車した時点に移動。](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/app/?sample=lidar&lang=ja&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
 | 対向バスを画像と点群の両方で特定。 [画像](https://traxis.zeadix.com/docs/ja/guide/panels/image.html) · [原寸](docs/images/projects/fusion-alt.webp) | 高さで色分けし、停車した時点に移動。 [3D シーン](https://traxis.zeadix.com/docs/ja/guide/panels/scene3d.html) · [原寸](docs/images/projects/lidar-alt.webp) |
 
 | ROS2 ミックスミックス | モバイルナビゲーション |
 | --- | --- |
-| [![ROS2 ミックスミックス — レーザースキャンの元のメッセージを確認。](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/ja/examples/#example-misc-ros2) | [![モバイルナビゲーション — 計画経路とオドメトリを比較。](docs/images/projects/amr.webp)](https://traxis.zeadix.com/ja/examples/#example-amr) |
+| [![ROS2 ミックスミックス — レーザースキャンの元のメッセージを確認。](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/app/?sample=misc-ros2&lang=ja&skin=studio&theme=light&panel=topicGraph) | [![モバイルナビゲーション — 計画経路とオドメトリを比較。](docs/images/projects/amr.webp)](https://traxis.zeadix.com/app/?sample=amr&lang=ja&skin=studio&theme=light&t=8) |
 | レーザースキャンの元のメッセージを確認。 [トピックグラフ](https://traxis.zeadix.com/docs/ja/guide/panels/topicGraph.html) · [生データ](https://traxis.zeadix.com/docs/ja/guide/panels/raw.html) · [原寸](docs/images/projects/misc-ros2.webp) | 計画経路とオドメトリを比較。 [ロボットナビゲーション](https://traxis.zeadix.com/docs/ja/guide/panels/navigation.html) · [原寸](docs/images/projects/amr.webp) |
 
 ### 車両とエネルギー
 
 | 市街地での緊急ブレーキ | オートバイの旋回 |
 | --- | --- |
-| [![市街地での緊急ブレーキ — 車間距離が縮まると、いつ制動が始まるか。](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/ja/examples/#example-aeb) | [![オートバイの旋回 — バンク角と前後輪の回転数を比較。](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/ja/examples/#example-motorcycle) |
+| [![市街地での緊急ブレーキ — 車間距離が縮まると、いつ制動が始まるか。](docs/images/projects/aeb.webp)](https://traxis.zeadix.com/app/?sample=aeb&t=19.6&lang=ja&skin=cockpit&theme=dark) | [![オートバイの旋回 — バンク角と前後輪の回転数を比較。](docs/images/projects/motorcycle.webp)](https://traxis.zeadix.com/app/?sample=motorcycle&t=11.95&lang=ja&skin=cloud&theme=light) |
 | 車間距離が縮まると、いつ制動が始まるか。 [運転支援](https://traxis.zeadix.com/docs/ja/guide/panels/demoAssist.html) · [原寸](docs/images/projects/aeb.webp) | バンク角と前後輪の回転数を比較。 [コックピット](https://traxis.zeadix.com/docs/ja/guide/panels/demoCockpit.html) · [車両状態](https://traxis.zeadix.com/docs/ja/guide/panels/demoWheels.html) · [原寸](docs/images/projects/motorcycle.webp) |
 
 | 回生ブレーキ | CAN バスのデコード |
 | --- | --- |
-| [![回生ブレーキ — 電力の流れと全 96 セルの状態を確認。](docs/images/projects/regen.webp)](https://traxis.zeadix.com/ja/examples/#example-regen) | [![CAN バスのデコード — 生のバイト列とデコードした信号を照合。](docs/images/projects/can.webp)](https://traxis.zeadix.com/ja/examples/#example-can) |
+| [![回生ブレーキ — 電力の流れと全 96 セルの状態を確認。](docs/images/projects/regen.webp)](https://traxis.zeadix.com/app/?sample=regen&t=19.8&lang=ja&skin=paper&theme=light) | [![CAN バスのデコード — 生のバイト列とデコードした信号を照合。](docs/images/projects/can.webp)](https://traxis.zeadix.com/app/?sample=can&t=19.6&lang=ja&skin=studio&theme=dark) |
 | 電力の流れと全 96 セルの状態を確認。 [バッテリー電力](https://traxis.zeadix.com/docs/ja/guide/panels/demoPower.html) · [セル](https://traxis.zeadix.com/docs/ja/guide/panels/demoCells.html) · [原寸](docs/images/projects/regen.webp) | 生のバイト列とデコードした信号を照合。 [CAN フレーム](https://traxis.zeadix.com/docs/ja/guide/panels/demoBus.html) · [DBC デコーダー](https://traxis.zeadix.com/docs/ja/guide/panels/demoDbc.html) · [原寸](docs/images/projects/can.webp) |
 
 ### ロボットアームと触覚
 
 | ビジョンガイド型把持 | 6軸ロボットアーム |
 | --- | --- |
-| [![ビジョンガイド型把持 — グリッパーが閉じる瞬間を手首カメラで確認。](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/ja/examples/#example-grasp) | [![6軸ロボットアーム — 関節の可動限界と手先姿勢を確認。](docs/images/projects/arm.webp)](https://traxis.zeadix.com/ja/examples/#example-arm) |
+| [![ビジョンガイド型把持 — グリッパーが閉じる瞬間を手首カメラで確認。](docs/images/projects/grasp.webp)](https://traxis.zeadix.com/app/?sample=grasp&lang=ja&skin=cloud&theme=light&t=6) | [![6軸ロボットアーム — 関節の可動限界と手先姿勢を確認。](docs/images/projects/arm.webp)](https://traxis.zeadix.com/app/?sample=arm&lang=ja&skin=cockpit&theme=light&t=7) |
 | グリッパーが閉じる瞬間を手首カメラで確認。 [カメラ一覧](https://traxis.zeadix.com/docs/ja/guide/panels/wall.html) · [グリッパー](https://traxis.zeadix.com/docs/ja/guide/panels/gripper.html) · [エピソード](https://traxis.zeadix.com/docs/ja/guide/panels/episode.html) · [原寸](docs/images/projects/grasp.webp) | 関節の可動限界と手先姿勢を確認。 [関節追従](https://traxis.zeadix.com/docs/ja/guide/panels/jointplot.html) · [ツール姿勢](https://traxis.zeadix.com/docs/ja/guide/panels/endpose.html) · [原寸](docs/images/projects/arm.webp) |
 
 | ロボットアームの力制御 | 移動マニピュレーション |
 | --- | --- |
-| [![ロボットアームの力制御 — 接触時の 6 軸の力とモーメントを追跡。](docs/images/projects/force.webp)](https://traxis.zeadix.com/ja/examples/#example-force) | [![移動マニピュレーション — 台車が動く間の手先軌跡を追跡。](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/ja/examples/#example-mobile-pick) |
+| [![ロボットアームの力制御 — 接触時の 6 軸の力とモーメントを追跡。](docs/images/projects/force.webp)](https://traxis.zeadix.com/app/?sample=force&t=18.32&lang=ja&skin=paper&theme=light) | [![移動マニピュレーション — 台車が動く間の手先軌跡を追跡。](docs/images/projects/mobile-pick.webp)](https://traxis.zeadix.com/app/?sample=mobile-pick&t=12&lang=ja&skin=cloud&theme=light) |
 | 接触時の 6 軸の力とモーメントを追跡。 [関節運動](https://traxis.zeadix.com/docs/ja/guide/panels/demoJointCurve.html) · [原寸](docs/images/projects/force.webp) | 台車が動く間の手先軌跡を追跡。 [移動マニピュレーション](https://traxis.zeadix.com/docs/ja/guide/panels/proR8.html) · [原寸](docs/images/projects/mobile-pick.webp) |
 
 | 双腕ロボットの受け渡し | 双腕ロボットの受け渡し |
 | --- | --- |
-| [![双腕ロボットの受け渡し — 各指先の圧力をヒートマップで確認。](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/ja/examples/#example-bimanual) | [![双腕ロボットの受け渡し — 受け渡し時の両手の位置を比較。](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/ja/examples/#example-bimanual) |
+| [![双腕ロボットの受け渡し — 各指先の圧力をヒートマップで確認。](docs/images/projects/bimanual-alt.webp)](https://traxis.zeadix.com/app/?sample=bimanual&lang=ja&skin=cloud&theme=light&t=4&layout=demo:bimanual:1) | [![双腕ロボットの受け渡し — 受け渡し時の両手の位置を比較。](docs/images/projects/bimanual.webp)](https://traxis.zeadix.com/app/?sample=bimanual&t=12&lang=ja&skin=cockpit&theme=dark) |
 | 各指先の圧力をヒートマップで確認。 [ハンドと触覚](https://traxis.zeadix.com/docs/ja/guide/panels/proR7.html) · [原寸](docs/images/projects/bimanual-alt.webp) | 受け渡し時の両手の位置を比較。 [双腕協調](https://traxis.zeadix.com/docs/ja/guide/panels/proR6.html) · [原寸](docs/images/projects/bimanual.webp) |
 
 ### 脚式ロボットとヒューマノイド
 
 | 四足ロボットによる点検 | 二足ロボットの重心移動 |
 | --- | --- |
-| [![四足ロボットによる点検 — どの足が荷重を支えているか。](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/ja/examples/#example-quadruped) | [![二足ロボットの重心移動 — 片足支持期の左右の床反力を比較。](docs/images/projects/biped.webp)](https://traxis.zeadix.com/ja/examples/#example-biped) |
+| [![四足ロボットによる点検 — どの足が荷重を支えているか。](docs/images/projects/quadruped.webp)](https://traxis.zeadix.com/app/?sample=quadruped&t=12.08&lang=ja&skin=cloud&theme=dark) | [![二足ロボットの重心移動 — 片足支持期の左右の床反力を比較。](docs/images/projects/biped.webp)](https://traxis.zeadix.com/app/?sample=biped&t=12.5&lang=ja&skin=studio&theme=light) |
 | どの足が荷重を支えているか。 [足先の接地](https://traxis.zeadix.com/docs/ja/guide/panels/proR1.html) · [原寸](docs/images/projects/quadruped.webp) | 片足支持期の左右の床反力を比較。 [支持とバランス](https://traxis.zeadix.com/docs/ja/guide/panels/proR4.html) · [原寸](docs/images/projects/biped.webp) |
 
 | 六脚歩行 | ヒューマノイドとデュアルアーム |
 | --- | --- |
-| [![六脚歩行 — 中央の脚の計測が再開する瞬間を確認。](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/ja/examples/#example-hexapod) | [![ヒューマノイドとデュアルアーム — 両手の軌跡と全身の関節状態を比較。](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/ja/examples/#example-humanoid) |
+| [![六脚歩行 — 中央の脚の計測が再開する瞬間を確認。](docs/images/projects/hexapod.webp)](https://traxis.zeadix.com/app/?sample=hexapod&lang=ja&skin=paper&theme=light&t=14) | [![ヒューマノイドとデュアルアーム — 両手の軌跡と全身の関節状態を比較。](docs/images/projects/humanoid.webp)](https://traxis.zeadix.com/app/?sample=humanoid&lang=ja&skin=paper&theme=light&t=7) |
 | 中央の脚の計測が再開する瞬間を確認。 [アクチュエーター](https://traxis.zeadix.com/docs/ja/guide/panels/proC2.html) · [原寸](docs/images/projects/hexapod.webp) | 両手の軌跡と全身の関節状態を比較。 [ツール軌跡](https://traxis.zeadix.com/docs/ja/guide/panels/toolpath.html) · [姿勢とバランス](https://traxis.zeadix.com/docs/ja/guide/panels/robotstate.html) · [原寸](docs/images/projects/humanoid.webp) |
 
 ### 移動台車と荷重
 
 | 車輪脚ロボットの障害物走破 | クローラーの登坂 |
 | --- | --- |
-| [![車輪脚ロボットの障害物走破 — 障害物を越える各車輪の動きを確認。](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/ja/examples/#example-wheel-leg) | [![クローラーの登坂 — 登坂時の左右の駆動負荷を比較。](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/ja/examples/#example-tracked) |
+| [![車輪脚ロボットの障害物走破 — 障害物を越える各車輪の動きを確認。](docs/images/projects/wheel-leg.webp)](https://traxis.zeadix.com/app/?sample=wheel-leg&lang=ja&skin=studio&theme=light&t=12.08) | [![クローラーの登坂 — 登坂時の左右の駆動負荷を比較。](docs/images/projects/tracked.webp)](https://traxis.zeadix.com/app/?sample=tracked&lang=ja&skin=cockpit&theme=light&t=12.08) |
 | 障害物を越える各車輪の動きを確認。 [車輪と脚の動き](https://traxis.zeadix.com/docs/ja/guide/panels/proR5.html) · [原寸](docs/images/projects/wheel-leg.webp) | 登坂時の左右の駆動負荷を比較。 [アクチュエーター](https://traxis.zeadix.com/docs/ja/guide/panels/proC2.html) · [原寸](docs/images/projects/tracked.webp) |
 
 | 全方向移動台車 | 四足ロボットの荷重移動 |
 | --- | --- |
-| [![全方向移動台車 — 横移動中の姿勢と速度を確認。](docs/images/projects/omni.webp)](https://traxis.zeadix.com/ja/examples/#example-omni) | [![四足ロボットの荷重移動 — 左前足への荷重の偏りを確認。](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/ja/examples/#example-quad-load) |
+| [![全方向移動台車 — 横移動中の姿勢と速度を確認。](docs/images/projects/omni.webp)](https://traxis.zeadix.com/app/?sample=omni&t=11&lang=ja&skin=paper&theme=dark) | [![四足ロボットの荷重移動 — 左前足への荷重の偏りを確認。](docs/images/projects/quad-load.webp)](https://traxis.zeadix.com/app/?sample=quad-load&lang=ja&skin=cloud&theme=light&t=13) |
 | 横移動中の姿勢と速度を確認。 [ベースパス](https://traxis.zeadix.com/docs/ja/guide/panels/demoPath.html) · [姿勢](https://traxis.zeadix.com/docs/ja/guide/panels/demoImu.html) · [原寸](docs/images/projects/omni.webp) | 左前足への荷重の偏りを確認。 [足先の接地](https://traxis.zeadix.com/docs/ja/guide/panels/proR1.html) · [グラフ](https://traxis.zeadix.com/docs/ja/guide/panels/plot.html) · [原寸](docs/images/projects/quad-load.webp) |
 
 ### 航空機と飛行制御
 
 | クアッドコプター測量 | クアッドコプター測量 |
 | --- | --- |
-| [![クアッドコプター測量 — ウェイポイントで旋回中のジンバル角を確認。](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/ja/examples/#example-quad-flight) | [![クアッドコプター測量 — スティック入力と各モーターの回転数を比較。](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/ja/examples/#example-quad-flight) |
+| [![クアッドコプター測量 — ウェイポイントで旋回中のジンバル角を確認。](docs/images/projects/quad-flight.webp)](https://traxis.zeadix.com/app/?sample=quad-flight&t=14&lang=ja&skin=studio&theme=dark) | [![クアッドコプター測量 — スティック入力と各モーターの回転数を比較。](docs/images/projects/quad-flight-alt.webp)](https://traxis.zeadix.com/app/?sample=quad-flight&lang=ja&skin=cockpit&theme=light&t=14&layout=demo:quad-flight:1) |
 | ウェイポイントで旋回中のジンバル角を確認。 [飛行計器](https://traxis.zeadix.com/docs/ja/guide/panels/proA1.html) · [ジンバルと視野角](https://traxis.zeadix.com/docs/ja/guide/panels/proA4.html) · [原寸](docs/images/projects/quad-flight.webp) | スティック入力と各モーターの回転数を比較。 [RC 入力](https://traxis.zeadix.com/docs/ja/guide/panels/proC3.html) · [飛行イベント](https://traxis.zeadix.com/docs/ja/guide/panels/proA3.html) · [原寸](docs/images/projects/quad-flight-alt.webp) |
 
 | ドローンの横風補正 | 固定翼機の飛行 |
 | --- | --- |
-| [![ドローンの横風補正 — 横風による航路のずれとロール角を確認。](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/ja/examples/#example-gust-flight) | [![固定翼機の飛行 — 旋回中の高度と飛行軌跡を比較。](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/ja/examples/#example-fixed-wing) |
+| [![ドローンの横風補正 — 横風による航路のずれとロール角を確認。](docs/images/projects/gust-flight.webp)](https://traxis.zeadix.com/app/?sample=gust-flight&t=15&lang=ja&skin=cockpit&theme=light) | [![固定翼機の飛行 — 旋回中の高度と飛行軌跡を比較。](docs/images/projects/fixed-wing.webp)](https://traxis.zeadix.com/app/?sample=fixed-wing&t=14&lang=ja&skin=cloud&theme=light) |
 | 横風による航路のずれとロール角を確認。 [風](https://traxis.zeadix.com/docs/ja/guide/panels/proC4.html) · [地図](https://traxis.zeadix.com/docs/ja/guide/panels/map.html) · [原寸](docs/images/projects/gust-flight.webp) | 旋回中の高度と飛行軌跡を比較。 [経路と高度](https://traxis.zeadix.com/docs/ja/guide/panels/proA2.html) · [原寸](docs/images/projects/fixed-wing.webp) |
 
 ### 船舶とソナー
 
 | 双胴船による測量 | 双胴船による測量 |
 | --- | --- |
-| [![双胴船による測量 — 転舵中の船首方位と水深を追跡。](docs/images/projects/usv.webp)](https://traxis.zeadix.com/ja/examples/#example-usv) | [![双胴船による測量 — 左舷と右舷の推力指令を比較。](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/ja/examples/#example-usv) |
+| [![双胴船による測量 — 転舵中の船首方位と水深を追跡。](docs/images/projects/usv.webp)](https://traxis.zeadix.com/app/?sample=usv&t=13&lang=ja&skin=studio&theme=dark) | [![双胴船による測量 — 左舷と右舷の推力指令を比較。](docs/images/projects/usv-alt.webp)](https://traxis.zeadix.com/app/?sample=usv&lang=ja&skin=cloud&theme=light&t=13&layout=demo:usv:1) |
 | 転舵中の船首方位と水深を追跡。 [船橋](https://traxis.zeadix.com/docs/ja/guide/panels/proM1.html) · [原寸](docs/images/projects/usv.webp) | 左舷と右舷の推力指令を比較。 [操舵と推進](https://traxis.zeadix.com/docs/ja/guide/panels/proM2.html) · [RC 入力](https://traxis.zeadix.com/docs/ja/guide/panels/proC3.html) · [原寸](docs/images/projects/usv-alt.webp) |
 
 | 港内での行き会い | 測量船の浅瀬通過 |
 | --- | --- |
-| [![港内での行き会い — 周辺の船舶との距離を確認。](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/ja/examples/#example-harbor-ais) | [![測量船の浅瀬通過 — ソナーの反射と水深プロファイルを照合。](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/ja/examples/#example-shoal) |
+| [![港内での行き会い — 周辺の船舶との距離を確認。](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/app/?sample=harbor-ais&t=15&lang=ja&skin=cloud&theme=light) | [![測量船の浅瀬通過 — ソナーの反射と水深プロファイルを照合。](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/app/?sample=shoal&t=15&lang=ja&skin=cloud&theme=dark) |
 | 周辺の船舶との距離を確認。 [AIS 船舶接近](https://traxis.zeadix.com/docs/ja/guide/panels/proM3.html) · [原寸](docs/images/projects/harbor-ais.webp) | ソナーの反射と水深プロファイルを照合。 [ソナー](https://traxis.zeadix.com/docs/ja/guide/panels/proM5.html) · [水深プロファイル](https://traxis.zeadix.com/docs/ja/guide/panels/proM4.html) · [原寸](docs/images/projects/shoal.webp) |
 
 ## ローカル開発
@@ -407,7 +407,11 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### スタート画面とレイアウト
 
-スタート画面には合成データのプロジェクトが 34 件あります。23 件はブラウザーで必要時に生成し、11 件はパッケージから読み込みます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。言語は設定から変更できます。
+スタート画面には合成データのプロジェクトが 42 件あります。30 件は必要に応じてブラウザーで生成し、11 件は既存のパッケージから読み込みます。カメラ再生では、単一の XVP ファイルを使う 3 種類の構成を選べます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。言語は設定から変更できます。
+
+「おすすめ」から追跡、A/B 比較、カメラ再生、異常診断を試せます。「機能別」で絞り込み、各カードの「演習ガイド」で注目シーンに移動して結果を確認できます。ガイドはタイムラインからも開けます。「操作演習」には収録、変換、マスキング、プライベートライブラリ検索など 8 項目があり、進捗は端末に保存されます。
+
+ローカルでカメラを再生するには、リポジトリのルートで `cargo build --release -p xv-cli`、`python3 -B tests/synth/gen_stream.py --missing` の順に実行します。FFmpeg と Python の要件、AMR とロボットアームの新しい収録の生成手順は[合成データの説明](tests/synth/README.md)を参照してください。変換演習には Python の `mcap` をインストールし、`cargo build -p xv-cli`、`python3 scripts/practice.py convert` の順に実行します。
 
 ウィンドウをドラッグして分割やタブ化ができます。ワークスペースをタブにまとめられるのは他のワークスペースとだけです。追加と複製はタブ横のボタンから操作します。テンプレートを編集すると個人用のコピーが作られます。レイアウト一覧で JSON を入出力し、`Ctrl+Z` で変更を取り消せます。
 
@@ -416,10 +420,18 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 [基本操作](https://traxis.zeadix.com/docs/ja/guide/basics.html) · [プロジェクト](https://traxis.zeadix.com/docs/ja/guide/projects.html) · [パネル一覧](https://traxis.zeadix.com/ja/panels/)
 
 <details>
-<summary>全 34 プロジェクトのローカルリンク</summary>
+<summary>全 42 プロジェクトのローカルリンク</summary>
 
 | プロジェクト | 確認できる内容 |
 | --- | --- |
+| [横断歩道の追跡](http://localhost:5183/?sample=tracking&lang=ja) | 見失いと再捕捉・パネル連動 |
+| [物体検出 A/B 比較](http://localhost:5183/?sample=regression&lang=ja) | 時刻合わせ・見逃しと誤検出 |
+| [9 台のカメラ再生](http://localhost:5183/?sample=streaming&lang=ja) | H.264・点群ストリーム |
+| [センサー異常の調査](http://localhost:5183/?sample=faults&lang=ja) | 時刻ずれ・欠損・測位不能 |
+| [複数ファイルの連続再生](http://localhost:5183/?sample=sequence&lang=ja) | MCAP 3 区間・制動と欠損 |
+| [車両の GPS 復旧](http://localhost:5183/?sample=gps-recovery&lang=ja) | 2 台の走行軌跡・経路偏差 |
+| [プロトコルの生ログ](http://localhost:5183/?sample=protocols&lang=ja) | CAN + DBC · MAVLink · ULog · AIS |
+| [モーターの映像と音](http://localhost:5183/?sample=acoustics&lang=ja) | 軸受の異音と振動 |
 | [市街地での緊急ブレーキ](http://localhost:5183/?sample=aeb&lang=ja) | コックピット · ブレーキ応答 · AEB |
 | [回生ブレーキ](http://localhost:5183/?sample=regen&lang=ja) | 96 セル · 電流 · モーター |
 | [ロボットアームの力制御](http://localhost:5183/?sample=force&lang=ja) | 関節角度 · 手首の力とトルク |

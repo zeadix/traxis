@@ -1,5 +1,5 @@
 import type {ChannelLike as Channel, PanelType, PanelInstance} from "../panels/registry";
-import {isPro, isProId, proProjects} from "./catalog.ts";
+import {deviceProfile, isPro, isProId, proProjects} from "./catalog.ts";
 import {obj, list, num} from "../robot/robotData.ts";
 import type {Signals} from "./types";
 
@@ -15,7 +15,7 @@ export const fields: Record<string,string[]> = {
   demoCells:["cell_voltage","cell_temperature"],
   demoChassis:["wheel_speed_rpm","wheel_ids","steering_deg","twist.twist.linear.x","twist.twist.linear.y","twist.twist.angular.z"]
 };
-export type Device = {id:string; channels:Channel[]; profile:string; evidence:string[]; types:PanelType[]};
+export type Device = {id:string; channels:Channel[]; profile:string; evidence:string[]; types:PanelType[]; conflict?:boolean};
 export function usable(ch:Channel) {
   return !["image","video","pointcloud","audio"].includes(ch.kind??"") &&
     !/\/(?:Image|CompressedImage|PointCloud2|LaserScan|TFMessage|OccupancyGrid)$/.test(ch.schemaName??"");
@@ -66,12 +66,19 @@ export function devices(channels:Channel[], lookup?:(ch:Channel)=>Signals) {
     const names=g.channels.map(c=>c.topic+" "+(c.schemaName??"")).join(" ");
     const keys=new Set(g.channels.flatMap(c=>c.paths??[]));
     const has=(key:string)=>keys.has(key)||[...keys].some(path=>path.startsWith(key+"."));
-    const typed=g.channels.find(c=>c.schemaName?.startsWith("traxis.pro."))?.schemaName?.slice(11);
+    const typed = g.channels.flatMap(channel => {
+      const name = channel.schemaName;
+      if (!name?.startsWith("traxis.pro.")) return [];
+      const id = name.slice(11);
+      return isProId(id) ? [deviceProfile(id)] : [];
+    });
     const beats=g.channels.filter(c=>/mavlink[./]HEARTBEAT/i.test(c.schemaName+" "+c.topic));
     const beat=lookup && beats.length===1 ? heartbeat(lookup(beats[0])) : "";
-    const declared=typed&&isProId(typed)?typed:beat;
+    const declarations = [...new Set([...typed, ...(beat ? [beat] : [])])];
+    g.conflict = declarations.length > 1 || beats.length > 1;
+    const declared = g.conflict ? "" : declarations[0];
     let profile=declared;
-    if(!profile && !beats.length){
+    if(!profile && !g.conflict && !beats.length){
       if((/\/balance\b/.test(names)&&/joint_states/.test(names))||
         has("left_contact")&&has("right_contact")&&has("center_of_mass"))profile="humanoid";
       else if(/SportModeState|sportmodestate/i.test(names)||has("feet")||has("foot_force")||has("foot_force_N")){
@@ -96,8 +103,8 @@ export function devices(channels:Channel[], lookup?:(ch:Channel)=>Signals) {
       else if(has("wheel_speed_rpm")||has("twist.twist.linear")&&/Odometry/.test(names))profile="wheeled";
       else if(/BatteryState/.test(names)||has("percentage")&&has("voltage"))profile="energy";
     }
-    g.profile=profile;
-    g.types=profileTypes(profile);
+    g.profile=profile ?? "";
+    g.types=profileTypes(g.profile);
     g.evidence=declared && beat ? ["HEARTBEAT.type",beats[0].topic] :
       g.channels.map(c=>c.topic+" · "+(c.schemaName||c.encoding)).slice(0,12);
   }

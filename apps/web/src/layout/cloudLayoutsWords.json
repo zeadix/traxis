@@ -1,0 +1,24 @@
+{
+  "zh": {
+    "title": "团队布局",
+    "refresh": "查看团队布局",
+    "publish": "发布布局 JSON",
+    "download": "下载布局",
+    "name": "团队布局名称",
+    "hint": "从布局列表导出 JSON 后在此发布。共享副本保留停靠结构、话题绑定及受支持的显示设置。",
+    "none": "团队还没有共享布局",
+    "invalid": "请选择有效的内置面板布局 JSON，文件不超过 120 KiB。",
+    "deleteConfirm": "删除团队中的此布局副本？"
+  },
+  "en": {
+    "title": "Team layouts",
+    "refresh": "View team layouts",
+    "publish": "Publish layout JSON",
+    "download": "Download layout",
+    "name": "Team layout name",
+    "hint": "Export JSON from the layout list and publish it here. Shared copies retain docking, topic bindings and supported display settings.",
+    "none": "The team has no shared layouts yet",
+    "invalid": "Select a valid built-in panel layout JSON file of up to 120 KiB.",
+    "deleteConfirm": "Remove this shared layout copy from the team library?"
+  }
+}

@@ -116,6 +116,7 @@ function flight(t: number, fixed: boolean) {
     ...path(angle), heading_deg: heading, cog_deg: course, roll_deg: roll, pitch_deg: pitch,
     groundspeed_mps: gs, ...(fixed && { airspeed_mps: 21 + 2 * Math.sin(t * 0.26) }),
     altitude_ref: airHome.altitude_ref, altitude_m: relative + airHome.altitude_m, relative_alt_m: relative,
+    altitude_error_m:relative-alt(t),
     agl_m: clearance, target_alt_m: alt(t) + airHome.altitude_m, climb_mps: climb,
     waypoints: Array.from({ length: 6 }, (_, i) => {
       const at = 3 + i * 4.3;
@@ -212,13 +213,15 @@ function marine(t: number, harbor: boolean) {
   // At t=15, position [20,-8] m is perpendicular to relative velocity [-2,-5] m/s.
   // The common east scale is evaluated halfway between own north 75 and target 67.
   const targets = t < 5 ? [] : [
-    { mmsi: "000000021", ...gps(20 - 2 * (Math.min(t, 22) - 15), 67, 71), cog_deg: 270, groundspeed_mps: 2,
-      heading_deg: 270, length_m: 8, beam_m: 2.6, age_s: Math.max(0, t - 22), valid: t < 25 },
+    { mmsi: "000000021", ...gps(20 - 2 * ((t>=28 ? t : Math.min(t, 22)) - 15), 67, 71), cog_deg: 270, groundspeed_mps: 2,
+      heading_deg: 270, length_m: 8, beam_m: 2.6, age_s: t>=28 ? 0 : Math.max(0, t - 22), valid: t < 25 || t>=28 },
     { mmsi: "000000034", ...gps(-58 + t * 2, 130 - t * 1.5), cog_deg: bearing(2, -1.5),
-      heading_deg: bearing(2, -1.5), length_m: 6, beam_m: 2.2, groundspeed_mps: 2.5, age_s: 0 },
+      heading_deg: bearing(2, -1.5), length_m: 6, beam_m: 2.2, groundspeed_mps: 2.5, age_s: 0, valid:true },
   ];
   return {
     ...gps(east, north), cog_deg: course, heading_deg: heading, target_heading_deg: course,
+    ...(harbor && {active_ais:targets.filter(a=>a.valid).map(a=>({...a,id:"nav:ais:"+a.mmsi})),
+      valid_targets:targets.filter(a=>a.valid).length,received_targets:targets.length}),
     home: {...origin}, waypoints: [0, 50, 70, 90, 110, 150].map(n => gps(harbor ? 0 : 24 * turn(n / 5), n)),
     groundspeed_mps: Math.hypot(ve, 5), stw_mps: Math.hypot(ve - 0.4, 4.7),
     turn_dps: yawRate + 1.2 * Math.cos(0.6 * t), mode: "AUTO",

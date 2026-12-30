@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  angleError, atOrBefore, commandAgeNs, distance, grid, jointSide, jointValues, pathPoints,
+  angleError, atOrBefore, canMeasurePath, commandAgeNs, distance, grid, jointSide, jointValues, nearestPathPoint, pathPoints,
   pose, previousNs, quaternion, rotationQuat, rpy, sampleCursor, violations,
 } from "./robotData.ts";
 
@@ -60,6 +60,25 @@ test("grid bounds and same-frame paths",()=>{
   assert.deepEqual(pathPoints({header,poses:[{pose:origin}]},"base_link"),[[1,2]]);
   assert.equal(pathPoints({header,poses:[{frame_id:"map",pose:origin}]},"base_link"),undefined);
   assert.equal(pathPoints({poses:[{pose:origin}]},""),undefined);
+});
+
+test("navigation deviation projects to the closest segment and clamps to its endpoints",()=>{
+  const plan=[[0,0],[4,0],[4,0],[4,5]];
+  assert.deepEqual(nearestPathPoint([1,2],plan),{point:[1,0],distance:2});
+  assert.deepEqual(nearestPathPoint([5,3],plan),{point:[4,3],distance:1});
+  assert.deepEqual(nearestPathPoint([4,8],plan),{point:[4,5],distance:3});
+  assert.deepEqual(nearestPathPoint([0,0],plan),{point:[0,0],distance:0});
+  assert.deepEqual(nearestPathPoint([7,4],[[4,0],[4,0]]),{point:[4,0],distance:5});
+  assert.equal(nearestPathPoint([1,0],[[0,0]]),undefined);
+});
+
+test("the deviation budget accepts full paths and rejects empty or oversized comparisons",()=>{
+  const plan=Array.from({length:1001},(_,index)=>[index,0]);
+  assert.ok(canMeasurePath(1000,plan));
+  assert.equal(canMeasurePath(1001,plan),false);
+  assert.equal(canMeasurePath(0,plan),false);
+  assert.equal(canMeasurePath(1,undefined),false);
+  assert.equal(canMeasurePath(1,[[0,0]]),false);
 });
 
 test("backscan crosses a mixed-track block boundary without looking into the future",()=>{

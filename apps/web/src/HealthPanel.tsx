@@ -3,17 +3,15 @@ import { usePanelText } from "./panels/controls";
 import { useRef, useEffect, useState, useMemo } from "react";
 import { clockLabel, useReviewEvents } from "./EventTrack";
 import { health, finite } from "./analysis";
+import { clockComparisonLimit } from "./clockPairing";
+import { ClockAlignment, type ClockScan } from "./ClockAlignment";
 import { series, downloadCsv, htmlReport, type ReviewProps } from "./review";
 import { Button } from "./ui/Button";
 import { getLocale, t } from "./i18n";
-interface Scan {
-  topic: string;
-  clock: string;
-  count: number;
+interface Scan extends ClockScan {
   reason?: string;
   quality?: ReturnType<typeof health>;
   maxGap?: number;
-  log: number[];
   skew?: number;
 }
 export function HealthPanel({ channels, ds, t0, t1, timeNs, seek, mark }: ReviewProps) {
@@ -27,14 +25,15 @@ export function HealthPanel({ channels, ds, t0, t1, timeNs, seek, mark }: Review
     [running, busy] = useState(false),
     [seconds, windowSize] = useState(30);
   const job = useRef(0),
-    base = ds?.baseUrl;
+    base = ds?.baseUrl,
+    source = ds?.recordingIdentity ?? ds?.info ?? ds;
   useEffect(() => {
     show([]);
     busy(false);
     return () => {
       job.current++;
     };
-  }, [base]);
+  }, [base, source]);
   const topicFilter = topicSearch(filter);
   const pool = channels.filter(ch => topicFilter.matches(ch.topic));
   async function scan() {
@@ -53,7 +52,7 @@ export function HealthPanel({ channels, ds, t0, t1, timeNs, seek, mark }: Review
     for (const ch of pool) {
       if (id !== job.current) return;
       const video = ch.kind === "video" && ch.trackId != null && ch.trackId >= 0;
-      const row: Scan = { topic: ch.topic, clock: video ? "PTS" : clock, count: 0, log: [] };
+      const row: Scan = { id: ch.id, topic: ch.topic, clock: video ? "PTS" : clock, count: 0, log: [] };
       try {
         let times: number[] = [];
         if (video) {
@@ -87,6 +86,7 @@ export function HealthPanel({ channels, ds, t0, t1, timeNs, seek, mark }: Review
             });
         }
         row.count = times.length;
+        if (row.count && row.count <= clockComparisonLimit) row.times = times;
         if (row.count > 1) {
           row.quality = health(times, factor);
           row.maxGap=times.reduce((max,item,i)=>i?Math.max(max,item-times[i-1]):0,0);
@@ -205,6 +205,7 @@ export function HealthPanel({ channels, ds, t0, t1, timeNs, seek, mark }: Review
       </div>
       <div className="xv-lab-scroll">
         <p>{t("lab.healthHint")}</p>
+        <ClockAlignment rows={rows} running={running} seek={seek}/>
         {!rows.length && !running && pool.length > visibleCount && <Button size="sm" onClick={()=>setVisibleCount(n=>n+300)}>
           {t("desk.showMore")} · {visibleCount}/{pool.length}
         </Button>}

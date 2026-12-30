@@ -1,6 +1,7 @@
 // Fixed, reviewed public assets only. A remote catalog can describe a sample
 // but cannot choose what this downloader fetches, writes, reads or deletes.
 import digests from "./sampleDigests.json" with {type:"json"};
+import robots from "../showcase/robotDigests.json" with {type:"json"};
 import {boundedBody} from "../rangeResponse.ts";
 import type {ByteRequest,XResponse} from "../xfetch.ts";
 
@@ -14,11 +15,16 @@ type Resource={id:string;entry:Entry;file?:FileInfo};
 export type State="absent"|"ready"|"damaged"|"blocked";
 export type CloudSample={id:string;url:string;revision?:string};
 
+function approved(id:string,revision?:string){
+  if((id==="arm"||id==="amr") && robots[id].revision===revision)return robots[id];
+  return byId.get(id);
+}
+
 function versionPrefix(url:string) {
   return url.startsWith(site+"/") ? /^\/samples\/v\/[a-f0-9]{64}(?=\/)/.exec(url.slice(site.length))?.[0]??"" : "";
 }
 export function sampleInfo(sample:CloudSample){
-  const entry=byId.get(sample.id);
+  const entry=approved(sample.id,sample.revision);
   if(!entry||site+versionPrefix(sample.url)+entry.path!==sample.url)return;
   const bytes=entry.files.reduce((n,f)=>n+f.bytes,0);
   return {bytes,revision:entry.revision,canSave:sample.revision===entry.revision};
@@ -75,11 +81,12 @@ async function matches(bytes:ArrayBuffer,file:FileInfo){
 
 type Check={state:State;record?:Stored};
 const checked=new Map<string,Promise<Check>>();
-async function inspect(id:string,entry:Entry):Promise<Check>{
+async function inspect(id:string):Promise<Check>{
   let data;
   try{data=await disk(id,"read");}catch{return {state:"blocked"};}
   if(data===undefined)return {state:"absent"};
-  if(data?.revision!==entry.revision)return {state:"damaged"};
+  const entry=approved(id,data?.revision);
+  if(!entry||data?.revision!==entry.revision)return {state:"damaged"};
   try{
     for(const file of entry.files){
       const blob=data.files?.[file.path];
@@ -90,9 +97,9 @@ async function inspect(id:string,entry:Entry):Promise<Check>{
   }catch{return {state:"damaged"};}
 }
 
-function load(id:string,entry:Entry){
+function load(id:string){
   let item=checked.get(id);
-  if(!item){item=inspect(id,entry);checked.set(id,item);}
+  if(!item){item=inspect(id);checked.set(id,item);}
   return item;
 }
 
@@ -100,13 +107,13 @@ export async function sampleState(sample:CloudSample,verify=false):Promise<State
   const entry=byId.get(sample.id);
   if(!entry||!sampleInfo(sample))return "blocked";
   if(verify)checked.delete(sample.id);
-  const {state,record}=await load(sample.id,entry);
+  const {state,record}=await load(sample.id);
   const prefix=versionPrefix(sample.url);
   return record && prefix && record.prefix!==prefix ? "absent" : state;
 }
 
 export async function saveSample(sample:CloudSample,signal:AbortSignal,progress:(bytes:number)=>void){
-  const entry=byId.get(sample.id);
+  const entry=approved(sample.id,sample.revision);
   if(!entry||!sampleInfo(sample)?.canSave)throw Error("Unknown sample");
   const prefix=versionPrefix(sample.url);
   const files:Record<string,Blob>={};
@@ -142,13 +149,16 @@ export async function sampleResponse(url:string,init?:ByteRequest):Promise<XResp
   const found=resource(url);
   if(!found)return;
   init?.signal?.throwIfAborted();
-  const {record,state}=await load(found.id,found.entry);
+  const {record,state}=await load(found.id);
   init?.signal?.throwIfAborted();
   if(state==="damaged")throw Error("Offline sample integrity check failed");
   const prefix=versionPrefix(url);
   if(!record || prefix && record.prefix!==prefix)return;
-  if(!found.file)return unavailable(404);
-  const file=found.file,blob=record.files[file.path];
+  // The saved revision may differ from the one currently served at this
+  // canonical path. Use its own lengths and validators for range responses.
+  const file=approved(found.id,record.revision)?.files.find(f=>f.path===found.file?.path);
+  if(!file)return unavailable(404);
+  const blob=record.files[file.path];
   const range=init?.headers?.Range;
   let from=0,to=file.bytes-1;
   if(range){

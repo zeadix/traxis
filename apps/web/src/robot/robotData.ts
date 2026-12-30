@@ -148,6 +148,37 @@ export function pathPoints(raw: Row, reference:string): Point[] | undefined {
   return out;
 }
 
+// Bound the work per redraw and explicit export without dropping any vertices.
+export const pathDeviationBudget = 1_000_000;
+export function canMeasurePath(points: number, plan: readonly Point[] | undefined) {
+  return points > 0 && !!plan && plan.length >= 2 && points * (plan.length - 1) <= pathDeviationBudget;
+}
+
+export function nearestPathPoint(point: Point, plan: readonly Point[]) {
+  let distanceSquared = Infinity;
+  let nearestX = 0;
+  let nearestY = 0;
+  for (let i = 1; i < plan.length; i++) {
+    const [x, y] = plan[i - 1];
+    const dx = plan[i][0] - x;
+    const dy = plan[i][1] - y;
+    const lengthSquared = dx * dx + dy * dy;
+    const relativeX = point[0] - x;
+    const relativeY = point[1] - y;
+    const dot = relativeX * dx + relativeY * dy;
+    const fraction = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, dot / lengthSquared));
+    const errorX = relativeX - fraction * dx;
+    const errorY = relativeY - fraction * dy;
+    const candidate = errorX * errorX + errorY * errorY;
+    if (candidate < distanceSquared) {
+      distanceSquared = candidate;
+      nearestX = x + fraction * dx;
+      nearestY = y + fraction * dy;
+    }
+  }
+  if (valid(distanceSquared)) return { point: [nearestX, nearestY] as Point, distance: Math.sqrt(distanceSquared) };
+}
+
 /** A track can cross a block boundary before the first sample of the queried
  * channel. In that case sec_lookup returns the block's first (future) stamp.
  * Find the previous block's last actual sample, or report a gap. Never read the

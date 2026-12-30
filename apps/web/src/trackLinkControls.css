@@ -1,0 +1,4 @@
+.xv-track-link-controls { display: block; min-width: 0; }
+.xv-track-link-controls fieldset { display: grid; min-width: 0; gap: var(--xv-space-4); }
+.xv-track-link-controls label { display: grid; gap: var(--xv-space-4); }
+.xv-track-link-controls input, .xv-track-link-controls select { min-width: 0; max-width: 100%; }

@@ -14,7 +14,7 @@ mod conversion_cache;
 mod guides;
 mod recording_save;
 mod updates;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
@@ -26,10 +26,51 @@ const RECORDING_EXTS: &[&str] = &["mcap", "bag", "db3"];
 /// 一次区间读的上限：畸形的请求不能把内存吃光。
 const MAX_RANGE: u64 = 64 * 1024 * 1024;
 
-/// 打开过的目录包（按前端传入的原样字符串记）。`read_package_file` 只认这里面的路径。
-static OPEN_DIRS: Mutex<Option<BTreeSet<String>>> = Mutex::new(None);
-/// 打开过的单文件包。区间读只认这一个。
-static OPEN_BUNDLE: Mutex<Option<PathBuf>> = Mutex::new(None);
+#[derive(Default)]
+struct WindowFiles {
+    dirs: BTreeSet<String>,
+    bundle: Option<PathBuf>,
+    pending: Option<String>,
+}
+
+/// Each native webview has separate recording file grants. Switching the
+/// main window's bundle cannot invalidate or widen a review window's grants.
+static WINDOW_FILES: Mutex<Option<BTreeMap<String, WindowFiles>>> = Mutex::new(None);
+
+impl WindowFiles {
+    fn has(&self, path: &str) -> bool {
+        self.dirs.contains(path) || self.bundle.as_deref() == Some(Path::new(path))
+    }
+}
+
+fn reserve_review_window(path: Option<String>) -> Result<String, String> {
+    let mut windows = locked(&WINDOW_FILES);
+    let windows = windows.get_or_insert_with(BTreeMap::new);
+    if path
+        .as_deref()
+        .is_some_and(|path| !windows.get("main").is_some_and(|files| files.has(path)))
+    {
+        return Err("The main window has not opened this package".into());
+    }
+    let label = (1..=8)
+        .map(|n| format!("review-{n}"))
+        .find(|label| !windows.contains_key(label))
+        .ok_or("Too many review windows")?;
+    windows.insert(
+        label.clone(),
+        WindowFiles {
+            pending: path,
+            ..WindowFiles::default()
+        },
+    );
+    Ok(label)
+}
+
+fn release_window(label: &str) {
+    if let Some(windows) = locked(&WINDOW_FILES).as_mut() {
+        windows.remove(label);
+    }
+}
 
 /// 待打开的路径（文件关联：启动参数，或 macOS 上应用已经开着时又双击）。前端启动时来取一次，
 /// 之后每收到一次 `xv-open-path` 事件再取——不往页面里 eval 脚本（内容安全策略下也不该这么做）。
@@ -113,7 +154,14 @@ fn scan_recordings(dir: String) -> Result<serde_json::Value, String> {
 
 /// 打开目录包：登记它（之后 `read_package_file` 才认这个路径），返回概况。
 #[tauri::command]
-fn open_package_dir(path: String) -> Result<serde_json::Value, String> {
+fn open_package_dir(
+    window: tauri::WebviewWindow,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    open_directory(window.label(), path)
+}
+
+fn open_directory(label: &str, path: String) -> Result<serde_json::Value, String> {
     let root = PathBuf::from(&path);
     if !root.is_dir() {
         return Err(
@@ -138,29 +186,37 @@ fn open_package_dir(path: String) -> Result<serde_json::Value, String> {
             .map(|t| serde_json::json!({"id": t.track_id, "frames": t.frame_count, "bitrate": t.declared_bitrate}))
             .collect::<Vec<_>>(),
     });
-    locked(&OPEN_DIRS)
-        .get_or_insert_with(BTreeSet::new)
+    locked(&WINDOW_FILES)
+        .get_or_insert_with(BTreeMap::new)
+        .entry(label.to_owned())
+        .or_default()
+        .dirs
         .insert(path);
     Ok(stats)
 }
 
 /// 解析并授权一次包内读取：`rel` 为空读的是打开过的单文件包，否则是打开过的目录包里的文件。
 /// 目录包里的文件名只能是包内的相对路径（不带 `..`、不是绝对路径、不是符号链接）。
-fn authorized_file(path: &str, rel: Option<&str>) -> Result<PathBuf, String> {
-    let file = match rel.filter(|r| !r.is_empty()) {
-        None => {
-            if locked(&OPEN_BUNDLE).as_deref() != Some(Path::new(path)) {
-                return Err("这个文件没有打开过".into());
-            }
-            PathBuf::from(path)
+fn authorized_file(label: &str, path: &str, rel: Option<&str>) -> Result<PathBuf, String> {
+    let rel = rel.filter(|r| !r.is_empty());
+    let allowed = locked(&WINDOW_FILES)
+        .as_ref()
+        .and_then(|windows| windows.get(label))
+        .is_some_and(|files| match rel {
+            Some(_) => files.dirs.contains(path),
+            None => files.bundle.as_deref() == Some(Path::new(path)),
+        });
+    if !allowed {
+        return Err(if rel.is_some() {
+            "这个目录没有打开过"
+        } else {
+            "这个文件没有打开过"
         }
+        .into());
+    }
+    let file = match rel {
+        None => PathBuf::from(path),
         Some(rel) => {
-            if !locked(&OPEN_DIRS)
-                .as_ref()
-                .is_some_and(|s| s.contains(path))
-            {
-                return Err("这个目录没有打开过".into());
-            }
             let rel_path = Path::new(rel);
             if rel_path.is_absolute()
                 || !rel_path
@@ -183,8 +239,14 @@ fn authorized_file(path: &str, rel: Option<&str>) -> Result<PathBuf, String> {
 }
 
 /// 读文件里的一段：一次最多 MAX_RANGE，读到文件尾就停。
-fn read_range(path: &str, rel: Option<&str>, offset: u64, len: u64) -> Result<Vec<u8>, String> {
-    let file = authorized_file(path, rel)?;
+fn read_range(
+    label: &str,
+    path: &str,
+    rel: Option<&str>,
+    offset: u64,
+    len: u64,
+) -> Result<Vec<u8>, String> {
+    let file = authorized_file(label, path, rel)?;
     let mut f = std::fs::File::open(&file).map_err(|e| format!("打开失败：{e}"))?;
     f.seek(SeekFrom::Start(offset))
         .map_err(|e| format!("定位失败：{e}"))?;
@@ -207,18 +269,34 @@ fn read_range(path: &str, rel: Option<&str>, offset: u64, len: u64) -> Result<Ve
 /// `rel` 为空 = 打开过的单文件包本身；`len` 是字节数，一次最多 64MB，不够前端分几次取。
 #[tauri::command]
 fn read_package_file(
+    window: tauri::WebviewWindow,
     path: String,
     rel: Option<String>,
     offset: u64,
     len: u32,
 ) -> Result<tauri::ipc::Response, String> {
-    read_range(&path, rel.as_deref(), offset, u64::from(len)).map(tauri::ipc::Response::new)
+    read_range(
+        window.label(),
+        &path,
+        rel.as_deref(),
+        offset,
+        u64::from(len),
+    )
+    .map(tauri::ipc::Response::new)
 }
 
 /// 包内文件多长（前端的 HEAD）。
 #[tauri::command]
-fn file_len(path: String, rel: Option<String>) -> Result<u64, String> {
-    let file = authorized_file(&path, rel.as_deref())?;
+fn file_len(
+    window: tauri::WebviewWindow,
+    path: String,
+    rel: Option<String>,
+) -> Result<u64, String> {
+    package_file_len(window.label(), &path, rel.as_deref())
+}
+
+fn package_file_len(label: &str, path: &str, rel: Option<&str>) -> Result<u64, String> {
+    let file = authorized_file(label, path, rel)?;
     std::fs::metadata(&file)
         .map(|m| m.len())
         .map_err(|e| format!("读取失败：{e}"))
@@ -226,8 +304,19 @@ fn file_len(path: String, rel: Option<String>) -> Result<u64, String> {
 
 /// 取走待打开的路径（取过就清）。
 #[tauri::command]
-fn take_open_path() -> Option<String> {
-    locked(&PENDING_OPEN).take()
+fn take_open_path(window: tauri::WebviewWindow) -> Option<String> {
+    take_window_path(window.label())
+}
+
+fn take_window_path(label: &str) -> Option<String> {
+    if label == "main" {
+        return locked(&PENDING_OPEN).take();
+    }
+    locked(&WINDOW_FILES)
+        .as_mut()?
+        .get_mut(label)?
+        .pending
+        .take()
 }
 
 /// 冒烟验收的观测点：发行流水线用环境变量 XV_SMOKE_RESULT 指一个文件，前端每打开成功一个包
@@ -248,12 +337,23 @@ fn smoke_mark(line: String) -> Result<(), String> {
 
 /// 打开单文件包：登记它，之后前端按字节区间读。
 #[tauri::command]
-fn open_bundle_file(path: String) -> Result<serde_json::Value, String> {
+fn open_bundle_file(
+    window: tauri::WebviewWindow,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    open_bundle(window.label(), path)
+}
+
+fn open_bundle(label: &str, path: String) -> Result<serde_json::Value, String> {
     let (kind, size) = classify(Path::new(&path))?;
     if kind != "bundle" {
         return Err("不是单文件包（.xvp 里应当是个 zip）".into());
     }
-    *locked(&OPEN_BUNDLE) = Some(PathBuf::from(&path));
+    locked(&WINDOW_FILES)
+        .get_or_insert_with(BTreeMap::new)
+        .entry(label.to_owned())
+        .or_default()
+        .bundle = Some(PathBuf::from(&path));
     Ok(serde_json::json!({ "size": size }))
 }
 
@@ -628,6 +728,37 @@ fn on_run_event(app: &tauri::AppHandle, event: &tauri::RunEvent) {
     }
 }
 
+/// Open an application-owned replay view. The frontend supplies an encoded
+/// query, never a route, URL, or script for the new webview.
+#[tauri::command]
+async fn open_review_window(
+    window: tauri::WebviewWindow,
+    query: String,
+    local_path: Option<String>,
+) -> Result<(), String> {
+    if window.label() != "main"
+        || query.len() > 32 * 1024
+        || query.is_empty()
+        || !query
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"%&=+._~-".contains(&b))
+    {
+        return Err("Invalid review window".into());
+    }
+    let app = window.app_handle();
+    let label = reserve_review_window(local_path)?;
+    let app_url = tauri::WebviewUrl::App(PathBuf::from(format!("index.html?{query}")));
+    tauri::WebviewWindowBuilder::new(app, &label, app_url)
+        .title("Traxis")
+        .inner_size(1152.0, 768.0)
+        .build()
+        .map(|_| ())
+        .map_err(|error| {
+            release_window(&label);
+            error.to_string()
+        })
+}
+
 fn main() {
     // G2：文件关联——双击 .xvp / .mcap / .bag / .db3 启动时路径在 argv 里，记下等前端来取
     let open_arg = std::env::args().nth(1).filter(|a| {
@@ -645,10 +776,16 @@ fn main() {
     // X6.2：--mcp（或 XV_MCP=1）= 桌面进程同时当 MCP stdio 服务（播放控制注入 WebView）
     let run_mcp = std::env::args().any(|a| a == "--mcp") || std::env::var_os("XV_MCP").is_some();
     tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                release_window(window.label());
+            }
+        })
         .manage(recording_save::Downloads::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            open_review_window,
             guides::open_panel_guide,
             guides::open_about_link,
             updates::update_info,
@@ -771,22 +908,22 @@ mod tests {
         let pkg = tmp.join("pkg").to_string_lossy().into_owned();
         let secret = tmp.join("secret").to_string_lossy().into_owned();
         let read = |path: &str, rel: Option<&str>, off, len| {
-            read_range(path, rel, off, len).map(|b| String::from_utf8(b).unwrap())
+            read_range("file-test", path, rel, off, len).map(|b| String::from_utf8(b).unwrap())
         };
         assert!(read(&pkg, Some("index.bin"), 0, 16).is_err(), "还没打开");
 
         let index = xv_format::PackageIndex::default().encode().unwrap();
         std::fs::write(tmp.join("pkg/index.bin"), &index).unwrap();
         std::fs::write(tmp.join("pkg/sidecar.json"), b"{}").unwrap();
-        let stats = open_package_dir(pkg.clone()).unwrap();
+        let stats = open_directory("file-test", pkg.clone()).unwrap();
         assert_eq!(stats["trackCount"], 0);
         assert_eq!(
-            read_range(&pkg, Some("index.bin"), 0, 1 << 20).unwrap(),
+            read_range("file-test", &pkg, Some("index.bin"), 0, 1 << 20).unwrap(),
             index
         );
         assert_eq!(read(&pkg, Some("sidecar.json"), 0, 16).as_deref(), Ok("{}"));
         assert_eq!(
-            file_len(pkg.clone(), Some("sidecar.json".into())).unwrap(),
+            package_file_len("file-test", &pkg, Some("sidecar.json")).unwrap(),
             2
         );
         assert!(
@@ -802,7 +939,7 @@ mod tests {
             read(&secret, Some("key.txt"), 0, 16).is_err(),
             "没打开过的目录"
         );
-        assert!(file_len(secret.clone(), Some("key.txt".into())).is_err());
+        assert!(package_file_len("file-test", &secret, Some("key.txt")).is_err());
 
         // 包里的符号链接不跟（包外的文件借链接读不出来）
         #[cfg(unix)]
@@ -824,19 +961,53 @@ mod tests {
         let a = tmp.join("a.xvp").to_string_lossy().into_owned();
         let b = tmp.join("b.xvp").to_string_lossy().into_owned();
         assert!(read(&a, None, 0, 4).is_err(), "还没打开");
-        open_bundle_file(a.clone()).unwrap();
+        open_bundle("file-test", a.clone()).unwrap();
         assert_eq!(read(&a, None, 4, 3).as_deref(), Ok("123"));
         assert_eq!(
             read(&a, None, 8, 100).as_deref(),
             Ok("56"),
             "越过文件尾就截断"
         );
-        assert_eq!(file_len(a.clone(), None).unwrap(), 10);
+        assert_eq!(package_file_len("file-test", &a, None).unwrap(), 10);
         assert!(
             read(&a, Some("index.bin"), 0, 4).is_err(),
             "单文件包没有包内路径"
         );
         assert!(read(&b, None, 0, 4).is_err(), "不是打开过的那一个");
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn review_handoff_and_bundle_grants_are_isolated_per_window() {
+        let root = std::env::temp_dir().join(format!("xv-desktop-review-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let a = root.join("first.xvp");
+        let b = root.join("second.xvp");
+        std::fs::write(&a, b"PK\x03\x04first").unwrap();
+        std::fs::write(&b, b"PK\x03\x04second").unwrap();
+        let a = a.to_string_lossy().into_owned();
+        let b = b.to_string_lossy().into_owned();
+        assert!(reserve_review_window(Some(a.clone())).is_err());
+        open_bundle("main", a.clone()).unwrap();
+
+        let review = reserve_review_window(Some(a.clone())).unwrap();
+        let other = reserve_review_window(None).unwrap();
+        assert_eq!(take_window_path(&other), None);
+        assert_eq!(take_window_path(&review), Some(a.clone()));
+        assert_eq!(take_window_path(&review), None);
+        assert!(read_range(&review, &a, None, 4, 5).is_err());
+        open_bundle(&review, a.clone()).unwrap();
+
+        open_bundle("main", b.clone()).unwrap();
+        assert_eq!(read_range(&review, &a, None, 4, 9).unwrap(), b"first");
+        assert_eq!(read_range("main", &b, None, 4, 9).unwrap(), b"second");
+        assert!(read_range(&review, &b, None, 4, 9).is_err());
+        assert!(read_range("main", &a, None, 4, 9).is_err());
+
+        release_window(&review);
+        release_window(&other);
+        release_window("main");
+        assert!(read_range(&review, &a, None, 4, 9).is_err());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

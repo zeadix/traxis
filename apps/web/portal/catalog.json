@@ -1,5 +1,5 @@
 {
-  "version": "0.3.1",
+  "version": "0.3.2",
   "languages": [
     "zh",
     "en",
@@ -144,6 +144,201 @@
       "ja": "トレーニングと学習"
     }
   },
+  "categories": [
+    {
+      "id": "featured",
+      "title": {
+        "zh": "精选推荐",
+        "en": "Featured",
+        "de": "Empfohlen",
+        "fr": "Sélection",
+        "ja": "おすすめ"
+      },
+      "samples": [
+        "tracking",
+        "regression",
+        "streaming",
+        "faults"
+      ]
+    },
+    {
+      "id": "review",
+      "title": {
+        "zh": "目标与对比",
+        "en": "Tracking & A/B",
+        "de": "Tracking & Vergleich",
+        "fr": "Suivi et comparaison",
+        "ja": "追跡と比較"
+      },
+      "samples": [
+        "tracking",
+        "regression",
+        "fusion",
+        "harbor-ais",
+        "aeb",
+        "arm"
+      ]
+    },
+    {
+      "id": "cameras",
+      "title": {
+        "zh": "图像与音频",
+        "en": "Cameras & audio",
+        "de": "Bild und Ton",
+        "fr": "Image et son",
+        "ja": "映像と音声"
+      },
+      "samples": [
+        "streaming",
+        "fusion",
+        "tracking",
+        "regression",
+        "acoustics",
+        "drive",
+        "grasp",
+        "images-ros2"
+      ]
+    },
+    {
+      "id": "cloud",
+      "title": {
+        "zh": "3D 与点云",
+        "en": "3D & clouds",
+        "de": "3D & Punktwolken",
+        "fr": "3D et nuages",
+        "ja": "3D と点群"
+      },
+      "samples": [
+        "lidar",
+        "streaming",
+        "fusion",
+        "tracking",
+        "regression",
+        "faults",
+        "drive",
+        "misc-ros2",
+        "misc-ros2-bundle",
+        "markers-ros2"
+      ]
+    },
+    {
+      "id": "routes",
+      "title": {
+        "zh": "地图与轨迹",
+        "en": "Maps & routes",
+        "de": "Karten und Routen",
+        "fr": "Cartes et trajets",
+        "ja": "地図と経路"
+      },
+      "samples": [
+        "gps-recovery",
+        "tracking",
+        "amr",
+        "omni",
+        "quad-flight",
+        "fixed-wing",
+        "gust-flight",
+        "usv",
+        "harbor-ais",
+        "shoal",
+        "simple-ros1"
+      ]
+    },
+    {
+      "id": "health",
+      "title": {
+        "zh": "故障诊断",
+        "en": "Diagnostics",
+        "de": "Diagnose",
+        "fr": "Diagnostic",
+        "ja": "異常診断"
+      },
+      "samples": [
+        "faults",
+        "sequence",
+        "acoustics",
+        "gps-recovery",
+        "aeb",
+        "regen",
+        "quadruped",
+        "biped",
+        "quad-load",
+        "gust-flight"
+      ]
+    },
+    {
+      "id": "signals",
+      "title": {
+        "zh": "信号分析",
+        "en": "Signals",
+        "de": "Signale",
+        "fr": "Signaux",
+        "ja": "信号分析"
+      },
+      "samples": [
+        "aeb",
+        "regen",
+        "can",
+        "force",
+        "steering",
+        "motorcycle",
+        "protocols",
+        "simple-ros2",
+        "quad-load",
+        "acoustics"
+      ]
+    },
+    {
+      "id": "motion",
+      "title": {
+        "zh": "运动控制",
+        "en": "Motion",
+        "de": "Bewegung",
+        "fr": "Mouvement",
+        "ja": "運動制御"
+      },
+      "samples": [
+        "amr",
+        "arm",
+        "force",
+        "omni",
+        "grasp",
+        "humanoid",
+        "quadruped",
+        "wheel-leg",
+        "tracked",
+        "hexapod",
+        "bimanual",
+        "mobile-pick",
+        "quad-load",
+        "biped",
+        "quad-flight",
+        "fixed-wing",
+        "usv"
+      ]
+    },
+    {
+      "id": "formats",
+      "title": {
+        "zh": "协议与录制",
+        "en": "Formats & recording",
+        "de": "Formate",
+        "fr": "Formats et capture",
+        "ja": "形式と収録"
+      },
+      "samples": [
+        "sequence",
+        "protocols",
+        "can",
+        "misc-ros2",
+        "misc-ros2-bundle",
+        "images-ros2",
+        "simple-ros1",
+        "simple-ros2",
+        "markers-ros2"
+      ]
+    }
+  ],
   "panels": [
     {
       "id": "video",
@@ -1049,6 +1244,452 @@
   ],
   "samples": [
     {
+      "id": "tracking",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "行人丢失与重获 · 跨面板联动",
+        "en": "Lost and reacquired tracks across views",
+        "de": "Verlust und Wiedererfassung in allen Ansichten",
+        "fr": "Perte et reprise dans les vues liées",
+        "ja": "見失いと再捕捉・パネル連動"
+      },
+      "local": true,
+      "title": {
+        "zh": "路口目标复盘",
+        "en": "Crosswalk tracking",
+        "de": "Objektverfolgung",
+        "fr": "Suivi au passage piéton",
+        "ja": "横断歩道の追跡"
+      },
+      "events": [
+        {
+          "time": 11,
+          "title": {
+            "zh": "通过路口",
+            "en": "Crossing",
+            "de": "Überquerung",
+            "fr": "Traversée",
+            "ja": "横断開始"
+          }
+        },
+        {
+          "time": 12.5,
+          "title": {
+            "zh": "检测中断",
+            "en": "Track lost",
+            "de": "Spur verloren",
+            "fr": "Piste perdue",
+            "ja": "追跡中断"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "行人重获",
+            "en": "Reacquired",
+            "de": "Wiedererfasst",
+            "fr": "Reprise",
+            "ja": "再捕捉"
+          }
+        }
+      ]
+    },
+    {
+      "id": "regression",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "双源对齐 · 漏检与误检",
+        "en": "Align clocks and inspect missed and false detections",
+        "de": "Zeitabgleich und Fehlklassifikationen",
+        "fr": "Synchronisation et erreurs de détection",
+        "ja": "時刻合わせ・見逃しと誤検出"
+      },
+      "local": true,
+      "title": {
+        "zh": "感知算法 A/B 对比",
+        "en": "Detection A/B test",
+        "de": "A/B-Erkennungsvergleich",
+        "fr": "Comparaison de détection A/B",
+        "ja": "物体検出 A/B 比較"
+      },
+      "events": [
+        {
+          "time": 8,
+          "title": {
+            "zh": "偏差 0.8 m",
+            "en": "0.8 m error",
+            "de": "0,8 m Fehler",
+            "fr": "Écart 0,8 m",
+            "ja": "誤差 0.8 m"
+          }
+        },
+        {
+          "time": 14,
+          "title": {
+            "zh": "漏检与误检",
+            "en": "Miss and false alarm",
+            "de": "Fehlende und falsche Erkennung",
+            "fr": "Oubli et fausse alerte",
+            "ja": "見逃しと誤検出"
+          }
+        },
+        {
+          "time": 20,
+          "title": {
+            "zh": "偏差 1.6 m",
+            "en": "1.6 m error",
+            "de": "1,6 m Fehler",
+            "fr": "Écart 1,6 m",
+            "ja": "誤差 1.6 m"
+          }
+        }
+      ]
+    },
+    {
+      "id": "streaming",
+      "group": "vehicle",
+      "duration": 12,
+      "description": {
+        "zh": "H.264 · 单文件在线点云",
+        "en": "H.264 · Streamed point cloud",
+        "de": "H.264 · Punktwolken-Stream",
+        "fr": "H.264 · Nuage de points",
+        "ja": "H.264・点群ストリーム"
+      },
+      "local": false,
+      "title": {
+        "zh": "九路环视回放",
+        "en": "Nine-camera replay",
+        "de": "Neun Kameras",
+        "fr": "Relecture à neuf caméras",
+        "ja": "9 台のカメラ再生"
+      },
+      "events": [
+        {
+          "time": 1,
+          "title": {
+            "zh": "起步",
+            "en": "Start",
+            "de": "Start",
+            "fr": "Départ",
+            "ja": "開始"
+          }
+        },
+        {
+          "time": 6,
+          "title": {
+            "zh": "同步检查",
+            "en": "Check sync",
+            "de": "Synchronität",
+            "fr": "Synchronisation",
+            "ja": "同期確認"
+          }
+        },
+        {
+          "time": 11,
+          "title": {
+            "zh": "循环边界",
+            "en": "Loop boundary",
+            "de": "Schleifenende",
+            "fr": "Fin de boucle",
+            "ja": "ループ終端"
+          }
+        }
+      ]
+    },
+    {
+      "id": "faults",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "时钟漂移 · 断采 · 定位失效",
+        "en": "Clock drift, gaps and lost fixes",
+        "de": "Drift, Lücken und GPS-Ausfall",
+        "fr": "Dérive, coupures et perte GPS",
+        "ja": "時刻ずれ・欠損・測位不能"
+      },
+      "local": true,
+      "title": {
+        "zh": "多传感器故障排查",
+        "en": "Sensor fault investigation",
+        "de": "Sensorfehleranalyse",
+        "fr": "Diagnostic des capteurs",
+        "ja": "センサー異常の調査"
+      },
+      "events": [
+        {
+          "time": 5,
+          "title": {
+            "zh": "时钟漂移",
+            "en": "Clock drift",
+            "de": "Drift",
+            "fr": "Dérive",
+            "ja": "時刻ずれ"
+          }
+        },
+        {
+          "time": 10,
+          "title": {
+            "zh": "定位失效",
+            "en": "GPS lost",
+            "de": "GPS-Ausfall",
+            "fr": "Perte GPS",
+            "ja": "測位不能"
+          }
+        },
+        {
+          "time": 15,
+          "title": {
+            "zh": "雷达断采",
+            "en": "LiDAR gap",
+            "de": "LiDAR-Lücke",
+            "fr": "Coupure LiDAR",
+            "ja": "LiDAR 欠損"
+          }
+        },
+        {
+          "time": 20,
+          "title": {
+            "zh": "TF 中断",
+            "en": "TF gap",
+            "de": "TF-Lücke",
+            "fr": "Coupure TF",
+            "ja": "TF 中断"
+          }
+        },
+        {
+          "time": 25,
+          "title": {
+            "zh": "车速异常",
+            "en": "Speed error",
+            "de": "Tempo-Fehler",
+            "fr": "Vitesse erronée",
+            "ja": "速度異常"
+          }
+        },
+        {
+          "time": 29,
+          "title": {
+            "zh": "恢复",
+            "en": "Restored",
+            "de": "Normal",
+            "fr": "Retour",
+            "ja": "復旧"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sequence",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "三段 MCAP · 制动与断采",
+        "en": "Three MCAPs, braking and a gap",
+        "de": "Drei MCAPs, Bremsung und Lücke",
+        "fr": "Trois MCAP, freinage et coupure",
+        "ja": "MCAP 3 区間・制動と欠損"
+      },
+      "local": true,
+      "title": {
+        "zh": "跨文件连续复盘",
+        "en": "Multi-file replay",
+        "de": "Dateiübergreifende Wiedergabe",
+        "fr": "Relecture multi-fichiers",
+        "ja": "複数ファイルの連続再生"
+      },
+      "events": [
+        {
+          "time": 9.1,
+          "title": {
+            "zh": "第二段",
+            "en": "Segment 2",
+            "de": "Teil 2",
+            "fr": "Partie 2",
+            "ja": "区間 2"
+          }
+        },
+        {
+          "time": 16,
+          "title": {
+            "zh": "制动",
+            "en": "Brake",
+            "de": "Bremsung",
+            "fr": "Freinage",
+            "ja": "制動"
+          }
+        },
+        {
+          "time": 20,
+          "title": {
+            "zh": "恢复",
+            "en": "Resumed",
+            "de": "Fortsetzung",
+            "fr": "Reprise",
+            "ja": "再開"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gps-recovery",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "双车轨迹 · 路线偏差",
+        "en": "Two vehicles, route deviation",
+        "de": "Zwei Fahrzeuge, Kursabweichung",
+        "fr": "Deux véhicules, écart de trajet",
+        "ja": "2 台の走行軌跡・経路偏差"
+      },
+      "local": true,
+      "title": {
+        "zh": "车队 GPS 定位恢复",
+        "en": "Fleet GPS recovery",
+        "de": "GPS-Wiedererfassung",
+        "fr": "Retour du GPS",
+        "ja": "車両の GPS 復旧"
+      },
+      "events": [
+        {
+          "time": 10,
+          "title": {
+            "zh": "定位失效",
+            "en": "Lost fix",
+            "de": "Kein Empfang",
+            "fr": "Perte GPS",
+            "ja": "測位不能"
+          }
+        },
+        {
+          "time": 16,
+          "title": {
+            "zh": "重获",
+            "en": "Recovery",
+            "de": "Empfang",
+            "fr": "Reprise",
+            "ja": "再捕捉"
+          }
+        },
+        {
+          "time": 23,
+          "title": {
+            "zh": "弯道偏差",
+            "en": "Turn error",
+            "de": "Kurvenfehler",
+            "fr": "Écart en virage",
+            "ja": "カーブの偏差"
+          }
+        }
+      ]
+    },
+    {
+      "id": "protocols",
+      "group": "ros",
+      "duration": 30,
+      "description": {
+        "zh": "CAN + DBC · MAVLink · ULog · AIS",
+        "en": "CAN + DBC · MAVLink · ULog · AIS",
+        "de": "CAN + DBC · MAVLink · ULog · AIS",
+        "fr": "CAN + DBC · MAVLink · ULog · AIS",
+        "ja": "CAN + DBC · MAVLink · ULog · AIS"
+      },
+      "local": true,
+      "title": {
+        "zh": "多协议原始日志",
+        "en": "Raw protocol logs",
+        "de": "Rohdatenprotokolle",
+        "fr": "Journaux bruts",
+        "ja": "プロトコルの生ログ"
+      },
+      "events": [
+        {
+          "time": 6,
+          "title": {
+            "zh": "车辆加速",
+            "en": "Acceleration",
+            "de": "Beschleunigung",
+            "fr": "Accélération",
+            "ja": "加速"
+          }
+        },
+        {
+          "time": 15,
+          "title": {
+            "zh": "飞行横滚",
+            "en": "Aircraft roll",
+            "de": "Rollwinkel",
+            "fr": "Roulis",
+            "ja": "ロール"
+          }
+        },
+        {
+          "time": 24,
+          "title": {
+            "zh": "船舶转向",
+            "en": "Ship turn",
+            "de": "Kurswechsel",
+            "fr": "Virage",
+            "ja": "船舶旋回"
+          }
+        }
+      ]
+    },
+    {
+      "id": "acoustics",
+      "group": "robot",
+      "duration": 30,
+      "description": {
+        "zh": "轴承异响 · 振动曲线",
+        "en": "Bearing rattle and vibration",
+        "de": "Lagerschaden und Vibration",
+        "fr": "Bruit de roulement et vibrations",
+        "ja": "軸受の異音と振動"
+      },
+      "local": true,
+      "title": {
+        "zh": "电机声画同步",
+        "en": "Motor audio and video",
+        "de": "Motorbild und Ton",
+        "fr": "Son et image du moteur",
+        "ja": "モーターの映像と音"
+      },
+      "events": [
+        {
+          "time": 8,
+          "title": {
+            "zh": "正常",
+            "en": "Normal",
+            "de": "Normal",
+            "fr": "Normal",
+            "ja": "正常"
+          }
+        },
+        {
+          "time": 12,
+          "title": {
+            "zh": "轴承异响",
+            "en": "Rattle",
+            "de": "Rattern",
+            "fr": "Cliquetis",
+            "ja": "異音"
+          }
+        },
+        {
+          "time": 19,
+          "title": {
+            "zh": "恢复",
+            "en": "Restored",
+            "de": "Erholt",
+            "fr": "Retour",
+            "ja": "復旧"
+          }
+        }
+      ]
+    },
+    {
       "id": "aeb",
       "group": "vehicle",
       "duration": 30,
@@ -1534,7 +2175,39 @@
         "de": "Mehrkanal-Videodekodierung",
         "fr": "Décodage vidéo multicanal",
         "ja": "複数映像のデコード"
-      }
+      },
+      "events": [
+        {
+          "time": 8,
+          "title": {
+            "zh": "前摄告警",
+            "en": "Camera warning",
+            "de": "Kamerawarnung",
+            "fr": "Alerte caméra",
+            "ja": "前方カメラ警告"
+          }
+        },
+        {
+          "time": 18,
+          "title": {
+            "zh": "激光雷达异常",
+            "en": "LiDAR error",
+            "de": "LiDAR-Fehler",
+            "fr": "Erreur LiDAR",
+            "ja": "LiDAR 異常"
+          }
+        },
+        {
+          "time": 20,
+          "title": {
+            "zh": "车辆移除",
+            "en": "Vehicle removed",
+            "de": "Fahrzeug entfernt",
+            "fr": "Véhicule retiré",
+            "ja": "車両消失"
+          }
+        }
+      ]
     },
     {
       "id": "arm",
@@ -1554,7 +2227,39 @@
         "de": "Sechsachsiger Roboterarm",
         "fr": "Bras robot à six axes",
         "ja": "6軸ロボットアーム"
-      }
+      },
+      "events": [
+        {
+          "time": 11.5,
+          "title": {
+            "zh": "关节响应",
+            "en": "Joint response",
+            "de": "Gelenkantwort",
+            "fr": "Réponse",
+            "ja": "関節応答"
+          }
+        },
+        {
+          "time": 12,
+          "title": {
+            "zh": "肩关节跟踪",
+            "en": "Shoulder tracking",
+            "de": "Schultergelenk",
+            "fr": "Suivi épaule",
+            "ja": "肩関節の追従"
+          }
+        },
+        {
+          "time": 13,
+          "title": {
+            "zh": "反馈对照",
+            "en": "Feedback",
+            "de": "Rückmeldung",
+            "fr": "Retour",
+            "ja": "フィードバック"
+          }
+        }
+      ]
     },
     {
       "id": "amr",
@@ -1574,7 +2279,39 @@
         "de": "Mobile Navigation",
         "fr": "Navigation mobile",
         "ja": "モバイルナビゲーション"
-      }
+      },
+      "events": [
+        {
+          "time": 4,
+          "title": {
+            "zh": "入弯",
+            "en": "Turn entry",
+            "de": "Kurvenbeginn",
+            "fr": "Entrée du virage",
+            "ja": "進入"
+          }
+        },
+        {
+          "time": 6,
+          "title": {
+            "zh": "路线对照",
+            "en": "Compare paths",
+            "de": "Pfadvergleich",
+            "fr": "Trajectoires",
+            "ja": "経路比較"
+          }
+        },
+        {
+          "time": 8,
+          "title": {
+            "zh": "出弯",
+            "en": "Exit",
+            "de": "Ausfahrt",
+            "fr": "Sortie",
+            "ja": "脱出"
+          }
+        }
+      ]
     },
     {
       "id": "grasp",
@@ -1594,7 +2331,39 @@
         "de": "Sichtgeführter Griff",
         "fr": "Prise guidée par la vision",
         "ja": "ビジョンガイド型把持"
-      }
+      },
+      "events": [
+        {
+          "time": 2.2,
+          "title": {
+            "zh": "夹爪接触",
+            "en": "Contact",
+            "de": "Kontakt",
+            "fr": "Contact",
+            "ja": "接触"
+          }
+        },
+        {
+          "time": 4,
+          "title": {
+            "zh": "搬运",
+            "en": "Transfer",
+            "de": "Transport",
+            "fr": "Transfert",
+            "ja": "搬送"
+          }
+        },
+        {
+          "time": 6.1,
+          "title": {
+            "zh": "释放",
+            "en": "Release",
+            "de": "Loslassen",
+            "fr": "Relâchement",
+            "ja": "開放"
+          }
+        }
+      ]
     },
     {
       "id": "humanoid",
@@ -1614,7 +2383,39 @@
         "de": "Humanoide und Dual Arme",
         "fr": "Humanoïde et bras doubles",
         "ja": "ヒューマノイドとデュアルアーム"
-      }
+      },
+      "events": [
+        {
+          "time": 2,
+          "title": {
+            "zh": "支撑",
+            "en": "Support",
+            "de": "Stütze",
+            "fr": "Appui",
+            "ja": "支持"
+          }
+        },
+        {
+          "time": 2.5,
+          "title": {
+            "zh": "右脚",
+            "en": "Right",
+            "de": "Rechts",
+            "fr": "Droite",
+            "ja": "右足"
+          }
+        },
+        {
+          "time": 3.5,
+          "title": {
+            "zh": "左脚",
+            "en": "Left",
+            "de": "Links",
+            "fr": "Gauche",
+            "ja": "左足"
+          }
+        }
+      ]
     },
     {
       "id": "misc-ros2",
@@ -1714,7 +2515,29 @@
         "de": "ROS 1 Posen und Nachrichten",
         "fr": "ROS 1 poses et messages",
         "ja": "ROS 1 ポーズとメッセージ"
-      }
+      },
+      "events": [
+        {
+          "time": 0,
+          "title": {
+            "zh": "首帧",
+            "en": "Start",
+            "de": "Start",
+            "fr": "Début",
+            "ja": "先頭"
+          }
+        },
+        {
+          "time": 0.5,
+          "title": {
+            "zh": "姿态",
+            "en": "Pose",
+            "de": "Pose",
+            "fr": "Pose",
+            "ja": "姿勢"
+          }
+        }
+      ]
     },
     {
       "id": "simple-ros2",
@@ -1734,7 +2557,29 @@
         "de": "ROS 2 Meldungen",
         "fr": "ROS 2 messages",
         "ja": "ROS 2 メッセージ"
-      }
+      },
+      "events": [
+        {
+          "time": 0,
+          "title": {
+            "zh": "首条消息",
+            "en": "First message",
+            "de": "Erste Nachricht",
+            "fr": "Premier message",
+            "ja": "先頭"
+          }
+        },
+        {
+          "time": 0.5,
+          "title": {
+            "zh": "字段对照",
+            "en": "Compare fields",
+            "de": "Feldvergleich",
+            "fr": "Champs",
+            "ja": "比較"
+          }
+        }
+      ]
     },
     {
       "id": "quadruped",

@@ -97,6 +97,8 @@ export interface XvpPackage {
   pack_paths_for_channels?(channelIds: Uint16Array): string;
   query_messages?(channelId: number, t0: number, t1: number, filter: string, limit: number): string;
   ros_decode_message?(channelId: number, timeNs: number): string;
+  /** Private recording schema envelope, used to decode raw query rows. */
+  target_schema?(channelId: number): Uint8Array | undefined;
   /** K3：实时流独立解码（schema 定义 + 负载字节 → JSON 值） */
   decode_live_image?(id:number, topic:string, time:number, encoding:string, schema:string, data:Uint8Array): Uint8Array;
   decode_live_pointcloud2?(data:Uint8Array): Uint8Array;

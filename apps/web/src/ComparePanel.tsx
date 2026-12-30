@@ -7,11 +7,15 @@ import { TopicSelect } from "./ui/TopicSelect";
  * 并排图像对比（A | B 各选一个图像通道，随播放头更新）。
  * 播放头共享（两包用相同时间轴 seek + 偏移），用于版本 A/B 回归对比。
  */
+import { CompareScenes } from "./CompareScenes";
+import { candidateField, reviewRole, truthField } from "./telemetry/reviewBindings";
+import type { ObjectRef } from "./scene/parse";
+import type { ChannelLike } from "./panels/registry";
 import type { DataSource } from "./datasource";
 import {ensurePacksForChannels} from "./loader";
 import { ImageSwap, readImage } from "./imageFetch";
 import { compare, type AlignMode } from "./analysis";
-import { downloadCsv, htmlReport } from "./review";
+import { downloadCsv, htmlReport, series } from "./review";
 import { isPointValue, type SeriesValue } from "./seriesValues";
 import {useEffect, useMemo, useRef, useState, type CSSProperties} from "react";
 import { useElementSize } from "./useElementSize";
@@ -24,8 +28,12 @@ export interface ComparePanelProps {
   setOffsetMs?:(ms:number)=>void;
   pkgA: XvpPackage | null;
   pkgB: XvpPackage | null;
-  channelsA: { id: number; topic: string; paths?: string[]; schemaName?: string }[];
-  channelsB: { id: number; topic: string; paths?: string[]; schemaName?: string }[];
+  channelsA: ChannelLike[];
+  channelsB: ChannelLike[];
+  object?: ObjectRef | null;
+  onObject?: (object: ObjectRef | null) => void;
+  playing?: boolean;
+  partial?: boolean;
   t0: number;
   t1: number;
   /** 当前播放头（ns）——并排图像取图用 */
@@ -94,7 +102,8 @@ function CompareImageSide({
   const ready=useDensePack(pkg,chId);
   const [swap] = useState(() => new ImageSwap());
   const last = useRef<number | null>(null);
-  useEffect(()=>{setChId(imageChans[0]?.id??null)},[channels]);
+  const firstImage = imageChans[0]?.id ?? null;
+  useEffect(() => setChId(firstImage), [firstImage, recording]);
 
   useEffect(() => {
     last.current = null;
@@ -170,9 +179,33 @@ function CompareImageSide({
   );
 }
 
-export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffset,pkgA, pkgB, channelsA, channelsB, t0, t1, timeNs, onSeek, labelA = "A", labelB = "B" }: ComparePanelProps) {
-  const [topic, setTopic] = useState("");
-  const [path, setPath] = useState("");
+function FieldInput({ label, value, options, set }: {
+  label: string;
+  value: string;
+  options?: string[];
+  set: (value: string) => void;
+}) {
+  if (!options?.length) return <input className="xv-input" aria-label={label}
+    placeholder={t("compare.pickPath")} defaultValue={value}
+    onBlur={e => set(e.target.value.trim())}
+    onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+  return <select className="xv-select" aria-label={label} value={value} onChange={e => set(e.target.value)}>
+    <option value="">{t("compare.pickPath")}</option>
+    {options.map(path => <option key={path}>{path}</option>)}
+  </select>;
+}
+
+export function ComparePanel(props:ComparePanelProps) {
+  const regression=reviewRole(props.pkgA as DataSource)==="regression" && reviewRole(props.pkgB as DataSource)==="candidate";
+  return <Comparison key={regression?"preset":"manual"} {...props} regression={regression}/>;
+}
+
+function Comparison({ regression, offsetMs: suppliedOffset, setOffsetMs: updateOffset,pkgA, pkgB, channelsA, channelsB, object, onObject, playing, partial, t0, t1, timeNs, onSeek, labelA = "A", labelB = "B" }: ComparePanelProps & {regression:boolean}) {
+  const [topic, setTopic] = useState(regression ? truthField.topic : "");
+  const [path, setPath] = useState(regression ? truthField.path : "");
+  const [mapping, setMapping] = useState<{ topic: string; path: string } | undefined>(regression ? candidateField : undefined);
+  const [showDelta, setShowDelta] = useState(false);
+  const [showScenes, setShowScenes] = useState(regression);
   const [sA, setSA] = useState<Series | null>(null);
   const [sB, setSB] = useState<Series | null>(null);
   /** J1：B 包时间偏移（ms）——取 B 数据窗口平移，画的时候再平移回 A 时间轴 */
@@ -189,34 +222,46 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
   const hi=pkgB?Math.min(t1,pkgB.end_time_ns()+offsetNs):-Infinity;
   const relative=(ns:number)=>((ns-t0)/1e9).toFixed(3);
 
-  // 通道按 topic 名对齐（两包通道 id 可能不同）
-  const chA = channelsA.find((c) => c.topic === topic);
-  const chB = channelsB.find((c) => c.topic === topic);
-  const error = topic && path && (!chA || !chB) ? t("compare.channelMissing") : "";
-  const readyA=useDensePack(pkgA,chA?.id),readyB=useDensePack(pkgB,chB?.id);
+  const topicB = mapping?.topic ?? topic;
+  const pathB = mapping?.path ?? path;
+  const chA = channelsA.find(c => c.topic === topic);
+  const chB = channelsB.find(c => c.topic === topicB);
+  const channelA = chA?.id;
+  const channelB = chB?.id;
   const paths = chA?.paths ?? chB?.paths ?? [];
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!topic || !path) {
-      setSA(null);
-      setSB(null);
-      return;
-    }
-    const fetchSeries = (pkg: XvpPackage | null, ch: { id: number } | undefined, shift: number): Series | null => {
-      if (!pkg || !ch) return null;
-      try {
-        const s = JSON.parse(pkg.numeric_series(ch.id, Math.max(0, t0 - shift), Math.max(0, t1 - shift), path, "")) as Series;
-        if (shift !== 0) s.times = s.times.map((x) => x + shift); // 画回 A 时间轴
-        return s;
-      } catch {
-        return null;
+    let current = true;
+    setSA(null);
+    setSB(null);
+    setFailed(false);
+    const read = async (pkg: XvpPackage | null, id: number | undefined, from: number, to: number, field: string, shift: number) => {
+      if (!pkg || id == null || !field || to < from) return null;
+      const value = await series(pkg as DataSource, id, from - shift, to - shift, field);
+      const numbers = value.values.filter(isPointValue);
+      let min = Infinity;
+      let max = -Infinity;
+      let sum = 0;
+      for (const n of numbers) {
+        min = Math.min(min, n);
+        max = Math.max(max, n);
+        sum += n;
       }
+      return { ...value, times: shift ? value.times.map(ns => ns + shift) : value.times,
+        min, max, count: numbers.length, mean: sum / numbers.length };
     };
-    // B：窗口平移 offset 再把时间轴平移回来 → 曲线在 A 轴上对齐
-    setSA(fetchSeries(pkgA, chA, 0));
-    setSB(fetchSeries(pkgB, chB, offsetNs));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic, path, pkgA, pkgB, t0, t1, offsetNs,readyA,readyB]);
+    void Promise.allSettled([
+      read(pkgA, channelA, t0, t1, path, 0),
+      read(pkgB, channelB, lo, hi, pathB, offsetNs),
+    ]).then(([a, b]) => {
+      if (!current) return;
+      setSA(a.status === "fulfilled" ? a.value : null);
+      setSB(b.status === "fulfilled" ? b.value : null);
+      setFailed(a.status === "rejected" || b.status === "rejected");
+    });
+    return () => { current = false; };
+  }, [pkgA, pkgB, channelA, channelB, t0, t1, lo, hi, path, pathB, offsetNs]);
 
   const plotSize = useElementSize<HTMLDivElement>();
   const canvasRef = (node: HTMLCanvasElement | null) => {
@@ -236,7 +281,8 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
     const padB = 22;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
-    const all = [sA, sB].filter((s): s is Series => !!s && s.times.length > 0);
+    const all = (showDelta ? [deltaSeries] : [sA, sB]).filter((s): s is Series => !!s && s.count > 0);
+    if (plotW <= 0 || plotH <= 0) return;
     if (all.length === 0) return;
     const vMin = Math.min(...all.map((s) => s.min));
     const vMax = Math.max(...all.map((s) => s.max));
@@ -271,8 +317,11 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
       }
       ctx.stroke();
     };
-    draw(sA, COLORS.a);
-    draw(sB, COLORS.b);
+    if (showDelta) draw(deltaSeries, "var(--xv-series-3)");
+    else {
+      draw(sA, COLORS.a);
+      draw(sB, COLORS.b);
+    }
     ctx.fillStyle = themeColor("--xv-canvas-label");
     ctx.font = "10px ui-monospace, monospace";
     ctx.fillText(vMax.toFixed(1), 4, padT + 4);
@@ -281,7 +330,11 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
 
   const [alignment,setAlignment]=useState<{ms:number;method:"lab.alignPeak"|"ux.fromStart";recording:object|null}>();
   const [units,setUnits]=useState({a:"",b:""});
-  useEffect(()=>setUnits({a:"",b:""}),[recordingA,recordingB,topic,path]);
+  useEffect(()=>{
+    const preset=regression && topic===truthField.topic && path===truthField.path &&
+      topicB===candidateField.topic && pathB===candidateField.path;
+    setUnits(preset ? {a:"m",b:"m"} : {a:"",b:""});
+  },[recordingA,recordingB,topic,path,topicB,pathB,regression]);
   const mismatch=!!units.a.trim()&&!!units.b.trim()&&units.a.trim()!==units.b.trim();
   function adjust(ms:number,method:"lab.alignPeak"|"ux.fromStart"){
     setAlignment({ms,method,recording:recordingB});
@@ -291,7 +344,24 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
   const [mode,align]=useState<AlignMode>("exact");
   const [tolerance,limit]=useState(50);
   const changes = useMemo(() => !mismatch && sA && sB ? compare(sA,sB,mode,tolerance*1e6,threshold) : null, [sA,sB,threshold,mode,tolerance,mismatch]);
-  const labels=["t (ns)",labelA+" · "+topic+"."+path,labelB+" · "+offsetMs+" ms","|Δ|"];
+  const deltaSeries = useMemo(() => {
+    if (!changes || !sA) return null;
+    let min = 0;
+    let max = 0;
+    const values = changes.rows.map(([, a, b, delta]) => {
+      if (delta == null || a == null || b == null) return null;
+      const difference = b - a;
+      min = Math.min(min, difference);
+      max = Math.max(max, difference);
+      return difference;
+    });
+    return { times: sA.times, values, min, max, count: changes.count, mean: 0 };
+  }, [changes, sA]);
+  const labels = ["A log time (ns)", labelA+" · "+topic+"."+path, labelB+" · "+topicB+"."+pathB, "|Δ|", "B − A"];
+  const rows = () => (changes?.rows ?? []).map(row => [...row, row[3] == null ? null : row[2]! - row[1]!]);
+  const reportTitle = labels.slice(1, 3).join(" / ") + " · " + offsetMs + " ms · " + t(`lab.${mode}`) +
+    " ±" + (mode === "exact" ? 0 : tolerance) + " ms · |Δ| > " + threshold +
+    " · " + (changes?.changed ?? 0) + "/" + (changes?.count ?? 0) + " · RMSE " + (changes?.rmse ?? "—");
   function alignPeak(){
     if(!sA||!sB)return;
     const peak=(s:Series)=>s.values.reduce<number>((k,v,i)=>isPointValue(v)&&(k<0||Math.abs(v)>Math.abs(s.values[k]!))?i:k,-1);
@@ -310,6 +380,7 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
         </Button>
       </div>}
       {pkgB && <div className="xv-lab-bar" data-overlap="">
+        {partial && <span>{t("compare.mcapWindow")}</span>}
         <b>A → B</b> B = A − ({offsetMs} ms) ·
         {hi<lo?<strong role="alert">{t("ux.nooverlap")}</strong>:<span>{t("ux.overlap")} A {relative(lo)}–{relative(hi)} s</span>}
         <span>{t(alignment?.ms===offsetMs&&alignment.recording===recordingB?alignment.method:"ux.manual")}</span>
@@ -338,19 +409,18 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
             </option>
           ))}
         </TopicSelect>
-        <select
-          className="xv-select"
-          value={path}
-          onChange={(e) => setPath(e.target.value)}
-          style={{ maxWidth: 200 }}
-        >
-          <option value="">{t("compare.pickPath")}</option>
-          {paths.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
+        <FieldInput key={topic} label={t("compare.pickPath")} value={path} options={paths} set={setPath} />
+        {pkgB && <label><input type="checkbox" checked={!!mapping}
+          onChange={e => setMapping(e.target.checked ? { topic: topicB, path: pathB } : undefined)} /> {t("compare.mapB")}</label>}
+        {pkgB && mapping && <>
+          <TopicSelect aria-label={t("compare.topicB")} value={topicB}
+            onChange={e => setMapping({ topic: e.target.value, path: "" })}>
+            <option value="">{t("compare.pickChannel")}</option>
+            {channelsB.map(c => <option key={c.id} value={c.topic} data-topic={c.topic}>{c.topic}</option>)}
+          </TopicSelect>
+          <FieldInput key={topicB} label={t("compare.fieldB")} value={pathB} options={chB?.paths}
+            set={value => setMapping({ ...mapping, path: value })} />
+        </>}
         {/* J1：时间偏移对齐——B 包窗口平移，两包录制起点不同时校准 */}
         <input
           className="xv-input"
@@ -383,10 +453,16 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
           <option value="exact">{t("lab.exact")}</option><option value="nearest">{t("lab.nearest")}</option><option value="linear">{t("lab.linear")}</option>
         </select>
         {mode!=="exact"&&<label>± <input className="xv-input" type="number" min="0" value={tolerance} onChange={e=>limit(Math.max(0,Number(e.target.value)))}/> ms</label>}
-        <button disabled={!changes?.count} className="xv-btn" onClick={alignPeak}>{t("lab.alignPeak")}</button>
+        <button disabled={mismatch || !sA?.count || !sB?.count} className="xv-btn" onClick={alignPeak}>{t("lab.alignPeak")}</button>
         <span>RMSE {changes?.rmse?.toPrecision(4)??"—"} · MAE {changes?.mae?.toPrecision(4)??"—"} · Δ {changes?.changed??"—"}/{changes?.count??"—"}</span>
-        <button disabled={!changes?.count} className="xv-btn" onClick={()=>changes && downloadCsv("xv-diff",[labels,...changes.rows])}>CSV</button>
-        <button disabled={!changes?.count} className="xv-btn" onClick={()=>changes && htmlReport(topic+"."+path+" · "+t(`lab.${mode}`)+" ±"+(mode==="exact"?0:tolerance)+"ms · |Δ| > "+threshold+" · "+changes.changed+"/"+changes.count+" · RMSE "+(changes.rmse??"—"),labels,changes.rows)}>HTML</button>
+        <Button size="sm" active={showScenes} aria-pressed={showScenes} disabled={!pkgB}
+          onClick={() => setShowScenes(!showScenes)}>{t("compare.scenes")}</Button>
+        <Button size="sm" active={showDelta} aria-pressed={showDelta} onClick={() => setShowDelta(!showDelta)}>{t("compare.deltaCurve")}</Button>
+        <button disabled={!changes?.count} className="xv-btn" onClick={() => downloadCsv("traxis-difference", [
+          ["offset (ms)", offsetMs, "mode", mode, "tolerance (ms)", mode === "exact" ? 0 : tolerance, "threshold", threshold],
+          ["unit A", units.a, "unit B", units.b], labels, ...rows(),
+        ])}>CSV</button>
+        <button disabled={!changes?.count} className="xv-btn" onClick={() => htmlReport(reportTitle, labels, rows())}>HTML</button>
         <label>{t("compare.threshold")} <input type="number" min="0" step="any" className="xv-input xv-delta-limit"
           value={threshold} onChange={e => setThreshold(Math.max(0, Number(e.target.value) || 0))} /></label>
         <span>{t("compare.matches")} {changes?.count ?? "—"}</span>
@@ -397,8 +473,8 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
           {t("compare.maxDiff")} {changes?.peak?.delta.toPrecision(5) ?? "—"}
         </button>
       </div>
-      <PanelStatus message={error} />
-      <div ref={plotSize.ref} style={{ flex: 1, minHeight: 0, position: "relative" }}>
+      <PanelStatus message={failed ? t("compare.readFailed") : pkgB && topic && path && (!chA || !chB) ? t("compare.channelMissing") : ""} />
+      <div ref={plotSize.ref} className="xv-compare-plot" data-regression={regression || undefined}>
         <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block", position: "absolute", inset: 0 }} data-compare="1" />
       </div>
       <div style={{ display: "flex", gap: "var(--xv-space-12)", marginTop: "var(--xv-space-6)", fontSize: "var(--xv-font-size-2xs)", color: "var(--xv-text-faint)", fontFamily: "var(--xv-font-mono)" }}>
@@ -406,7 +482,12 @@ export function ComparePanel({ offsetMs: suppliedOffset, setOffsetMs: updateOffs
         <span>{labelB}: {sB ? `${sB.count} ${t("compare.points")}` : "—"}</span>
       </div>
       {/* J1：并排图像对比（A | B 各选一个图像通道，B 侧按偏移取图） */}
-      {(pkgA || pkgB) && (
+      {showScenes && pkgA && pkgB && <CompareScenes
+        a={pkgA as DataSource} b={pkgB as DataSource} channelsA={channelsA} channelsB={channelsB}
+        timeA={timeNs} timeB={timeNs - offsetNs} inRange={timeNs >= lo && timeNs <= hi}
+        object={object} onObject={onObject} playing={playing}
+      />}
+      {!showScenes && (pkgA || pkgB) && (
         <div style={{ marginTop: "var(--xv-space-8)", borderTop: "1px solid var(--xv-border)", paddingTop: "var(--xv-space-8)", display: "flex", flexDirection: "column", gap: "var(--xv-space-6)", flex: 1, minHeight: 0 }}>
           <div className="xv-section-title" style={{ fontSize: "var(--xv-font-size-sm)" }}>{t("compare.images")}</div>
           <div style={{ display: "flex", gap: "var(--xv-space-8)", flex: 1, minHeight: 0 }}>

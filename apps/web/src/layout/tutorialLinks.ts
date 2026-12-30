@@ -29,7 +29,7 @@ interface GuideHost {
 const official = "https://traxis.zeadix.com/docs/";
 const loopback = (name: string) => ["localhost", "127.0.0.1", "[::1]"].includes(name);
 
-function guideBase(host?: GuideHost) {
+export function guideBase(host?: GuideHost) {
   if (!host) return official; // Native shell and its clipboard fallback
   const { location, configured, development } = host;
   if (!["http:", "https:"].includes(location.protocol)) return official;

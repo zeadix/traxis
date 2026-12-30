@@ -54,6 +54,7 @@
 .xv-demo-moments .xv-btn::before {content:"";width:6px;height:6px;transform:rotate(45deg);background:var(--xv-series-2)}
 .xv-demo-moments .xv-btn[aria-pressed=true] {color:var(--xv-accent-strong);background:var(--xv-accent-soft);font-weight:600}
 .xv-demo-moments .xv-btn[aria-pressed=true]::before {background:currentColor}
+.xv-demo-moments .xv-btn:is([data-analysis-view],[data-exercise-guide])::before {content:none}
 .xv-demo-moments time {font:var(--xv-font-size-2xs) var(--xv-font-mono)}
 @container transport (max-width:640px) {
   .xv-demo-moments strong {display:none}

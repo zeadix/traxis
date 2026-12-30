@@ -27,3 +27,10 @@ pub use msg::{
     parse_msg, parse_msg_in, short_name, ArraySpec, Dialect, Field, FieldType, MessageDef, Prim,
     TypeRegistry,
 };
+
+#[cfg(not(target_arch = "wasm32"))]
+mod idl;
+#[cfg(not(target_arch = "wasm32"))]
+mod xcdr;
+#[cfg(not(target_arch = "wasm32"))]
+pub use idl::IdlDecoder;

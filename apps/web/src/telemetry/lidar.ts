@@ -3,6 +3,7 @@ import type {ExtDataSource} from "../extensions/extDataSource";
 import {lastScan, scanPeriodNs, streetState} from "./lidarCity.ts";
 import {color, fields, frameId, lidarFrame, stride, type Scan} from "./lidarFrame.ts";
 import {labels} from "./labels.ts";
+import {bumperScan} from "./blindZone.ts";
 import {frameCache} from "./frameCache.ts";
 
 export function scanCache(signal:AbortSignal) {
@@ -39,6 +40,23 @@ export function addLidar(ds:ExtDataSource & DataSource, signal:AbortSignal, stat
 
 export function openLidar(ds:ExtDataSource & DataSource, signal:AbortSignal):DataSource {
   addLidar(ds,signal,"/lidar/state");
+  const topic="/lidar/bumper";
+  for(let i=0;i<=lastScan;i++) {
+    if(!ds.ingestJson(topic,"traxis.demo.PointCloud",i*scanPeriodNs,{
+      synthetic:true,frame_id:frameId,stamp_ns:i*scanPeriodNs,scan:i,beams:16,range_m:16,
+    }))throw Error(labels().deviceError);
+  }
+  const secondary=ds.channelIdOf(topic);
+  let cached:ReturnType<typeof bumperScan>,last=-1;
+  const roof=ds.preparedCloud!;
+  ds.preparedCloud=(id,time)=>{
+    if(id!==secondary)return roof(id,time);
+    if(signal.aborted)return;
+    const frame=Math.floor(time/scanPeriodNs);
+    if(frame!==last){cached=bumperScan(frame);last=frame;}
+    return cached;
+  };
+  signal.addEventListener("abort",()=>{cached=undefined;},{once:true});
   ds.finish();
   return ds;
 }

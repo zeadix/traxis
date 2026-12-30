@@ -154,6 +154,40 @@ try {
     return /均值差 0\.0000/.test(tile.textContent);
   });
   check("偏移复位 0：Δmean 0.0000 恢复", restored);
+  await tile.getByLabel("单独绑定 B 侧").check();
+  await tile.getByLabel("B 侧字段").selectOption("speed_kph");
+  await tile.locator('[data-delta-mean="0.0000"]').waitFor({ state: "visible" });
+  await tile.getByRole("button", { name:"差值曲线 B − A" }).click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    tile.getByRole("button", { name:"CSV", exact:true }).click(),
+  ]);
+  const body = await (await import("node:fs/promises")).readFile(await download.path(), "utf8");
+  check("独立字段绑定与带时钟、偏移的差异 CSV", body.includes("B − A") && body.includes("offset (ms)") && body.includes("speed_kph"));
+  await tile.getByRole("button", { name:"3D 对比视口" }).click();
+  await tile.locator("[data-compare-scene=A] canvas").first().waitFor();
+  await tile.locator("[data-compare-scene=B] canvas").first().waitFor();
+  check("双 3D 视口与独立相机同步组", await tile.getByLabel("同步视口旋转与缩放").isChecked());
+  await tile.getByRole("button", { name:"感知目标对比" }).click();
+  const detection = tile.getByRole("region", { name:"感知目标对比" });
+  for (const side of ["A", "B"])
+    await detection.getByLabel(side + " · 目标话题").selectOption("6");
+  await detection.getByRole("button", { name:"对照当前消息" }).click();
+  const paired = detection.locator('[data-detection-count="paired"]');
+  await paired.waitFor();
+  const targetCounts = await detection.locator("[data-detection-count]").allTextContents();
+  check("同源对照中所有目标匹配", /^匹配 [1-9]\d*$/.test((await paired.textContent()).trim()) &&
+    targetCounts.slice(1).every(count => / 0$/.test(count)), targetCounts.join(" / "));
+  await detection.getByRole("button", { name:"高亮图元" }).first().click();
+  await tile.locator("[data-compare-scene=A] [data-inspector]").waitFor();
+  await tile.locator("[data-compare-scene=B] [data-inspector]").waitFor();
+  await detection.getByLabel("A 侧是完整真值").check();
+  check("显式指定真值后显示评分", /误报 0.*漏检 0.*精确率 100%.*召回率 100%/.test(
+    await detection.locator("[data-detection-score]").textContent()));
+  const [targets] = await Promise.all([page.waitForEvent("download"),
+    detection.getByRole("button", { name:"CSV", exact:true }).click()]);
+  const targetCsv = await (await import("node:fs/promises")).readFile(await targets.path(), "utf8");
+  check("双视口目标高亮并导出来源时间和结果", targetCsv.includes("Business ID") && targetCsv.includes("/planning/scene/objects") && targetCsv.includes("Ground truth"));
   await page.close();
 
   // ---- Part 2：并排图像对比（images-ros2 同包两次） ----

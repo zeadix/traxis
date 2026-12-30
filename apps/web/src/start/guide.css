@@ -1,0 +1,20 @@
+.xv-sample-guide {
+  width:min(530px,90vw);max-height:85vh;overflow:auto;margin:auto;
+  padding:0; color:var(--xv-text); background:var(--xv-bg-elevated);
+  border:1px solid var(--xv-border); border-radius:var(--xv-radius-md);
+  box-shadow:var(--xv-shadow-panel); font-family:inherit;
+  font-size:var(--xv-font-size-sm);line-height:1.6;overflow-wrap:anywhere;
+}
+.xv-sample-guide::backdrop {background:color-mix(in srgb,var(--xv-surface-sunken) 70%,transparent)}
+.xv-sample-guide :is(header,footer,nav) {
+  display:flex; gap:var(--xv-space-8);align-items:center;flex-wrap:wrap;
+}
+.xv-sample-guide :is(header,footer){padding:12px 20px;justify-content:space-between}
+.xv-sample-guide header {border-bottom:1px solid var(--xv-border-subtle);font-size:var(--xv-font-size-lg)}
+.xv-sample-guide section {padding:16px 20px;display:grid;gap:var(--xv-space-12)}
+.xv-sample-guide section>div{padding:var(--xv-space-12);background:var(--xv-bg-active);border-radius:var(--xv-radius-sm)}
+.xv-sample-guide p {margin:0}
+.xv-sample-guide small {color:var(--xv-text-mid);font-size:var(--xv-font-size-xs)}
+.xv-sample-guide b,.xv-sample-guide a {color:var(--xv-accent-strong)}
+.xv-sample-guide footer {border-top:1px solid var(--xv-border-subtle)}
+.xv-sample-guide .xv-btn {white-space:normal;height:auto;min-height:26px;text-align:left}

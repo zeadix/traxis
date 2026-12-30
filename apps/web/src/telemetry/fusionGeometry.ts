@@ -4,15 +4,15 @@ import { t } from "../i18n.ts";
 import { rotationQuat } from "../robot/robotData.ts";
 import { cameraPoint, cameras, type CityCamera } from "./cityRig.ts";
 import { labels } from "./labels.ts";
-import { activeStreetActor, lastScan, scanPeriodNs, streetActors } from "./lidarCity.ts";
+import { activeStreetActor, lastScan, scanPeriodNs, streetActors, type StreetActor } from "./lidarCity.ts";
 
 const base = "base_link";
 const optical = (c: CityCamera) => c.name + "_optical";
 
 // ROS 2 sensor_msgs/msg/CameraInfo, CDR_LE. Alignment starts after the
 // encapsulation header. The static pinhole camera has zero lens distortion.
-function cameraInfo(c: CityCamera) {
-  const f = c.focal, u = c.width / 2, v = c.height / 2;
+function cameraInfo(c: CityCamera,shift=0) {
+  const f = c.focal, u = c.width / 2 + shift, v = c.height / 2;
   const value = {
     header: { stamp: { sec: 0, nanosec: 0 }, frame_id: optical(c) },
     height: c.height, width: c.width, distortion_model: "plumb_bob",
@@ -83,9 +83,9 @@ function inFrame(m: number[], fixed?: CityCamera) {
   return out;
 }
 
-function addRig(ds: ExtDataSource) {
+function addRig(ds: ExtDataSource, startNs:number) {
   const poses = cameras.map(cameraPose);
-  if (!ds.ingestJson("/tf_static", "foxglove.FrameTransforms", 0, { transforms: poses.map(p => p.transform) }))
+  if (!ds.ingestJson("/tf_static", "foxglove.FrameTransforms", startNs, { transforms: poses.map(p => p.transform) }))
     throw Error(labels().deviceError);
   const id = ds.channelIdOf("/tf_static")!;
   const matrices = new Map([[base, identity]]);
@@ -100,7 +100,7 @@ function addRig(ds: ExtDataSource) {
     snapshots.set(fixed, JSON.stringify({ fixed, frames, warnings: [] }));
   }
   function snapshot(ids: Uint16Array, ns: number, fixed: string) {
-    if (!ids.includes(id) || !Number.isFinite(ns) || ns < 0)
+    if (!ids.includes(id) || !Number.isFinite(ns) || ns < startNs)
       return JSON.stringify({ fixed, frames: {}, warnings: [t("tf.noData")] });
     return snapshots.get(fixed || base) ??
       JSON.stringify({ fixed, frames: {}, warnings: [t("live.tfFixedMissing", { fixed })] });
@@ -114,23 +114,35 @@ const colors = {
   pedestrian: { r: 1, g: .68, b: .08, a: 1 },
 };
 
-export function addFusionGeometry(ds: ExtDataSource & DataSource): void {
+export interface FusionOptions {
+  startNs?: number;
+  objects?: (index: number, ns: number, truth: StreetActor[]) => StreetActor[];
+  cloud?: boolean;
+}
+
+export function addFusionGeometry(ds: ExtDataSource & DataSource, {startNs=0,objects}:FusionOptions={}): void {
   for (const c of cameras) {
     const { bytes, value } = cameraInfo(c);
     if (!ds.ingestDecoded({
       topic: "/cameras/" + c.name + "/camera_info", schemaName: "sensor_msgs/msg/CameraInfo",
-      encoding: "cdr", logTimeNs: 0,
+      encoding: "cdr", logTimeNs: startNs,
     }, bytes, value)) throw Error(labels().deviceError);
   }
+  if (ds.baseUrl==="/samples/fusion") {
+    const {bytes,value}=cameraInfo(cameras[0],42);
+    if (!ds.ingestDecoded({topic:"/exercise/front/shifted_info",schemaName:"sensor_msgs/msg/CameraInfo",
+      encoding:"cdr",logTimeNs:startNs},bytes,value)) throw Error(labels().deviceError);
+  }
   const source: DataSource = ds;
-  const snapshot = addRig(ds);
+  const snapshot = addRig(ds,startNs);
   source.tf_snapshot_multi = snapshot;
   source.tf_snapshot = (id, ns, fixed) => snapshot(Uint16Array.of(id), ns, fixed);
 
   for (let index = 0; index <= lastScan; index++) {
-    const ns = index * scanPeriodNs;
+    const ns = startNs + index * scanPeriodNs;
     const timestamp = { sec: Math.floor(ns / 1e9), nsec: ns % 1e9 };
-    const actors = streetActors(index).filter(a => a.id !== "ego" && activeStreetActor(a));
+    const truth = streetActors(index).filter(a => a.id !== "ego" && activeStreetActor(a));
+    const actors = objects?.(index, ns, truth) ?? truth;
     const entities = actors.map(a => ({
       id: a.id, timestamp, frame_id: base, frame_locked: true,
       metadata: [{ key: "class", value: a.kind }],

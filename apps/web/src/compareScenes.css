@@ -1,0 +1,15 @@
+.xv-compare-scenes { display: grid; gap: var(--xv-space-8); }
+.xv-compare-scenes__views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--xv-space-8); }
+.xv-compare-scenes__side { display: grid; grid-template-rows: auto minmax(220px, 38vh); gap: var(--xv-space-4); min-width: 0; }
+.xv-compare-scenes__view { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--xv-bg-elevated); }
+.xv-detection-comparison { display: grid; gap: var(--xv-space-8); }
+.xv-detection-binding { display: grid; gap: var(--xv-space-4); min-width: 0; }
+.xv-detection-binding label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xv-space-4); }
+.xv-detection-binding input { flex: 1; min-width: 9ch; }
+.xv-detection-rows { display: grid; gap: var(--xv-space-4); margin: 0; padding: 0; list-style: none; }
+.xv-detection-rows li { display: flex; gap: var(--xv-space-8); align-items: center; flex-wrap: wrap; }
+.xv-compare-plot { flex: 1; min-height: 0; position: relative; }
+.xv-compare-plot[data-regression] { flex: 1 0 72px; }
+.xv-compare-scenes[data-regression] { display: flex; flex-direction: column; flex: 4 0 auto; }
+.xv-compare-scenes[data-regression] > .xv-compare-scenes__views { flex: 1 0 auto; }
+.xv-compare-scenes[data-regression] .xv-compare-scenes__side { grid-template-rows: auto minmax(220px, 1fr); }

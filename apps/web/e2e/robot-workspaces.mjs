@@ -1,5 +1,6 @@
 // The same checks run on Vite and the complete Pages bundle. Only public synthetic data.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const base = new URL(process.env.APP_URL || "http://localhost:5183/");
@@ -83,6 +84,23 @@ try {
       await p.locator('.xv-frame-age[data-static=true]').first().waitFor();
       assert.equal(await p.locator('.xv-frame-age[data-static=true][data-stale=true]').count(),0);
       await p.locator("canvas.rb-map").waitFor();
+      const map=p.locator('[data-robot-panel="navigation"]');
+      const output=map.locator("[data-navigation-deviation]");
+      const exportTrack=map.getByRole("button",{name:/导出轨迹偏差 CSV|Export track deviation CSV/});
+      assert.match(await output.innerText(), /^\d+\.\d+ m$/);
+      const [file]=await Promise.all([p.waitForEvent("download"),exportTrack.click()]);
+      const csv=(await readFile(await file.path(),"utf8")).trim().split("\r\n");
+      assert.ok(csv.length>2 && csv[0].includes('"deviation_m"'));
+      assert.match(csv[1],/^"map","\/path","\d+","\/plan","\d+","0",/);
+      await map.getByRole("button",{name:/面板配置|Panel settings/}).click();
+      const plan=map.getByLabel(/^(规划|Plan)$/);
+      const previousPlan=await plan.inputValue();
+      await plan.selectOption("-1");
+      assert.equal(await output.innerText(),"—");
+      assert.equal(await exportTrack.isDisabled(),true);
+      await plan.selectOption(previousPlan);
+      assert.match(await output.innerText(), /^\d+\.\d+ m$/);
+      assert.equal(await exportTrack.isEnabled(),true);
     }
     if (id==="grasp") {
       await p.waitForFunction(()=>document.querySelectorAll("[data-camera] [data-pts-us]").length>=3);

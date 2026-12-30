@@ -12,6 +12,7 @@ import {blockedSources,blockSource,installFromRegistry,newer} from "./manager";
 import { deniedOf } from "./host";
 import { MAX_EXTENSION_BYTES } from "./zipStore";
 import { modelName } from "./modelPacks";
+import { previewPublisherPin, publisherPins, removePublisherPin, savePublisherPin } from "./publisherTrust";
 import words from "./modelPackText.json";
 import {
   DEFAULT_REGISTRY_URL, BUNDLED_REGISTRY_URL, isOfficial,
@@ -20,6 +21,8 @@ import {
   fetchBytes,
   fetchRegistry,
   installExt,
+  missingPackageDependency,
+  rollbackExt,
   listInstalled,
   removeExt,
   setExtDisabled,
@@ -62,12 +65,15 @@ function contributesText(e: InstalledExt): string {
   return parts.join(t("common.listSep"));
 }
 
-function ExtCard({ ext }: { ext: InstalledExt }) {
+type PackageAction = (id: string, action: () => Promise<InstalledExt | void | null>) => Promise<void>;
+
+function ExtCard({ ext, busy, run }: { ext: InstalledExt; busy: boolean; run: PackageAction }) {
   const blocked=blockedSources().includes(ext.from);
+  const missing = missingPackageDependency(ext);
   const errors = errorsOf(ext.manifest.name);
   const denied = deniedOf(ext.manifest.name);
   return (
-    <div className="xv-ext-card" data-ext-installed={ext.manifest.name} data-ext-enabled={ext.disabled ? "0" : "1"}>
+    <div className="xv-ext-card" data-ext-installed={ext.manifest.name} data-ext-enabled={ext.disabled || missing ? "0" : "1"}>
       <div className="xv-ext-card__head">
         <span className="xv-ext-card__title">{ext.manifest.contributes.models?.map(modelName).join(" + ") ?? ext.manifest.displayName}</span>
         <code className="xv-ext-card__id">
@@ -75,10 +81,16 @@ function ExtCard({ ext }: { ext: InstalledExt }) {
         </code>
         {ext.dev ? <span className="xv-chip">{t("ext.view.dev")}</span> : null}
         <span className="xv-ext-card__actions">
-          <Button size="sm" variant="ghost" disabled={blocked} data-ext-package-action="toggle" onClick={() => void setExtDisabled(ext.manifest.name, !ext.disabled)}>
+          {ext.previousVersion && <Button size="sm" variant="ghost" disabled={busy || blocked} data-ext-package-action="rollback"
+            onClick={() => void run(ext.manifest.name, () => rollbackExt(ext.manifest.name))}>
+            {label("rollback")} · {ext.previousVersion.manifest.version}
+          </Button>}
+          <Button size="sm" variant="ghost" disabled={busy || blocked} data-ext-package-action="toggle"
+            onClick={() => void run(ext.manifest.name, () => setExtDisabled(ext.manifest.name, !ext.disabled))}>
             {ext.disabled ? t("ext.view.enable") : t("ext.view.disable")}
           </Button>
-          <Button size="sm" variant="ghost" data-ext-package-action="remove" onClick={() => void removeExt(ext.manifest.name)}>
+          <Button size="sm" variant="ghost" disabled={busy} data-ext-package-action="remove"
+            onClick={() => void run(ext.manifest.name, () => removeExt(ext.manifest.name))}>
             {t("ext.view.remove")}
           </Button>
         </span>
@@ -88,6 +100,11 @@ function ExtCard({ ext }: { ext: InstalledExt }) {
         <span className="xv-ext-card__label">{label("history")}</span>
         <span>{ext.modelHistory.map(r=>r.manifest.version).join(t("common.listSep"))}</span>
       </div>}
+      {!!ext.manifest.dependencies?.length && <div className="xv-ext-card__row">
+        <span className="xv-ext-card__label">{label("dependencies")}</span>
+        <span>{ext.manifest.dependencies.map(d => d.name + " " + d.version).join(t("common.listSep"))}</span>
+      </div>}
+      {missing && <p role="status">{label("dependencyMissing")} {missing.name} {missing.version}</p>}
       <div className="xv-ext-card__row">
         <span className="xv-ext-card__label">{t("ext.view.perms")}</span>
         {ext.manifest.permissions.length === 0 ? (
@@ -112,9 +129,12 @@ function ExtCard({ ext }: { ext: InstalledExt }) {
         </span>
       </div>
       {ext.manifest.author&&<div>{t("ext.author")} · {ext.manifest.author}</div>}
+      {ext.publisherFingerprint && <div className="xv-ext-card__row" data-ext-publisher-verified="">
+        <span>{label("publisherVerified")}</span><code title={ext.publisherFingerprint}>{ext.publisherFingerprint.slice(0, 12)}</code>
+      </div>}
       {!isOfficial(ext.from)&&<Button size="sm" variant="ghost" onClick={()=>void blockSource(ext.from,!blocked)}>
         {t(blocked?"ext.allowOrigin":"ext.denyOrigin")}</Button>}
-      {!ext.disabled&&!ext.manifest.contributes.models&&<PluginPreferences ext={ext.manifest.name}/>}
+      {!ext.disabled&&!missing&&!ext.manifest.contributes.models&&<PluginPreferences ext={ext.manifest.name}/>}
       {denied.size > 0 ? (
         <div className="xv-ext-card__row" data-ext-denied={ext.manifest.name}>
           <span className="xv-ext-card__label">{t("ext.view.denied")}</span>
@@ -148,6 +168,53 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+function PublisherSettings({ busy }: { busy: boolean }) {
+  const [pins, setPins] = useState(publisherPins);
+  const [pinText, setPinText] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  async function trust() {
+    setVerifying(true);
+    setInvalid(false);
+    try {
+      const pin = await previewPublisherPin(pinText);
+      if (!window.confirm(label("publisherPin") + "\n" + [pin.name, pin.author, pin.registry, pin.fingerprint].join("\n"))) return;
+      savePublisherPin(pin);
+      setPins(publisherPins());
+      setPinText("");
+    } catch {
+      setInvalid(true);
+    } finally {
+      setVerifying(false);
+    }
+  }
+  return <details className="xv-ext-manager__how">
+    <summary>{label("publisherTrust")}</summary>
+    <Row label={label("publisherKey")}>
+      <input className="xv-input xv-ext-manager__url" value={pinText}
+        aria-label={label("publisherKey")} maxLength={4096} disabled={busy || verifying}
+        onChange={event => { setInvalid(false); setPinText(event.target.value); }}/>
+      <Button size="sm" disabled={busy || verifying || !pinText.trim()}
+        onClick={() => void trust()}>{label("publisherPin")}</Button>
+    </Row>
+    {invalid && <div className="xv-ext-notice xv-ext-notice--error" role="status">{label("publisherInvalid")}</div>}
+    {pins.map(pin => <div className="xv-ext-card__row" key={pin.name}>
+      <span title={pin.registry}>{pin.name} · {pin.author}</span>
+      <code title={pin.fingerprint}>{pin.fingerprint.slice(0, 12)}</code>
+      <Button size="sm" variant="ghost" disabled={busy || verifying} onClick={() => {
+        if (!window.confirm(label("publisherRemove") + " " + pin.name)) return;
+        try {
+          removePublisherPin(pin.name);
+          setPins(publisherPins());
+          setInvalid(false);
+        } catch {
+          setInvalid(true);
+        }
+      }}>{label("publisherRemove")}</Button>
+    </div>)}
+  </details>;
+}
+
 export function ExtManagerView() {
   const installed = useInstalled();
   const [query,search]=useState("");
@@ -160,11 +227,12 @@ export function ExtManagerView() {
   const [url, setUrl] = useState("");
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const run = async (what: string, fn: () => Promise<{ manifest: { displayName: string } } | void | null | InstalledExt>) => {
+  const run: PackageAction = async (what, fn) => {
     setBusy(what);
+    setNotice(null);
     try {
       const r = await fn();
-      setNotice({ kind: "ok", text: r ? t("ext.view.installed", { name: r.manifest.displayName }) : "" });
+      setNotice(r ? { kind: "ok", text: t("ext.view.installed", { name: r.manifest.displayName }) } : null);
     } catch (e) {
       setNotice({ kind: "error", text: t("ext.view.failed", { message: e instanceof Error ? e.message : String(e) }) });
     } finally {
@@ -308,7 +376,9 @@ export function ExtManagerView() {
       })}
 
       <div className="xv-section-title xv-ext-manager__section">{t("ext.view.installedTitle", { count: shown.length })}</div>
-      {shown.length === 0 ? <div className="xv-ext-manager__empty">{installed.length ? label("empty") : t("ext.view.none")}</div> : shown.map((e) => <ExtCard key={e.manifest.name} ext={e} />)}
+      {shown.length === 0 ? <div className="xv-ext-manager__empty">{installed.length ? label("empty") : t("ext.view.none")}</div> : shown.map((e) => <ExtCard key={e.manifest.name} ext={e} busy={!!busy} run={run} />)}
+
+      <PublisherSettings busy={!!busy} />
 
       <details className="xv-ext-manager__how">
         <summary>{t("ext.view.develop")}</summary>

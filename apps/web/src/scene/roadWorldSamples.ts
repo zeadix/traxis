@@ -105,6 +105,8 @@ export function demoMotion(deviceType: Demo) {
       tire_rad:sample.tire*tmD, turn:sample.turn,
       ...(sample.bike ? {lean_deg:sample.bike.lean/tmD, steering_deg:sample.tire} : {door_open:sample.door}),
       speed_mps:sample.speed/3.6, brake_pct:sample.brake,
+      ...(deviceType==="aeb" && {lead_distance_m:lead-p.s,brake_command_pct:tmTrackFns[2][0](t),
+        closing_mps:sample.speed/3.6-(t<16?13:t<19?13*(19-t)/3:2.2*Math.max(0,t-25.5))}),
       ...(braking!=null && {aeb_active:braking}), ...(power!=null && {power_kw:power}),
       ...(pressures && {can_pressure_kpa:pressures,can_speed_kph:tmCanValues(sample,0)[0]*.01}),
       command_speed_mps:tmTrackFns[0][0](t)/3.6,

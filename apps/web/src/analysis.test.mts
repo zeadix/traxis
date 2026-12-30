@@ -1,6 +1,7 @@
 import { depthImage, depthCloud, depthProjection, depthStep } from "./scene/depth.ts";
 import { test } from "node:test";
 import { catalogVersion, parseCatalog, shareable, catalogEvents } from "./catalog.ts";
+import { alignClocks, clockComparisonLimit } from "./clockPairing.ts";
 test("Catalog snapshots strip unrelated fields and reject credentials, invalid intervals and duplicate sources", () => {
   const event = { timeNs: 10, t1Ns: 12, note: "stopped", position: [1, 2, 3] };
   const entry = {
@@ -79,6 +80,25 @@ test("Clock anomalies keep original log row and count only periodic estimates", 
   assert.equal(r.estimate, 2);
   assert.equal(r.period, 10);
   assert.equal(health([]).hz, null);
+});
+test("Clock comparison pairs mutual nearest timestamps, preserves sign and reports unmatched rows", () => {
+  const base=1_700_000_000_000_000_000;
+  const tick=256_000; // A representable timestamp step at this epoch.
+  const offsets = (times: number[]) => times.map(time => base + time * tick);
+  const result = alignClocks(offsets([0,10,20,30,50]),offsets([1,9,25,90]),5*tick);
+  assert.deepEqual(result?.pairs,[{a:0,b:0,delta:tick},{a:1,b:1,delta:-tick},{a:2,b:2,delta:5*tick}]);
+  assert.equal(result?.p95,5*tick);
+  assert.deepEqual(result?.worst,{a:2,b:2,delta:5*tick});
+  assert.equal(result?.unmatchedA,2);
+  assert.equal(result?.unmatchedB,1);
+  assert.deepEqual(alignClocks([0],[100],0)?.pairs,[]);
+  assert.deepEqual(alignClocks([1],[1],0)?.pairs,[{a:0,b:0,delta:0}]);
+  assert.equal(alignClocks([1,1],[1],0),undefined);
+  assert.equal(alignClocks([2,1],[1],0),undefined);
+  assert.equal(alignClocks([1],[NaN],0),undefined);
+  assert.equal(alignClocks([],[1],0),undefined);
+  assert.equal(alignClocks([1],[1],-1),undefined);
+  assert.equal(alignClocks(Array(clockComparisonLimit+1),[1],0),undefined);
 });
 test("Bounded parser supports units and two variables without object access", () => {
   assert.equal(expression("abs(a - b) / 3.6")(21, 3), 5);

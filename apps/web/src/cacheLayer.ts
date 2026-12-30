@@ -230,7 +230,7 @@ export async function cachedBytes(
   disable = false,
 ): Promise<XResponse | null> {
   // local:/mem:/s3: 为 resolver 专属 scheme（缓存层直接放行给 xFetch；s3 的签名在其 resolver 内做）
-  if (disable || url.includes("/v1/files/") || url.startsWith("local:") || url.startsWith("mem:") || url.startsWith("s3:") || (init?.method && init.method !== "GET")) {
+  if (disable || url.includes("/cloud/media/") || url.includes("/v1/files/") || url.startsWith("local:") || url.startsWith("mem:") || url.startsWith("s3:") || (init?.method && init.method !== "GET")) {
     return null;
   }
   if(url.startsWith(sampleHost)){

@@ -883,6 +883,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
+name = "either"
+version = "1.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
+
+[[package]]
 name = "embed-resource"
 version = "3.0.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1775,6 +1781,15 @@ name = "ipnet"
 version = "2.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a756c3fac73139e83f14c2d742155dd2b78d3ee56597b419a0579b7bdd6dd78"
+
+[[package]]
+name = "itertools"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
+dependencies = [
+ "either",
+]
 
 [[package]]
 name = "itoa"
@@ -2895,6 +2910,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "prost"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2796faa41db3ec313a31f7624d9286acf277b52de526150b7e69f3debf891ee5"
+dependencies = [
+ "bytes",
+ "prost-derive",
+]
+
+[[package]]
+name = "prost-derive"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a56d757972c98b346a9b766e3f02746cde6dd1cd1d1d563472929fdd74bec4d"
+dependencies = [
+ "anyhow",
+ "itertools",
+ "proc-macro2 1.0.107",
+ "quote 1.0.47",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "prost-reflect"
+version = "0.14.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b5edd582b62f5cde844716e66d92565d7faf7ab1445c8cebce6e00fba83ddb2"
+dependencies = [
+ "once_cell",
+ "prost",
+ "prost-types",
+]
+
+[[package]]
+name = "prost-types"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "52c2c1bf36ddb1a1c396b3601a3cec27c2462e45f07c386894ec3ccf5332bd16"
+dependencies = [
+ "prost",
 ]
 
 [[package]]
@@ -5616,35 +5674,40 @@ dependencies = [
 
 [[package]]
 name = "xv-bundle"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "xv-format",
 ]
 
 [[package]]
 name = "xv-cli"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "flate2",
  "minisign-verify 0.2.5",
  "parquet",
+ "prost-reflect",
+ "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "ureq",
  "xv-bundle",
+ "xv-codec-video",
  "xv-convert",
  "xv-format",
+ "xv-mcap",
  "xv-mcp",
  "xv-query",
  "xv-record",
+ "xv-rosmsg",
  "zstd 0.13.6",
 ]
 
 [[package]]
 name = "xv-codec-video"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "xv-format",
  "xv-mcap",
@@ -5652,7 +5715,7 @@ dependencies = [
 
 [[package]]
 name = "xv-convert"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -5670,8 +5733,9 @@ dependencies = [
 
 [[package]]
 name = "xv-convert-wasm"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
+ "prost-reflect",
  "serde_json",
  "wasm-bindgen",
  "xv-convert",
@@ -5681,7 +5745,7 @@ dependencies = [
 
 [[package]]
 name = "xv-desktop"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -5697,14 +5761,14 @@ dependencies = [
 
 [[package]]
 name = "xv-format"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "crc32fast",
 ]
 
 [[package]]
 name = "xv-io"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "memmap2",
  "xv-bundle",
@@ -5714,7 +5778,7 @@ dependencies = [
 
 [[package]]
 name = "xv-mcap"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "crc32fast",
  "lz4_flex",
@@ -5725,7 +5789,7 @@ dependencies = [
 
 [[package]]
 name = "xv-mcp"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "xv-format",
@@ -5734,14 +5798,14 @@ dependencies = [
 
 [[package]]
 name = "xv-plan"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "xv-format",
 ]
 
 [[package]]
 name = "xv-playback1"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "ruzstd",
  "xv-format",
@@ -5749,7 +5813,7 @@ dependencies = [
 
 [[package]]
 name = "xv-query"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "xv-format",
@@ -5758,7 +5822,7 @@ dependencies = [
 
 [[package]]
 name = "xv-record"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "xv-convert",
  "xv-format",
@@ -5769,7 +5833,7 @@ dependencies = [
 
 [[package]]
 name = "xv-rosmsg"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "bzip2-rs",
  "lz4_flex",
@@ -5779,7 +5843,7 @@ dependencies = [
 
 [[package]]
 name = "xv-wasm"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
@@ -5793,7 +5857,7 @@ dependencies = [
 
 [[package]]
 name = "xvdata-py"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "pyo3",
  "serde_json",
@@ -5806,7 +5870,7 @@ dependencies = [
 
 [[package]]
 name = "xvp-agent"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "base64 0.22.1",
  "serde_json",

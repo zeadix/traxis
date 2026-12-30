@@ -88,6 +88,7 @@ export interface ExtManifest {
   /** 入口脚本（包内相对路径），必须是 ES module；清单里没写时校验会补上 `main.js` */
   entry: string;
   permissions: ExtPermission[];
+  dependencies?: PackageDependency[];
   /**
    * 有 network 能力时可连的地址（内容安全策略 connect-src 的来源写法，如 `https://api.example.com`、
    * `wss://robot.local:9001`、`https://*.example.com`）。不写 = 哪儿都不许连
@@ -101,6 +102,11 @@ const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;
 const TOKEN_RE = /^--[a-z0-9][a-z0-9-]*$/;
 
+export interface PackageDependency {
+  name: string;
+  version: string;
+}
+
 function validToken(k:string,v:unknown):v is string {
   return TOKEN_RE.test(k)&&k.startsWith("--xv-")&&typeof v==="string"&&v.length<=180&&
     /^[a-z\d#%()., +_-]+$/i.test(v)&&!/(url|image|paint|attr|element|expression)\s*\(/i.test(v);
@@ -111,6 +117,22 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() ? v : undefined;
+}
+
+function parsePackageDependencies(value: unknown, owner?: string): PackageDependency[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length > 16) throw Error("Invalid package dependencies");
+  const seen = new Set<string>();
+  return value.map((entry: unknown) => {
+    if (!isRecord(entry) || Object.keys(entry).length !== 2) throw Error("Invalid package dependency");
+    const { name, version } = entry;
+    if (typeof name !== "string" || !/^[a-z0-9][a-z0-9-]{0,127}$/.test(name) || name === owner || seen.has(name) ||
+        typeof version !== "string" || !/^(?:>=|\^|~)?(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})$/.test(version)) {
+      throw Error("Invalid package dependency");
+    }
+    seen.add(name);
+    return { name, version };
+  });
 }
 
 function list(v: unknown, what: string, errors: string[]): Record<string, unknown>[] {
@@ -250,9 +272,10 @@ export function parseExtManifest(raw: unknown): ExtManifest {
       }
     }
   }
+  const dependencies = parsePackageDependencies(raw.dependencies, name);
   const models = isRecord(c) && c.models !== undefined;
   if (models) {
-    if (Object.keys(c).length !== 1 || permissions.length || hosts.length ||
+    if (Object.keys(c).length !== 1 || permissions.length || hosts.length || dependencies?.length ||
         (raw.entry !== undefined && raw.entry !== "")) throw Error("Models must be isolated, script-free resource packs");
     contributes.models = parseModelSpecs(c.models);
   } else if (name?.startsWith("traxis-model-")) {
@@ -273,6 +296,7 @@ export function parseExtManifest(raw: unknown): ExtManifest {
     homepage: str(raw.homepage),
     entry,
     permissions,
+    dependencies,
     hosts,
     contributes,
   };

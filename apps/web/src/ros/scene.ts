@@ -1,3 +1,4 @@
+import { isBridgeImage } from "./bridgeImage.ts";
 /**
  * ROS 通道 → 场景图元（P2 集成层）。
  *
@@ -70,8 +71,9 @@ export function isRosTfChannel(c: { encoding?: string; schemaName?: string } | u
 }
 
 /** 该通道是不是 ROS 的图像消息：sensor_msgs/Image（原始像素）或 CompressedImage（压缩图）。 */
-export function isRosImageChannel(c: { encoding?: string; schemaName?: string } | undefined): boolean {
-  if (!c || !c.encoding || c.encoding === "json") return false;
+export function isRosImageChannel(c: { kind?: string; encoding?: string; schemaName?: string } | undefined): boolean {
+  if (!c?.encoding) return false;
+  if (c.encoding === "json") return c.kind === "image" && isBridgeImage(c);
   const short = c.schemaName?.split("/").pop()?.toLowerCase();
   return short === "image" || short === "compressedimage";
 }

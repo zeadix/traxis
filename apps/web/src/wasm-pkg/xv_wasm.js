@@ -1005,6 +1005,21 @@ export class XvpPackage {
         }
     }
     /**
+     * A bounded schema definition for decoding the exact bytes of a query row.
+     * The encoding and name precede the schema data, each terminated by NUL.
+     * @param {number} channel_id
+     * @returns {Uint8Array | undefined}
+     */
+    target_schema(channel_id) {
+        const ret = wasm.xvppackage_target_schema(this.__wbg_ptr, channel_id);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
      * TF 快照（单个通道）。见 tf_snapshot_multi。
      * @param {number} channel_id
      * @param {number} time_ns

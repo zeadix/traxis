@@ -12,21 +12,38 @@ rosbags, mcap and Pillow. Run from the repository root.
 
 ```sh
 cargo build --release -p xv-cli
-out=$(mktemp -d)
-python3 tests/synth/gen_robots.py "$out"
-for id in amr arm grasp humanoid; do
-  diff -qr "$out/$id" "apps/web/public/samples/$id"
+for id in amr arm; do
+  python3 -B tests/synth/gen_robots.py apps/web/.dev-samples/robot-review/samples --only "$id"
 done
-node tests/synth/check-robots.mjs
+node tests/synth/check-robots.mjs --review
+node scripts/publish-samples.mjs --with-robots --dry-run
 cargo test -p xv-cli --test cli export_mcap_interleaves
 ```
 
-The generator refuses to replace an existing sample. The Node check reads the
-checked-in packages with the viewer's WASM decoder. The CLI tests export the
-arm recording and convert it back, including a time window and a topic filter.
-When intentionally changing a sample, inspect the generated files and update
-the corresponding SHA-256 entries in `robot-assets.json`. The Pages build checks
-these paths and digests before copying generated recordings into the viewer.
+The generator refuses to replace an existing sample. Vite and Vite preview use
+the two complete generated directories above instead of the original fixtures.
+The pinned archive and standard publication pack remain unchanged. Run
+`node tests/synth/check-robots.mjs` without flags to test the baseline.
+
+- **AMR** follows the safe arc around a shelf while the original plan cuts
+  towards it. At 4, 6 and 8 seconds, the odometry-to-plan distance is 0, 0.5
+  and 0 metres. Compare the navigation panel with `/amr/tracking.deviation_m`.
+- **Arm** briefly increases the command lead during the second transfer. At
+  12 seconds the lead is 340 ms and shoulder_pan feedback minus target is about
+  0.464 rad. The warning threshold is 0.34 rad. At 13 seconds the error returns
+  to zero. Inspect `/arm/tracking` or the joint panel.
+
+With the development server running at port 5183:
+
+```sh
+node apps/web/e2e/generated/robot-review.mjs
+(cd apps/web && APP_URL=http://127.0.0.1:5183 node e2e/offline-samples.mjs --review)
+```
+
+For the two review packages only, the viewer and sample publisher share
+`apps/web/src/showcase/robotDigests.json`. Review new checksums and assign a new
+revision before changing the approved bytes. The four original fixtures
+remain pinned by `robot-assets.json` and the fixture archive lock.
 
 ## `drive`: a 30 second drive
 
@@ -104,3 +121,41 @@ scripts in this repository from made-up data: ffmpeg test patterns (`testsrc2`, 
 `rgbtestsrc`, `smptebars`), functions of time, and the ROS sample recorder in `tests/ros/scripts`.
 No recording of a real vehicle, site or person is included. The packages carry the project's
 [MIT licence](../../LICENSE).
+
+## Surround replay in the launcher
+
+The optional `streaming` project uses three standalone XVP recordings. Generate them locally before opening the project in the development server. Run these commands from the repository root with Node 22.18+, FFmpeg with libx264, Python 3.10+, NumPy, Pillow 9.1+, rosbags and mcap installed.
+
+```sh
+cargo build --release -p xv-cli
+python3 -B tests/synth/gen_stream.py --missing
+pnpm --dir apps/web dev
+```
+
+Use `--only light`, `--only standard` or `--only stress` to build one profile. A plain invocation refuses existing outputs. `--missing` validates and skips existing bundles. The generator writes only the selected bundles into the ignored `apps/web/.dev-samples/showcase/` directory. Source MCAP and intermediate packages live in temporary storage. For an independent run select a fresh `--out` directory outside this repository.
+
+| Profile | AVC cameras, 15 Hz | PointCloud2, 5 Hz | Reviewed bytes |
+| --- | --- | --- | ---: |
+| light | 4 × 1280 × 720 | 10,000 points | 2,431,252 |
+| standard | 9 × 1920 × 1080 | 10,000 points | 7,122,190 |
+| stress | 9 × 1920 × 1080 | 100,000 points | 11,455,789 |
+
+The 12-second synthetic street loops every 96 metres. Each camera has its own perspective. The eight optical bars below each scene show the same binary frame number, from 0 to 179. The point cloud samples idealized road, facade and vehicle surfaces. Its regular spacing and flat colors compress well. These are interaction examples. Continue using the 14-second benchmark above for controlled measurements.
+
+Generation cross-checks the XVP against its source, decodes all frames and verifies distinct pictures, timestamps, dimensions and point counts using FFmpeg and the same WASM reader as the app. The local Vite middleware serves single-file Range requests at `/showcase/stream-standard.xvp` and its two sibling URLs. The in-view counters include data pages requested by the main and video worker threads. They exclude index and manifest bytes. A cache hit measures bytes served from cached ranges. Resident decoded frames do not increase this count.
+
+### Offline release verification
+
+```sh
+node --test scripts/test-publish-samples.mjs
+node scripts/publish-samples.mjs --with-streams --dry-run
+node scripts/publish-samples.mjs --with-streams --with-robots --dry-run
+```
+
+This dry run also requires the pinned base samples. It checks the three exact file sizes and SHA-256 values in `apps/web/src/showcase/streamDigests.json` before assembling the existing 32 MiB publication unit in memory. Encoder builds can produce different bytes. If a regenerated artifact differs, review the source, decoder checks and result independently before updating only its metadata. Never commit generated recordings. The default sample pack omits the streams and robot updates. Only a separately authorized sample release can opt into the verified set with `--with-streams --with-robots --activate --expected <current-pack-sha256>` on the reviewed release host. Rolling back restores the entire previous pack. Neither app nor website releases publish these recordings.
+
+With the development server running, execute the dedicated generated-data acceptance test. It checks synchronized seeks, playback progress in all cameras, all three layouts, Range counters and switching between profiles in isolated browser contexts.
+
+```sh
+APP_URL=http://127.0.0.1:5183 node apps/web/e2e/generated/streaming.mjs
+```
