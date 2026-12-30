@@ -49,10 +49,12 @@ export async function visit(browser,url,id) {
   const page = await browser.newPage({locale:"zh-CN",viewport:{width:1440,height:960}});
   page.setDefaultTimeout(45000);
   const errors = [], ranges = [];
+  let sampleVersion;
   page.on("pageerror",e=>errors.push(e.message));
   page.on("response",r=>{
     const u = new URL(r.url());
-    if (r.status() === 206 && u.origin === site && u.pathname.startsWith("/samples/"+id+"/")) {
+    if (r.status() === 206 && u.origin === site && u.pathname.startsWith("/samples/v/"+sampleVersion+"/samples/"+id+"/")) {
+      if (r.headers()["x-traxis-sample-version"] !== sampleVersion) errors.push("Sample version mismatch: "+u.pathname);
       ranges.push(r.headers()["content-range"]);
     }
     // The car sample has no URDF. Loading the robot model is mandatory for the arm.
@@ -64,7 +66,9 @@ export async function visit(browser,url,id) {
   });
   try {
     const loaded = page.waitForResponse(r=>r.url()===catalog && r.status()===200);
-    await Promise.all([loaded,page.goto(url+"?lang=zh",{waitUntil:"domcontentloaded"})]);
+    const [response] = await Promise.all([loaded,page.goto(url+"?lang=zh",{waitUntil:"domcontentloaded"})]);
+    sampleVersion = response.headers()["x-traxis-sample-version"];
+    assert.match(sampleVersion ?? "", /^[a-f0-9]{64}$/, "Expected a pinned public sample catalog");
     await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.samples?.length>=11,"traxis.samples:"+catalog);
     await page.waitForFunction(()=>document.querySelectorAll("[data-sample-id]").length >= 42);
     await page.locator('[data-sample-id="'+id+'"]').click();
