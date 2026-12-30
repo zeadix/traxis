@@ -139,6 +139,14 @@ const generateStreamCommand = "python3 -B tests/synth/gen_stream.py --missing";
 // alongside the chosen recording so the first frame needn't wait for a second round trip.
 const loadWorkspace = async () => (await import("./Workspace")).Workspace;
 const Workspace = lazyTool("Workspace",loadWorkspace);
+// After an explicit offline save, load the viewer while the launch page still
+// has connectivity. Never open a recording or request its bytes here.
+try {
+  if (localStorage.getItem("xv-offline-viewer") === "1") {
+    void Promise.all([loadWorkspace(), loadXvModule(), import("./pro/RecommendationPanel")])
+      .catch(() => {}); // Normal opening retries and reports any loading error.
+  }
+} catch { /* Storage may be unavailable in embedded viewers. */ }
 const McapNavigation = lazyTool("McapNavigation", async () => (await import("./McapNavigation")).McapNavigation);
 const QuickStart = lazyTool("QuickStart", async () => (await import("./QuickStart")).QuickStart, props => props.onClose());
 const DeviceCenter=lazy(()=>import("./DeviceCenter"));

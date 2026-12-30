@@ -217,15 +217,6 @@ try {
     const reqs = watch(page, BIG);
     const mis = [];
     watchMisaddressed(page, BIG, mis);
-    // Keep the exact dev-server revision or production chunk URL used by the viewer.
-    let recommendModule;
-    page.on("request", request => {
-      const url = new URL(request.url());
-      if (request.resourceType() === "script" && url.origin === new URL(BASE).origin &&
-          /\/(src\/pro\/RecommendationPanel\.tsx|assets\/RecommendationPanel-[\w-]+\.js)$/.test(url.pathname)) {
-        recommendModule = url.href;
-      }
-    });
     await page.goto(`${BASE}/?pkg=${BIG}&theme=dark${QUERY}`, { waitUntil: "domcontentloaded" });
     await waitOpened(page);
     await page.waitForTimeout(6000);
@@ -278,8 +269,7 @@ try {
     await off.page.goto(`${BASE}/?theme=dark&worker=0${QUERY}`, { waitUntil: "domcontentloaded" });
     // Only load application code before going offline. Keep the recording unopened
     // until the user enters its URL, and count all bundle requests from page creation.
-    await off.page.evaluate(() => import("/src/wasm.ts").then((m) => m.loadXvModule())).catch(() => {});
-    if (recommendModule) await off.page.evaluate(async url => { await import(url); }, recommendModule);
+    await off.page.waitForLoadState("networkidle");
     await off.page.waitForTimeout(2500); // 启动时的自动打开先落定
     await context.setOffline(true);
     await openByInput(off.page, BIG);

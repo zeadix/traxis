@@ -2178,6 +2178,7 @@ export function Workspace({
     try {
       if (lp?.bundleEntries) await cachedBytes(pkgKey, { headers: { Range: "bytes=-65536" } });
       await prepareOffline(spans);
+      try { localStorage.setItem("xv-offline-viewer", "1"); } catch { /* Optional startup hint. */ }
       const { toast } = await import("./ui/Toast");
       toast(t("view.offlineDone"), "ok"); // U8
     } catch (e) {
