@@ -11,7 +11,7 @@ from recover import api, products, run
 
 REPO = "zeadix/traxis"
 WORKFLOW = ".github/workflows/release.yml"
-MAC_JOB = "test (macos-15-intel)"
+MAC_JOB = "test (macos-latest)"
 REQUIRED = {
     "web": {"typecheck + gates + build", "traxis Pages preview and tutorial links",
             "文档站（生成物一致 + 构建）", *(f"e2e（公开样例）{n}" for n in range(1, 9))},

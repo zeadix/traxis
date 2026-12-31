@@ -88,7 +88,7 @@ jobs:
           node packaging/check-version.mjs "$VERSION"
           node --test packaging/release.test.mjs apps/desktop/scripts/acceptance.test.mjs
           python3 packaging/test_release_guard.py
-          python3 packaging/test_capacity_retry.py
+          python3 packaging/test_mac_slice.py
       - name: Select missing builds after verifying previous run provenance
         id: plan
         env:
@@ -140,7 +140,7 @@ jobs:
           retention-days: 2
 
   desktop:
-    name: Desktop ${{ matrix.platform }}
+    name: ${{ matrix.job || format('Desktop {0}', matrix.platform) }}
     permissions:
       contents: read
       actions: read
@@ -181,6 +181,8 @@ jobs:
       - name: Tauri 在 Linux 上的系统依赖（含打 AppImage 要的 librsvg，与冒烟要的 xvfb）
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb jq rpm libarchive-tools file
+      - if: matrix.platform == 'darwin-universal'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Import Authenticode certificate
         if: runner.os == 'Windows' && needs.prepare.outputs.publish == 'true' && vars.TRAXIS_UNSIGNED_SYSTEM_VERSION != needs.prepare.outputs.version
         shell: pwsh
@@ -195,7 +197,7 @@ jobs:
             "WINDOWS_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
           } finally { Remove-Item -ErrorAction SilentlyContinue $path }
       - name: Build installers and updater signatures
-        env:
+        env: &signing
           PUBLISH: ${{ needs.prepare.outputs.publish }}
           TRAXIS_REPOSITORY: ${{ github.repository }}
           TRAXIS_UPDATER_PUBLIC_KEY: ${{ vars.TRAXIS_UPDATER_PUBLIC_KEY }}
@@ -208,6 +210,26 @@ jobs:
           APPLE_PASSWORD: ${{ needs.prepare.outputs.publish == 'true' && runner.os == 'macOS' && secrets.APPLE_PASSWORD || '' }}
           APPLE_TEAM_ID: ${{ needs.prepare.outputs.publish == 'true' && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
         run: node packaging/desktop.mjs ${{ matrix.target }} ${{ matrix.platform }} ${{ matrix.formats }}
+      - name: Share the current ARM64 executable before smoke tests
+        if: matrix.share_arm
+        uses: actions/upload-artifact@v4
+        with:
+          name: traxis-arm64-${{ needs.prepare.outputs.source }}
+          path: target/aarch64-apple-darwin/release/xvdata-desktop
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Restore and verify this run's ARM64 executable
+        if: matrix.universal
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_SOURCE: ${{ needs.prepare.outputs.source }}
+        run: python3 packaging/mac_slice.py
+      - name: Merge native executables and sign Universal bundles
+        if: matrix.universal
+        env: *signing
+        run: node packaging/desktop.mjs universal-apple-darwin darwin-universal app,dmg --merge
       - name: Restore pinned synthetic inputs after bundling
         shell: bash
         run: |
@@ -235,6 +257,22 @@ jobs:
           else
             node apps/desktop/scripts/check-products.mjs "${args[@]}"
           fi
+      - name: Inspect and launch every Universal package
+        if: matrix.universal
+        shell: bash
+        env:
+          SIGNED_UPDATE: ${{ needs.prepare.outputs.publish }}
+        run: |
+          args=(darwin-universal out-universal)
+          if [[ "$SIGNED_UPDATE" == true ]]; then args+=(--signed); fi
+          node apps/desktop/scripts/check-products.mjs "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: matrix.universal
+        with:
+          name: xvdata-desktop-darwin-universal
+          path: out-universal/*
+          if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@v4
         with:
           name: xvdata-desktop-${{ matrix.platform }}

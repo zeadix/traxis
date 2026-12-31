@@ -11,17 +11,15 @@
 
 **Eine gemeinsame Zeitachse für alle Sensoren.** traxis ist eine quelloffene Visualisierungssoftware für Fahrzeuge, Roboter, Flugzeuge und Schiffe. Spielen Sie Kamerabilder, 3D-Punktwolken und Steuersignale synchron ab und untersuchen Sie Ereignisse Bild für Bild.
 
-[MIT-Lizenz, auch kommerziell kostenlos nutzbar](LICENSE)　·　Windows / Linux / macOS (Intel x64)
+[MIT-Lizenz, auch kommerziell kostenlos nutzbar](LICENSE)　·　Windows / Linux / macOS
 
 ## [Traxis herunterladen](https://traxis.zeadix.com/de/download/)
 
 **Installationspakete und portable Versionen**
 
-| Windows x64 / ARM64 | macOS Intel x64 | Linux x64 / ARM64 |
+| Windows | macOS | Linux |
 | --- | --- | --- |
-| EXE · MSI (x64) · ZIP | DMG · ZIP | DEB · RPM · AppImage |
-
-Ab Version 0.3.4 gibt es macOS-Downloads und Updates nur noch für Intel-Macs. Native Pakete für Apple-Chips und Universal-Pakete entfallen. Auf Macs mit Apple-Chip können Sie [traxis im Browser nutzen](https://traxis.zeadix.com/app/?lang=de).
+| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
 
 Öffnen Sie in der Desktop-App das Beispiel mit mehreren Kameras und wählen Sie bei Sekunde 14 den Fußgänger in der Frontkamera aus.
 
@@ -258,7 +256,7 @@ pnpm --dir apps/web check:wasm
 
 ## Build und Pakete
 
-Mit `pnpm package` erstellen Sie die Desktop-App. Der [Release-Workflow](.github/workflows/release.yml) veröffentlicht Installationspakete, portable Versionen und signierte Updates für Windows, Intel-Macs und Linux. Die zusätzlichen Werkzeuge lassen sich lokal erstellen.
+Mit `pnpm package` erstellen Sie die Desktop-App. Der [Release-Workflow](.github/workflows/release.yml) veröffentlicht Installationspakete, portable Versionen und signierte Updates für Windows, macOS und Linux. Die zusätzlichen Werkzeuge lassen sich lokal erstellen.
 
 ```sh
 pnpm package:desktop

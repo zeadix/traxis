@@ -6,21 +6,27 @@ import {closeSync,existsSync,lstatSync,mkdirSync,mkdtempSync,renameSync,openSync
 import {tmpdir} from "node:os";
 import {basename,join,resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {desktopTargets,products} from "../../../packaging/targets.mjs";
-
-export {products};
 
 const smoke=fileURLToPath(new URL("./smoke.mjs",import.meta.url));
 const config=new URL("../src-tauri/tauri.conf.json",import.meta.url);
+const matrix=JSON.parse(readFileSync(new URL("../../../packaging/targets.json",import.meta.url))).desktop;
 const run=(tool,args,options={})=>execFileSync(tool,args,{stdio:"inherit",timeout:1_200_000,...options});
+export function products(platform,version,signed){
+  const row=matrix.find(t=>t.platform===platform);
+  assert(row,"Unknown desktop platform");
+  assert.match(version,/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/);
+  const extensions=row.formats.split(",").filter(f=>f!=="app"||signed)
+    .map(f=>({app:"app.tar.gz",appimage:"AppImage",nsis:"exe"})[f]??f);
+  if(!platform.startsWith("linux-"))extensions.push("portable.zip");
+  return extensions.map(ext=>({ext,name:"traxis-desktop-"+platform+"-"+version+"."+ext}));
+}
 
 export function architecture(file,platform){
-  assert(desktopTargets.some(t=>t.platform===platform),"Unknown desktop platform");
   assert(lstatSync(file).isFile(),"Missing regular executable");
   const [os,arch]=platform.split("-");
   if(os==="darwin"){
     const types=execFileSync("lipo",["-archs",file],{encoding:"utf8"}).trim().split(/\s+/).sort();
-    assert.deepEqual(types,["x86_64"]);
+    assert.deepEqual(types,arch==="universal"?["arm64","x86_64"]:[arch==="aarch64"?"arm64":"x86_64"]);
     return;
   }
   const fd=openSync(file,"r");

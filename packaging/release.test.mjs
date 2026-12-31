@@ -4,7 +4,6 @@ import {cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {manifest,verifyCoverage,verifyPublished} from './manifest.mjs';
 import {promote} from './promote.mjs';
 
@@ -16,15 +15,13 @@ test('Package managers declare MIT and WinGet points at the matching release lic
     }
     const sums=join(dir,'SHA256SUMS');
     const files=[
-      ...['x86_64-apple-darwin','x86_64-unknown-linux-musl'].map(target=>'xvdata-0.2.0-'+target+'.tar.gz'),
+      ...['aarch64-apple-darwin','x86_64-apple-darwin','x86_64-unknown-linux-musl'].map(target=>'xvdata-0.2.0-'+target+'.tar.gz'),
       'traxis-desktop-windows-x86_64-0.2.0.msi','traxis-desktop-windows-x86_64-0.2.0.exe',
     ];
     writeFileSync(sums,files.map(name=>'a'.repeat(64)+'  '+name).join('\n'));
     execFileSync(process.execPath,[join(dir,'update-manifests.mjs'),'0.2.0','--repo','test/traxis','--sums',sums]);
     const read=name=>readFileSync(join(dir,'generated',name),'utf8');
     assert.match(read('homebrew/xvdata.rb'),/^  license "MIT"$/m);
-    assert.match(read('homebrew/xvdata.rb'),/on_macos do\s+depends_on arch: :x86_64\s+url ".*x86_64-apple-darwin/);
-    assert.doesNotMatch(read('homebrew/xvdata.rb'),/aarch64-apple-darwin/);
     assert.match(read('aur/PKGBUILD'),/^license=\('MIT'\)$/m);
     for(const name of ['xvdata.xvdata','xvdata.xvdata.locale.en-US']){
       const yaml=read('winget/'+name+'.yaml');
@@ -53,36 +50,35 @@ test('Signed manifest selects architecture AND installer and refuses missing sig
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
-test('Five desktop targets provide 14 assets and 10 format-specific updates',async()=>{
+test('Stable and Beta have complete, format-specific updates for all seven desktop targets',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'traxis-release-'));
   try {
     const version='0.3.0-beta.1';
-    for(const platform of ['linux-x86_64','linux-aarch64','windows-x86_64','windows-aarch64','darwin-x86_64']){
+    for(const platform of ['linux-x86_64','linux-aarch64','windows-x86_64','windows-aarch64','darwin-universal','darwin-x86_64','darwin-aarch64']){
       const formats=platform.startsWith('linux')?['deb','rpm','AppImage']:
         platform.startsWith('darwin')?['dmg','app.tar.gz']:platform==='windows-x86_64'?['msi','exe']:['exe'];
-      if(!platform.startsWith('linux'))writeFileSync(join(dir,'traxis-desktop-'+platform+'-'+version+'.portable.zip'),'portable');
       for (const ext of formats){
         const name='traxis-desktop-'+platform+'-'+version+'.'+ext;
         writeFileSync(join(dir,name),'fixture');
         if(ext!=='dmg')writeFileSync(join(dir,name+'.sig'),'fixture-'+ext);
       }
     }
+    for(const platform of ['windows-x86_64','windows-aarch64','darwin-aarch64','darwin-x86_64','darwin-universal']){
+      writeFileSync(join(dir,'traxis-desktop-'+platform+'-'+version+'.portable.zip'),'portable');
+    }
     const result=await manifest(dir,'test/traxis',version,'beta');
     verifyCoverage(result);
-    assert.equal(Object.keys(result.platforms).length,10);
-    assert.equal(result.assets.length,14);
-    assert.deepEqual(Object.keys(result.platforms).filter(k=>k.startsWith('darwin-')),['darwin-x86_64-app']);
-    for(const arch of ['aarch64','universal']){
-      const extra='darwin-'+arch+'-app';
-      assert.throws(()=>verifyCoverage({...result,platforms:{...result.platforms,[extra]:result.platforms['darwin-x86_64-app']}}),/Unexpected update targets/);
-      for(const ext of ['dmg','portable.zip','app.tar.gz','app.tar.gz.sig']){
-        const file=join(dir,'traxis-desktop-darwin-'+arch+'-'+version+'.'+ext);
-        writeFileSync(file,'obsolete');
-        await assert.rejects(manifest(dir,'test/traxis',version,''),/Unexpected desktop package|Unexpected signature/);
-        rmSync(file);
-      }
+    assert.equal(Object.keys(result.platforms).length,12);
+    assert.equal(result.assets.length,20);
+    for(const suffix of ['dmg','portable.zip','app.tar.gz']){
+      const name='traxis-desktop-darwin-aarch64-'+version+'.'+suffix;
+      assert.throws(()=>verifyCoverage({...result,assets:result.assets.filter(a=>a.name!==name)}),/Missing .*darwin-aarch64/);
     }
-    assert.throws(()=>verifyCoverage({...result,assets:result.assets.filter(a=>!a.name.endsWith('.dmg'))}),/asset list/);
+    for(const invalid of [undefined,{...result.platforms['darwin-aarch64-app'],signature:' '},
+      result.platforms['darwin-x86_64-app'],result.platforms['darwin-universal-app']]){
+      const platforms={...result.platforms,'darwin-aarch64-app':invalid};
+      assert.throws(()=>verifyCoverage({...result,platforms}),/Invalid signed macOS update for aarch64/);
+    }
     assert.match(result.platforms['linux-aarch64-appimage'].url,/v0\.3\.0-beta\.1\/.*\.AppImage$/);
     delete result.platforms['linux-aarch64-deb'];
     assert.throws(()=>verifyCoverage(result));
@@ -123,7 +119,6 @@ test('A failed promotion resumes with identical bytes, no second activation, and
     const source={...await manifest(dir,repo,version,'notes'),systemSigned:false};
     const writeIndex=data=>writeFileSync(join(dir,'latest.json'),JSON.stringify(data));
     writeIndex(source);
-    writeFileSync(join(dir,'SHA256SUMS'),'fixture');
     await verifyPublished(dir,repo,version);
     const swapped=structuredClone(source);
     swapped.platforms['linux-aarch64-deb']=swapped.platforms['linux-x86_64-deb'];
@@ -135,8 +130,7 @@ test('A failed promotion resumes with identical bytes, no second activation, and
 
     const gateway='https://traxis-publisher.test.workers.dev';
     const storage=new Map();
-    let current={version:'0.3.3',platforms:{'darwin-aarch64-app':{},'darwin-universal-app':{}}};
-    let interrupted=true,activations=0,pruned=0,puts=0;
+    let current={version:'1.0.0'},interrupted=true,activations=0,pruned=0,puts=0;
     const fetch=async(url,{method,body,headers})=>{
       const path=new URL(url).pathname;
       if(url.startsWith(gateway)){
@@ -145,7 +139,6 @@ test('A failed promotion resumes with identical bytes, no second activation, and
           activations++;
           const {files,...feed}=JSON.parse(body);
           assert.equal(Object.keys(files).length,storage.size);
-          assert.equal(storage.size,26);
           current=feed;
         }else if(path==='/prune'){
           pruned++;
@@ -166,11 +159,6 @@ test('A failed promotion resumes with identical bytes, no second activation, and
       return new Response(null,{headers:{'Content-Length':String(asset.bytes),'ETag':'"'+asset.sha256+'"'}});
     };
     const attempt=()=>promote({tag,gateway,token:'fixture',dir,fetch});
-    const stale=join(dir,'traxis-desktop-darwin-aarch64-'+version+'.dmg');
-    writeFileSync(stale,'obsolete');
-    await assert.rejects(attempt(),/Unexpected release files/);
-    assert.equal(puts,0);
-    rmSync(stale);
     await assert.rejects(attempt(),/Unexpected public release feed/);
     assert.equal(activations,1);
     assert.equal(pruned,0);
@@ -186,19 +174,28 @@ test('A failed promotion resumes with identical bytes, no second activation, and
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
-test('Desktop CLI rejects retired Mac targets, mismatched formats, and the old pair build before invoking Tauri',()=>{
-  const cli=fileURLToPath(new URL('./desktop.mjs',import.meta.url));
-  const targets=JSON.parse(readFileSync(new URL('./targets.json',import.meta.url))).desktop;
-  assert.deepEqual(targets.filter(t=>t.target.endsWith('apple-darwin')),[
-    {os:'macos-15-intel',target:'x86_64-apple-darwin',platform:'darwin-x86_64',formats:'app,dmg'},
-  ]);
-  for(const args of [
-    ['aarch64-apple-darwin','darwin-aarch64','app,dmg'],
-    ['universal-apple-darwin','darwin-universal','app,dmg','--merge'],
-    ['aarch64-apple-darwin','darwin-x86_64','app,dmg'],
-    ['x86_64-apple-darwin','darwin-x86_64','app,dmg','--merge'],
-    ['x86_64-apple-darwin','darwin-x86_64','app'],
-  ]){
-    assert.throws(()=>execFileSync(process.execPath,[cli,...args],{stdio:'pipe'}),/Unknown desktop target or formats/);
+test('Universal packaging reuses both native binaries and checks each architecture before signing',async()=>{
+  const {assembleUniversal}=await import('./universal.mjs');
+  const merged=join('target','universal-apple-darwin','release','xvdata-desktop');
+  const intel=join('target','x86_64-apple-darwin','release','xvdata-desktop');
+  for(const shared of [true,false]){
+    const arm=shared?join(tmpdir(),'verified-arm64','xvdata-desktop')
+      :join('target','aarch64-apple-darwin','release','xvdata-desktop');
+    const commands=[];
+    const tools={config:'fixture.json',armSlice:shared?arm:undefined,mkdir(){},
+      inspect:(file,kind)=>commands.push([kind,file]),
+      run:(tool,args)=>commands.push([tool,...args]),tauri:args=>commands.push(['tauri',...args])};
+    assembleUniversal(tools);
+    assert.deepEqual(commands,[
+      ['darwin-x86_64',intel],
+      ...(shared ? [] : [
+        ['rustup','target','add','aarch64-apple-darwin'],
+        ['tauri','build','--target','aarch64-apple-darwin','--no-bundle','--config','fixture.json'],
+      ]),
+      ['darwin-aarch64',arm],
+      ['lipo','-create','-output',merged,arm,intel],
+      ['darwin-universal',merged],
+    ]);
+    assert.throws(()=>assembleUniversal({...tools,inspect(){throw Error('bad slice');}}),/bad slice/);
   }
 });

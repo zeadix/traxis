@@ -8,7 +8,7 @@ traxis has three parts, and all three read the same XVP package:
 
 ## Install
 
-[Download the desktop app](https://traxis.zeadix.com/en/download/) for Windows, Intel Macs or Linux. To try a replay without converting a file, start with the [guided projects](./projects).
+[Download the desktop app](https://traxis.zeadix.com/en/download/) for Windows, macOS or Linux. To try a replay without converting a file, start with the [guided projects](./projects).
 
 For the command-line steps below, build `xvdata` with stable Rust. Install [FFmpeg](https://ffmpeg.org/) if you plan to transcode video.
 

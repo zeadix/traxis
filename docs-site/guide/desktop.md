@@ -1,6 +1,6 @@
 # Desktop app
 
-The desktop app runs on Windows, Intel Macs and Linux. It opens packages and recordings directly from disk and includes a native converter for single recordings and batches.
+The desktop app is the web viewer in a native window, for Windows, macOS and Linux. It adds what a browser cannot do: reading packages and recordings straight from disk, converting recordings with the native converter, and converting many recordings at once.
 
 ## Install
 
@@ -8,12 +8,9 @@ Choose a build for your operating system and processor on the [download page](ht
 
 | Platform | Files |
 | --- | --- |
-| Windows x64 | NSIS `.exe`, `.msi` and portable `.zip` |
-| Windows ARM64 | NSIS `.exe` and portable `.zip` |
-| macOS Intel x64 | `.dmg` and portable `.zip` containing the `.app` bundle |
-| Linux x64 / ARM64 | `.deb`, `.rpm` and `.AppImage` |
-
-Starting with 0.3.4, macOS downloads and updates are for Intel Macs only. Native Apple silicon (ARM64) and Universal builds are discontinued. On Apple silicon, [open the workbench in your browser](https://traxis.zeadix.com/app/?lang=en).
+| Windows | `.msi` and NSIS `.exe` |
+| macOS | `.dmg` and the `.app` bundle |
+| Linux | `.deb`, `.rpm` and `.AppImage` |
 
 To try it from source instead, you need a stable Rust toolchain, Node 22, pnpm 10 and — on Linux — the WebKitGTK 4.1 and GTK 3 development packages:
 

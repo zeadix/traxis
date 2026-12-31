@@ -154,27 +154,27 @@ class GuardTests(TestCase):
         with self.assertRaises(ValueError):
             guard.guard("publish")
 
-    def test_intel_only_macos_and_both_other_architectures(self):
+    def test_native_mac_jobs_still_cover_three_independent_products(self):
         targets = recover.targets["desktop"]
-        self.assertEqual(len(targets), 5)
-        self.assertEqual({v["platform"] for v in targets}, {
-            "darwin-x86_64", "windows-x86_64", "windows-aarch64", "linux-x86_64", "linux-aarch64",
-        })
-        mac = next(v for v in targets if v["platform"] == "darwin-x86_64")
-        self.assertEqual(mac["os"], "macos-15-intel")
-        self.assertEqual(mac["target"], "x86_64-apple-darwin")
-        self.assertEqual(guard.MAC_JOB, f"test ({mac['os']})")
-        self.assertEqual(len(recover.products("0.3.4")), 24)
+        jobs = recover.schedule(targets)
+        self.assertEqual(len(jobs), 6)
+        self.assertEqual([v["platform"] for v in jobs if v.get("share_arm")], ["darwin-aarch64"])
+        self.assertEqual([v["platform"] for v in jobs if v.get("universal")], ["darwin-x86_64"])
+        self.assertEqual(sum(v["os"] == "macos-latest" for v in jobs), 1)
+        self.assertEqual(len(recover.products("0.3.2")), 32)
+        for item in targets:
+            self.assertEqual(recover.schedule([item]), [item])
+            self.assertNotIn("job", item)
+        # Only consume paired artifacts after the complete job succeeded.
         os.environ.update(RELEASE_STATE="draft", REUSE_RUNS="123", RECOVERY_TAG=TAG)
-        intel = "xvdata-desktop-darwin-x86_64"
-        assets = {intel: [1, "a"*64], "xvdata-desktop-darwin-universal": [2, "b"*64]}
-        passed = {"Desktop darwin-x86_64": 1, "Desktop darwin-universal": 2}
+        names = ["xvdata-desktop-darwin-" + arch for arch in ("x86_64", "universal")]
+        assets = {name: [index, "a"*64] for index, name in enumerate(names, 1)}
         with patch.object(recover, "run", return_value=SHA.encode()), patch.object(
-                recover, "checked_artifacts", return_value=(passed, assets)):
+                recover, "checked_artifacts", return_value=({recover.PAIRED_MAC: 1}, assets)):
             recover.plan()
         output = dict(line.split("=", 1) for line in Path("output").read_text().splitlines())
-        self.assertEqual(json.loads(output["reuse"]), {intel: assets[intel]})
-        self.assertEqual(json.loads(output["desktop"]), [v for v in targets if v != mac])
+        self.assertEqual(json.loads(output["reuse"]), assets)
+        self.assertEqual(len(json.loads(output["desktop"])), 5)
 
     def test_platform_selection_is_only_available_for_unpublished_rehearsal(self):
         os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", PREFLIGHT_PLATFORM="windows-x86_64")
@@ -183,8 +183,7 @@ class GuardTests(TestCase):
                     if line.startswith("desktop="))
         self.assertEqual([target["platform"] for target in json.loads(line[8:])], ["windows-x86_64"])
         for overrides in ({"RELEASE_STATE": "draft"}, {"GITHUB_EVENT_NAME": "push"},
-                          {"RECOVERY_TAG": "v0.3.0"}, {"PREFLIGHT_PLATFORM": "darwin-aarch64"},
-                          {"PREFLIGHT_PLATFORM": "darwin-universal"}, {"PREFLIGHT_PLATFORM": "unknown"}):
+                          {"RECOVERY_TAG": "v0.3.0"}, {"PREFLIGHT_PLATFORM": "unknown"}):
             with patch.dict(os.environ, overrides), self.assertRaises(ValueError):
                 recover.plan()
 
@@ -194,7 +193,7 @@ class GuardTests(TestCase):
             self.assertEqual(self.receipt, guard.receipt(self.release, SHA)[0])
             guard.verify_files(guard.receipt(self.release, SHA)[1], root / "dist", True)
         guard.guard("fetch")
-        self.assertEqual(len(list(Path("dist").iterdir())), 26)
+        self.assertEqual(len(list(Path("dist").iterdir())), 34)
         os.environ["VERIFIED_RECEIPT"] = self.receipt
         guard.guard("confirm")
         self.release["assets"][0]["id"] += 1000

@@ -9,7 +9,7 @@ class CapacityTests(TestCase):
         self.run = dict(id=9, event="push", status="completed", conclusion="failure",
                         head_repository={"id": 42}, run_attempt=2, head_sha="abc",
                         head_branch="develop", path=".github/workflows/rust.yml")
-        self.job = dict(name="test (macos-15-intel)", conclusion="cancelled", id=18, steps=[])
+        self.job = dict(name="test (macos-latest)", conclusion="cancelled", id=18, steps=[])
         self.calls = []
         self.data = {"actions/runs/9": self.run,
                      "actions/runs/9/attempts/2/jobs?per_page=100":
@@ -48,10 +48,9 @@ class CapacityTests(TestCase):
 
     def test_release_tag_must_still_be_current_main(self):
         self.run.update(path=".github/workflows/release.yml", head_branch="v0.2.4")
-        for target in ("darwin-aarch64", "darwin-universal"):
-            self.job["name"] = "Desktop " + target
-            self.check()
-        self.job["name"] = "Desktop darwin-x86_64"
+        self.job["name"] = "Desktop darwin-x86_64 + darwin-universal"
+        self.check(True)
+        self.job["name"] = "Desktop darwin-universal"
         self.check(True)
         self.data["git/tags/def"]["object"]["sha"] = "old"
         self.check()

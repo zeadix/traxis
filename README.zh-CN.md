@@ -11,17 +11,15 @@
 
 **多源数据，一条时间轴。** traxis 是面向车辆、机器人、飞行器和船舶的开源数据可视化工具。同步回放多路相机、3D 点云和控制信号，逐帧追查异常。
 
-[MIT 开源，免费商用](LICENSE)　·　Windows / Linux / macOS (Intel x64)
+[MIT 开源，免费商用](LICENSE)　·　Windows / Linux / macOS
 
 ## [下载桌面版](https://traxis.zeadix.com/zh/download/)
 
 **安装包与免安装版**
 
-| Windows x64 / ARM64 | macOS Intel x64 | Linux x64 / ARM64 |
+| Windows | macOS | Linux |
 | --- | --- | --- |
-| EXE · MSI (x64) · ZIP | DMG · ZIP | DEB · RPM · AppImage |
-
-从 0.3.4 起，macOS 安装包、免安装包和更新仅面向 Intel Mac。Apple 芯片原生版和 Universal 版停止发布。使用 Apple 芯片的用户可以[在线体验](https://traxis.zeadix.com/app/?lang=zh)。
+| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
 
 从启动页打开「多相机行车」，拖到第 14 秒，点击前视相机里的行人框，在点云里查看同一目标。
 
@@ -355,7 +353,7 @@ bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
 pnpm package:desktop
 ```
 
-在对应平台上构建。Linux x64 和 ARM64 生成 DEB、RPM、AppImage，macOS 仅为 Intel x64 生成 APP 与 DMG，Windows x64 提供 MSI 与 NSIS，ARM64 提供 NSIS。只需要一种格式时，可指定目标，例如在 Linux 上运行 `pnpm package:desktop --bundles deb`。安装包不含 ffmpeg，签名、公证与手工验收见[桌面发布清单](docs/desktop-release-checklist.md)。
+在对应平台上构建。Linux x64 和 ARM64 生成 DEB、RPM、AppImage，macOS 支持 Intel、Apple Silicon 和 Universal 的 APP 与 DMG，Windows x64 提供 MSI 与 NSIS，ARM64 提供 NSIS。只需要一种格式时，可指定目标，例如在 Linux 上运行 `pnpm package:desktop --bundles deb`。安装包不含 ffmpeg，签名、公证与手工验收见[桌面发布清单](docs/desktop-release-checklist.md)。
 
 ### 桌面更新与官网下载
 

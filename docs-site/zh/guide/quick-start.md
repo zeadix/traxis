@@ -8,7 +8,7 @@ traxis 由三部分组成，三者读取同一种 XVP 包：
 
 ## 安装
 
-按系统[下载 Windows、Intel Mac 或 Linux 桌面端](https://traxis.zeadix.com/zh/download/)。想直接体验回放，可以先[跟着示例做复盘](./projects)，无需转换文件。
+按系统[下载 Windows、macOS 或 Linux 桌面端](https://traxis.zeadix.com/zh/download/)。想直接体验回放，可以先[跟着示例做复盘](./projects)，无需转换文件。
 
 下方命令行练习使用稳定版 Rust 构建的 `xvdata`。需要视频转码时，再安装 [FFmpeg](https://ffmpeg.org/)。
 

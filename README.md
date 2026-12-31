@@ -11,17 +11,15 @@
 
 **One timeline for every sensor.** traxis is an open-source visualization tool for vehicles, robots, aircraft and vessels. Replay cameras, 3D point clouds and control signals together to investigate an event frame by frame.
 
-[Free for commercial use under MIT](LICENSE)　·　Windows / Linux / macOS (Intel x64)
+[Free for commercial use under MIT](LICENSE)　·　Windows / Linux / macOS
 
 ## [Download Traxis](https://traxis.zeadix.com/en/download/)
 
 **Installers and portable builds**
 
-| Windows x64 / ARM64 | macOS Intel x64 | Linux x64 / ARM64 |
+| Windows | macOS | Linux |
 | --- | --- | --- |
-| EXE · MSI (x64) · ZIP | DMG · ZIP | DEB · RPM · AppImage |
-
-Starting with 0.3.4, macOS downloads and updates are for Intel Macs only. Native Apple silicon and Universal builds are discontinued. On Apple silicon, [try the browser version](https://traxis.zeadix.com/app/?lang=en).
+| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
 
 In the desktop app, open the multi-camera drive, seek to 14 seconds and select the pedestrian in the front camera to locate the same person in the point cloud.
 
@@ -260,7 +258,7 @@ pnpm --dir apps/web check:wasm
 
 ## Build and packaging
 
-Run `pnpm package` for a local desktop build. The [release workflow](.github/workflows/release.yml) publishes signed updates, installers and portable builds for Windows, Intel Macs and Linux. The additional tools below are built locally from source.
+Run `pnpm package` for a local desktop build. The [release workflow](.github/workflows/release.yml) publishes signed updates, installers and portable builds for Windows, macOS and Linux. The additional tools below are built locally from source.
 
 ```sh
 pnpm package:desktop

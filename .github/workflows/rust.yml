@@ -46,7 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         # PR 只跑 Linux，分支推送跑三个平台
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-15-intel", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/restore-fixtures.py
@@ -55,9 +55,9 @@ jobs:
       # 桌面壳（xv-desktop）在 Linux 上要系统的 webkit，单独放在 desktop 这个 job 里
       - name: cargo test
         run: cargo test --workspace --exclude xv-desktop
-      # Run both suites on the same Intel host used for official Mac builds.
+      # Keep both suites on ARM64 without queueing a second hosted Mac.
       - name: Desktop unit tests
-        if: matrix.os == 'macos-15-intel'
+        if: matrix.os == 'macos-latest'
         run: cargo test -p xv-desktop
 
   desktop:

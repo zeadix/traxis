@@ -1,6 +1,6 @@
 # 桌面应用
 
-桌面应用支持 Windows、Intel Mac 和 Linux。可直接从磁盘读取包和录制，也能用内置的原生转换器单独或批量转换录制。
+桌面应用是套在原生窗口里的网页查看器，支持 Windows、macOS 和 Linux。它补上了浏览器做不到的事：直接从磁盘读包和录制、用原生转换器转换录制、一次转换很多段录制。
 
 ## 安装
 
@@ -8,12 +8,9 @@
 
 | 平台 | 文件 |
 | --- | --- |
-| Windows x64 | NSIS `.exe`、`.msi`、免安装 `.zip` |
-| Windows ARM64 | NSIS `.exe`、免安装 `.zip` |
-| macOS Intel x64 | `.dmg`、含 `.app` 的免安装 `.zip` |
-| Linux x64 / ARM64 | `.deb`、`.rpm`、`.AppImage` |
-
-从 0.3.4 起，macOS 仅为 Intel Mac 提供下载和更新。Apple 芯片原生版（ARM64）和 Universal 版停止发布。使用 Apple 芯片的用户可以[在浏览器中打开工作台](https://traxis.zeadix.com/app/?lang=zh)。
+| Windows | `.msi` 和 NSIS `.exe` |
+| macOS | `.dmg` 和 `.app` 包 |
+| Linux | `.deb`、`.rpm` 和 `.AppImage` |
 
 想从源码跑起来，需要 stable 渠道的 Rust 工具链、Node 22、pnpm 10，Linux 上还要 WebKitGTK 4.1 和 GTK 3 的开发包：
 

@@ -14,31 +14,15 @@ function workspace(t){
 }
 
 test("all desktop runners check each supported format, signed apps include updater archives",()=>{
-  const formats=(platform,signed=true)=>products(platform,"1.0.0",signed).map(p=>p.ext).sort();
-  assert.deepEqual(formats("darwin-x86_64"),["app.tar.gz","dmg","portable.zip"]);
-  assert.deepEqual(formats("darwin-x86_64",false),["dmg","portable.zip"]);
-  for(const arch of ["x86_64","aarch64"]){
-    assert.deepEqual(formats("linux-"+arch),["AppImage","deb","rpm"]);
-    assert.deepEqual(formats("windows-"+arch),arch==="aarch64"?["exe","portable.zip"]:["exe","msi","portable.zip"]);
+  for(const arch of ["x86_64","aarch64","universal"]){
+    const formats=(os,signed=true)=>products(os+"-"+arch,"1.0.0",signed).map(p=>p.ext).sort();
+    assert.deepEqual(formats("darwin"),["app.tar.gz","dmg","portable.zip"]);
+    assert.deepEqual(formats("darwin",false),["dmg","portable.zip"]);
+    if(arch==="universal")continue;
+    assert.deepEqual(formats("linux"),["AppImage","deb","rpm"]);
+    assert.deepEqual(formats("windows"),arch==="aarch64"?["exe","portable.zip"]:["exe","msi","portable.zip"]);
   }
-  for(const platform of ["darwin-aarch64","darwin-universal","unknown"]){
-    assert.throws(()=>formats(platform),/Unknown desktop platform/);
-    assert.throws(()=>architecture("fixture",platform),/Unknown desktop platform/);
-  }
-});
-
-test("macOS Intel packages reject ARM and dual-architecture executables",{skip:process.platform==="win32"},t=>{
-  const root=workspace(t),previous=process.env.PATH;
-  process.env.PATH=root+":"+previous;
-  t.after(()=>{process.env.PATH=previous;});
-  writeFileSync(join(root,"lipo"),'#!/bin/sh\ntest "$1" = "-archs" && cat "$2"\n',{mode:0o755});
-  const payload=join(root,"payload");
-  writeFileSync(payload,"x86_64");
-  architecture(payload,"darwin-x86_64");
-  for(const arch of ["arm64","arm64 x86_64"]){
-    writeFileSync(payload,arch);
-    assert.throws(()=>architecture(payload,"darwin-x86_64"),assert.AssertionError);
-  }
+  assert.throws(()=>products("unknown","0.1.2",false));
 });
 
 test("mount our own DMG read-only with noninteractive MIT confirmation",()=>{

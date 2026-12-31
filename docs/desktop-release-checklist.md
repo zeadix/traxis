@@ -21,7 +21,7 @@
 
 安装与启动
 
-- [ ] 在干净用户环境解压 Windows x64 和 ARM64 便携 ZIP 并分别启动 `xvdata-desktop.exe`，解压 macOS Intel x64 便携 ZIP 并启动应用包。Linux 的 AppImage 验收见下文。
+- [ ] 在干净用户环境解压 Windows 便携 ZIP 并启动 `xvdata-desktop.exe`，解压 macOS 便携 ZIP 并启动应用包，检查 x64、ARM64 和 macOS Universal。Linux 的 AppImage 验收见下文。
 
 - [ ] 装得上；开始菜单 / 启动台 / 应用列表里的名字是 traxis、图标对（**本机**：deb 解包看过图标与 desktop 文件；没走 dpkg 安装）
 - [ ] 卸载干净。Linux 上应用首次启动会在 `~/.local/share/mime/packages/xvdata.xml` 登记自己的文件类型，卸载不会带走它，要的话手动删（**本机**）
@@ -68,11 +68,11 @@ node apps/desktop/scripts/smoke.mjs <桌面可执行文件路径>
 node --test apps/desktop/scripts/acceptance.test.mjs
 xvfb-run -a node apps/desktop/scripts/check-products.mjs linux-x86_64 out
 node apps/desktop/scripts/check-products.mjs windows-x86_64 out
-node apps/desktop/scripts/check-products.mjs darwin-x86_64 out --signed
+node apps/desktop/scripts/check-products.mjs darwin-universal out --signed
 ```
 
 - Windows 使用 7-Zip 解出 NSIS 和免安装 ZIP，用 Windows Installer 管理模式解出 x64 MSI。检查主程序的 PE 架构，再启动解出的应用。ARM64 不要求 MSI。
-- macOS 只读挂载 DMG，复制应用后卸载映像。另验免安装 ZIP。签名更新构建加 `--signed` 校验 `.app.tar.gz` 内的应用。对三种包内的主程序分别运行 `lipo -archs`，结果必须仅为 `x86_64`。
+- macOS 只读挂载 DMG，复制应用后卸载映像。另验免安装 ZIP。签名更新构建加 `--signed` 校验 `.app.tar.gz` 内的应用。用 `lipo` 核对 Intel、Apple Silicon 或 Universal 双架构。
 - Linux 使用 `dpkg-deb` 解开 DEB，使用 `bsdtar` 解开 RPM。验证 ELF 架构后执行应用。AppImage 另行解包并从 AppRun 启动。
 - 任一必需产物缺失、架构不符或启动验证失败都会终止当次构建。系统级安装、卸载、签名信任和桌面集成仍需按下文实测。
 
@@ -88,8 +88,8 @@ CARGO_NET_OFFLINE=true TRAXIS_UPDATE_DRILL=1 xvfb-run -a bash packaging/test-upd
 
 ## 在线更新
 
-- [ ] 从 0.3.4 起，核对 5 组桌面产物共 26 个文件，包括 13 个安装及免安装文件、1 个 macOS 更新包、10 份签名、`latest.json` 和 `SHA256SUMS`。macOS 更新目标仅允许 `darwin-x86_64-app`。确认清单无 ARM64、Universal 的 macOS 文件，且 Apple 芯片原生客户端不会收到 Intel 包。
-- [ ] 用同一公钥签名的前后两个版本做真实升级，分别验证 Windows x64 的 MSI、Windows x64 与 ARM64 的 NSIS、macOS Intel x64 的应用包，以及 Linux x64 与 ARM64 的 DEB、RPM 和 AppImage。确认架构、版本、安装格式、系统授权与重启行为。
+- [ ] 每次正式发布和草稿恢复都必须单独核验 macOS ARM64 原生 DMG、免安装 ZIP、更新包及签名。`darwin-aarch64-app` 必须指向同版本的原生 ARM64 更新包。不得用 Intel 或 Universal 包替代，缺件时停止发布。
+- [ ] 用同一公钥签名的前后两个版本做真实升级，分别验证 Windows MSI、NSIS，macOS Intel、Apple Silicon、Universal，Linux DEB、RPM 和 AppImage。确认架构、版本、安装格式、系统授权与重启行为。
 - [ ] 稳定版忽略预发布，Beta 清单指向可用版本。验证无更新、离线、断网重试、签名错误、同版本与降级。确认校验失败后仍可启动旧版。
 - [ ] 自动下载后需用户确认。录制、批量转换与下载期间阻止重启，任务结束后可安装，重启后布局与设置仍可用。
 - [ ] 官网下载链接、清单和 SHA256SUMS 来自同一 Release，覆盖无版本、移动端、不同架构和中英文。
