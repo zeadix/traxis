@@ -66,3 +66,25 @@ export function preferWallGL(agent: string, vendor?: string) {
   return /Linux/.test(agent) && !/Android/.test(agent) && /Chrom(?:e|ium)\//.test(agent) &&
     vendor?.toLowerCase() === "nvidia";
 }
+
+// Share the scene's adapter probe with the camera wall. Do not hold an
+// additional live WebGL context or create one for each lane.
+let glName: string | undefined;
+export function glAdapterName(context?: WebGL2RenderingContext) {
+  if (glName !== undefined) return glName;
+  let gl = context;
+  try {
+    gl ??= document.createElement("canvas").getContext("webgl2") ?? undefined;
+    const debug = gl?.getExtension("WEBGL_debug_renderer_info");
+    glName = debug && gl ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) || "" : "";
+  } catch {
+    glName = "";
+  } finally {
+    if (!context) gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return glName;
+}
+
+export function directWallVideo(agent: string, adapter = glAdapterName()) {
+  return softwareAdapter(adapter) === false && preferWallGL(agent, adapter?.match(/\bnvidia\b/i)?.[0]);
+}

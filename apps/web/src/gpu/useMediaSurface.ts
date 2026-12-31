@@ -3,7 +3,7 @@ import {useCallback, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {wallRaster} from "../wallRaster";
 import {directRaster} from "../videoPixels";
 import {createMediaRenderer} from "./video-pipeline";
-import {dimensions, softwareFallback, type MediaRenderer} from "./media";
+import {dimensions, directWallVideo, softwareFallback, type MediaRenderer} from "./media";
 
 type Preference = "auto" | "webgpu" | "webgl2" | "2d";
 export function mediaPreference(value: unknown): Preference {
@@ -12,13 +12,14 @@ export function mediaPreference(value: unknown): Preference {
 
 type Pixels = HTMLImageElement | VideoFrame;
 type Tier = Exclude<Preference, "auto">;
-type RetryReason = "webgpu" | "webgl2" | "worker" | "software" | "softwareImage";
+type RetryReason = "direct" | "webgpu" | "webgl2" | "worker" | "software" | "softwareImage";
 interface Options {
   kind: "image" | "video";
   source: object;
   preference?: unknown;
   wall?: object;
   denseWall?: boolean;
+  highRate?: boolean;
   // Video consumers receive a clone. Images remain owned by ImageSwap.
   current(): Pixels | undefined;
   displayed(canvas: HTMLCanvasElement, timestamp: number): void;
@@ -33,10 +34,17 @@ export function useMediaSurface(options: Options) {
   const {source, kind, wall} = options;
   const preference = mediaPreference(options.preference);
   const denseWall = preference === "auto" && options.denseWall === true;
+  const highRateWall = denseWall && kind === "video" && !!wall && options.highRate === true;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const callbacks = useRef(options);
   useLayoutEffect(() => { callbacks.current = options; });
   const stage = useRef<MediaRenderer["stage"]>(undefined);
+  const directDraw = useRef<((frame: VideoFrame) => void) | undefined>(undefined);
+  const borrow = useCallback((frame: VideoFrame) => {
+    if (callbacks.current.source !== source || !directDraw.current) return false;
+    directDraw.current(frame);
+    return true;
+  }, [source]);
   const sink = useRef<((frame: Pixels, origin?:object) => void) | undefined>(undefined);
   const present = useCallback((frame: Pixels, origin?:object) => {
     // A previous decoder can still call its captured output after a source switch.
@@ -44,7 +52,7 @@ export function useMediaSurface(options: Options) {
     if (callbacks.current.source === source && sink.current) sink.current(frame,origin);
     else release(frame);
   }, [source]);
-  const id = useMemo(() => ++nextSurface, [source, preference, kind, wall, denseWall]);
+  const id = useMemo(() => ++nextSurface, [source, preference, kind, wall, denseWall, highRateWall]);
   const [retry, setRetry] = useState<{id: number; start: Tier; failed: RetryReason}>();
   const attempt = retry?.id === id ? retry : undefined;
   const start = attempt?.start ?? (preference === "auto" ? "webgpu" : preference);
@@ -57,6 +65,7 @@ export function useMediaSurface(options: Options) {
     let gpu: MediaRenderer | null = null;
     let raster: ReturnType<typeof wallRaster> | undefined;
     let ctx: CanvasRenderingContext2D | null = null;
+    let direct = false;
     let failed = false, budget = false, frames = 0;
     const inactive = () => failed || abort.signal.aborted;
     const state = canvas.dataset;
@@ -66,8 +75,9 @@ export function useMediaSurface(options: Options) {
     function degrade(backend: RetryReason) {
       if (inactive()) return;
       failed = true;
+      directDraw.current = undefined;
       sink.current = undefined;
-      setRetry({id, start: backend === "webgpu" ? "webgl2" : "2d", failed: backend});
+      setRetry({id, start: backend === "direct" ? "webgpu" : backend === "webgpu" ? "webgl2" : "2d", failed: backend});
     }
     const report = (error: unknown) => { if (!inactive()) callbacks.current.error(error); };
     const displayed = (time: number, began?: number) => {
@@ -77,7 +87,7 @@ export function useMediaSurface(options: Options) {
       callbacks.current.displayed(canvas, time);
       noteMediaContent(canvas);
     };
-    const draw = (frame: Pixels, origin?:object) => {
+    const draw = (frame: Pixels, origin?:object, borrowed = false) => {
       let transferred = false;
       try {
         if (inactive()) return;
@@ -91,7 +101,7 @@ export function useMediaSurface(options: Options) {
         }
         const [width, height] = dimensions(frame);
         if (!width || !height) return;
-        if (wall && "timestamp" in frame && preference !== "2d") {
+        if (wall && "timestamp" in frame && preference !== "2d" && !direct) {
           if (!raster && !ctx && width * height >= 1600000 && attempt?.failed !== "worker") {
             try {
               raster = wallRaster(wall, canvas, displayed, () => degrade("worker"));
@@ -117,10 +127,11 @@ export function useMediaSurface(options: Options) {
         ctx.drawImage(frame, 0, 0, width, height);
         displayed(ts, began);
       } catch (error) {
-        if (gpu) degrade(gpu.backend);
+        if (direct) degrade("direct");
+        else if (gpu) degrade(gpu.backend);
         else report(error);
       } finally {
-        if (!transferred) release(frame);
+        if (!borrowed && !transferred) release(frame);
       }
     };
     const repaint = () => {
@@ -130,7 +141,10 @@ export function useMediaSurface(options: Options) {
     };
     const init = async () => {
       if (inactive()) return;
-      if (start !== "2d") {
+      // Canvas drawImage can import VideoFrame directly on this driver,
+      // avoiding a separate GL texture upload per camera on every frame.
+      direct = highRateWall && !attempt && directWallVideo(navigator.userAgent);
+      if (!direct && start !== "2d") {
         try {
           gpu = await createMediaRenderer(canvas, {
             kind, start, denseWall: denseWall && !attempt, signal: abort.signal, onFailure: degrade,
@@ -160,17 +174,21 @@ export function useMediaSurface(options: Options) {
       state.mediaBackend = gpu?.backend ?? "2d";
       stage.current = gpu?.stage;
       sink.current = draw;
+      // A worker takes ownership. Only direct Canvas2D reads synchronously
+      // without keeping or transferring the decoder's handle.
+      if (direct) directDraw.current = frame => draw(frame, frame, true);
       repaint();
     };
     // Strict Mode may immediately dispose the first mount.
     queueMicrotask(() => { void init().catch(report); });
     return () => {
       abort.abort();
+      directDraw.current = undefined;
       sink.current = undefined;
       stage.current = undefined;
       raster?.dispose();
       gpu?.destroy();
     };
-  }, [canvasKey, id, start, attempt, preference, kind, wall, denseWall]);
-  return {canvasRef, canvasKey, present, stage};
+  }, [canvasKey, id, start, attempt, preference, kind, wall, denseWall, highRateWall]);
+  return {canvasRef, canvasKey, present, stage, borrow};
 }

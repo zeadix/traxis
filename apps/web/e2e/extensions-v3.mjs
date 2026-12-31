@@ -70,12 +70,14 @@ try{
   await visible(frame);
   await click('.xv-look-toggle');
   await el('[data-extension-skins]').selectOption("signal-lab.ocean");
-  const locale=el('#xv-app-settings select:not([data-extension-skins])');
+  await click('.xv-look-toggle');
+  const locale=el('.xv-appbar .xv-language-select');
+  await visible('.xv-appbar .xv-language-select');
+  assert.equal(await locale.locator('option[value="es"]').count(),1);
   await locale.selectOption("es");
   await visible('[data-shell-menu="Herramientas"]');
   assert.equal(await page.locator("html").getAttribute("data-skin"),"signal-lab.ocean");
   await locale.selectOption("zh");
-  await click('.xv-look-toggle');
   await page.keyboard.press("Control+k");
   await el(".xv-palette__input").fill("Signal Monitor");
   await el(".xv-palette__input").press("Enter");

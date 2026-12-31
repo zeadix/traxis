@@ -149,7 +149,14 @@ function buildModule(crate, destDir, names) {
   const r = spawnSync("wasm-pack", ["build", crate, "--target", "web", "--release", "--out-dir", "pkg"], {
     cwd: repoRoot,
     stdio: "inherit",
-    env: { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join("\x1f"), CARGO_PROFILE_RELEASE_OPT_LEVEL: destDir === convertDir ? "3" : WASM_OPT_LEVEL },
+    env: {
+      ...process.env,
+      CARGO_ENCODED_RUSTFLAGS: flags.join("\x1f"),
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: destDir === convertDir ? "3" : WASM_OPT_LEVEL,
+      // Optimize across crates only for the startup module. Keep the native
+      // release and lazy converter on their existing throughput profiles.
+      ...(destDir === srcDir ? { CARGO_PROFILE_RELEASE_LTO: "fat", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1" } : {}),
+    },
   });
   if (r.status !== 0) fail(`wasm-pack build 失败：${crate}`);
   const pkg = path.join(repoRoot, crate, "pkg");

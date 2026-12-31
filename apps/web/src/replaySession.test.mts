@@ -51,6 +51,32 @@ test("views sharing a track release only their own waits", async () => {
   assert.equal(playbackGate.tick(1),false);
 });
 
+test("a painted previous exposure retires only its own wait, without hiding the outstanding frame", t => {
+  let now=0;
+  t.mock.method(performance,"now",()=>now);
+  const view=Symbol();
+  playbackGate.reset();
+  t.after(()=>playbackGate.reset());
+  playbackGate.wait(1,view,0);
+  now=99;
+  playbackGate.wait(1,view,33_333);
+  now=130;
+  playbackGate.paintedPrevious(view,-1);
+  assert.ok(playbackGate.tick(1));
+  playbackGate.paintedPrevious(view,0);
+  assert.ok(playbackGate.hasPendingFrames());
+  assert.equal(playbackGate.tick(1),false);
+  now=220;
+  playbackGate.paintedPrevious(view,0);
+  assert.ok(playbackGate.tick(1)); // time since issue, not since paint
+  playbackGate.wait(1,view,100_000);
+  playbackGate.paintedPrevious(view,33_333);
+  assert.ok(playbackGate.tick(1)); // no credit across missing exposures
+  playbackGate.wait(1,view);
+  playbackGate.paintedPrevious(view,100_000);
+  assert.ok(playbackGate.tick(1)); // seek or an unindexed source
+});
+
 test("resync previews do not rewind a paused or advancing track within the same GOP", () => {
   const track = new ReplaySession().track(1);
   const leave = track.join({promote() {}, receive(f) { f.close(); }, error() {}});
@@ -96,6 +122,38 @@ test("mirrors join paused, promote once and release the last retained frame", ()
   assert.equal(track.codec, undefined);
   assert.equal(open,0);
   assert.deepEqual(events,["leada","drawa","drawb","leadb","drawb"]);
+});
+
+test("synchronous views borrow the latest frame while mirrors and paused captures own clones", () => {
+  const track=new ReplaySession().track(1);
+  let live=0, clones=0;
+  const frame=(timestamp:number):VideoFrame=>{
+    live++;
+    let closed=false;
+    return {timestamp,clone(){assert.ok(!closed);clones++;return frame(timestamp);},
+      close(){assert.ok(!closed);closed=true;live--;}} as VideoFrame;
+  };
+  const direct:VideoFrame[]=[], owned:VideoFrame[]=[];
+  const base={promote(){},error(){},receive(f:VideoFrame){owned.push(f);}};
+  const leave=track.join({...base,borrow(f){direct.push(f);return true;}});
+  const first=frame(1);
+  track.publish(first);
+  assert.equal(direct[0],first);
+  assert.equal(clones,0);
+  const mirror=track.join({...base,borrow(){return false;}});
+  const capture=track.currentFrame()!;
+  const next=frame(2);
+  track.publish(next);
+  assert.equal(direct[1],next);
+  assert.equal(clones,3);
+  assert.notEqual(owned[1],next);
+  assert.deepEqual(owned.map(f=>f.timestamp),[1,2]);
+  leave();
+  mirror();
+  assert.equal(live,3);
+  capture.close();
+  for (const f of owned) f.close();
+  assert.equal(live,0);
 });
 
 import {TopicGraph} from "./ros/topicGraph.ts";
@@ -325,6 +383,62 @@ test("only large resident keys get a third HD slot within the normal pressure an
   assert.equal(eligible(3,hd,1_779_999),false);
   pending.submit(30, 2_000_000, ()=>{});
   assert.equal(pending.canSubmit(31,2_066_666,1_866_666,hd,1_866_666,0,3,true),false);
+});
+
+test("fast decoder callbacks reduce long lookahead only until the next slow frame or seek", () => {
+  const pressure=new ReplaySession().pressure;
+  const lane=Symbol();
+  const deliver=(timestamp:number, ms:number)=>{
+    pressure.submit(lane,{decode(){}},{timestamp} as EncodedVideoChunk,0);
+    pressure.output(lane,timestamp,ms);
+  };
+  for (let i=0; i<7; i++) deliver(i,20);
+  pressure.output(lane,20,1); // unknown output
+  assert.ok(pressure.needsThird(lane,100_000));
+  deliver(7,41);
+  assert.equal(pressure.needsThird(lane,100_000),false);
+  assert.ok(pressure.needsThird(lane,50_000));
+  assert.ok(pressure.needsThird(Symbol(),100_000));
+  deliver(8,42);
+  assert.ok(pressure.needsThird(lane,100_000));
+  for (let i=9; i<17; i++) deliver(i,10);
+  assert.equal(pressure.needsThird(lane,100_000),false);
+  pressure.reset(lane);
+  assert.ok(pressure.needsThird(lane,100_000));
+});
+
+test("nine aligned cameras restore three speculative windows per tick without starving a lane", () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes=Array.from({length:9},()=>Symbol());
+  for (const lane of lanes) {
+    pressure.submit(lane,{decode(){}},{timestamp:0} as EncodedVideoChunk,0);
+    pressure.output(lane,0,5);
+  }
+  const restored=new Set<symbol>();
+  for (let i=0;i<3;i++) {
+    const eligible=lanes.filter(lane=>pressure.allowThird(lane,i,true,true));
+    assert.equal(eligible.length,3);
+    for (const lane of eligible) restored.add(lane);
+    assert.ok(lanes.every(lane=>!pressure.allowThird(lane,i,false,true)));
+  }
+  assert.equal(restored.size,9);
+  assert.ok(lanes.every(lane=>pressure.allowThird(lane,0,true,false,35)));
+  const lane=lanes[0];
+  pressure.submit(lane,{decode(){}},{timestamp:1} as EncodedVideoChunk,10);
+  pressure.submit(lane,{decode(){}},{timestamp:2} as EncodedVideoChunk,11);
+  assert.ok(!pressure.allowThird(lane,0,true,true,35));
+  assert.ok(pressure.allowThird(lane,0,false,false,35)); // steady refill is not expansion
+  assert.ok(pressure.allowThird(lane,0,true,true,1012)); // expired callbacks do not starve a lane
+  pressure.output(lane,1,35);
+  assert.ok(pressure.allowThird(lane,0,true,true,35));
+  pressure.output(lane,2,55);
+  for (let i=1; i<=24; i++) {
+    pressure.submit(lane,{decode(){}},{timestamp:i} as EncodedVideoChunk,100*i);
+    pressure.output(lane,i,100*i+10);
+    assert.equal(pressure.needsThird(lane,100_000),i<24);
+  }
+  for (const lane of lanes.slice(0,4)) pressure.reset(lane);
+  assert.ok(pressure.allowThird(lanes[4],0,false,true));
 });
 
 test("sustained multi-camera backlog reduces only speculation, with a staged recovery", () => {
@@ -861,6 +975,25 @@ test("dense lookahead leaves room for a burst of catch-up dependencies", () => {
   assert.equal(pressure.availableAhead(lanes[1],32),3);
 });
 
+test("a ready picture leaves room for one input on an idle high-rate lane during wall backpressure", () => {
+  const pressure = new ReplaySession().pressure;
+  const lanes = Array.from({length:9}, () => Symbol());
+  const decoder = {decode() {}};
+  for (const lane of lanes) for (const timestamp of [0,1])
+    pressure.submit(lane, decoder, {timestamp} as EncodedVideoChunk, 0);
+  const lane = lanes[0];
+  assert.equal(pressure.availableAhead(lane,110,true),0);
+  pressure.output(lane,0,111);
+  assert.equal(pressure.availableAhead(lane,112,true),1);
+  pressure.output(lane,1,113);
+  assert.equal(pressure.availableAhead(lane,114),1);
+  assert.equal(pressure.availableAhead(lane,114,true),2);
+  pressure.submit(lane, decoder, {timestamp:2} as EncodedVideoChunk, 115);
+  assert.equal(pressure.availableAhead(lane,116,true),1);
+  pressure.reset(lane);
+  assert.equal(pressure.availableAhead(lane,117,true),1);
+});
+
 test("eight early I420 cameras can wait for the ninth through the third sample", () => {
   for (const format of ["I420",null]) {
     let alive=0;
@@ -1017,4 +1150,495 @@ test("pace two outstanding dependencies only after a full frame on a dense wall"
   assert.equal(pressure.backedUp(lanes[0],81,66),false);
   pressure.reset(lanes[0]);
   assert.equal(pressure.backedUp(lanes[1],81,66),false);
+});
+
+test("a cold wall waits for sibling targets, preserves real PTS and frees abandoned frames", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  let live = 0;
+  const seen: number[] = [];
+  function frame(timestamp:number): VideoFrame {
+    live++;
+    let closed = false;
+    return {timestamp, displayWidth:1280, displayHeight:720, clone:()=>frame(timestamp),
+      close(){assert.equal(closed,false); closed=true; live--;}} as VideoFrame;
+  }
+  const view = () => ({promote(){}, error(){}, receive(f:VideoFrame){seen.push(f.timestamp); f.close();}});
+  const start = () => {
+    const session = new ReplaySession();
+    const a = session.track(0), b = session.track(1);
+    assert.equal(session.joinStartup(a),false);
+    const leaveA = a.join(view()), mirror = a.join(view());
+    assert.equal(session.joinStartup(a),false);
+    mirror();
+    const leaveB = b.join(view());
+    assert.ok(session.joinStartup(a));
+    assert.ok(session.joinStartup(b));
+    a.publish(frame(3000000));
+    assert.equal(a.displayedPts,undefined);
+    assert.equal(live,1);
+    return {session,a,b,close(){leaveA(); leaveB(); assert.equal(live,0);}};
+  };
+  {
+    const {session,a,b,close}=start();
+    b.publish(frame(2999870));
+    assert.deepEqual(seen,[3000000,2999870]);
+    assert.equal(session.joinStartup(a),false);
+    close();
+  }
+  {
+    const {session,a,b,close}=start();
+    session.cancelStartup(a);
+    assert.equal(live,0);
+    b.fail("offline");
+    assert.equal(b.batch,undefined);
+    close();
+    assert.equal(seen.length,2);
+  }
+  {
+    // The slow track can be the first subscriber notified of the seek.
+    const {session,a,b,close}=start();
+    session.cancelStartup(b);
+    session.cancelStartup(a);
+    await Promise.resolve();
+    assert.equal(seen.length,2);
+    close();
+  }
+  {
+    // A low-rate sibling can still need its original frame after a short seek.
+    const {session,a,b,close}=start();
+    session.cancelStartup(b);
+    await Promise.resolve();
+    assert.equal(a.displayedPts,3000000);
+    close();
+  }
+  {
+    const {a,b,close}=start();
+    b.fail("decoder");
+    assert.equal(a.displayedPts,3000000);
+    close();
+  }
+  {
+    const {session,a,b,close}=start();
+    session.releaseStartup();
+    assert.equal(a.displayedPts,3000000);
+    assert.equal(b.batch,undefined);
+    close();
+  }
+  {
+    const {a,b,close}=start();
+    t.mock.timers.tick(399);
+    assert.equal(a.displayedPts,undefined);
+    t.mock.timers.tick(1);
+    assert.equal(a.displayedPts,3000000);
+    assert.equal(b.batch,undefined);
+    b.publish(frame(2999870));
+    assert.equal(b.displayedPts,2999870);
+    close();
+  }
+});
+
+test("a high-rate wall lends a fourth slot only to an imminent staggered key with a ready head", () => {
+  const hd = 1920*1080;
+  const pending = new DecodeWindow();
+  pending.submit(1,33_333,()=>{});
+  pending.submit(2,66_667,()=>{});
+  assert.ok(pending.canSubmit(3,100_000,0,hd,0,0,3,true));
+  pending.submit(3,100_000,()=>{});
+  const eligible = (limit=3,pixels=hd,pts=133_333,decoded=0) =>
+    pending.canSubmit(4,pts,0,pixels,decoded,0,limit,true,true);
+  assert.equal(eligible(),false);
+  let closed=0;
+  assert.ok(pending.retain({timestamp:33_333,close(){closed++;}} as VideoFrame));
+  assert.ok(eligible());
+  assert.equal(pending.canSubmit(4,133_333,0,hd,0,0,3,true),false);
+  assert.equal(eligible(2),false);
+  assert.equal(eligible(3,hd*4),false);
+  assert.equal(eligible(3,hd,160_001),false);
+  assert.equal(eligible(3,hd,133_333,-100_000),false);
+  pending.submit(4,133_333,()=>{});
+  assert.equal(pending.canSubmit(5,150_000,0,hd,0,0,3,true,true),false);
+  pending.clear();
+  assert.equal(closed,1);
+});
+
+test("dense presentation waits only for exact sibling PTS and releases on timeout, seek and detach", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session=new ReplaySession();
+  const a=session.track(0), b=session.track(1), c=session.track(2);
+  let live=0, generation=0;
+  const frame=(timestamp:number):VideoFrame=>{
+    live++;
+    let closed=false;
+    return {timestamp,displayWidth:1920,displayHeight:1080,clone:()=>frame(timestamp),
+      close(){assert.equal(closed,false);closed=true;live--;}} as VideoFrame;
+  };
+  const seen:number[]=[];
+  const view={promote(){},error(){},receive(f:VideoFrame){seen.push(f.timestamp);f.close();}};
+  const leaveA=a.join(view),leaveB=b.join(view),leaveC=c.join(view);
+  const group=(pts:number)=>{
+    const current=generation;
+    for (const track of [a,b]) session.joinTick(track,pts,pts*1000,()=>generation===current);
+  };
+  group(30);
+  // A separate exposure can have the same WebCodecs timestamp.
+  session.joinTick(c,30,30_001,()=>true);
+  assert.equal(a.batch?.holding(a,30),false);
+  a.publish(frame(30));
+  assert.equal(a.batch?.holding(a,30),true);
+  assert.equal(a.batch?.holding(a,31),false);
+  assert.equal(b.batch?.holding(b,30),false);
+  c.publish(frame(30));
+  assert.deepEqual(seen,[30]);
+  b.publish(frame(30));
+  assert.deepEqual(seen,[30,30,30]);
+  group(60);
+  a.publish(frame(60));
+  t.mock.timers.tick(11);
+  assert.equal(a.displayedPts,30);
+  t.mock.timers.tick(1);
+  assert.equal(a.displayedPts,60);
+  assert.equal(b.batch,undefined);
+  group(90);
+  b.publish(frame(90));
+  // A new clock sample need not wait for the previous deadline.
+  group(120);
+  assert.equal(b.displayedPts,90);
+  a.publish(frame(120));
+  generation++;
+  session.releaseTicks();
+  assert.equal(a.displayedPts,60);
+  group(150);
+  a.publish(frame(150));
+  b.fail("camera offline");
+  assert.equal(a.displayedPts,150);
+  group(180);
+  a.publish(frame(180));
+  leaveA();
+  leaveB();
+  leaveC();
+  t.mock.timers.tick(50);
+  assert.equal(live,0);
+  assert.deepEqual(seen,[30,30,30,60,90,150]);
+});
+
+test("a dense aligned batch accepts a late sibling but cannot hold the next exposure", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session=new ReplaySession();
+  const tracks=Array.from({length:9},(_,i)=>session.track(i));
+  let live=0;
+  const leaves=tracks.map(track=>track.join({promote(){},error(){},borrow(){return true;},receive(){assert.fail();}}));
+  function send(i:number,timestamp:number) {
+    live++;
+    tracks[i].publish({timestamp,displayWidth:1920,displayHeight:1080,close(){live--;}} as VideoFrame);
+  }
+  function begin(pts:number) {
+    for (const track of tracks) session.joinTick(track,pts,pts*1000,()=>true);
+    for (let i=0;i<8;i++) send(i,pts);
+  }
+  begin(33_333);
+  assert.ok(session.waitingForSibling);
+  t.mock.timers.tick(32);
+  assert.ok(tracks.every(track=>track.displayedPts===undefined));
+  send(8,33_333);
+  assert.equal(session.waitingForSibling,false);
+  assert.ok(tracks.every(track=>track.displayedPts===33_333));
+  begin(66_667);
+  t.mock.timers.tick(40);
+  assert.equal(session.waitingForSibling,false);
+  assert.equal(tracks[0].displayedPts,66_667);
+  assert.equal(tracks[8].displayedPts,33_333);
+  begin(100_000);
+  begin(133_333);
+  assert.equal(tracks[0].displayedPts,100_000);
+  for (const leave of leaves) leave();
+  t.mock.timers.tick(50);
+  assert.equal(live,0);
+});
+
+test("a drained decoder waits for the exact output and its siblings within one deadline", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session = new ReplaySession();
+  const lanes = Array.from({length:9}, () => Symbol());
+  const tracks = lanes.map((_, i) => session.track(i));
+  const leaves = tracks.map(track => track.join({
+    promote(){}, error(){}, borrow(){return true;}, receive(){assert.fail();},
+  }));
+  const target = 66_667;
+  let current = true, closed = 0;
+  const waiting = (i:number, now:number) =>
+    session.awaitingPresentation(lanes[i], tracks[i], target, 96, now);
+  for (const [i, track] of tracks.entries()) {
+    session.joinTick(track, 1, target*1000, () => current);
+    session.pressure.submit(lanes[i], {decode(){}}, {timestamp:target} as EncodedVideoChunk, 0);
+  }
+  assert.ok(waiting(0,32)); // Only one outstanding input, already accepted by the codec.
+  session.pressure.output(lanes[0], target, 34);
+  session.pressure.submit(lanes[0], {decode(){}}, {timestamp:100_000} as EncodedVideoChunk, 34);
+  assert.equal(waiting(0,34),false); // An unrelated future output is not the target.
+  tracks[0].publish({timestamp:target, displayWidth:64, displayHeight:48, close(){closed++;}} as VideoFrame);
+  assert.ok(waiting(0,48)); // The callback moved the target into the batch.
+  assert.equal(waiting(0,96),false);
+  assert.ok(waiting(1,95));
+  assert.equal(waiting(1,96),false);
+  session.pressure.reset(lanes[1]);
+  assert.equal(waiting(1,50),false);
+  current = false;
+  assert.equal(waiting(0,50),false);
+  t.mock.timers.tick(40);
+  assert.equal(tracks[0].displayedPts,undefined);
+  assert.equal(closed,1);
+  for (const close of leaves) close();
+});
+
+test("an older callback neither splits an adjacent handover nor rewinds the displayed frame", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session = new ReplaySession();
+  const tracks = Array.from({length:9}, (_, i) => session.track(i));
+  const leaves = tracks.map(track => track.join({
+    promote(){}, error(){}, borrow(){return true;}, receive(){assert.fail();},
+  }));
+  let generation = 0, live = 0;
+  function begin(pts:number) {
+    const revision = generation;
+    for (const track of tracks) session.joinTick(track, pts, pts*1000, () => revision === generation);
+  }
+  function send(i:number, timestamp:number) {
+    live++;
+    tracks[i].publish({timestamp, displayWidth:64, displayHeight:48, close(){live--;}} as VideoFrame);
+  }
+  begin(66_667);
+  for (let i=0; i<8; ++i) send(i,66_667);
+  begin(100_000);
+  send(8,33_333);
+  send(8,0);
+  assert.equal(tracks[8].displayedPts,33_333);
+  assert.ok(tracks.slice(0,8).every(track => track.displayedPts === undefined));
+  send(8,66_667);
+  assert.ok(tracks.every(track => track.displayedPts === 66_667));
+  send(0,100_000);
+  begin(133_333);
+  generation++;
+  send(0,0); // A real backwards seek invalidates both cohorts before the PTS check.
+  t.mock.timers.tick(80);
+  assert.equal(tracks[0].displayedPts,0);
+  for (const close of leaves) close();
+  assert.equal(live,0);
+});
+
+test("a partial wall hands off once without extending the original deadline or holding a newer frame", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session = new ReplaySession();
+  const tracks = Array.from({length:9}, (_,i) => session.track(i));
+  const seen:number[] = [];
+  const open = new Set<VideoFrame>();
+  const leave = tracks.map(track => track.join({
+    promote(){}, error(){}, receive(){assert.fail();},
+    borrow(frame){seen.push(frame.timestamp); return true;},
+  }));
+  function begin(pts:number) {
+    for (const track of tracks) session.joinTick(track,pts,pts*1000,()=>true);
+  }
+  function send(i:number, timestamp:number) {
+    const frame = {timestamp,displayWidth:1920,displayHeight:1080,close(){assert.ok(open.delete(frame));}} as VideoFrame;
+    open.add(frame);
+    tracks[i].publish(frame);
+  }
+  begin(0);
+  for (let i=0;i<6;i++) send(i,0);
+  t.mock.timers.tick(33);
+  begin(33_333);
+  send(6,0);
+  send(7,0);
+  assert.deepEqual(seen,[]);
+  send(8,0);
+  assert.deepEqual(seen,Array(9).fill(0));
+  send(0,33_333);
+  t.mock.timers.tick(36);
+  begin(66_667);
+  t.mock.timers.tick(4);
+  assert.equal(seen.at(-1),33_333);
+  send(1,66_667);
+  begin(100_000);
+  send(2,100_000);
+  assert.equal(seen.at(-1),66_667);
+  begin(200_000); // A discontinuity must release a partial cohort immediately.
+  assert.equal(seen.at(-1),100_000);
+  send(1,200_000);
+  begin(233_333);
+  for (const close of leave) close();
+  t.mock.timers.tick(80);
+  assert.equal(open.size,0);
+  assert.equal(seen.at(-1),100_000);
+});
+
+test("an entirely late exposure stays grouped until the next output, timeout or seek", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session=new ReplaySession();
+  const tracks=Array.from({length:6},(_,i)=>session.track(i));
+  let live=0, generation=0;
+  const seen:number[]=[];
+  const leaves=tracks.map(track=>track.join({promote(){},error(){},borrow(f){seen.push(f.timestamp);return true;},receive(){assert.fail();}}));
+  function send(i:number,timestamp:number) {
+    live++;
+    tracks[i].publish({timestamp,displayWidth:1920,displayHeight:1080,close(){live--;}} as VideoFrame);
+  }
+  function begin(pts:number) {
+    const revision=generation;
+    for (const track of tracks) session.joinTick(track,pts,pts*1000,()=>generation===revision);
+  }
+  begin(0);
+  begin(33_333);
+  t.mock.timers.tick(16); // No surfaces yet. Start the short timeout on output.
+  send(0,0);
+  t.mock.timers.tick(8);
+  assert.deepEqual(seen,[]);
+  for (let i=1;i<6;i++) send(i,0);
+  assert.deepEqual(seen,Array(6).fill(0));
+  begin(66_667);
+  send(0,33_333);
+  t.mock.timers.tick(12);
+  assert.equal(seen.at(-1),33_333);
+  begin(100_000);
+  send(1,66_667);
+  send(2,100_000);
+  assert.equal(seen.at(-1),66_667);
+  session.releaseTicks();
+  assert.equal(seen.at(-1),100_000);
+  begin(133_333);
+  begin(166_667);
+  send(3,133_333);
+  generation++;
+  session.releaseTicks();
+  assert.equal(seen.at(-1),100_000);
+  begin(200_000);
+  begin(233_333);
+  send(3,200_000);
+  for(const leave of leaves) leave();
+  t.mock.timers.tick(100);
+  assert.equal(live,0);
+});
+
+test("the clock receives a pacing hint only from six distinct lanes on one source tick", () => {
+  const session = new ReplaySession();
+  const tracks = Array.from({length: 7}, (_, i) => session.track(i));
+  const detach = tracks.map(track => track.join({
+    promote() {}, error() {}, receive(frame) { frame.close(); },
+  }));
+  const current = () => true;
+  for (const track of tracks.slice(0, 5)) session.joinTick(track, 100, 97, current);
+  session.joinTick(tracks[4], 100, 97, current);
+  session.joinTick(tracks[5], 100, 98, current);
+  assert.equal(session.alignedPtsNs, undefined);
+  session.joinTick(tracks[6], 100, 97, current);
+  assert.equal(session.alignedPtsNs, 97);
+  session.joinTick(tracks[0], 130, 129, current);
+  assert.equal(session.alignedPtsNs, undefined);
+  for (const leave of detach) leave();
+  assert.ok(tracks.every(track => !track.batch));
+});
+
+test("worker reuses only a completely checked range within one batch", () => {
+  const reads:number[] = [];
+  const index = {
+    gop_range_for_frame: () => JSON.stringify({path:"a",offset:8,length:8}),
+    gop_first_frame: (i:number) => i<5 ? 0 : 5,
+    frame_range_for_frame: (i:number) => {
+      reads.push(i);
+      return JSON.stringify({path:"a",offset:i===4 ? 16 : i+8,length:1});
+    },
+  };
+  const range=videoSpan(index,1);
+  range.batch(2,6);
+  for(const i of [1,2,0]) range.check(i);
+  assert.deepEqual(reads,[1,2,0]);
+  assert.throws(()=>range.through(4),RangeError);
+  range.through(5); // fallback to GOP does not validate any more packets
+  range.check(3);
+  assert.throws(()=>range.check(4),RangeError);
+  videoSpan(index,1).check(2);
+  assert.deepEqual(reads,[1,2,0,1,2,3,4,3,4,2]);
+});
+
+test("a fast lane in the next exact cohort cannot split eight waiting cameras", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session=new ReplaySession();
+  const tracks=Array.from({length:9},(_,i)=>session.track(i));
+  let live=0;
+  const leaves=tracks.map(track=>track.join({promote(){},error(){},borrow(){return true;},receive(){assert.fail();}}));
+  function send(i:number, timestamp:number, width=1920) {
+    live++;
+    tracks[i].publish({timestamp,displayWidth:width,displayHeight:1080,close(){live--;}} as VideoFrame);
+  }
+  const begin=(pts:number)=>tracks.forEach(track=>session.joinTick(track,pts,pts*1000,()=>true));
+  begin(0);
+  for(let i=0;i<8;++i) send(i,0);
+  t.mock.timers.tick(32);
+  begin(33_333);
+  send(0,33_333);
+  assert.ok(tracks[0].prior?.holding(tracks[0]));
+  assert.equal(tracks[8].prior?.holding(tracks[8]),false);
+  assert.ok(tracks.every(track=>track.displayedPts===undefined));
+  send(8,0);
+  assert.ok(tracks.every(track=>track.displayedPts===0));
+  for(let i=1;i<9;++i) send(i,33_333);
+  assert.ok(tracks.every(track=>track.displayedPts===33_333));
+  begin(66_667);
+  for(let i=0;i<8;++i) send(i,66_667);
+  t.mock.timers.tick(30);
+  begin(100_000);
+  send(0,100_000);
+  t.mock.timers.tick(10);
+  assert.equal(tracks[0].displayedPts,66_667);
+  session.releaseTicks();
+  begin(133_333);
+  for(let i=0;i<8;++i) send(i,133_333,4096);
+  begin(166_667);
+  send(0,166_667,4096);
+  assert.equal(tracks[0].displayedPts,133_333); // shared byte cap
+  for(const leave of leaves) leave();
+  t.mock.timers.tick(50);
+  assert.equal(live,0);
+});
+
+test("only recent same-PTS submissions protect an entirely late cohort for a second display turn", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const session = new ReplaySession();
+  const tracks = Array.from({length:9}, (_, i) => session.track(i));
+  const lanes = tracks.map(()=>Symbol());
+  let live = 0;
+  const leaves = tracks.map(track=>track.join({
+    promote(){}, error(){}, borrow(){return true;}, receive(){assert.fail();},
+  }));
+  const begin = (pts:number) => tracks.forEach(track=>session.joinTick(track,pts,pts*1000,()=>true));
+  const send = (i:number,timestamp:number) => {
+    live++;
+    session.pressure.output(lanes[i],timestamp);
+    tracks[i].publish({timestamp,displayWidth:1920,displayHeight:1080,close(){live--;}} as VideoFrame);
+  };
+  const now = performance.now();
+  begin(0);
+  for(const lane of lanes) session.pressure.submit(lane,{decode(){}},{timestamp:0} as EncodedVideoChunk,now);
+  assert.ok(session.pressure.cohortInFlight(0,now));
+  assert.ok(!session.pressure.cohortInFlight(1,now));
+  assert.ok(!session.pressure.cohortInFlight(0,now+221));
+  begin(33_333);
+  send(0,0);
+  send(0,33_333);
+  t.mock.timers.tick(17);
+  assert.ok(tracks.every(track=>track.displayedPts===undefined));
+  for(let i=1;i<9;i++) send(i,0);
+  assert.ok(tracks.every(track=>track.displayedPts===0));
+  assert.ok(!session.pressure.cohortInFlight(0));
+  session.releaseTicks();
+  begin(66_667);
+  for(const lane of lanes) session.pressure.submit(lane,{decode(){}},{timestamp:66_667} as EncodedVideoChunk);
+  begin(100_000);
+  send(0,66_667);
+  t.mock.timers.tick(24);
+  assert.equal(tracks[0].displayedPts,66_667);
+  for(const lane of lanes) session.pressure.reset(lane);
+  assert.ok(!session.pressure.cohortInFlight(66_667));
+  for(const leave of leaves) leave();
+  t.mock.timers.tick(60);
+  assert.equal(live,0);
 });

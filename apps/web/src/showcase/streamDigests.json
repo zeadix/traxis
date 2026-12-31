@@ -1,5 +1,6 @@
 {
   "light": {"bytes": 2431252, "sha256": "0eeb9369cf43fdcdc4dd023b94d77aa0f1675b52b756ed92f20b1b91478e4bc5"},
   "standard": {"bytes": 7122190, "sha256": "ee0ee6266dc2114eb2e0792256999f795bf4e64a81a7e4737a7df0841b142ce5"},
+  "smooth": {"bytes": 9909538, "sha256": "a18efe954b2980cc3a01662a9bea0fd96c13ecac6622226224ca95dc397bc4bb"},
   "stress": {"bytes": 11455789, "sha256": "3a1287b98ac8b2cbde6a312cc25bfb5260f06117a19b741befc2cc6fa91e225f"}
 }

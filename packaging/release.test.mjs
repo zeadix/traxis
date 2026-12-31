@@ -162,3 +162,29 @@ test('A failed promotion resumes with identical bytes, no second activation, and
     assert.equal(pruned,1);
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
+
+test('Universal packaging reuses both native binaries and checks each architecture before signing',async()=>{
+  const {assembleUniversal}=await import('./universal.mjs');
+  const merged=join('target','universal-apple-darwin','release','xvdata-desktop');
+  const intel=join('target','x86_64-apple-darwin','release','xvdata-desktop');
+  for(const shared of [true,false]){
+    const arm=shared?join(tmpdir(),'verified-arm64','xvdata-desktop')
+      :join('target','aarch64-apple-darwin','release','xvdata-desktop');
+    const commands=[];
+    const tools={config:'fixture.json',armSlice:shared?arm:undefined,mkdir(){},
+      inspect:(file,kind)=>commands.push([kind,file]),
+      run:(tool,args)=>commands.push([tool,...args]),tauri:args=>commands.push(['tauri',...args])};
+    assembleUniversal(tools);
+    assert.deepEqual(commands,[
+      ['darwin-x86_64',intel],
+      ...(shared ? [] : [
+        ['rustup','target','add','aarch64-apple-darwin'],
+        ['tauri','build','--target','aarch64-apple-darwin','--no-bundle','--config','fixture.json'],
+      ]),
+      ['darwin-aarch64',arm],
+      ['lipo','-create','-output',merged,arm,intel],
+      ['darwin-universal',merged],
+    ]);
+    assert.throws(()=>assembleUniversal({...tools,inspect(){throw Error('bad slice');}}),/bad slice/);
+  }
+});

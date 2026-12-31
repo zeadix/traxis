@@ -1,18 +1,31 @@
 import type { ChannelLike, WorkspaceLayout } from "../panels/registry";
 import digests from "./streamDigests.json" with {type:"json"};
 
-export const streamLevels = ["light", "standard", "stress"] as const;
+export const streamLevels = ["light", "standard", "smooth", "stress"] as const;
 export type StreamLevel = typeof streamLevels[number];
 export const streamBytes: Record<StreamLevel,number> = {
-  light:digests.light.bytes, standard:digests.standard.bytes, stress:digests.stress.bytes,
+  light:digests.light.bytes, standard:digests.standard.bytes, smooth:digests.smooth.bytes, stress:digests.stress.bytes,
 };
 
-/** Resolve only the three reviewed bundles. Never derive a host from a URL parameter. */
-export function streamUrl(level: StreamLevel) {
-  if (!streamLevels.includes(level)) throw Error("Unknown stream profile");
+export const streamLabels: Record<StreamLevel,string> = {
+  light:"4 × 720p15", standard:"9 × 1080p15", smooth:"9 × 1080p30", stress:"9 × 1080p15 + 100k",
+};
+
+function localStreams() {
   const preview = typeof location !== "undefined" && location.protocol==="http:" &&
     ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
-  const dir = import.meta.env?.DEV || preview ? "/showcase" : "https://traxis.zeadix.com/samples";
+  return import.meta.env?.DEV || preview;
+}
+
+// The 30 fps bundle is local until separately reviewed and published to R2.
+export function streamChoices(local = localStreams()) {
+  return streamLevels.filter(level=>local || level!=="smooth");
+}
+
+/** Resolve only named bundles. Never derive a host from a URL parameter. */
+export function streamUrl(level: StreamLevel) {
+  if (!streamLevels.includes(level)) throw Error("Unknown stream profile");
+  const dir = localStreams() ? "/showcase" : "https://traxis.zeadix.com/samples";
   return dir + "/stream-" + level + ".xvp";
 }
 

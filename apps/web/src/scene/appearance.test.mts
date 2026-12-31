@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {defaultPair, envKeys, parseSceneStyle, readSceneStyle, resolveSceneStyle, rgb, sceneRoles, type SceneStyle} from "./appearance.ts";
 import {decodePointCloud, type PointCloudMessage} from "./pointcloud.ts";
-import {legendGradient, paintCloud, type CloudFrame} from "./cloudPaint.ts";
+import {DisplayPaintBuffers, legendGradient, paintCloud, type CloudFrame} from "./cloudPaint.ts";
 
 const source = Object.freeze({r:.201,g:.422,b:.831,a:.5});
 const red = {light:"#ab1234",dark:"#ff7733"};
@@ -157,6 +157,13 @@ function scan() {
 
 test("cloud recoloring keeps original coordinates and RGB, rejects missing fields, and handles nonfinite samples",()=>{
   const frame = scan(), before = frame.vertexData.slice();
+  const fixed = resolveSceneStyle({cloud:{mode:"field",field:"z",min:0,max:255}},"light").cloudFor("/pc");
+  const data = new Float32Array(14);
+  data[2]=NaN;
+  data[9]=Infinity;
+  assert.equal(paintCloud({vertexData:data},fixed).legend?.range,undefined);
+  data[9]=15;
+  assert.deepEqual(paintCloud({vertexData:data},fixed).legend?.range,[0,255]);
   assert.deepEqual(frame.range,[5,10]);
   assert.equal(frame.vertexCount,2);
   assert.equal(before[0],103);
@@ -190,4 +197,30 @@ test("mixed ROS and imported clouds keep per-topic size, alpha and palette witho
   assert.equal(a.vertexData[6],.25);
   assert.equal(source[6],.5);
   assert.equal(Math.round(a.vertexData[3]*255),171);
+});
+
+test("single-scan paint recycles only retired display storage, never the source or active view",()=>{
+  const buffers = new DisplayPaintBuffers();
+  const frame = scan(), before = frame.vertexData.slice();
+  const config = resolveSceneStyle({cloud:{mode:"field",field:"intensity",palette:"icefire"}},"light").cloudFor();
+  const a = paintCloud(frame,config,buffers).vertexData;
+  assert.deepEqual(a,paintCloud(frame,config).vertexData);
+  const other = {...config,palette:"mono" as const};
+  const b = paintCloud(frame,other,buffers,a).vertexData;
+  assert.notEqual(a.buffer,b.buffer);
+  const c = paintCloud(frame,other,buffers,b).vertexData;
+  assert.equal(a.buffer,c.buffer);
+  assert.notEqual(a,c);
+  assert.deepEqual(b,c);
+  // If a replacement draw failed, b can still be the active scene.
+  const again = paintCloud(frame,config,buffers,b).vertexData;
+  assert.deepEqual(again,paintCloud(frame,config).vertexData);
+  assert.deepEqual(b,paintCloud(frame,other).vertexData);
+  assert.deepEqual(frame.vertexData,before);
+  const smaller = buffers.copy(before.subarray(0,7),b);
+  assert.equal(smaller.length,7);
+  assert.deepEqual(smaller,before.subarray(0,7));
+  buffers.clear();
+  assert.notEqual(buffers.copy(before).buffer,a.buffer);
+  assert.notEqual(new DisplayPaintBuffers().copy(before).buffer,a.buffer);
 });

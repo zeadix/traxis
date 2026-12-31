@@ -47,10 +47,9 @@ try {
   check("设置窗口英文", await page.getByRole("button", { name: "Panel settings", exact: true }).first().isVisible() && drawer?.includes("Drawing") && drawer.includes("Curves"), drawer?.slice(0, 60));
 
   // ---- 3. 选择器切回中文（即时生效 + 持久化写 zh） ----
-  const look=page.locator(".xv-look-toggle");
-  const language=page.locator("#xv-app-settings select");
-  check("语言设置默认收起",!(await language.isVisible()));
-  await look.click();
+  const language=page.locator(".xv-appbar .xv-language-select");
+  check("语言下拉框在设置收起时常显",await language.isVisible() && await page.locator("#xv-app-settings").isHidden());
+  check("语言下拉框有英文无障碍名称",await language.getAttribute("aria-label")==="Interface language");
   await language.selectOption("zh");
   await page.waitForTimeout(500);
   const zh = await page.evaluate(() => ({

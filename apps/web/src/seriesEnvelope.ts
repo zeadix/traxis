@@ -118,3 +118,33 @@ export function plotEnvelope(data: Samples, start: number, end: number, width: n
   }
   return index.read(start, end, width);
 }
+
+// Only the last projection of a live envelope is useful. Moving the
+// playhead or changing stroke styles does not change its geometry.
+interface Projection {
+  left:number; top:number; width:number; height:number;
+  start:number; end:number; lo:number; hi:number;
+}
+const paths = new WeakMap<Envelope, Projection & {path:Path2D}>();
+export function seriesPath(samples:Envelope, bounds:Projection) {
+  const {left,top,width,height,start,end,lo,hi} = bounds;
+  const hit = paths.get(samples);
+  if (hit && hit.left===left && hit.top===top && hit.width===width && hit.height===height &&
+      hit.start===start && hit.end===end && hit.lo===lo && hit.hi===hi) return hit.path;
+  const path = new Path2D();
+  const {t,v} = samples;
+  const range = hi - lo || 1;
+  let down = false;
+  for (let i=0; i<t.length; i++) {
+    const val = v[i];
+    if (!isPointValue(val)) { down=false; continue; }
+    const x = left + ((t[i]-start)/(end-start))*width;
+    const y = top + height - ((val-lo)/range)*height;
+    if (t.length===1) path.arc(x,y,2,0,2*Math.PI);
+    if (down) path.lineTo(x,y);
+    else path.moveTo(x,y);
+    down = true;
+  }
+  paths.set(samples,{...bounds,path});
+  return path;
+}

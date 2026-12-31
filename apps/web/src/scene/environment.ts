@@ -6,14 +6,21 @@ import { themeColor, hexToRgb01 } from "../theme.ts";
 // Keep the previous far plane for scene geometry, grid lines and hit testing.
 export const environmentReach = (radius: number) => Math.max(60, radius * 6) * Math.hypot(1, 0.45);
 
-/** The contact shadow belongs to the car, independent of grid and backdrop.
- * Three translucent rings darken the actual pixels beneath the vehicle. */
-export function appendEnvTriangles(buffers: SceneBuffers): SceneBuffers {
-  const strength = (buffers.appearance?.shadow ?? 0.5) * 2;
-  if (!buffers.carShadow || strength <= 0) return buffers;
-  const shadow: number[] = [];
+// Only the shadow strength varies. Keep one private prefix and copy it
+// into each scene so tinting or picking cannot mutate another frame.
+let lastShadow: {strength: number; data: Float32Array} | undefined;
+function contactShadow(strength: number) {
+  if (lastShadow?.strength === strength) return lastShadow.data;
+  const shadow = new Float32Array(3 * 20 * 3 * 7);
+  let offset = 0;
   const ring = (rx: number, ry: number, opacity: number) => {
-    const v = (x: number, y: number) => shadow.push(x, y, -.015, 0, 0, 0, opacity * strength);
+    const v = (x: number, y: number) => {
+      shadow[offset] = x;
+      shadow[offset+1] = y;
+      shadow[offset+2] = -.015;
+      shadow[offset+6] = opacity * strength;
+      offset += 7;
+    };
     for (let i = 0; i < 20; i++) {
       const a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10;
       v(Math.cos(a) * rx, Math.sin(a) * ry);
@@ -24,6 +31,16 @@ export function appendEnvTriangles(buffers: SceneBuffers): SceneBuffers {
   ring(2.9, 1.55, .04);
   ring(2.4, 1.25, .05);
   ring(1.9, .95, .07);
+  lastShadow = {strength, data: shadow};
+  return shadow;
+}
+
+/** The contact shadow belongs to the car, independent of grid and backdrop.
+ * Three translucent rings darken the actual pixels beneath the vehicle. */
+export function appendEnvTriangles(buffers: SceneBuffers): SceneBuffers {
+  const strength = (buffers.appearance?.shadow ?? 0.5) * 2;
+  if (!buffers.carShadow || strength <= 0) return buffers;
+  const shadow = contactShadow(strength);
 
   // Preserve the shadow prefix when opaque and translucent objects are partitioned.
   const t = buffers.triangles;

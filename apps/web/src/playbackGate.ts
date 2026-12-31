@@ -89,7 +89,10 @@ class PlaybackGate {
     this.deadline = 0;
   }
   /** 视图 → 轨道与开始等待的时间（同一个面板重复登记不刷新） */
-  private waiting = new Map<symbol, {track: number; since: number; submitted: boolean}>();
+  private waiting = new Map<symbol, {
+    track: number; since: number; submitted: boolean;
+    targetUs?: number; previousUs?: number; requestedAt?: number;
+  }>();
   private lastByteAt = 0;
   private holdSince = 0;
   private released = false;
@@ -110,10 +113,27 @@ class PlaybackGate {
   }
 
   /** 视频面板：这一轮开始取帧。 */
-  wait(trackId: number, view: symbol): void {
+  wait(trackId: number, view: symbol, targetUs?: number): void {
     const previous = this.waiting.get(view);
-    if (previous) previous.submitted = false;
-    else this.waiting.set(view, {track: trackId, since: performance.now(), submitted:false});
+    if (previous) {
+      previous.submitted = false;
+      previous.previousUs = previous.targetUs;
+      previous.targetUs = targetUs;
+      previous.requestedAt = targetUs === undefined ? undefined : performance.now();
+    } else this.waiting.set(view, {track: trackId, since: performance.now(), submitted:false, targetUs});
+  }
+
+  // A busy wall can stay exactly one exposure behind for many ticks. Once
+  // that exposure actually paints, measure the still-outstanding request
+  // from its issue time. A repeated, stale or missing paint buys no time.
+  paintedPrevious(view: symbol, timestampUs: number) {
+    const pending = this.waiting.get(view);
+    if (!pending || pending.previousUs !== timestampUs || pending.targetUs === undefined ||
+        pending.requestedAt === undefined || pending.targetUs <= timestampUs ||
+        pending.targetUs - timestampUs > 41_000) return;
+    pending.since = pending.requestedAt;
+    pending.previousUs = undefined;
+    this.settle();
   }
 
   submitted(view: symbol) {

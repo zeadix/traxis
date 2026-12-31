@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {streamBytes,streamLevels,streamLayout,streamUrl} from "../showcase/stream.ts";
+import {streamBytes,streamChoices,streamLevels,streamLayout,streamUrl} from "../showcase/stream.ts";
 import {cameraCatalog,readWall} from "../panels/wallPlan.ts";
 
 const headings=["front","rear","left","right","front_left","front_right","rear_left","rear_right","roof"];
@@ -33,4 +33,9 @@ test("unbound layouts do not invent channels and only reviewed URLs resolve",()=
     assert.equal(streamUrl(level),"https://traxis.zeadix.com/samples/stream-"+level+".xvp");
   }
   assert.throws(()=>streamUrl("../untrusted" as never));
+});
+
+test("the local 1080p30 fixture is not offered by the remote gallery",()=>{
+  assert.deepEqual(streamChoices(true),["light","standard","smooth","stress"]);
+  assert.deepEqual(streamChoices(false),["light","standard","stress"]);
 });

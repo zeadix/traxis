@@ -227,8 +227,8 @@ sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-
 ```
 
 ```sh
-cargo install tauri-cli --version "^2" --locked
-(cd apps/desktop && cargo tauri dev)
+pnpm install --frozen-lockfile
+(cd apps/desktop && pnpm exec tauri dev)
 ```
 
 ### Rebuild WASM after Rust changes
@@ -290,8 +290,7 @@ bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
 ### Desktop installers and updates
 
 ```sh
-pnpm --dir apps/web build
-(cd apps/desktop && cargo tauri build)
+pnpm package:desktop
 ```
 
 Open **About traxis** at the bottom right of the start page or click the version in the workspace toolbar. Contact the author [Kunpeng Wang](mailto:msr.rsm@qq.com), copy the email address, visit the website, [browse the source](https://github.com/zeadix/traxis), [report an issue](https://github.com/zeadix/traxis/issues), or read the [MIT License](LICENSE) offline. The gear in the top right opens the app settings.
@@ -409,7 +408,7 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### Start page and layouts
 
-The start page lists 42 synthetic projects. The browser generates 30 on demand. Eleven use existing sample packages. The camera replay offers three single-file XVP profiles. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. Change the interface language in Settings.
+The start page lists 42 synthetic projects. The browser generates 30 on demand. Eleven use existing sample packages. The camera replay offers three single-file XVP profiles. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. To change the interface language, open the globe menu to the right of the light/dark toggle.
 
 Open **Featured** for tracking, A/B comparison, camera replay or fault diagnosis. Use **By feature** to find other projects. Each **Quick guide** links to a specific time and explains what to check. Reopen it from the timeline. **Hands-on labs** offers eight exercises, including recording, conversion, redaction and private library search. Progress stays on this device.
 

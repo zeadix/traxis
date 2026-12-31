@@ -129,11 +129,7 @@ try {
   const mapped=at('.pr-settings select:has(option[data-schema="feet"])');
   assert.equal(await mapped.inputValue(),"feet");
   assert.equal(await mapped.locator("option:checked").innerText(),"✓ 足端状态");
-  const language=async lang=>{
-    await at(".xv-look-toggle").click();
-    await at("#xv-app-settings select").selectOption(lang);
-    if(await at(".xv-look-toggle").getAttribute("aria-expanded")==="true")await at(".xv-look-toggle").click();
-  };
+  const language=lang=>at(".xv-appbar .xv-language-select").selectOption(lang);
   await language("en");
   assert.equal(await mapped.locator("option:checked").innerText(),"✓ Foot states");
   assert.equal(await path.inputValue(),"feet");

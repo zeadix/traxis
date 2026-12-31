@@ -4,7 +4,7 @@
 
 ## 安装
 
-还没有发布过任何版本。发布流水线会产出这些安装包：
+在[官网下载页](https://traxis.zeadix.com/zh/download/)选择与操作系统和处理器匹配的版本。
 
 | 平台 | 文件 |
 | --- | --- |
@@ -17,7 +17,7 @@
 ```sh
 pnpm install --frozen-lockfile
 pnpm --dir apps/web dev        # 终端一
-(cd apps/desktop && cargo tauri dev)   # 终端二
+(cd apps/desktop && pnpm exec tauri dev)   # 终端二
 pnpm package:desktop          # 独立打包，无需开发服务
 ```
 

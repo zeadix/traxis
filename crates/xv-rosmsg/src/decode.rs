@@ -18,11 +18,26 @@ pub enum Wire {
 
 pub struct Decoder<'a> {
     reg: &'a TypeRegistry,
+    #[cfg(not(target_arch = "wasm32"))]
+    uint8_prefix: Option<usize>,
 }
 
 impl<'a> Decoder<'a> {
     pub fn new(reg: &'a TypeRegistry) -> Self {
-        Self { reg }
+        Self {
+            reg,
+            #[cfg(not(target_arch = "wasm32"))]
+            uint8_prefix: None,
+        }
+    }
+
+    /// For numeric summaries only. Read and bounds-check every uint8 array,
+    /// but materialize at most `limit` elements of each as JSON numbers.
+    /// All other field types and the default decoder retain the full values.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_uint8_array_prefix(mut self, limit: usize) -> Self {
+        self.uint8_prefix = Some(limit);
+        self
     }
 
     /// 解码顶层消息。
@@ -65,6 +80,27 @@ impl<'a> Decoder<'a> {
         pkg: &str,
         r: &mut Reader,
     ) -> Result<Value, String> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (FieldType::Prim(Prim::Uint8), Some(limit)) = (&f.ty, self.uint8_prefix) {
+            // Every bit pattern is valid for uint8 and alignment is one.
+            // Consume the whole slice even when only its prefix is requested,
+            // so later fields see the original CDR alignment and wire offsets.
+            let n = match f.array {
+                ArraySpec::None => return self.read_type(&f.ty, pkg, r),
+                ArraySpec::Fixed(n) => n,
+                ArraySpec::Variable => {
+                    r.align(4);
+                    r.u32()? as usize
+                }
+            };
+            if n > r.remaining() {
+                return Err(format!("数组长度非法：{} (字段 {})", n, f.name));
+            }
+            let data = r.bytes(n)?;
+            return Ok(Value::Array(
+                data.iter().take(limit).copied().map(Value::from).collect(),
+            ));
+        }
         match &f.array {
             ArraySpec::None => self.read_type(&f.ty, pkg, r),
             ArraySpec::Fixed(n) => {
@@ -333,6 +369,52 @@ mod tests {
         assert_eq!(v["pair"][0], 11);
         assert_eq!(v["pair"][1], 13);
         assert_eq!(v["label"], "world");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn uint8_summary_checks_all_bytes_and_preserves_following_fields() {
+        let r = TypeRegistry::from_sources([(
+            "test_msgs/Frame".into(),
+            "uint8[3] rgb\nuint8 kind\nuint8[] data\nuint32 stamp\nint8[3] delta\n".into(),
+        )]);
+        let full = Decoder::new(&r);
+        let summary = Decoder::new(&r).with_uint8_array_prefix(2);
+        for (wire, little) in [(Wire::Ros1, true), (Wire::Cdr, true), (Wire::Cdr, false)] {
+            let encode = |n: u32| {
+                if little {
+                    n.to_le_bytes()
+                } else {
+                    n.to_be_bytes()
+                }
+            };
+            for n in [0, 1, 2, 5] {
+                let mut b = Vec::new();
+                if wire == Wire::Cdr {
+                    b.extend([0, little as u8, 0, 0]);
+                }
+                b.extend([255, 128, 1, 42]);
+                b.extend(encode(n));
+                b.extend((0..n).map(|i| 255 - i as u8));
+                if wire == Wire::Cdr {
+                    b.resize(b.len().next_multiple_of(4), 0);
+                }
+                b.extend(encode(123_456));
+                b.extend([255, 0, 1]);
+                let mut expected = full.decode("Frame", &b, wire).unwrap();
+                assert_eq!(expected["rgb"], json!([255, 128, 1]));
+                assert_eq!(expected["data"].as_array().unwrap().len(), n as usize);
+                assert_eq!(expected["stamp"], 123_456);
+                assert_eq!(expected["delta"], json!([-1, 0, 1]));
+                for field in ["rgb", "data"] {
+                    expected[field].as_array_mut().unwrap().truncate(2);
+                }
+                assert_eq!(summary.decode("Frame", &b, wire).unwrap(), expected);
+                for cut in 0..b.len() {
+                    assert!(summary.decode("Frame", &b[..cut], wire).is_err());
+                }
+            }
+        }
     }
 
     #[test]

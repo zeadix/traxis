@@ -1,8 +1,36 @@
 // 抽稀的边界：画布宽度不是正数时必须原样返回（曾经 bucket 为负、循环出不去，整个主线程卡死）
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SeriesEnvelope, plotEnvelope } from "./seriesEnvelope.ts";
+import { SeriesEnvelope, plotEnvelope, seriesPath } from "./seriesEnvelope.ts";
 import { downsample, isPointValue, WindowSeries } from "./seriesValues.ts";
+
+test("cursor-only redraws reuse geometry, preserving gaps, isolated points and changed axes", () => {
+  class Path {
+    ops: number[][] = [];
+    moveTo(x:number,y:number) { this.ops.push([0,x,y]); }
+    lineTo(x:number,y:number) { this.ops.push([1,x,y]); }
+    arc(x:number,y:number) { this.ops.push([2,x,y]); }
+  }
+  const original = Object.getOwnPropertyDescriptor(globalThis,"Path2D");
+  Object.defineProperty(globalThis,"Path2D",{configurable:true,value:Path});
+  try {
+    const bounds={left:1,top:2,width:100,height:40,start:0,end:4,lo:0,hi:4};
+    const samples={t:[0,1,2,3,4],v:[0,2,null,4,3]};
+    const path=seriesPath(samples,bounds);
+    assert.deepEqual((path as unknown as Path).ops,[[0,1,42],[1,26,22],[0,76,2],[1,101,12]]);
+    assert.equal(seriesPath(samples,{...bounds}),path);
+    for (const key of Object.keys(bounds) as (keyof typeof bounds)[]) {
+      const prev=seriesPath(samples,bounds);
+      assert.notEqual(seriesPath(samples,{...bounds,[key]:bounds[key]+1}),prev);
+    }
+    assert.notEqual(seriesPath(samples,bounds),seriesPath({...samples},bounds));
+    assert.deepEqual((seriesPath({t:[2],v:[2]},bounds) as unknown as Path).ops,[[2,51,22],[0,51,22]]);
+    assert.deepEqual((seriesPath({t:[],v:[]},bounds) as unknown as Path).ops,[]);
+  } finally {
+    if (original) Object.defineProperty(globalThis,"Path2D",original);
+    else Reflect.deleteProperty(globalThis,"Path2D");
+  }
+});
 
 test("continuous windows preserve sparse samples, gaps and equal timestamps without inventing points", () => {
   const empty = () => ({times:[], values:[]});

@@ -12,8 +12,8 @@ import { TopicSelect } from "./ui/TopicSelect";
  * - 跟随播放：画当前播放头竖线 + 各曲线在该时刻的值；点击图表跳转全局播放位置；
  * - 游标同步：悬停任一 Plot，其余 Plot 同一时刻画联动竖线（plotSync 发布/订阅）。
  */
-import { plotEnvelope } from "./seriesEnvelope";
-import { isPointValue, type SeriesValue } from "./seriesValues";
+import { plotEnvelope, seriesPath } from "./seriesEnvelope";
+import { type SeriesValue } from "./seriesValues";
 import {useCallback, useEffect, useMemo, useId, useRef, useState, type CSSProperties} from "react";
 import { getLocale, t } from "./i18n";
 import { Button } from "./ui/Button";
@@ -434,8 +434,11 @@ export function PlotPanel({ targetCurve,targetObject,targetReports,onTarget,ds, 
     const dpr = window.devicePixelRatio || 1;
     const w = boxW || canvas.clientWidth || 600;
     const h = Math.max(24, boxH);
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
+    // Setting even the same dimension discards the backing store. During
+    // playback only the cursor changes on most redraws.
+    const width = Math.floor(w * dpr), height = Math.floor(h * dpr);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -521,31 +524,16 @@ export function PlotPanel({ targetCurve,targetObject,targetReports,onTarget,ds, 
     // 曲线（共享 Y 或独立 Y；X 用各自的采样时间）；抽块概览用虚线——提醒这不是全量数据
     const tRange = tMax - tMin;
     for (const s of visible) {
-      const { t, v } = plotEnvelope(s.data!, tMin, tMax, plotW * dpr);
+      const samples = plotEnvelope(s.data!, tMin, tMax, plotW * dpr);
       // 独立 Y：用该序列自身值域归一化（多量纲同图对比）
       const lo = s.ownAxis ? s.data!.min : vMin;
       const hi = s.ownAxis ? s.data!.max : vMax;
-      const range = hi - lo || 1;
       ctx.strokeStyle = cssColor(s.color);
       ctx.lineWidth = lineWidth;
       ctx.setLineDash(s.data!.sampled ? [6, 4] : []);
-      ctx.beginPath();
-      // 没有值的点（inf / nan）把曲线断开：不连过去，也不落到 0
-      let penDown = false;
-      for (let i = 0; i < t.length; i++) {
-        const val = v[i];
-        if (!isPointValue(val)) {
-          penDown = false;
-          continue;
-        }
-        const x = padL + ((t[i] - tMin) / tRange) * plotW;
-        const y = padT + plotH - ((val - lo) / range) * plotH;
-        if (t.length === 1) ctx.arc(x, y, 2, 0, 2 * Math.PI);
-        if (penDown) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-        penDown = true;
-      }
-      ctx.stroke();
+      ctx.stroke(seriesPath(samples, {
+        left:padL, top:padT, width:plotW, height:plotH, start:tMin, end:tMax, lo, hi,
+      }));
       ctx.setLineDash([]);
     }
     // 抽块概览的标注（曲线右上方）；画布上留一份数据属性给诊断 / e2e 读

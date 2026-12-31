@@ -48,6 +48,8 @@ class CapacityTests(TestCase):
 
     def test_release_tag_must_still_be_current_main(self):
         self.run.update(path=".github/workflows/release.yml", head_branch="v0.2.4")
+        self.job["name"] = "Desktop darwin-x86_64 + darwin-universal"
+        self.check(True)
         self.job["name"] = "Desktop darwin-universal"
         self.check(True)
         self.data["git/tags/def"]["object"]["sha"] = "old"

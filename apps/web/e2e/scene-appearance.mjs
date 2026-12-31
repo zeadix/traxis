@@ -206,8 +206,8 @@ try {
     await menu.click();
     await settings.locator(`[data-skin-option="${skin}"]`).click();
     assert.equal(await page.locator("html").getAttribute("data-skin"), skin);
-    await settings.locator("select").selectOption(lang);
     if (await settings.isVisible()) await menu.click();
+    await page.locator(".xv-appbar .xv-language-select").selectOption(lang);
     await drawer.getByText(lang === "en" ? "3D appearance" : "3D 外观", { exact: true }).waitFor();
     await assertFits();
     const light = await env.locator("[data-scheme=light]").last().inputValue();

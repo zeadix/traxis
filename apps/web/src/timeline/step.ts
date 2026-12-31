@@ -47,3 +47,55 @@ export function stepFrames(frames: FrameTable | null | undefined, currentNs: num
   if (i < 0) return startNs;
   return frames[Math.max(i - (n - 1), 0)];
 }
+
+// A late display callback can cross a second exposure by a few milliseconds.
+// Keep the first due sample for this refresh only. Return the exact remainder
+// on the next advancing tick, never accumulate a slower playback rate.
+export class ExposurePacer {
+  private carryNs = 0;
+  reset() { this.carryNs = 0; }
+
+  advance(frames: FrameTable, from: number, to: number, boundary: number, alignedNs?: number, waitingForSibling = false) {
+    if (this.carryNs) {
+      const next = to + this.carryNs;
+      this.reset();
+      return next;
+    }
+    if (alignedNs === undefined || to >= boundary || (!waitingForSibling && to - from < 20e6)) return to;
+    const i = upperIndex(frames, from);
+    if (i === 0 || frames[i-1] !== alignedNs || i >= frames.length) return to;
+    // The last one or two decoders can complete between display callbacks.
+    // Keep the current exposure only when barely crossing the next sample.
+    // Return the entire carry on the next tick even if still waiting.
+    const span = frames[i] - alignedNs;
+    if (waitingForSibling && span >= 30e6 && span <= 41e6 && to >= frames[i]) {
+      const until = Math.max(from, frames[i] - onFrameTolerance(frames));
+      if (to - until <= 12e6) {
+        this.carryNs = to - until;
+        return until;
+      }
+    }
+    if (i+1 >= frames.length || to - from < 20e6) return to;
+    const first = frames[i], second = frames[i+1];
+    const period = second - first;
+    if (period < 20e6 || period > 41e6 || to < second) return to;
+    const limit = second - onFrameTolerance(frames);
+    if (to - limit > 16e6) return to;
+    this.carryNs = to - limit;
+    return limit;
+  }
+}
+
+// The last indexed PTS is the start of a picture, not its end. Only infer
+// a display interval for a regular high-rate tail ending exactly at the
+// recording boundary. The sensor clock remains clamped to actual samples.
+export function finalExposureNs(frames: FrameTable | null, end: number) {
+  if (!frames || frames.length < 5 || frames[frames.length-1] !== end) return 0;
+  const first = frames.length - 5;
+  const period = (end - frames[first]) / 4;
+  if (period < 16e6 || period > 41e6) return 0;
+  for (let i=first+1; i<frames.length; ++i) {
+    if (Math.abs(frames[i]-frames[i-1]-period)>2000) return 0;
+  }
+  return period;
+}

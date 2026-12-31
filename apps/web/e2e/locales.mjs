@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch();
@@ -23,17 +24,30 @@ try {
   await page.goto(base+"/?sample=aeb");
   await at("[data-panel-id]").first().waitFor();
   const panels = await at("[data-panel-id]").evaluateAll(nodes => nodes.map(n=>n.dataset.panelId));
-  await at(".xv-look-toggle").click();
-  const picker = at("#xv-app-settings select:not([data-extension-skins])");
+  // Playback should leave the static controls mounted, but switching locales
+  // must refresh them even for two locales sharing the English base strings.
+  await at('[data-demo-layout="demo:aeb:0"]').waitFor();
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => Number(document.querySelector("canvas.xv-timeline")?.getAttribute("aria-valuenow")) > .2);
+  const picker = at(".xv-appbar .xv-language-select");
+  assert.ok(await picker.isVisible());
+  assert.deepEqual(await picker.locator("option").evaluateAll(options => options.map(option=>option.value).sort()), ["de","en","fr","ja","zh"]);
   for (const [lang, name] of [["fr","Outils"],["de","Werkzeuge"],["en","Tools"],["ja","ツール"]]) {
     await picker.selectOption(lang);
     await at(`[data-shell-menu="${name}"]`).waitFor();
     assert.equal(await picker.inputValue(),lang);
+    const words = lang === "en" ? {} : JSON.parse(await readFile(new URL(`../src/locales/${lang}.json`, import.meta.url),"utf8"));
+    const label = key => words[key] ?? key;
+    assert.equal(await picker.getAttribute("aria-label"),label("Interface language"));
+    assert.equal(await at("#xv-device-open").getAttribute("aria-label"),label("Devices & recording"));
+    assert.equal(await at("[data-window-switch=topics]").getAttribute("aria-label"),label("Topics"));
+    assert.equal(await at("[data-layout-search]").getAttribute("placeholder"),label("Search layouts"));
     assert.deepEqual(await at("[data-panel-id]").evaluateAll(nodes => nodes.map(n=>n.dataset.panelId)),panels);
   }
   await page.reload();
   await at('[data-shell-menu="ツール"]').waitFor();
+  assert.equal(await picker.inputValue(),"ja");
   assert.equal(await page.evaluate(()=>localStorage.getItem("xv-lang")),"ja");
   assert.deepEqual(errors,[]);
-  console.log("OK language links, settings, panel identity and reload");
+  console.log("OK language links, app bar switch, panel identity and reload");
 } finally { await browser.close(); }

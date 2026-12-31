@@ -7,6 +7,20 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-31
+
+### 中文
+
+- 改进多路相机的首次出画与循环同步，减少九路 1080p30 视频与点云同时播放时的内存占用。新增可在本地生成的九路 30 FPS 相机与 10 Hz 点云示例。
+- 优化桌面端 MCAP 转 XVP 时的大图像校验和 ROS 数值摘要，保留原始数据及完整输出校验。
+- 语言下拉框移到顶栏明暗切换按钮右侧，窄窗口可通过地球图标打开。
+
+### English
+
+- Improved camera synchronization at startup and across loops, and reduced memory use during nine-camera 1080p30 playback with point clouds. A new local sample generator pairs nine 30 FPS streams with 10 Hz LiDAR.
+- Sped up native MCAP to XVP conversion for large images and ROS numeric summaries while preserving the original data and full output verification.
+- Moved the language picker next to the light and dark mode switch. Use the globe icon in narrow windows.
+
 ## [0.3.2] - 2026-12-30
 
 ### 中文

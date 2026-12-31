@@ -15,7 +15,7 @@ they are installed on (esbuild, rollup, napi downloads) are not included.
 | react-dom | 19.2.8  | MIT     | https://react.dev/ |
 | scheduler | 0.27.0  | MIT     | https://react.dev/ |
 
-## Everything else (175 packages)
+## Everything else (176 packages)
 
 ### Apache-2.0 (https://spdx.org/licenses/Apache-2.0.html)
 
@@ -25,6 +25,12 @@ they are installed on (esbuild, rollup, napi downloads) are not included.
 | playwright               | 1.62.1  | https://playwright.dev                                             |
 | playwright-core          | 1.62.1  | https://playwright.dev                                             |
 | typescript               | 5.9.3   | https://www.typescriptlang.org/                                    |
+
+### Apache-2.0 OR MIT
+
+| Package         | Version | Homepage                                   |
+| --------------- | ------- | ------------------------------------------ |
+| @tauri-apps/cli | 2.11.4  | https://github.com/tauri-apps/tauri#readme |
 
 ### BSD
 

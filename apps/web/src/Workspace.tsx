@@ -1761,6 +1761,30 @@ export function Workspace({
   </div>,[addWorkspace,openSingleton,currentName,dirty,lang]);
   const videoBound = useMemo(() => new Set([...idsOf(layout?.inner.tree??null)].map(k=>layout!.inner.windows[k])
       .filter(w=>w?.type==="video").map(w=>w.bindId)), [layout?.inner]);
+
+  // The layout library can contain dozens of previews. Keep its DOM and
+  // handlers stable while playing, including when it shares a tab group.
+  // Its own search, storage, registry and gallery subscriptions remain live.
+  const undoReplacement = historyRef.current.past.at(-1)?.replace ? undoLayout : undefined;
+  const layoutsDock = useMemo(() => layout && (
+    <DemoDock key={pkgKey} project={project} url={pkgKey} layout={layout}
+      title={sample?.name ?? t("view.layouts")} channels={channels} tracks={videoTrackIds} dirty={dirty}
+      save={saveCurrent} apply={applyLayout} onReset={resetInner} onUndo={undoReplacement}
+      onEntryChanged={(key:string,next?:string)=>setLayout(cur=>cur?.layoutEntry===key?{...cur,layoutEntry:next}:cur)}/>
+  ), [pkgKey, project, layout, sample?.name, channels, videoTrackIds, dirty, saveCurrent, applyLayout,
+    resetInner, undoReplacement, setLayout, lang, extRevision]);
+  const durationNs = t1 - t0;
+  const topicsDock = useMemo(() => (
+    <TopicsPanel channels={channels} durationNs={durationNs} onOpenChannel={channelId => {
+      const ch = channels.find(c => c.id === channelId);
+      if (ch) addPanelForChannel(ch);
+    }}/>
+  ), [channels, durationNs, addPanelForChannel, lang, extRevision]);
+  const outerTree = layout?.outerTree;
+  const rail = useMemo(() => outerTree && (
+    <WindowRail tree={outerTree} toggle={toggleWindow} launch={onShowLaunch} open={openSingleton}
+      selection={()=>showDetails(v=>!v)} details={details} detailRef={detailButton}/>
+  ), [outerTree, toggleWindow, onShowLaunch, openSingleton, details, lang, extRevision]);
   // ---- 外层磁贴渲染（单例窗口）----
   const renderOuterTile = useCallback((id: string, path: MosaicPath) => {
     if (isWorkspaceId(id) && layout) {
@@ -1847,11 +1871,7 @@ export function Workspace({
     if (id === SINGLETON_LAYOUTS) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          {layout && <DemoDock key={pkgKey} project={project} url={pkgKey} layout={layout}
-            title={sample?.name ?? t("view.layouts")} channels={channels} tracks={videoTrackIds} dirty={dirty}
-            save={saveCurrent} apply={applyLayout} onReset={resetInner}
-            onUndo={historyRef.current.past.at(-1)?.replace?undoLayout:undefined}
-            onEntryChanged={(key:string,next?:string)=>setLayout(cur=>cur?.layoutEntry===key?{...cur,layoutEntry:next}:cur)}/>}
+          {layoutsDock}
         </DockWindow>
       );
     }
@@ -1959,14 +1979,7 @@ export function Workspace({
     if (id === SINGLETON_TOPICS) {
       return (
         <DockWindow path={path} title={<><Icon name={windowIcons[id]} size={15}/>{t(VIEW_SINGLETONS[id].title)}</>} className="xv-mosaic-window xv-mosaic-window--view" toolbarControls={<WindowControls />}>
-          <TopicsPanel
-            channels={channels}
-            durationNs={t1 - t0}
-            onOpenChannel={(channelId) => {
-              const ch = channels.find((c) => c.id === channelId);
-              if (ch) addPanelForChannel(ch);
-            }}
-          />
+          {topicsDock}
         </DockWindow>
       );
     }
@@ -1997,7 +2010,7 @@ export function Workspace({
     // 依赖必须写全：这里渲染的窗口（时间轴、TF、标注…）拿的都是闭包里的值，
     // 漏一个就只在别的依赖碰巧变化时才更新（曾经漏了播放状态，时间轴的循环区间因此永远不出现）
   }, [linkedObject,
-    layout, project, sample?.name, dirty, saveCurrent, applyLayout, undoLayout,
+    layout, project, layoutsDock, topicsDock,
     onShowLaunch, onPickFile, onConnectSource, onShowGuide, projectName, projectLocation, desktop,
     generateReview,
     settingsFor,
@@ -2274,8 +2287,7 @@ export function Workspace({
       {paletteOpen && <Suspense fallback={null}><CommandPalette source={pkgKey.split(/[?#]/)[0].split("/").pop()??""} channels={channels} openField={openField} open={paletteOpen} commands={[...commands,...plugins.commands]} onClose={() => setPaletteOpen(false)} /></Suspense>}
       {monitorOpen && <Suspense fallback={null}><RenderMonitor onClose={closeMonitor}/></Suspense>}
       <div className="xv-desk-body">
-        <WindowRail tree={layout.outerTree} toggle={toggleWindow} launch={onShowLaunch} open={openSingleton}
-          selection={()=>showDetails(v=>!v)} details={details} detailRef={detailButton}/>
+        {rail}
         <div
           className="xv-workspace-surface"
           onDragOver={(e) => {

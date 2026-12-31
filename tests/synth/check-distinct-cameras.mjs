@@ -1,4 +1,4 @@
-// Validate the synthetic 9 × 1080p15 benchmark using the viewer's real XVP
+// Validate the synthetic camera benchmarks using the viewer's real XVP
 // frame index. Only counts and digests go into the performance evidence.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -11,9 +11,10 @@ const root = process.argv[2];
 if (!root) throw Error("Usage: node tests/synth/check-distinct-cameras.mjs DIRECTORY");
 const read = name => readFileSync(join(root, name));
 const hash = data => createHash("sha256").update(data).digest("hex");
-const fps = 15;
 const profile = process.argv[3];
-if (profile && !["light","standard","stress"].includes(profile)) throw Error("Unknown camera profile");
+const fps = profile==="smooth" ? 30 : 15;
+const lidarHz = profile==="smooth" ? 10 : 5;
+if (profile && !["light","standard","smooth","stress"].includes(profile)) throw Error("Unknown camera profile");
 const [width,height,count]=profile==="light" ? [1280,720,4] : [1920,1080,9];
 const frames = fps * (profile ? 12 : 14);
 const manifest = JSON.parse(read("manifest.json"));
@@ -68,8 +69,10 @@ try {
     assert.ok(lidar);
     const points=profile==="stress"?100_000:10_000;
     for(const path of JSON.parse(pkg.pack_paths_for_channels(Uint16Array.of(lidar.id)))) pkg.add_pack(path,read(path));
-    for(let n=0;n<60;n++) {
-      const scan=pkg.ros_pointcloud2_vertices(lidar.id,pkg.start_time_ns()+n*200_000_000);
+    for(let n=0;n<12*lidarHz;n++) {
+      const stamp=pkg.start_time_ns()+n*(1e9/lidarHz);
+      const scan=pkg.ros_pointcloud2_vertices(lidar.id,stamp);
+      assert.equal(pkg.latest_log_time(lidar.id,stamp),stamp,"Missing LiDAR sample");
       assert.equal(scan.length,4+28*points);
       assert.equal(Buffer.from(scan).readUInt32LE(),points);
     }

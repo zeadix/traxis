@@ -26,9 +26,11 @@ try{
       const appearance=page.locator(".xv-look-toggle");
       await appearance.focus();
       await page.keyboard.press("Enter");
-      await page.locator(".xv-look select").waitFor();
+      const skins=page.locator("#xv-app-settings [role=radiogroup]");
+      await skins.waitFor();
       await page.keyboard.press("Escape");
-      await page.locator(".xv-look select").waitFor({state:"hidden"});
+      await skins.waitFor({state:"hidden"});
+      assert.ok(await page.locator(".xv-appbar .xv-language-select").isVisible());
       assert.ok(await appearance.evaluate(b=>document.activeElement===b));
     }
   }

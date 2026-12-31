@@ -48,7 +48,80 @@ export class ReplaySession {
   readonly chunks = new LoopChunks();
   readonly pressure = new DecodePressure();
   private tracks = new Map<number, TrackViews>();
-  private wrap?: LoopPresentation;
+  private wrap?: FramePresentation;
+  private startup?: FramePresentation;
+  private clockTime?: number;
+  alignedPtsNs?: number;
+  get waitingForSibling() {
+    const pts = this.alignedPtsNs;
+    return pts !== undefined && !!this.ticks.get(pts)?.almostReady;
+  }
+  private ticks = new Map<number,FramePresentation>();
+  private late?: FramePresentation;
+
+  // The target can move from the codec to a sibling batch between successive
+  // drain checks. Neither transition is a paint or starts another grace period.
+  awaitingPresentation(view: symbol, track: TrackViews, ptsUs: number, until: number, now = performance.now()) {
+    return now < until && (track.batch?.holding(track, ptsUs) ||
+      this.pressure.awaitingTarget(view, ptsUs, now) || this.pressure.backedUp(view, now));
+  }
+
+  // All listeners of a clock tick run before decoder microtasks. Only group
+  // identical source PTS, never a nearby asynchronous exposure. A slow lane
+  // cannot hold the next clock sample.
+  joinTick(track: TrackViews, clock: number, ptsNs: number, current: () => boolean) {
+    if (this.clockTime !== clock) this.releaseTicks(ptsNs);
+    if (!track.active || track.batch) return;
+    this.clockTime = clock;
+    let tick = this.ticks.get(ptsNs);
+    if (!tick) {
+      tick = new FramePresentation({}, current, () => {
+        if (this.late === tick) this.late = undefined;
+        else this.ticks.delete(ptsNs);
+      }, 12, Math.trunc(ptsNs/1000));
+      this.ticks.set(ptsNs,tick);
+    }
+    tick.join(track);
+    if (tick.size >= 6) this.alignedPtsNs = ptsNs;
+  }
+
+  releaseTicks(nextPtsNs?: number) {
+    this.late?.finish(true);
+    for (const [pts, tick] of this.ticks) {
+      // Keep the exact cohort for stragglers across one adjacent exposure.
+      // Both exposures share the surface budget and the earlier deadline.
+      const delta = nextPtsNs === undefined ? 0 : nextPtsNs - pts;
+      if (pts === this.alignedPtsNs && delta >= 30e6 && delta <= 41e6 && tick.handover(this.pressure)) {
+        this.ticks.delete(pts);
+        this.late = tick;
+      } else tick.finish(true);
+    }
+    this.clockTime = undefined;
+    this.alignedPtsNs = undefined;
+  }
+
+  // Register after the mount effects have joined their tracks, before the
+  // first packet read. Two views of one track still have just one decoder.
+  joinStartup(track: TrackViews) {
+    if (!track.active || track.displayedPts !== undefined || track.batch) return false;
+    for (const other of this.tracks.values()) {
+      if (other === track || !other.active) continue;
+      // Nine independent range reads can span several network round trips.
+      // Start the limit with the first decoded frame and release on Play.
+      this.startup ??= new FramePresentation({}, () => true, () => { this.startup = undefined; }, 400);
+      this.startup.join(track);
+      return true;
+    }
+    return false;
+  }
+
+  cancelStartup(track: TrackViews) {
+    if (!this.startup || track.batch !== this.startup) return false;
+    this.startup.remove(track, true);
+    return true;
+  }
+
+  releaseStartup() { this.startup?.finish(true); }
 
   // One speculative queue per source. Never hold a VideoFrame here. The
   // owner borrows its live head only when the browser grants idle time.
@@ -91,7 +164,7 @@ export class ReplaySession {
   joinLoop(track: TrackViews, tick: object, current: () => boolean) {
     if (this.wrap?.tick !== tick) {
       this.wrap?.finish(false);
-      this.wrap = new LoopPresentation(tick, current, () => { this.wrap = undefined; });
+      this.wrap = new FramePresentation(tick, current, () => { this.wrap = undefined; }, 220);
     }
     this.wrap.join(track);
   }
@@ -171,25 +244,68 @@ export function sessionFor(source: FrameSource) {
 // A single retained frame allows late subscribers to join even while paused.
 interface Output {
   receive(frame: VideoFrame, origin?: object): void;
+  // Synchronous sinks may read the retained frame until this call returns.
+  // Other consumers keep the original transfer-of-ownership contract.
+  borrow?(frame: VideoFrame): boolean;
   promote(): void;
   error(message: string): void;
 }
-// Only the first presentation after a natural wrap is coordinated. Hold
+// Coordinate cold starts and the first presentation after a natural wrap. Hold
 // ownership of the frames, not the decoders or the clock. Release in order,
 // including any deltas that arrived while a sibling was still decoding.
-class LoopPresentation {
+class FramePresentation {
   private queues = new Map<TrackViews, {frame:VideoFrame; codec?:string}[]>();
   private waiting = 0;
   private bytes = 0;
   private timer?: ReturnType<typeof setTimeout>;
+  private trailing = false;
+  private inFlight = false;
   readonly tick: object;
   private readonly current: () => boolean;
   private readonly done: () => void;
-  constructor(tick: object, current: () => boolean, done: () => void) {
+  private readonly waitMs: number;
+  private readonly expectedUs?: number;
+  constructor(tick: object, current: () => boolean, done: () => void, waitMs: number, expectedUs?: number) {
     this.tick = tick;
     this.current = current;
     this.done = done;
+    this.waitMs = waitMs;
+    this.expectedUs = expectedUs;
   }
+
+  get size() { return this.queues.size; }
+  get almostReady() { return this.size >= 6 && this.waiting > 0 && this.waiting <= 2; }
+
+  handover(pressure: DecodePressure) {
+    if (this.size < 6 || !this.current()) return false;
+    this.trailing = true;
+    this.inFlight = this.expectedUs !== undefined && pressure.cohortInFlight(this.expectedUs);
+    for (const track of this.queues.keys()) {
+      track.batch = undefined;
+      track.prior = this;
+    }
+    // Keep a partial batch's original 40 ms deadline. With no frame yet
+    // the short timer starts on the first output, not on the clock tick.
+    // Another tick, a newer cohort nearing completion or teardown ends it sooner.
+    return true;
+  }
+
+  holding(track: TrackViews, ptsUs = this.expectedUs) {
+    return this.expectedUs === ptsUs && !!this.queues.get(track)?.length && this.current();
+  }
+
+  // A fast lane alone need not break up an almost complete exposure.
+  // Only overlap exact adjacent cohorts of the same cameras. No new timer:
+  // the previous exposure keeps its original deadline and cannot hold
+  // publication once the new exposure also has at most two cameras left.
+  canOverlap(prior: FramePresentation, ptsUs: number) {
+    if ((!prior.almostReady && !prior.inFlight) || this.size !== prior.size ||
+        this.expectedUs !== ptsUs || this.waiting <= 2) return false;
+    for (const track of this.queues.keys()) if (track.prior !== prior) return false;
+    return true;
+  }
+
+  precedes(ptsUs: number) { return this.expectedUs !== undefined && this.expectedUs < ptsUs; }
 
   join(track: TrackViews) {
     if (this.queues.has(track)) return;
@@ -203,6 +319,7 @@ class LoopPresentation {
       this.finish(false);
       return false;
     }
+    if (this.expectedUs !== undefined && frame.timestamp !== this.expectedUs) return false;
     const queue = this.queues.get(track)!;
     if (!queue.length) this.waiting--;
     queue.push({frame,codec});
@@ -212,29 +329,51 @@ class LoopPresentation {
     const area = Math.max(frame.displayWidth * frame.displayHeight,
       (frame.codedWidth || 0) * (frame.codedHeight || 0));
     this.bytes += area * (frame.format === "I420" ? 2 : 4);
+    const budget = 144 * 1024 * 1024;
+    if (track.prior && track.prior !== this &&
+        (this.almostReady || this.bytes + track.prior.bytes >= budget)) track.prior.finish(true);
     // A missing camera must never stall a whole lap. Don't build another
     // decode window or pin a large set of high-resolution surfaces.
     // At 15 Hz the third output can arrive only 133 ms into the 220 ms
     // handoff. Allow a delayed sibling one more frame within the same
     // session-wide memory and time limits.
-    if (!this.waiting || queue.length >= 4 || this.bytes >= 144 * 1024 * 1024) this.finish(true);
-    else this.timer ??= setTimeout(() => this.finish(true), 220);
+    const newerBytes = this.trailing ? track.batch?.bytes ?? 0 : 0;
+    if (!this.waiting || queue.length >= 4 || this.bytes + newerBytes >= budget) this.finish(true);
+    // Most batches finish in the current turn.
+    else if (this.timer === undefined) {
+      // A completely late cohort gets up to one additional display turn
+      // only if several of its exact inputs were in flight at handover.
+      const dense = this.expectedUs !== undefined && this.size >= 6;
+      const timeout = dense && !this.trailing ? 40 : this.inFlight ? 24 : this.waitMs;
+      this.timer = setTimeout(() => this.finish(true), timeout);
+    }
     return true;
   }
 
-  remove(track: TrackViews) {
+  remove(track: TrackViews, deferReady = false) {
     const queue = this.queues.get(track)!;
-    track.batch = undefined;
+    if (track.prior === this) track.prior = undefined;
+    else track.batch = undefined;
     this.queues.delete(track);
     if (!queue.length) this.waiting--;
     for (const {frame} of queue) frame.close();
-    if (!this.waiting) this.finish(true);
+    if (this.waiting) return;
+    // A seek reaches siblings in subscription order. Let them cancel
+    // their old targets in the same turn before presenting any survivors.
+    if (deferReady && this.queues.size) {
+      queueMicrotask(() => {
+        if (!this.waiting && this.queues.size) this.finish(true);
+      });
+    } else this.finish(true);
   }
 
   finish(show: boolean) {
     clearTimeout(this.timer);
     this.done();
-    for (const track of this.queues.keys()) track.batch = undefined;
+    for (const track of this.queues.keys()) {
+      if (track.prior === this) track.prior = undefined;
+      else track.batch = undefined;
+    }
     for (const [track, queue] of this.queues) {
       for (const {frame,codec} of queue) {
         if (show && this.current()) track.publish(frame,codec);
@@ -246,7 +385,8 @@ class LoopPresentation {
 }
 
 export class TrackViews {
-  batch?: LoopPresentation;
+  batch?: FramePresentation;
+  prior?: FramePresentation;
   private views = new Set<Output>();
   get active() { return this.views.size > 0; }
   private latest?: VideoFrame;
@@ -270,6 +410,7 @@ export class TrackViews {
     return () => {
       const leader = this.views.values().next().value === view;
       if (!this.views.delete(view) || !leader) return;
+      this.prior?.remove(this);
       this.batch?.remove(this);
       const next = this.views.values().next().value;
       if (next) next.promote();
@@ -283,14 +424,27 @@ export class TrackViews {
   }
   publish(frame: VideoFrame, codec?: string) {
     if (!this.views.size) { frame.close(); return; }
+    if (this.prior?.accept(this, frame, codec)) return;
+    // A catch-up dependency can be older than both active exposures. Only
+    // a newer picture may end the handover. A seek invalidates the prior in
+    // accept() before this comparison, so it can still display an earlier PTS.
+    if (this.prior?.precedes(frame.timestamp)) {
+      if (!this.batch?.canOverlap(this.prior,frame.timestamp)) this.prior.finish(true);
+    } else if (this.prior && this.latest && frame.timestamp <= this.latest.timestamp) {
+      frame.close();
+      return;
+    }
     if (this.batch?.accept(this, frame, codec)) return;
     this.latest?.close();
     this.latest = frame;
     this.codec = codec;
     this.failure = "";
-    for (const view of this.views) view.receive(frame.clone(),frame);
+    for (const view of this.views) {
+      if (!view.borrow?.(frame)) view.receive(frame.clone(),frame);
+    }
   }
   fail(message: string) {
+    this.prior?.remove(this);
     this.batch?.remove(this);
     this.failure = message;
     for (const view of this.views) view.error(message);

@@ -1,3 +1,4 @@
+import {glAdapterName} from "../gpu/media";
 import {sceneDrawStats} from "./drawStats";
 import {glTimer} from "../gpu/media-timer";
 /**
@@ -231,11 +232,8 @@ type GL = WebGL2RenderingContext;
 let software:boolean|undefined;
 function softwareWebGL(context?: GL){
   if(software!==undefined)return software;
-  const probe=context ?? document.createElement("canvas").getContext("webgl2");
-  const debug=probe?.getExtension("WEBGL_debug_renderer_info");
-  const vendor=debug && probe?.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+  const vendor=glAdapterName(context);
   software=!!vendor && /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(vendor);
-  if (!context) probe?.getExtension("WEBGL_lose_context")?.loseContext();
   return software;
 }
 

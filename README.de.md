@@ -225,8 +225,8 @@ sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-
 ```
 
 ```sh
-cargo install tauri-cli --version "^2" --locked
-(cd apps/desktop && cargo tauri dev)
+pnpm install --frozen-lockfile
+(cd apps/desktop && pnpm exec tauri dev)
 ```
 
 ### WASM nach Rust-Änderungen aktualisieren
@@ -288,8 +288,7 @@ bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
 ### Desktop-Installation und Updates
 
 ```sh
-pnpm --dir apps/web build
-(cd apps/desktop && cargo tauri build)
+pnpm package:desktop
 ```
 
 Klicken Sie auf der Startseite unten rechts auf **Über traxis** oder in der Arbeitsleiste auf die Version. Hier können Sie den Autor [Kunpeng Wang](mailto:msr.rsm@qq.com) kontaktieren, die E-Mail-Adresse kopieren, die Website besuchen, den [Quellcode](https://github.com/zeadix/traxis) einsehen, [Probleme melden](https://github.com/zeadix/traxis/issues) und die [MIT-Lizenz](LICENSE) offline lesen. Das Zahnrad oben rechts öffnet die Einstellungen.
@@ -407,7 +406,7 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### Startseite und Layouts
 
-Die Startseite enthält 42 synthetische Projekte. Der Browser erzeugt 30 bei Bedarf. Elf nutzen bestehende Datenpakete. Für die Kamerawiedergabe stehen drei Profile mit je einer XVP-Datei zur Wahl. Eine Karte öffnet das empfohlene Layout. Über die zuletzt geöffneten Projekte setzen Sie Ihren Entwurf fort. Mit `Esc` gelangen Sie zur Arbeitsfläche, über das Logo zurück. Die Sprache ändern Sie in den Einstellungen.
+Die Startseite enthält 42 synthetische Projekte. Der Browser erzeugt 30 bei Bedarf. Elf nutzen bestehende Datenpakete. Für die Kamerawiedergabe stehen drei Profile mit je einer XVP-Datei zur Wahl. Eine Karte öffnet das empfohlene Layout. Über die zuletzt geöffneten Projekte setzen Sie Ihren Entwurf fort. Mit `Esc` gelangen Sie zur Arbeitsfläche, über das Logo zurück. Die Sprache wählen Sie über das Globussymbol rechts neben dem Schalter für den hellen und dunklen Modus.
 
 Unter **Empfohlen** finden Sie Objektverfolgung, A/B-Vergleich, Kamerawiedergabe und Fehlerdiagnose. Über **Funktionen** filtern Sie die übrigen Projekte. Die **Kurzanleitung** jeder Karte springt zur passenden Stelle und nennt das erwartete Ergebnis. Sie lässt sich in der Zeitleiste erneut öffnen. Die acht **Übungen** behandeln unter anderem Aufnahme, Konvertierung, Anonymisierung und die Suche in der privaten Bibliothek. Der Fortschritt bleibt lokal.
 

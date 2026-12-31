@@ -70,6 +70,7 @@ export type IconName =
   | "frames"
   | "cloud-points"
   | "waveform"
+  | "globe"
   | "map"
   | "minus"
   | "compass"
@@ -94,6 +95,7 @@ const ICONS: Record<Exclude<IconName,`ext-icon:${string}`>, ReactNode> = {
     <circle cx="8" cy="8" r="3.3" fill="var(--xv-danger)" stroke="none"/>
   </>,
   history: <path d="M1.5 2v3.75h3.75M2 5.6A6.3 6.3 0 1 1 2 10m6-6v4l2.8 1.7"/>,
+  globe: <><circle cx="8" cy="8" r="6.3"/><ellipse cx="8" cy="8" rx="2.7" ry="6.3"/><path d="M1.7 8h12.6"/></>,
   map: <path d="M1.5 3.5 6 1.7l4 1.9 4.5-1.8v10.7L10 14.3l-4-1.9-4.5 1.8zM6 2v10.2M10 3.8V14" />,
   minus: <path d="M3 8h10" />,
   compass: <><circle cx="8" cy="8" r="6.5"/><path d="m11 5-1.7 4.3L5 11l1.7-4.3z"/></>,

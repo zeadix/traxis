@@ -168,7 +168,7 @@ self.onmessage = async (e: MessageEvent) => {
         }
         const trackId = e.data.trackId as number;
         const read = (i: number) => {
-          if (span) span.frame(i);
+          span?.check(i);
           return alone || span ? p.video_frame_alone(i) : p.video_frame(trackId, i);
         };
         let bytes: Uint8Array;

@@ -154,6 +154,28 @@ class GuardTests(TestCase):
         with self.assertRaises(ValueError):
             guard.guard("publish")
 
+    def test_native_mac_jobs_still_cover_three_independent_products(self):
+        targets = recover.targets["desktop"]
+        jobs = recover.schedule(targets)
+        self.assertEqual(len(jobs), 6)
+        self.assertEqual([v["platform"] for v in jobs if v.get("share_arm")], ["darwin-aarch64"])
+        self.assertEqual([v["platform"] for v in jobs if v.get("universal")], ["darwin-x86_64"])
+        self.assertEqual(sum(v["os"] == "macos-latest" for v in jobs), 1)
+        self.assertEqual(len(recover.products("0.3.2")), 32)
+        for item in targets:
+            self.assertEqual(recover.schedule([item]), [item])
+            self.assertNotIn("job", item)
+        # Only consume paired artifacts after the complete job succeeded.
+        os.environ.update(RELEASE_STATE="draft", REUSE_RUNS="123", RECOVERY_TAG=TAG)
+        names = ["xvdata-desktop-darwin-" + arch for arch in ("x86_64", "universal")]
+        assets = {name: [index, "a"*64] for index, name in enumerate(names, 1)}
+        with patch.object(recover, "run", return_value=SHA.encode()), patch.object(
+                recover, "checked_artifacts", return_value=({recover.PAIRED_MAC: 1}, assets)):
+            recover.plan()
+        output = dict(line.split("=", 1) for line in Path("output").read_text().splitlines())
+        self.assertEqual(json.loads(output["reuse"]), assets)
+        self.assertEqual(len(json.loads(output["desktop"])), 5)
+
     def test_platform_selection_is_only_available_for_unpublished_rehearsal(self):
         os.environ.update(GITHUB_EVENT_NAME="workflow_dispatch", PREFLIGHT_PLATFORM="windows-x86_64")
         recover.plan()

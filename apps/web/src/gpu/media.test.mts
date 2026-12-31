@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createMediaRenderer, getSharedDevice, isSoftwareDevice, onSharedDeviceLost, prepareMediaCapture} from "./video-pipeline.ts";
-import {dimensions, preferWallGL, softwareAdapter} from "./media.ts";
+import {dimensions, directWallVideo, preferWallGL, softwareAdapter} from "./media.ts";
 import {gpuTimer, glTimer} from "./media-timer.ts";
 
 const noop = () => {};
@@ -472,4 +472,14 @@ test("a refused context rebuild signals fallback only once and leaves no live ca
   surface.dispose();
   assert.equal(failures,1);
   assert.equal(calls.filter(c=>c==="freeTexture").length,1);
+});
+
+test("direct VideoFrame import is restricted to the measured native driver",()=>{
+  const ua="X11 Linux Chrome/148";
+  const native="ANGLE (NVIDIA Corporation, NVIDIA GeForce RTX 4060, OpenGL 4.5)";
+  assert.equal(directWallVideo(ua,native),true);
+  assert.equal(directWallVideo(ua,"ANGLE (NVIDIA, SwiftShader)"),false);
+  assert.equal(directWallVideo(ua,"Intel"),false);
+  assert.equal(directWallVideo(ua,""),false);
+  assert.equal(directWallVideo("Windows Chrome/148",native),false);
 });

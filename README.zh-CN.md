@@ -253,11 +253,11 @@ sudo apt-get update
 sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf rpm file jq xvfb
 ```
 
-首次使用安装 Tauri CLI。**保持 Web 开发服务运行**，在第二个终端启动桌面窗口。[Tauri 配置](apps/desktop/src-tauri/tauri.conf.json)指向 `http://localhost:5183`，不会自动启动 Vite。
+工作区依赖已包含锁定版本的 Tauri CLI。**保持 Web 开发服务运行**，在第二个终端启动桌面窗口。[Tauri 配置](apps/desktop/src-tauri/tauri.conf.json)指向 `http://localhost:5183`，不会自动启动 Vite。
 
 ```sh
-cargo install tauri-cli --version "^2" --locked
-(cd apps/desktop && cargo tauri dev)
+pnpm install --frozen-lockfile
+(cd apps/desktop && pnpm exec tauri dev)
 ```
 
 ### 修改 Rust 后同步 WASM
@@ -278,7 +278,7 @@ pnpm --dir apps/web check:wasm
 
 ## 构建与打包
 
-从根目录运行。先用 `pnpm install --frozen-lockfile` 安装前端依赖，安装稳定版 Rust，桌面端需要 Tauri CLI 和平台构建工具。Python wheel 需要 maturin，Windows 归档脚本需要 Git Bash 和 Python 3。统一入口默认只构建当前主机可用的目标，跨系统构建由[发布流水线](.github/workflows/release.yml)在各平台执行。
+从根目录运行。先用 `pnpm install --frozen-lockfile` 安装前端依赖，安装稳定版 Rust，桌面端还需要平台构建工具。Python wheel 需要 maturin，Windows 归档脚本需要 Git Bash 和 Python 3。统一入口默认只构建当前主机可用的目标，跨系统构建由[发布流水线](.github/workflows/release.yml)在各平台执行。
 
 ```sh
 pnpm package:desktop                 # 当前平台的桌面安装包
@@ -337,11 +337,10 @@ bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
 先完成桌面端环境配置。打包时使用生产版 Web 文件，无需启动开发服务。每次前端有变更都要重新构建。
 
 ```sh
-pnpm --dir apps/web build
-(cd apps/desktop && cargo tauri build)
+pnpm package:desktop
 ```
 
-在对应平台上构建。Linux x64 和 ARM64 生成 DEB、RPM、AppImage，macOS 支持 Intel、Apple Silicon 和 Universal 的 APP 与 DMG，Windows x64 提供 MSI 与 NSIS，ARM64 提供 NSIS。只需要一种格式时，可将最后一行替换为 `(cd apps/desktop && cargo tauri build --bundles deb)` 等对应命令。安装包不含 ffmpeg，签名、公证与手工验收见[桌面发布清单](docs/desktop-release-checklist.md)。
+在对应平台上构建。Linux x64 和 ARM64 生成 DEB、RPM、AppImage，macOS 支持 Intel、Apple Silicon 和 Universal 的 APP 与 DMG，Windows x64 提供 MSI 与 NSIS，ARM64 提供 NSIS。只需要一种格式时，可指定目标，例如在 Linux 上运行 `pnpm package:desktop --bundles deb`。安装包不含 ffmpeg，签名、公证与手工验收见[桌面发布清单](docs/desktop-release-checklist.md)。
 
 ### 桌面更新与官网下载
 
@@ -476,8 +475,8 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 首次打开时，按 `Esc`、关闭启动页或选择「进入空工作区」都会进入空工作区。左侧默认展开布局列表、功能面板和话题。勾选「下次启动时不再显示」并确认后，后续启动直接进入工作区。已有项目时关闭启动页会回到原项目。点击左上角 traxis 标志或选择「窗口 → 启动页」可以重新浏览示例。「打开」菜单集中提供最近记录、链接、实时连接和对比数据入口。需要转换命令时，选择「工具 → 通过本地服务打开 XVP」。
 
 - 点击左上角 traxis 或「窗口 → 启动页」返回。勾选或取消「下次启动时不再显示」后，点「确认设置」才会保存。直接打开数据或按 `Esc` 会放弃未确认的修改。
-- 工作台顶栏依次为「编辑」「窗口」「工具」「打开」、项目名和项目位置。「窗口」管理工作区与停靠窗口，「打开」统一管理文件、目录、链接、实时连接、对比和最近记录。点击项目名可查看位置或复制去掉账号、密码、查询参数和片段的连接地址。浏览器无法获取本地绝对路径时显示「本地文件」或「本地目录」。右侧齿轮管理外观与语言，设备录制和最右侧的版本号分别进入各自窗口。
-- 在右上角齿轮中切换界面语言，默认面板标题、面板配置和布局预览随语言更新。搜索「曲线图」或 `Plot` 可以找到同一面板。自定义标题、录制中的话题路径、日志原文和导出字段名保持原样。
+- 工作台顶栏依次为「编辑」「窗口」「工具」「打开」、项目名和项目位置。「窗口」管理工作区与停靠窗口，「打开」统一管理文件、目录、链接、实时连接、对比和最近记录。点击项目名可查看位置或复制去掉账号、密码、查询参数和片段的连接地址。浏览器无法获取本地绝对路径时显示「本地文件」或「本地目录」。右侧齿轮管理外观，设备录制和最右侧的版本号分别进入各自窗口。
+- 点击右上角明暗切换按钮右侧的地球图标，选择界面语言。默认面板标题、面板配置和布局预览随语言更新。搜索「曲线图」或 `Plot` 可以找到同一面板。自定义标题、录制中的话题路径、日志原文和导出字段名保持原样。
 - 左侧依次切换话题、功能面板、面板配置、布局列表和时间轴。点亮的按钮可以关闭对应窗口。窗口可以拖动、分屏或合并标签。工作区只能与其他工作区合并，右侧的加号和复制按钮分别新建空工作区和复制当前工作区。关闭前会确认，始终保留至少一个。
 - 「功能面板」和快速添加菜单先列通用分类，再列汽车、机器人、飞行器、航海与水下、能源与动力、控制与环境。已收藏的常用面板仍然置顶。
 - 「功能面板 → 机器人」下分为关节与运动、机械臂与操作、足式机器人、移动与导航、训练与学习。搜索框右侧可收起或展开全部分类。搜索中文、英文或旧分类名会临时展开匹配项，按 `Esc` 恢复。收藏后面板移到「常用」，仍可按原分类搜索。按 `Ctrl+K` 也能按分类查找并添加面板。示例专用面板仅在对应工程中显示。

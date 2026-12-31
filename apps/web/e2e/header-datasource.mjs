@@ -30,9 +30,14 @@ try {
   const field = form.locator(".xv-header__source");
   const settings = bar.locator(".xv-look-toggle");
   const theme = bar.locator(".xv-theme-toggle");
+  const language = bar.locator(".xv-theme-toggle + .xv-language > select.xv-language-select");
+  const version = bar.locator(".xv-version-button");
   const gear = bar.locator(".xv-look");
   await bar.locator("#xv-appbar-search-btn").waitFor();
-  await bar.locator(".xv-version-button").waitFor();
+  await version.waitFor();
+  await language.waitFor();
+  assert.equal(await language.getAttribute("aria-label"),"界面语言");
+  assert.equal(await language.inputValue(),"zh");
   assert.equal(await theme.getAttribute("aria-label"),"切换到深色主题");
   await settings.focus();
   await page.keyboard.press("Tab");
@@ -40,35 +45,45 @@ try {
   await page.keyboard.press("Enter");
   assert.equal(await theme.getAttribute("aria-label"),"切换到浅色主题");
   assert.ok(await gear.isHidden());
+  await page.keyboard.press("Tab");
+  assert.ok(await language.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press("Tab");
+  assert.ok(await version.evaluate(el=>el===document.activeElement));
   await theme.click();
   assert.equal(await theme.getAttribute("title"),"切换到深色主题");
   assert.equal(await project.textContent(),"多路视频解码");
   assert.equal(await location.textContent(),"/samples/drive");
-  assert.equal(await bar.locator("input:visible,select:visible").count(),0);
+  assert.equal(await bar.locator("input:visible,select:visible").count(),1);
+  assert.equal(await gear.locator("select:not([data-extension-skins])").count(),0);
   assert.equal(await bar.getByRole("button",{name:/^(播放|暂停)$/}).count(),0);
   const checkHeader = async width => {
     await page.setViewportSize({width,height:800});
     const layout = await bar.evaluate(el=>{
       const bounds = (q)=>el.querySelector(q).getBoundingClientRect();
       const toggle = bounds(".xv-theme-toggle");
+      const picker = el.querySelector(".xv-language-select");
+      const locale = picker.getBoundingClientRect();
+      const globe = bounds(".xv-language > svg:first-child");
+      // Even in the icon-only layout the select itself must receive the click.
+      const clickable = globe.width>0 && locale.width>=24 && locale.height>=24 &&
+        document.elementFromPoint(globe.left+globe.width/2,globe.top+globe.height/2)===picker;
       const badge = bounds("#xv-project-button");
-      return {height:el.clientHeight, overlap:bounds("#xv-open-menu").right>badge.left ||
+      return {height:el.clientHeight, clickable, overlap:bounds("#xv-open-menu").right>badge.left ||
         badge.width<24 || badge.right>bounds("#xv-appbar-search-btn").left ||
-        toggle.width < 24 || toggle.left < bounds(".xv-look-toggle").right || toggle.right > bounds(".xv-version-button").left,
+        toggle.width < 24 || toggle.left < bounds(".xv-look-toggle").right ||
+        toggle.right > locale.left || locale.right > bounds(".xv-version-button").left,
         right:innerWidth-bounds(".xv-version-button").right,overflow:el.scrollWidth-el.clientWidth};
     });
-    assert.ok(layout.height>=43 && layout.height<=44 && !layout.overlap && layout.right>=0 && layout.right<=16 &&
+    assert.ok(layout.height>=43 && layout.height<=44 && layout.clickable && !layout.overlap && layout.right>=0 && layout.right<=16 &&
       layout.overflow<=1,JSON.stringify({width,layout}));
   };
-  await settings.click();
-  await gear.locator("select").selectOption("en");
-  await page.keyboard.press("Escape");
+  await language.selectOption("en");
+  assert.ok(await gear.isHidden());
   assert.equal(await theme.getAttribute("aria-label"),"Switch to the dark theme");
   assert.equal(await project.textContent(),"Multi-stream video decoding");
-  for (const width of [1081,976,921,660,481,390,381,371,320]) await checkHeader(width);
-  await settings.click();
-  await gear.locator("select").selectOption("zh");
-  await page.keyboard.press("Escape");
+  for (const width of [1201,1200,1081,976,921,660,541,540,481,390,381,371,320]) await checkHeader(width);
+  await language.selectOption("zh");
+  assert.equal(await language.getAttribute("aria-label"),"界面语言");
   for(const width of [1920,1366,1024,920,736,660,640,390,320]) {
     await checkHeader(width);
     await badge.click();
@@ -91,7 +106,8 @@ try {
     assert.ok(await source.evaluate(el=>el===document.activeElement));
     await settings.click();
     assert.equal(await gear.locator("[role=radio]:visible").count(),skinIds.length);
-    await gear.locator("select").waitFor();
+    await gear.locator("[role=radiogroup]").waitFor();
+    assert.ok(await language.isVisible());
     await source.click();
     await gear.waitFor({state:"hidden"});
     await page.keyboard.press("Escape");

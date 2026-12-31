@@ -19,11 +19,7 @@ try {
   const moment = i => at('[data-moment="'+i+'"]');
   const choice = (key,n) => at('[data-telemetry-control="'+key+'"] [data-option="'+n+'"]');
   const play = at(".xv-player__btn--primary");
-  const switchLanguage = async lang => {
-    await at(".xv-look-toggle").click();
-    await at("#xv-app-settings select").selectOption(lang);
-    if(await at(".xv-look-toggle").getAttribute("aria-expanded")==="true")await at(".xv-look-toggle").click();
-  };
+  const switchLanguage = lang => at(".xv-appbar .xv-language-select").selectOption(lang);
   const time = () => at(".xv-player__time").textContent();
   const waitForTime = seconds => page.waitForFunction(t =>
     document.querySelector(".xv-player__time")?.textContent === t.toFixed(2)+"s", seconds);

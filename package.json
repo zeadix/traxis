@@ -10,5 +10,8 @@
     "package:agent": "node packaging/build.mjs agent",
     "package:verify": "node packaging/build.mjs verify",
     "package:sdk": "node packaging/build.mjs sdk"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.11.4"
   }
 }

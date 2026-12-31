@@ -1,6 +1,6 @@
 import {features,galleryIds,featureLabel} from "./gallery";
 import copy from "./projectCopy.json";
-import {streamBytes,streamUrl,streamLevels,type StreamLevel} from "../showcase/stream";
+import {streamBytes,streamUrl,streamLabels,streamChoices,type StreamLevel} from "../showcase/stream";
 import {contributions,subscribeExt,extVersion} from "../extensions/manager";
 import {lazy,Suspense,useSyncExternalStore,useLayoutEffect,useRef,useState} from "react";
 import {isProId} from "../pro/catalog";
@@ -127,7 +127,8 @@ export default function Samples({samples,status,retry,onOpen,filter,setFilter,ca
       </div>}
       <div className="xv-launch-cards">
         {shown.map(original=>{
-          const s=original.id==="streaming"?{...original,url:streamUrl(level)}:original;
+          const s=original.id==="streaming"?{...original,url:streamUrl(level),
+            desc:level==="smooth"?"H.264 · 30 FPS · LiDAR 10 Hz":original.desc}:original;
           const known=galleryIds.has(s.id);
           const format=s.id==="sequence"?"MCAP":s.id==="protocols"?"DBC · ULog":s.id==="acoustics"?"WAV":
             s.telemetry||["tracking","regression","gps-recovery","faults"].includes(s.id)?words(copy.generated,getLocale()):"XVP";
@@ -143,8 +144,8 @@ export default function Samples({samples,status,retry,onOpen,filter,setFilter,ca
         {known&&<div className="xv-sample-meta">
           {s.id==="streaming"?<select data-stream-level="" className="xv-select" aria-label={s.name} value={level}
               onChange={e=>setLevel(e.target.value as StreamLevel)}>
-              {streamLevels.map(key=><option value={key} key={key}>
-                {key==="light"?"4 × 720p":key==="standard"?"9 × 1080p":"9 × 1080p + 100k"} · {(streamBytes[key]/1e6).toFixed(1)} MB
+              {streamChoices().map(key=><option value={key} key={key}>
+                {streamLabels[key]} · {(streamBytes[key]/1e6).toFixed(1)} MB
               </option>)}
             </select>:<small>{format} · {featureLabel(s.id,getLocale())}</small>}
           <Button variant="ghost" size="sm" icon="book-open" data-sample-guide={s.id} disabled={disabled}

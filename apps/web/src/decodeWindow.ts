@@ -14,19 +14,21 @@ export function largeVideoKey(index: Pick<XvpPackage, "frame_range_for_frame">, 
 // output. decodeQueueSize alone stops counting once the codec accepts input.
 // Keep only timestamps, never another reference to a chunk or VideoFrame.
 export class DecodePressure {
-  private lanes = new Map<symbol, {pending:Map<number,number>; slow:number}>();
+  private lanes = new Map<symbol, {pending:Map<number,number>; slow:number; quick:number}>();
   private drains = new Map<symbol, () => void>();
   private last = -Infinity;
   private since = -Infinity;
   private until = -Infinity;
+  private firstSlowAt = Infinity;
 
   submit(view: symbol, decoder: Pick<VideoDecoder,"decode">, chunk: EncodedVideoChunk, now = performance.now()) {
     let lane = this.lanes.get(view);
-    if (!lane) this.lanes.set(view, lane = {pending:new Map(),slow:-Infinity});
+    if (!lane) this.lanes.set(view, lane = {pending:new Map(),slow:-Infinity,quick:0});
     // Bound bookkeeping even if a decoder drops malformed or reordered PTS.
     const pending = lane.pending;
     if (pending.size >= 16) pending.delete(pending.keys().next().value!);
     pending.set(chunk.timestamp, now);
+    this.firstSlowAt = Math.min(this.firstSlowAt, now + 100);
     try { decoder.decode(chunk); }
     catch (error) {
       pending.delete(chunk.timestamp);
@@ -40,6 +42,7 @@ export class DecodePressure {
     const sent = lane?.pending.get(pts);
     if (!lane || sent === undefined) return;
     lane.pending.delete(pts);
+    lane.quick = now - sent < 42 ? Math.min(24, lane.quick + 1) : 0;
     this.drains.get(view)?.();
     if (this.lanes.size < 6 || now - sent < 150 || now - sent > 1000) return;
     lane.slow = now;
@@ -57,6 +60,30 @@ export class DecodePressure {
     if (now - this.last > 400) this.since = now;
     else if (now - this.since >= 150) this.until = now + 1500;
     this.last = now;
+  }
+
+  // Two future pictures provide 67 ms at 30 fps. Return a surface to
+  // the decoder after its recent outputs fit comfortably in that budget.
+  // A dense wall needs a longer quiet period to avoid all lanes dropping
+  // and then rebuilding their headroom after the same scheduling hiccup.
+  needsThird(view: symbol, leadUs: number) {
+    // Never shrink a short time window (e.g. 60 fps or variable-rate).
+    return leadUs < 90_000 || (this.lanes.get(view)?.quick ?? 0) < (this.lanes.size >= 6 ? 24 : 8);
+  }
+
+  // Opening a third slot on every camera at once can double a wall's
+  // decode submissions after one slow callback. Restore depth in thirds
+  // and only behind an already decoded head. An established three-slot
+  // pipeline can keep refilling at one submission per exposure.
+  allowThird(view: symbol, exposure: number, readyHead: boolean, expanding: boolean, now = performance.now()) {
+    if (!expanding || this.lanes.size < 6) return true;
+    if (!readyHead || this.backedUp(view,now,16)) return false;
+    let rank = 0;
+    for (const lane of this.lanes.keys()) {
+      if (lane === view) return (rank + exposure) % 3 === 0;
+      rank++;
+    }
+    return true;
   }
 
   // WebCodecs can accept a whole burst (decodeQueueSize === 0) before
@@ -78,6 +105,25 @@ export class DecodePressure {
       active++;
     }
     return active >= 3 || (active === 2 && periodMs > 0 && oldest >= Math.max(16, periodMs));
+  }
+
+  // An empty WebCodecs input queue does not mean the requested output has
+  // arrived. A lone speculative input must not keep the display gate closed.
+  awaitingTarget(view: symbol, ptsUs: number, now: number) {
+    if (this.lanes.size < 6) return false;
+    const submitted = this.lanes.get(view)?.pending.get(ptsUs);
+    return submitted !== undefined && now - submitted <= 1000;
+  }
+
+  // A burst already submitted to the codec can finish across two display
+  // callbacks. Missing reads and expired inputs must not earn extra time.
+  cohortInFlight(ptsUs: number, now = performance.now()) {
+    let active = 0;
+    for (const {pending} of this.lanes.values()) {
+      const sent = pending.get(ptsUs);
+      if (sent !== undefined && now - sent <= 220 && ++active >= 4) return true;
+    }
+    return false;
   }
 
   waitForOutput(view: symbol, superseded: Promise<void>, ms: number) {
@@ -106,19 +152,26 @@ export class DecodePressure {
   // Demand, seek, loop priming and other sources are never blocked here.
   speculativeLimit(now = performance.now()) {
     const normal = this.limit(now);
-    if (normal === 1 || this.lanes.size < 6) return normal;
+    // Nine cameras can ask several times in the same turn. Before the
+    // earliest possible slow submission no lane can contribute a stall.
+    // Cancellation and output only make this lower bound conservative.
+    if (normal === 1 || this.lanes.size < 6 || now < this.firstSlowAt) return normal;
+    let firstSlowAt = Infinity;
     let waiting = 0, late = 0;
     for (const {pending} of this.lanes.values()) {
+      if (!pending.size) continue;
       let slow = false;
       for (const time of pending.values()) {
         const elapsed = now - time;
         if (elapsed > 1000) continue;
+        firstSlowAt = Math.min(firstSlowAt, time + 100);
         waiting++;
         if (elapsed >= 100) slow = true;
       }
       if (slow) late++;
       if (late >= 4 && waiting >= 12) return 1;
     }
+    this.firstSlowAt = firstSlowAt;
     return normal;
   }
 
@@ -126,10 +179,14 @@ export class DecodePressure {
   // in DecodeWindow, but still consumes a decoder slot until output. Don't
   // enqueue an extra speculative chunk behind two such in-flight frames.
   // Keep compressed packet refill, demand and the loop IDR independent.
-  availableAhead(view: symbol, now = performance.now()) {
+  availableAhead(view: symbol, now = performance.now(), readyHead = false) {
     const limit = this.speculativeLimit(now);
     if (this.lanes.size < 6) return limit;
     const pending = this.lanes.get(view)?.pending;
+    // A decoded head is a retained surface, not work for the codec. When
+    // another lane triggers backpressure, keep one input flowing on an
+    // otherwise idle high-rate decoder. Recheck on every submission.
+    if (readyHead && pending?.size === 0) return Math.min(3, limit + 1);
     if (pending && pending.size >= 2) {
       let active = 0, late = false;
       for (const start of pending.values()) {
@@ -201,12 +258,14 @@ export class DecodeWindow {
   get hasLoopKey() { return !!this.pending.at(-1)?.loop; }
 
   canSubmit(index: number, pts: number, target: number, pixels: number, decoded = target,
-    loopEndUs = 0, maxAhead = 3, largeKey = false) {
+    loopEndUs = 0, maxAhead = 3, extraSlot = false, staggerKey = false) {
     // Only an imminent wrap overrides backpressure. Preserve the 220 ms
     // horizon and the single-surface limit for large or unknown frames.
-    const hdSlots = largeKey || this.lateUntil > performance.now() ? 3 : 2;
+    const hdSlots = extraSlot || this.lateUntil > performance.now() ? 3 : 2;
+    const lead = (loopEndUs || pts) - target;
+    const earlyKey = staggerKey && maxAhead === 3 && lead <= 160_000 && !!this.firstReady;
     const limit = pixels > 0 && pixels <= 1920 * 1080
-      ? loopEndUs ? 3 : Math.min(maxAhead, hdSlots)
+      ? earlyKey ? 4 : loopEndUs ? 3 : Math.min(maxAhead, hdSlots)
       : 1;
     const tail = this.pending.at(-1);
     // decodeQueueSize falls when the codec accepts input, often long before

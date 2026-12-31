@@ -46,25 +46,32 @@ try {
   await open();
   const choices = settings.getByRole("radio");
   assert.deepEqual(await choices.evaluateAll(els => els.map(el => el.dataset.skinOption)), skinIds);
-  const languages = settings.locator("select:not([data-extension-skins])");
+  const languages = page.locator(".xv-appbar .xv-language-select");
   await page.setViewportSize({width: 390, height: 750});
   for (const [lang, cloud, paper] of [
     ["en", "Cloud", "Paper"], ["ja", "雲の島", "白紙"], ["fr", "Nuage", "Papier"],
     ["de", "Wolke", "Papier"], ["zh", "云屿", "素纸"],
   ]) {
+    await page.locator(".xv-look-toggle").click();
+    await settings.waitFor({state:"hidden"});
     await languages.selectOption(lang);
+    await open();
     await settings.getByRole("radio", {name: cloud, exact: true}).waitFor();
     assert.deepEqual(await choices.allTextContents(), ["Studio", cloud, paper, "Cockpit"]);
     assert.ok(await choices.evaluateAll(els => els.every(el => {
       const r = el.getBoundingClientRect();
       return el.scrollWidth <= el.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth;
     })), lang + " skin names must fit the settings menu");
-    await page.setViewportSize({width:660,height:750});
-    await page.waitForFunction(() => {
-      const header = document.querySelector("header.xv-appbar");
-      return header.scrollWidth <= header.clientWidth + 1 && document.querySelector("#xv-project-button").clientWidth >= 24;
-    });
-    await page.setViewportSize({width:390,height:750});
+    for (const width of [660,320,390]) {
+      await page.setViewportSize({width,height:750});
+      await page.waitForFunction(() => {
+        const header = document.querySelector("header.xv-appbar");
+        const rect = selector => header.querySelector(selector).getBoundingClientRect();
+        const picker = rect(".xv-language-select");
+        return header.scrollWidth <= header.clientWidth + 1 && document.querySelector("#xv-project-button").clientWidth >= 24 &&
+          picker.width >= 24 && rect(".xv-theme-toggle").right <= picker.left && picker.right <= rect(".xv-version-button").left;
+      });
+    }
   }
   await page.setViewportSize({width: 1600, height: 950});
   await page.locator('[data-panel-id="demoAssist"]').waitFor();

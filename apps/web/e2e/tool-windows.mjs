@@ -46,7 +46,8 @@ try {
     await menu.locator('[data-menu-window="extensions"]:focus').waitFor();
     await settings.click();
     await menu.waitFor({state:"hidden"});
-    await at("#xv-app-settings select").waitFor();
+    await at("#xv-app-settings [role=radiogroup]").waitFor();
+    assert.ok(await at(".xv-appbar .xv-language-select").isVisible());
     await page.keyboard.press("Escape");
     await at(".xv-look-toggle:focus").waitFor();
   }

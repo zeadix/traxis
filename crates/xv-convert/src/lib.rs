@@ -541,7 +541,10 @@ fn run_pipeline(
     // For native MCAP, fold the full source hash into the encoding scan.
     // A normalized ROS import must still hash the original bag/database.
     let mut source_scan = None;
-    let mut route = |msg: McapMessageRef<'_>, frame: Option<&[u8]>| -> xv_format::Result<()> {
+    let mut route = |msg: McapMessageRef<'_>,
+                     frame: Option<&[u8]>,
+                     frame_crc: Option<u32>|
+     -> xv_format::Result<()> {
         checkpoint();
         sample(&msg, &mut summaries);
         let McapMessageRef {
@@ -640,6 +643,7 @@ fn run_pipeline(
                         data,
                     },
                     frame,
+                    frame_crc,
                 )?;
                 // Do not chain inline encoding with the next large input decode.
                 if data.len() >= MAX_CELL_UNCOMPRESSED {
@@ -664,6 +668,7 @@ fn run_pipeline(
                     data: &m.data,
                 },
                 None,
+                None,
             )?;
         }
     } else {
@@ -686,11 +691,11 @@ fn run_pipeline(
                 else {
                     break;
                 };
-                route(record.message, record.frame)?;
+                route(record.message, record.frame, record.frame_crc)?;
                 continue;
             }
             let Some(m) = stream.next_ref()? else { break };
-            route(m, None)?;
+            route(m, None, None)?;
         }
     }
 
@@ -1562,6 +1567,16 @@ impl MessageValues {
             .registry()
             .map(std::rc::Rc::new)
         });
+        // Both path discovery and per-channel summaries read the same bounded
+        // array prefixes. Preserve all image and point bytes in the recording.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            xv_rosmsg::Decoder::new(reg.as_ref()?)
+                .with_uint8_array_prefix(MAX_ARRAY_ELEMENTS)
+                .decode(&schema.name, data, xv_rosmsg::wire_of(encoding)?)
+                .ok()
+        }
+        #[cfg(target_arch = "wasm32")]
         xv_rosmsg::decode_message(encoding, reg.as_ref()?, &schema.name, data)
     }
 }
@@ -1738,6 +1753,31 @@ mod tests {
                 "data.1",
             ]
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn ros_image_summaries_keep_only_the_consumed_json_prefix() {
+        let schema = xv_mcap::McapSchema {
+            id: 17,
+            name: "test_msgs/Image".into(),
+            encoding: "ros1msg".into(),
+            data: b"uint8[] data\nuint16 width\n".to_vec(),
+        };
+        let mut bytes = 131_072u32.to_le_bytes().to_vec();
+        bytes.extend((0..131_072).map(|i| 255 - i as u8));
+        bytes.extend(1920u16.to_le_bytes());
+        let mut values = MessageValues::default();
+        let value = values.value("ros1", Some(&schema), &bytes).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({"data": [255, 254], "width": 1920})
+        );
+        assert_eq!(
+            sample_numeric_paths(&mut values, "ros1", Some(&schema), &bytes),
+            ["width", "data.0", "data.1"]
+        );
+        assert!(values.value("ros1", Some(&schema), &bytes[..6]).is_none());
     }
 
     #[test]

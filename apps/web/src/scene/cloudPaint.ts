@@ -63,7 +63,12 @@ function fieldRange(read: (i: number) => number, count: number, options: Options
   let min = Infinity, max = -Infinity;
   for (let i = 0; i < count; i += Math.max(1, Math.floor(count / 65536))) {
     const value = read(i);
-    if (Number.isFinite(value)) { min = Math.min(min, value); max = Math.max(max, value); }
+    if (Number.isFinite(value)) {
+      min = Math.min(min, value); max = Math.max(max, value);
+      // A fixed scale still needs a valid sample for the legend, but no
+      // second scan of all finite values before the actual coloring pass.
+      if (options.min != null && options.max != null) break;
+    }
   }
   if (!Number.isFinite(min)) return;
   min = options.min ?? min;
@@ -75,7 +80,30 @@ function fieldRange(read: (i: number) => number, count: number, options: Options
   return [min, max];
 }
 
-export function paintCloud(frame: CloudFrame, options: Options): PaintedCloud {
+// Only the current single-scan display can borrow these buffers. The
+// immutable geometry, exports, accumulated trails and cached paint results
+// never alias them. The active scene may still be picked or redrawn if a
+// replacement draw is abandoned, so it must not be the write target.
+export class DisplayPaintBuffers {
+  private slots: Array<ArrayBuffer | undefined> = [];
+
+  clear() { this.slots.length = 0; }
+
+  copy(source: Float32Array, active?: Float32Array) {
+    if (source.byteLength > 4 * 1024 * 1024) return source.slice();
+    const slot = active && this.slots[0] === active.buffer ? 1 : 0;
+    let buffer = this.slots[slot];
+    if (!buffer || buffer.byteLength < source.byteLength || buffer === source.buffer)
+      this.slots[slot] = buffer = new ArrayBuffer(source.byteLength);
+    // GPU uploads and point selection key immutable packets by view identity.
+    const view = new Float32Array(buffer, 0, source.length);
+    view.set(source);
+    return view;
+  }
+}
+
+export function paintCloud(frame: CloudFrame, options: Options,
+  display?: DisplayPaintBuffers, active?: Float32Array): PaintedCloud {
   const {vertexData: source, fields, topic} = frame;
   const {tint, size, palette = "turbo"} = options;
   const result: PaintedCloud = {vertexData: source, size};
@@ -84,9 +112,10 @@ export function paintCloud(frame: CloudFrame, options: Options): PaintedCloud {
   const auto = !options.mode || options.mode === "auto";
   const mode = auto ? frame.mode : options.mode;
   const field = auto ? frame.colorField : options.field || "z";
+  const copy = () => display ? display.copy(source,active) : source.slice();
   let data = source;
   if (mode === "flat") {
-    data = source.slice();
+    data = copy();
     for (let j = 0; j < data.length; j += 7) {
       data[j+3] = tint.r; data[j+4] = tint.g; data[j+5] = tint.b;
     }
@@ -98,7 +127,7 @@ export function paintCloud(frame: CloudFrame, options: Options): PaintedCloud {
     result.legend = {topic, field, palette, range};
     if (read && range && !useOriginal) {
       const table = tables[palette], scale = 255 / (range[1] - range[0]);
-      data = source.slice();
+      data = copy();
       for (let j = 0; j < data.length; j += 7) {
         const value = read(j / 7);
         if (!Number.isFinite(value)) continue;
@@ -113,14 +142,14 @@ export function paintCloud(frame: CloudFrame, options: Options): PaintedCloud {
     const packed = find("rgb") ?? find("rgba");
     const channels = ["red","green","blue","alpha"].map(find);
     if (mode === "packed" && packed && [5,6].includes(packed.type)) {
-      data = source.slice();
+      data = copy();
       for (let j = 0; j < data.length; j += 7) {
         const v = fields.view.getUint32(fields.base(j / 7) + packed.offset, fields.littleEndian ?? true);
         data[j+3] = ((v >> 16) & 255)/255; data[j+4] = ((v >> 8) & 255)/255; data[j+5] = (v & 255)/255;
         data[j+6] = packed.name === "rgba" ? (v >>> 24) / 255 : 1;
       }
     } else if (mode === "rgba-separate" && channels.slice(0,3).every(Boolean)) {
-      data = source.slice();
+      data = copy();
       for (let j = 0; j < data.length; j += 7) {
         const base = fields.base(j / 7);
         for (let c = 0; c < 4; c++) {
@@ -131,7 +160,7 @@ export function paintCloud(frame: CloudFrame, options: Options): PaintedCloud {
     } else result.legend = {topic, field: mode === "packed" ? "rgb/rgba" : "red, green, blue", palette};
   }
   if (!frame.marker && tint.a !== 1) {
-    if (data === source) data = source.slice();
+    if (data === source) data = copy();
     for (let i = 6; i < data.length; i += 7) data[i] *= tint.a;
   }
   return {...result, vertexData:data};

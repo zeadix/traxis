@@ -11,7 +11,7 @@ const samples = Array.from({length:121},(_,i)=>({
 const scenarios=["tracking","regression","streaming","faults","sequence","gps-recovery","protocols","acoustics"];
 // Published tiers are resources of one reviewed project. A remote entry
 // with a colliding ID must never replace any of the reserved scenarios.
-const catalogue=[...samples,...[...scenarios,"stream-light","stream-standard","stream-stress"].map(id=>({
+const catalogue=[...samples,...[...scenarios,"stream-light","stream-standard","stream-smooth","stream-stress"].map(id=>({
   id,group:"vehicle",title:"Duplicate "+id,entryUrl:"/fixtures/untrusted",
 }))];
 const browser = await chromium.launch();

@@ -5,12 +5,22 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
+await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
 await page.goto(process.env.APP_URL ?? "http://localhost:5183/", { waitUntil: "domcontentloaded" });
 
 const result = await page.evaluate(async () => {
   const { default: React } = await import("/node_modules/.vite/deps/react.js");
   const { default: { createRoot } } = await import("/node_modules/.vite/deps/react-dom_client.js");
   const { VideoPanel } = await import("/src/VideoPanel.tsx");
+  // Vite adds a timestamp to hot-updated imports. A bare import would
+  // create a second clock or gate which never sees this panel's frames.
+  const panelModule = path => {
+    const loaded = performance.getEntriesByType("resource").findLast(entry => {
+      const url = new URL(entry.name);
+      return url.origin === location.origin && url.pathname === path && url.searchParams.has("t");
+    });
+    return import(loaded?.name ?? path);
+  };
   const drawn = [];
   const decoded = [];
   let observeUpload;
@@ -27,6 +37,7 @@ const result = await page.evaluate(async () => {
   let delayTail = false, lateTail;
   let busyTail = false, drainTail;
   let withheld;
+  let flushes = 0, needsDrain = false;
   let pauseKey;
   let keyInFlight;
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
@@ -54,7 +65,10 @@ const result = await page.evaluate(async () => {
       this.needsKey = false;
       decoded.push(chunk.timestamp);
       const send = () => this.init.output({ timestamp: chunk.timestamp, displayWidth: 16, displayHeight: 16, clone() { return {...this}; }, close() {} });
-      if (withheld) {
+      if (needsDrain && chunk.timestamp === 5000) {
+        this.blocked = send;
+      } else if (withheld) {
+        send.pts = chunk.timestamp;
         withheld.push(send);
       } else if (chunk.timestamp === 0 && flushFirst) {
         this.blocked = send;
@@ -76,6 +90,7 @@ const result = await page.evaluate(async () => {
       else send();
     }
     async flush() {
+      flushes++;
       this.needsKey = true;
       this.blocked?.();
       this.blocked = undefined;
@@ -131,7 +146,7 @@ const result = await page.evaluate(async () => {
   await waitFor(() => drawn.includes(15000));
   // Advance the external clock. Adjacent frames may be decoded early but
   // must not reach the canvas until the clock commits their PTS.
-  const {setPlayheadValue}=await import("/src/playheadStore.ts");
+  const {setPlayheadValue}=await panelModule("/src/playheadStore.ts");
   const pkg={frame_pts:i=>i*1e6,frame_first:()=>0,frame_count:()=>100,
     gop_first_frame:i=>Math.floor(i/10)*10,seek_video:t=>JSON.stringify({1:Math.floor(t/1e6)})};
   root.render(React.createElement(VideoPanel,{source,pkg,trackId:1,frameIndex:15,playing:true}));
@@ -165,7 +180,7 @@ const result = await page.evaluate(async () => {
   await waitFor(()=>drawn.at(-1)===2000);
 
   // A key-only read must not outlive a pause on exactly the same index.
-  const {setKeyframesOnly}=await import("/src/videoMode.ts");
+  const {setKeyframesOnly}=await panelModule("/src/videoMode.ts");
   const blocked = blockKey();
   setKeyframesOnly(true);
   setPlayheadValue(28e6);
@@ -425,7 +440,7 @@ const result = await page.evaluate(async () => {
   // another playhead tick before the wrap, so both must recover unprompted.
   root.render(null);
   await waitFor(() => !el.querySelector("canvas"));
-  const { playbackGate } = await import("/src/playbackGate.ts");
+  const { playbackGate } = await panelModule("/src/playbackGate.ts");
   playbackGate.clearLoop();
   delayTail = false;
   busyTail = true;
@@ -604,6 +619,68 @@ const result = await page.evaluate(async () => {
   withheld = undefined;
   for (const deliver of deliverFresh) deliver();
   await waitFor(()=>painted(4000)===1);
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  // Independent panels share the same source, but the second track's
+  // first read is late. A seek must discard the queued first sample.
+  const initial = drawn.length;
+  let unblock, stalled = false;
+  const slow = new Promise(resolve => { unblock = resolve; });
+  const paired = {...batched, keyframe_packet:source.delayedKey,
+    async video_frame_batch(track, first, count, through) {
+      if (track===2 && first===0) { stalled=true; await slow; }
+      return batched.video_frame_batch(track, first, count, through);
+    }};
+  const pair = index => root.render([1,2].map(trackId => React.createElement(VideoPanel, {
+    key:trackId, source:paired, pkg:dense, mediaRenderer:"2d", trackId, frameIndex:index,
+  })));
+  setPlayheadValue(5e6,true);
+  pair(5);
+  await waitFor(()=>stalled && decoded.at(-1)===5000);
+  setPlayheadValue(24e6,true);
+  pair(24);
+  await waitFor(()=>painted(24000)===2);
+  unblock();
+  await new Promise(resolve=>setTimeout(resolve,30));
+  if (drawn.slice(initial).join()!=="24000,24000") failures.push("cold seek painted a stale frame or IDR");
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  // A cold wall opening between keys must retain the decoded prefix while
+  // the last output is still in flight, so Play can continue from it.
+  const beforeFlush = flushes, beforePaint = drawn.length;
+  withheld = [];
+  setPlayheadValue(5e6,true);
+  const coldPair = playing => root.render([1,2].map(trackId => React.createElement(VideoPanel, {
+    key:trackId, source:batched, pkg:dense, mediaRenderer:"2d", trackId,
+    frameIndex:5, playing, denseWall:true,
+  })));
+  coldPair(false);
+  await waitFor(()=>withheld.length===12);
+  await new Promise(resolve=>setTimeout(resolve,150));
+  // Return only the prefix on each lane. Progress at 400 ms must extend
+  // the wait once, but Play must not wait for another timer.
+  const delayed = withheld;
+  withheld = undefined;
+  for (const send of delayed) if (send.pts!==5000) send();
+  await new Promise(resolve=>setTimeout(resolve,290));
+  for (const send of delayed) if (send.pts===5000) send();
+  await waitFor(()=>drawn.length===beforePaint+2);
+  const beforePlay = decoded.length;
+  coldPair(true);
+  await waitFor(()=>decoded.length>beforePlay);
+  if (flushes!==beforeFlush || decoded.slice(beforePlay).includes(0))
+    failures.push("cold wall flushed a pending GOP prefix before Play");
+
+  // A decoder holding the target for reordering still needs a bounded
+  // flush even when neither the source nor the paused clock advances.
+  root.render(null);
+  await waitFor(() => !el.querySelector("canvas"));
+  const stalledFlushes = flushes;
+  needsDrain = true;
+  setPlayheadValue(5e6,true);
+  coldPair(false);
+  await waitFor(()=>painted(5000)===2);
+  if (flushes!==stalledFlushes+2) failures.push("paused reordered targets did not drain exactly once");
   root.unmount();
   el.remove();
   return { drawn:previous, decoded, batches, failures };

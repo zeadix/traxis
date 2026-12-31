@@ -78,9 +78,10 @@ try {
     const track = sessionFor(ds).track(42);
     const {useMediaSurface} = await import(moduleURL("/src/gpu/useMediaSurface.ts"));
     const sources = [{},{}], outputs = [];
-    function View({index}) {
+    function View({index,preference="2d",dense=false}) {
       const {canvasRef,canvasKey,present} = useMediaSurface({
-        source:sources[index], kind:"video", preference:"2d",
+        source:sources[index], kind:"video", preference,
+        wall:dense?sources[index]:undefined, denseWall:dense, highRate:dense,
         current:()=>frameAt(index+1),
         displayed(canvas,ts){ canvas.dataset.ptsUs = String(ts); },
         error(err){ throw err; },
@@ -96,6 +97,7 @@ try {
         device.destroy();
         await device.lost;
       },
+      wall(preference){ root.render(h(View,{index:0,preference,dense:true})); },
       switchSource(index){ root.render(h(View,{index})); },
       lateFrame(index) {
         const stale = frameAt(900);
@@ -199,6 +201,42 @@ try {
       assert.equal(await media.getAttribute("data-media-fallback"),"webgpu");
       await check("image","webgl2",lost.stamp);
     }
+  }
+  if (!nativeVulkan) {
+    // Emulate the measured adapter for the one-time probe. Exercise real
+    // VideoFrame drawing, manual override and a failed direct draw on pause.
+    await page.evaluate(()=>{
+      const get=WebGL2RenderingContext.prototype.getParameter;
+      Object.defineProperty(navigator,"userAgent",{configurable:true,value:"Linux Chrome/148"});
+      WebGL2RenderingContext.prototype.getParameter=function(key){
+        if(key===0x9246) {
+          WebGL2RenderingContext.prototype.getParameter=get;
+          return "ANGLE (NVIDIA, GeForce)";
+        }
+        return get.call(this,key);
+      };
+      window.mediaTest.wall("auto");
+    });
+    await check("video","2d","1");
+    assert.equal(await media.getAttribute("data-media-fallback"),null);
+    await page.evaluate(()=>window.mediaTest.wall("webgl2"));
+    await check("video","webgl2","1");
+    assert.equal(await media.getAttribute("data-media-fallback"),"forced");
+    await page.evaluate(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        if(type==="2d" && this.closest("#panel-fixture")) {
+          HTMLCanvasElement.prototype.getContext=get;
+          window.directRefused=true;
+          return null;
+        }
+        return get.call(this,type,...args);
+      };
+      window.mediaTest.wall("auto");
+    });
+    await page.waitForFunction(()=>window.directRefused);
+    await check("video",preferred,"1");
+    await page.evaluate(()=>{ delete navigator.userAgent; });
   }
   for (const kind of ["image","video"]) {
     const stamp = kind === "video" ? "321" : "456";

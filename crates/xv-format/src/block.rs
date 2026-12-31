@@ -381,6 +381,19 @@ impl BlockBuilder {
         frame: &[u8],
         compress: impl FnMut(&[u8]) -> Option<Vec<u8>>,
     ) -> Result<()> {
+        self.push_framed_cell_with_crc(msg, frame, None, compress)
+    }
+
+    /// As above, optionally reusing the producer's CRC of the exact frame,
+    /// including its XVP prefix. Never pass a checksum of the message data alone.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn push_framed_cell_with_crc(
+        &mut self,
+        msg: MessageRecord<impl AsRef<[u8]>>,
+        frame: &[u8],
+        frame_crc: Option<u32>,
+        compress: impl FnMut(&[u8]) -> Option<Vec<u8>>,
+    ) -> Result<()> {
         if self.sealed != self.cells.len() || frame.len() < self.max_cell_bytes {
             self.push(msg)?;
             return self.compress_closed_cells(compress);
@@ -397,7 +410,11 @@ impl BlockBuilder {
                 "invalid framed message".into(),
             ));
         }
-        let payload = Self::compress_cell(frame, &mut self.sealed_crc, compress)?;
+        let payload = Self::compress_cell(frame, compress)?;
+        self.sealed_crc = match frame_crc {
+            Some(crc) => crate::crc::append_crc(self.sealed_crc, crc, frame.len()),
+            None => crate::crc::extend_payload(self.sealed_crc, frame),
+        };
         self.secondary.push(SecondaryIndexEntry {
             channel_id: msg.channel_id,
             log_time_ns: msg.log_time_ns,
@@ -421,12 +438,10 @@ impl BlockBuilder {
 
     fn compress_cell(
         raw: &[u8],
-        crc: &mut u32,
         mut compress: impl FnMut(&[u8]) -> Option<Vec<u8>>,
     ) -> Result<Vec<u8>> {
         let mut bytes = compress(raw)
             .ok_or_else(|| FormatError::InconsistentBlock("cell compression failed".into()))?;
-        *crc = crate::crc::extend_payload(*crc, raw);
         // A bulk compressor can return a vector with a raw-frame-sized
         // capacity even if only a few KiB are needed.
         bytes.shrink_to_fit();
@@ -446,7 +461,9 @@ impl BlockBuilder {
             if self.sealed + 1 == count && cell.raw_len < self.max_cell_bytes {
                 break;
             }
-            cell.payload = Self::compress_cell(&cell.payload, &mut self.sealed_crc, &mut compress)?;
+            let payload = Self::compress_cell(&cell.payload, &mut compress)?;
+            self.sealed_crc = crate::crc::extend_payload(self.sealed_crc, &cell.payload);
+            cell.payload = payload;
             self.sealed += 1;
         }
         Ok(())
@@ -718,8 +735,11 @@ mod tests {
                     .is_err());
                 assert!(direct.is_empty());
             }
+            // Mix a freshly checked frame, a combined frame and a partial
+            // cell that must fall back to the normal builder.
+            let checksum = (i > 0).then(|| crc32(&frame));
             direct
-                .push_framed_cell(borrowed, &frame, |raw| {
+                .push_framed_cell_with_crc(borrowed, &frame, checksum, |raw| {
                     if i < 2 {
                         assert!(std::ptr::eq(raw, frame.as_slice()));
                     }

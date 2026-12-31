@@ -1,4 +1,5 @@
-import {streamLevels,streamUrl as sampleStreamUrl} from "./showcase/stream";
+import {panelSample, WallRecovery} from "./frameTiming";
+import {streamChoices,streamUrl as sampleStreamUrl} from "./showcase/stream";
 import { scenarioAt,scenarioSpec,scenarios } from "./showcase/projects";
 import projectCopy from "./start/projectCopy.json";
 import { sampleTime,words as trainingText } from "./showcase/guide";
@@ -18,7 +19,7 @@ import { bundledSample, useSamples } from "./start/catalog";
 import { demoId, initialSeconds } from "./telemetry/projects";
 import type { LaunchTarget } from "./start/types";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { stepFrames } from "./timeline/step";
+import { ExposurePacer, finalExposureNs, stepFrames } from "./timeline/step";
 import { Button } from "./ui/Button";
 import { Brand } from "./ui/Brand";
 import { Icon } from "./ui/Icon";
@@ -228,7 +229,7 @@ export function App() {
   const [sampleLink]=useState(()=>{
     const params=new URLSearchParams(window.location.search);
     const id=params.get("sample")?.trim();
-    return !pkgUrl&&id?{id,level:streamLevels.find(key=>key===params.get("level")),revision:params.get("rev"), tutorial:tutorialRequest(params)}:null;
+    return !pkgUrl&&id?{id,level:streamChoices().find(key=>key===params.get("level")),revision:params.get("rev"), tutorial:tutorialRequest(params)}:null;
   });
   const jumpToSample = useRef<{url:string;seconds:number}|null>(null);
   const tutorialTarget = useRef<string | null>(null);
@@ -336,7 +337,6 @@ export function App() {
   // 皮肤与明暗独立切换，共享画布刷新订阅。卸载扩展时也从同一来源读取回退皮肤。
   const theme = useSyncExternalStore(subscribeTheme, getTheme);
   const skin = useSyncExternalStore(subscribeTheme, getSkin);
-  const themeAction = theme === "light" ? t("app.toDarkTitle") : t("app.toLightTitle");
   // H7：语言状态——切换时整树重渲染（t() 在渲染期读取）
   const [lang, setLangState] = useState<Lang>(getLang);
   useEffect(()=>subscribeLang(l=>{
@@ -423,7 +423,6 @@ export function App() {
   };
   const {page:menu, show:showMenu} = useHeaderMenu();
   const header = localWords(headerWords[lang]);
-  const skinLabels = { studio: "Studio", cloud: header.cloud, paper: header.paper, cockpit: "Cockpit" };
   const [liveStatus, setLiveStatus] = useState<LivePanelStatus | null>(null);
   // X4.2：XVP/1 流的累计包 → 工作台数据源（面板用同一套查询面；每次更新换门面让查询重跑）
   const onXvpPackage = useCallback(
@@ -1138,52 +1137,12 @@ export function App() {
     showMenu("address");
   }, [closeLaunch, srcKind, showMenu]);
 
-  function launchUrl(url:string) {
+  const launchUrl = useCallback((url:string) => {
     closeLaunch();
     if (pkgUrl === url && loaded && loaded.info.url !== "mem:blank" && !liveDsRef.current) return;
     openUrl(url);
     if (pkgUrl === url) void openPackage(url);
-  }
-
-  async function launchSource(target: LaunchTarget) {
-    if (target.kind === "sample" || (target.kind === "recent" && catalog.samples.some(s => s.url === target.url))) {
-      const mode = target.kind;
-      const same = loaded && target.url === (loaded.workspaceUrl??loaded.info.url) && !liveDsRef.current;
-      if (mode==="sample" && target.seconds!==undefined && Number.isFinite(target.seconds)) {
-        if(same) {
-          setPlaying(false);
-          seekPlayback(loaded.info.startNs+Math.round(target.seconds*1e9));
-        } else jumpToSample.current={url:target.url,seconds:target.seconds};
-      }
-      if (same && mode === "recent" && !previewLayout.current) return closeLaunch();
-      if (!same) setLoaded(null);
-      setSampleStart(prev => ({url:target.url, mode, serial:(prev?.serial ?? 0) + 1}));
-      return launchUrl(target.url);
-    }
-    if (target.kind === "demo-live") {
-      setLiveUrl("ws://127.0.0.1:9099");
-      setSrcKind("rosbridge");
-      return openLiveAddress();
-    }
-    if (target.kind === "live") return openLiveAddress();
-    if (target.kind === "url") return launchUrl(target.url.trim());
-    if (target.kind === "recent") {
-      if (loaded && target.url===loaded.info.url && !liveDsRef.current) return closeLaunch();
-      if (target.url.startsWith("local:")) return openLocalDir();
-      const file = recentFiles.current.get(target.url);
-      if (file) return openRecording(file);
-      if (!recent.find(r => r.url === target.url)?.local) return launchUrl(target.url);
-      if (target.url.startsWith("mem:local/protocol/")) return fileInput.current?.click();
-    }
-    if (isDesktop()) {
-      try {
-        const path = await desktopPickPath(target.kind === "directory" ? "dir" : "file");
-        if (path) launchUrl(path);
-      } catch (e) { closeLaunch(); fail(e); }
-    } else if (target.kind === "directory") {
-      await openLocalDir();
-    } else fileInput.current?.click();
-  }
+  }, [closeLaunch, loaded, openPackage, openUrl, pkgUrl]);
 
   // A dismissed or skipped launcher and a failed first open share one empty workspace.
   // An incoming desktop file or sample link gets priority over creating the empty package.
@@ -1454,10 +1413,14 @@ export function App() {
     let raf = 0;
     let lastCommit = 0;
     const period = dataSource?.samplePeriodNs;
+    const pacer = new ExposurePacer();
+    const tail = !period && !windowInfo && loaded.info.videoTracks.length >= 6
+      ? finalExposureNs(frameTimesRef.current, end) : 0;
     let lastSample = -1;
     let slowTicks = 0;
     let lastSlow = last;
     let constrained = false;
+    const recovery = new WallRecovery();
     let primedStart: number | undefined;
     // Publish the video hits in the same React batch as the accepted playhead.
     // A late prewarm must never access a package after this clock was stopped.
@@ -1489,19 +1452,26 @@ export function App() {
       // superseded on every tick. A seek still takes precedence immediately.
       const grouped = period && dataSourceRef.current?.preparedImage && speedRef.current <= 1;
       const waiting = grouped && publishedSeq.current < publishSeq.current;
+      const previousNs = cur;
       if (!waiting) cur += elapsed * speedRef.current * 1e6;
       // 循环的边界：时间轴上框选了区间就是区间两端，否则是整段
       const region = loopRegionRef.current;
       const loopA = region?.a ?? start;
-      const loopB = region?.b ?? end;
+      // Keep user-selected A/B ranges exact. Only a whole-recording
+      // loop has a display interval after the final indexed exposure.
+      const loopB = region?.b ?? (loopRef.current ? end + tail : end);
       // The end of a decoding window is not a playback boundary. Even
       // during an A/B loop, keep advancing until the global B time.
       const more = windowInfo && windowInfo.next < windowInfo.total && windowInfo.nextNs <= loopB;
       const boundary = more ? windowInfo.nextNs : loopB;
-      // A quality switch midway through a loop can leave the original's
-      // first GOP cold. Read it once near the boundary, without seeking or
-      // advancing the clock. The worker enforces its per-track byte budget.
       const source = frameSourceRef.current;
+      const frames = frameTimesRef.current;
+      if (frames && source && !period && !windowInfo && speedRef.current === 1 &&
+          dtMs > 0 && elapsed === dtMs && loaded.info.videoTracks.length >= 6) {
+        const session = sessionFor(source);
+        cur = pacer.advance(frames, previousNs, cur, boundary, session.alignedPtsNs, session.waitingForSibling);
+      } else pacer.reset();
+      // Warm the first GOP once near the boundary after a quality switch.
       if (loopRef.current && !windowInfo && source?.warmVideo && speedRef.current <= 1 &&
           loopB - loopA > 2e9 && cur >= loopB - 2e9 && cur < loopB) {
         if (primedStart !== loopA) {
@@ -1520,7 +1490,7 @@ export function App() {
       if (cur >= boundary && !windowInfo && loopRef.current && speedRef.current <= 1 &&
           playbackGate.deferLoop(now, elapsed, speedRef.current)) {
         replayTiming?.("gate", elapsed);
-        cur = curRef.current;
+        cur = previousNs;
         raf = requestAnimationFrame(tick);
         return;
       }
@@ -1542,11 +1512,14 @@ export function App() {
           return;
         }
       }
-      curRef.current = cur;
+      const visibleNs = Math.min(cur,end);
+      curRef.current = visibleNs;
       // 平滑路径：时间轴游标/时间标签直接读 store（60fps，不触发 React 渲染）
       const loop = !windowInfo && loopRef.current && speedRef.current <= 1 && loopB - loopA > 2e9 &&
         (wrapped || cur >= loopB - 500e6) ? {startNs:loopA, endNs:loopB, wrapped} : undefined;
-      setPlayheadValue(cur, false, loop);
+      setPlayheadValue(visibleNs, false, loop);
+      const recovered = recovery.ready(dtMs, constrained && !period && speedRef.current === 1 &&
+        loaded.info.videoTracks.length >= 6 && elapsed >= dtMs && !playbackGate.hasPendingFrames());
       if (dtMs > 50) {
         slowTicks = now - lastSlow > 750 ? 1 : slowTicks + 1;
         lastSlow = now;
@@ -1554,18 +1527,16 @@ export function App() {
           constrained = true;
           setReduced(true);
         }
-      } else if (constrained && now - lastSlow > 2000) {
+      } else if (constrained && (recovered || now - lastSlow > 2000)) {
         slowTicks = 0;
         constrained = false;
         setReduced(false);
       }
-      // A 100 ms wall-clock timer can drift by one display refresh per scan.
-      // For a uniform source sync to the recording clock at normal/slow speed.
-      const sample = period && speedRef.current <= 1 ? Math.floor((cur-start)/period) : undefined;
+      const sample = panelSample(visibleNs-start, period, speedRef.current, loaded.info.videoTracks.length, constrained);
       if (sample !== undefined ? sample !== lastSample : now - lastCommit >= (constrained ? 200 : 100)) {
         lastSample = sample ?? -1;
         lastCommit = now;
-        publishTime(cur, grouped ? undefined : 120, syncVideo);
+        publishTime(visibleNs, grouped ? undefined : 120, syncVideo);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -1845,7 +1816,7 @@ export function App() {
   onSeekRef.current = onSeek;
   const extSourceRef = useRef<ExtDataSource | null>(null);
   const sourceListenersRef = useRef(new Set<(info: ReturnType<ExtHostBindings["source"]>) => void>());
-  const [, setExtEpoch] = useState(0);
+  const [extEpoch, setExtEpoch] = useState(0);
   const extBindingsRef = useRef<ExtHostBindings | null>(null);
   if (!extBindingsRef.current) {
     extBindingsRef.current = {
@@ -2173,14 +2144,55 @@ export function App() {
     return item.local ? item : {...item, name:item.name.split(/[?#]/)[0]};
   }), [recent, catalog.samples]);
   const launchLabel = isLive ? t("app.connected") : project?.name ?? "";
-  return (
-    <div className="xv-app">
-      {launch.page && <Suspense fallback={null}>
-        <LaunchPage {...catalog} source={launchLabel} recent={recentProjects}
-          desktop={isDesktop()} canDirectory={isDesktop() || supportsLocalDir()}
-          skip={launch.skip} onSkip={launch.save} onClose={closeLaunch}
-          onAbout={() => setAboutOpen(true)} onOpen={launchSource}/>
-      </Suspense>}
+  const launchSource = useCallback(async (target: LaunchTarget) => {
+    if (target.kind === "sample" || (target.kind === "recent" && catalog.samples.some(s => s.url === target.url))) {
+      const mode = target.kind;
+      const same = loaded && target.url === (loaded.workspaceUrl??loaded.info.url) && !liveDsRef.current;
+      if (mode==="sample" && target.seconds!==undefined && Number.isFinite(target.seconds)) {
+        if(same) {
+          setPlaying(false);
+          seekPlayback(loaded.info.startNs+Math.round(target.seconds*1e9));
+        } else jumpToSample.current={url:target.url,seconds:target.seconds};
+      }
+      if (same && mode === "recent" && !previewLayout.current) return closeLaunch();
+      if (!same) setLoaded(null);
+      setSampleStart(prev => ({url:target.url, mode, serial:(prev?.serial ?? 0) + 1}));
+      return launchUrl(target.url);
+    }
+    if (target.kind === "demo-live") {
+      setLiveUrl("ws://127.0.0.1:9099");
+      setSrcKind("rosbridge");
+      return openLiveAddress();
+    }
+    if (target.kind === "live") return openLiveAddress();
+    if (target.kind === "url") return launchUrl(target.url.trim());
+    if (target.kind === "recent") {
+      if (loaded && target.url===loaded.info.url && !liveDsRef.current) return closeLaunch();
+      if (target.url.startsWith("local:")) return openLocalDir();
+      const file = recentFiles.current.get(target.url);
+      if (file) return openRecording(file);
+      if (!recent.find(r => r.url === target.url)?.local) return launchUrl(target.url);
+      if (target.url.startsWith("mem:local/protocol/")) return fileInput.current?.click();
+    }
+    if (isDesktop()) {
+      try {
+        const path = await desktopPickPath(target.kind === "directory" ? "dir" : "file");
+        if (path) launchUrl(path);
+      } catch (e) { closeLaunch(); fail(e); }
+    } else if (target.kind === "directory") {
+      await openLocalDir();
+    } else fileInput.current?.click();
+  }, [catalog.samples, loaded, seekPlayback, closeLaunch, launchUrl, openLiveAddress, openLocalDir, openRecording, recent, fail]);
+
+  // Playback updates the sensor panels, but the mounted file, recorder and
+  // update dialogs do not consume frame indices. Their own state still updates.
+  // extEpoch also changes on locale swaps sharing the same base language.
+  const ordinal = recording.current?.ordinal;
+  const blocked = deviceBusy || loading || !!progress;
+  const appBar = useMemo(() => {
+    const themeAction = theme === "light" ? t("app.toDarkTitle") : t("app.toLightTitle");
+    const skinLabels = { studio: "Studio", cloud: header.cloud, paper: header.paper, cockpit: "Cockpit" };
+    return (
       <header className="xv-header xv-appbar">
         <button className="xv-header__brand" data-launch-home="" data-idle={!loaded || undefined}
           aria-label={t("start.page")} title={t("start.page")} onClick={showLaunch}><Brand /></button>
@@ -2194,7 +2206,7 @@ export function App() {
           connected={connected} reconnect={liveStatus?.state==="error"} compare={!!comparePkg}
           onConnect={()=>void connectLive()} onDisconnect={disconnectLive}/>
         <ProjectBadge project={project} live={liveStatus} stream={!!streamUrl}
-          notice={logNotice} ordinal={recording.current?.ordinal} page={menu} show={showMenu}/>
+          notice={logNotice} ordinal={ordinal} page={menu} show={showMenu}/>
         <div id="xv-appbar-search" />
         <Suspense fallback={null}>
           <DeviceCenter onBusyChange={setDeviceBusy} open={openUrl} live={url=>{
@@ -2208,6 +2220,16 @@ export function App() {
         </button>
         <Button className="xv-theme-toggle" variant="ghost" icon={theme === "light" ? "moon" : "sun"}
           aria-label={themeAction} title={themeAction} onClick={toggleTheme}/>
+        <label className="xv-language" title={t("app.langTitle")}>
+          <Icon name="globe" size={16}/>
+          <select className="xv-select xv-language-select" value={getLocale()}
+            onChange={e => setLocale(e.target.value)} aria-label={t("app.langAria")}>
+            {Object.entries(languageNames).map(([id,name]) => <option key={id} value={id}>{name}</option>)}
+            {contributions("languages").filter(c=>!Object.hasOwn(languageNames,c.locale!)).map(c=>
+              <option key={c.uid} value={c.locale}>{c.title}</option>)}
+          </select>
+          <Icon name="chevron-down" size={12}/>
+        </label>
         <div id="xv-app-settings" className="xv-look" role="group" aria-label={header.settings} data-open={menu==="settings"}>
         <strong>{header.settings}</strong>
         <div><span>{header.skin}</span>
@@ -2237,18 +2259,6 @@ export function App() {
             <option value="">{header.skin}</option>
             {extThemes().map(c=><option key={c.skin} value={c.skin}>{c.title} · {c.ext}</option>)}
           </select></div>}
-        <div><span>{header.language}</span>
-        <select
-          className="xv-select"
-          value={getLocale()}
-          onChange={(e) => setLocale(e.target.value)}
-          title={t("app.langTitle")}
-          aria-label={t("app.langAria")}
-        >
-          {Object.entries(languageNames).map(([id,name]) => <option key={id} value={id}>{name}</option>)}
-          {contributions("languages").filter(c=>!Object.hasOwn(languageNames,c.locale!)).map(c=><option key={c.uid} value={c.locale}>{c.title}</option>)}
-        </select>
-        </div>
         </div>
         {menu === "compare" && (
           <div className="xv-compare-entry" role="group" aria-label={header.compare}>
@@ -2281,7 +2291,7 @@ export function App() {
           </div>
         )}
         <Suspense fallback={null}>
-          <VersionCenter open={aboutOpen} setOpen={setAboutOpen} blocked={deviceBusy || loading || !!progress}
+          <VersionCenter open={aboutOpen} setOpen={setAboutOpen} blocked={blocked}
             recent={recent} source={isLive || streamUrl || workspaceKey !== sourceUrl ? "" : sourceUrl}
             elapsed={()=>loaded ? (getPlayheadValue()-loaded.info.startNs)/1e9 : 0}
             restore={!sourceUrl && !connected && !waitingForDesktop && !pkgUrl ? (url,seconds)=>{
@@ -2290,7 +2300,23 @@ export function App() {
             } : undefined}/>
         </Suspense>
       </header>
-
+    );
+  }, [
+    extEpoch, header, skin, theme, menu, showMenu, showLaunch, openFiles, launchSource, recentProjects,
+    srcKind, inputUrl, liveUrl, connected, liveStatus, connectLive, disconnectLive, project, streamUrl,
+    logNotice, ordinal, openUrl, comparePkg, compareUrl, compareStart, compareBusy, compareError,
+    versions, loadCompare, aboutOpen, blocked, recent, isLive, workspaceKey, sourceUrl, loaded,
+    waitingForDesktop, pkgUrl, launchUrl,
+  ]);
+  return (
+    <div className="xv-app">
+      {launch.page && <Suspense fallback={null}>
+        <LaunchPage {...catalog} source={launchLabel} recent={recentProjects}
+          desktop={isDesktop()} canDirectory={isDesktop() || supportsLocalDir()}
+          skip={launch.skip} onSkip={launch.save} onClose={closeLaunch}
+          onAbout={() => setAboutOpen(true)} onOpen={launchSource}/>
+      </Suspense>}
+      {appBar}
 
       {guideOpen && <Suspense fallback={null}>
         <QuickStart desktop={isDesktop()} onClose={() => setGuideOpen(false)}

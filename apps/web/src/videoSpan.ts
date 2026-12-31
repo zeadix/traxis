@@ -17,6 +17,12 @@ export function videoSpan(index: Index, first: number) {
       throw new RangeError("Invalid video frame range");
     return part;
   }
+  // One immutable index and one worker RPC. Mark a prefix only after
+  // validating every dependency, including non-monotonic packet offsets.
+  let validated = first - 1;
+  function check(i: number) {
+    if (!(i >= first && i <= validated && Number.isInteger(i))) frame(i);
+  }
   function through(last: number) {
     if (last < first || last - first > 127 || index.gop_first_frame(first) !== index.gop_first_frame(last))
       return group;
@@ -27,6 +33,7 @@ export function videoSpan(index: Index, first: number) {
       start = Math.min(start, part.offset);
       stop = Math.max(stop, part.offset + part.length);
     }
+    validated = Math.max(validated,last);
     return {path:group.path, offset:start, length:stop - start};
   }
   function batch(count: number, trackEnd: number) {
@@ -35,7 +42,7 @@ export function videoSpan(index: Index, first: number) {
       return undefined;
     return through(last);
   }
-  return {frame, through, batch};
+  return {frame, check, through, batch};
 }
 
 // A paused IDR may have brought its first delta into the same sparse page.

@@ -33,12 +33,12 @@ function verify(){
 function desktop(){
   env.TRAXIS_DISTRIBUTION='1';
   run('pnpm',['--dir','apps/web','build']);
-  const args=['tauri','build',...process.argv.slice(3)];
+  const args=[fileURLToPath(import.meta.resolve('@tauri-apps/cli/tauri.js')),'build',...process.argv.slice(3)];
   if(env.TAURI_SIGNING_PRIVATE_KEY){
     if(!env.TRAXIS_UPDATER_PUBLIC_KEY||!(env.TRAXIS_REPOSITORY||env.TRAXIS_UPDATE_URL))throw Error('Missing updater public key or release source');
     args.push('--config',JSON.stringify({bundle:{createUpdaterArtifacts:true},plugins:{updater:{pubkey:env.TRAXIS_UPDATER_PUBLIC_KEY}}}));
   }
-  run('cargo',args,'apps/desktop');
+  run(process.execPath,args,'apps/desktop');
 }
 function agent(){
   if(process.platform!=='linux')throw Error('Build the edge agent on Linux');

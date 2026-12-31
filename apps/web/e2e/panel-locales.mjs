@@ -13,9 +13,7 @@ try {
   page.on("pageerror",err=>errors.push(err.message));
   const at=selector=>page.locator(selector);
   const switchTo=async lang=>{
-    await at(".xv-look-toggle").click();
-    await at("#xv-app-settings select").selectOption(lang);
-    if(await at("#xv-app-settings select").isVisible())await at(".xv-look-toggle").click();
+    await at(".xv-appbar .xv-language-select").selectOption(lang);
     await at('html[lang="'+(lang==="en"?"en":"zh-CN")+'"]').waitFor();
   };
   const layout=JSON.parse(readFileSync("public/samples/drive/layout.json","utf8"));

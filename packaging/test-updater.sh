@@ -9,8 +9,8 @@ mkdir "$stage/dist"
 version=$(node -p "require('./apps/web/package.json').version")
 file="$stage/dist/traxis-desktop-linux-x86_64-$version.deb"
 cp "${1:?pass a Linux x64 desktop DEB}" "$file"
-cargo tauri signer generate --ci -p '' -w "$stage/test.key" >/dev/null
-cargo tauri signer sign -f "$stage/test.key" -p '' "$file" >/dev/null
+pnpm exec tauri signer generate --ci -p '' -w "$stage/test.key" >/dev/null
+pnpm exec tauri signer sign -f "$stage/test.key" -p '' "$file" >/dev/null
 export TRAXIS_UPDATER_PUBLIC_KEY="$(cat "$stage/test.key.pub")"
 node --input-type=module - "$stage/dist" "$version" <<'JS'
 import {manifest} from './packaging/manifest.mjs';

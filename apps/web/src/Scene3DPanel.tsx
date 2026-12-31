@@ -34,7 +34,7 @@ import { isJoint, isRobotInput, useRobot, useRobotGoals, useRobotMeshes } from "
 import { RobotControls } from "./robot/RobotControls";
 import { pickLink, RobotLayer, robotCamera } from "./robot/robotScene";
 import { rosCloudFields } from "./scene/rosCloudFields";
-import { paintCloud, legendGradient, type CloudFrame, type CloudLegend, type PaintedCloud } from "./scene/cloudPaint";
+import { DisplayPaintBuffers, paintCloud, legendGradient, type CloudFrame, type CloudLegend, type PaintedCloud } from "./scene/cloudPaint";
 import {CloudImportError,cropCloud,exportCloud,importCloud,pickPoint} from "./scene/cloudTools";
 import {download} from "./review";
 import { extLayerEntities, subscribeExtLayers } from "./extensions/manager";
@@ -295,7 +295,8 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, comp
   const rawExport = useRef<() => Float32Array>(() => new Float32Array());
   const cloudCache = useRef(new Map<number, {key:string; inputs:TransformInputs; frame:CloudFrame; decoded?:ReturnType<typeof decodePointCloud>; bytes:number}>());
   const rosCache = useRef(new Map<number, {time:number; entities:ReturnType<typeof rosToEntities>}>());
-  const painted = useRef(new WeakMap<CloudFrame, {key:string; result:PaintedCloud}>());
+  const [displayPaint] = useState(() => new DisplayPaintBuffers());
+  const painted = useRef(new WeakMap<CloudFrame, {key:string; result:PaintedCloud; display:boolean}>());
   const [legends, setLegends] = useState<CloudLegend[]>([]);
   const host = useContext(PanelControls);
   const [localPreset,saveLocal] = useState<typeof cameraRef.current>();
@@ -1211,6 +1212,7 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, comp
   useEffect(() => {
     rosCache.current.clear();
     cloudCache.current.clear();
+    displayPaint.clear();
     cloudHistory.current = [];
     rawExport.current = () => new Float32Array();
     setLegends([]);
@@ -1785,20 +1787,25 @@ export function Scene3DPanel({ linkedObject, onLinkObject, playing = false, comp
       // Export uses the original colors, including clipped and accumulated scans.
       rawExport.current = () => joinVertices(scans.map(v=>crop(v.markerSource ?? v.vertexData)));
       const keys = new Map<string,CloudLegend>();
+      const filtered = !!(cloudFile || clip.frames>1 || clip.lo || clip.hi || clip.radius);
+      const streaming = playing && !filtered && scans.length === 1 && !!scans[0].ros;
+      if (!streaming) displayPaint.clear();
       if (scans.length) {
         const parts = scans.map(frame => {
-          let entry = painted.current.get(frame);
-          if (entry?.key !== paintKey) {
+          const cached = painted.current.get(frame);
+          let part: PaintedCloud;
+          if (cached?.key === paintKey && (!cached.display ||
+            (streaming && cached.result.vertexData === sceneRef.current?.points?.vertexData))) part = cached.result;
+          else {
             ensureFields(frame);
-            entry = {key:paintKey,result:paintCloud(frame,appearance.cloudFor(frame.topic))};
-            painted.current.set(frame,entry);
+            part = paintCloud(frame,appearance.cloudFor(frame.topic),
+              streaming ? displayPaint : undefined,sceneRef.current?.points?.vertexData);
+            painted.current.set(frame,{key:paintKey,result:part,display:streaming});
           }
-          const part = entry.result;
           if (part.legend) keys.set(part.legend.topic ?? "",part.legend);
           const vertexData = crop(part.vertexData);
           return {vertexData, size:part.size, chunks:vertexData === part.vertexData ? frame.chunks : undefined};
         });
-        const filtered = !!(cloudFile || clip.frames>1 || clip.lo || clip.hi || clip.radius);
         if (!filtered && buffers.points && parts.length===1) {
           buffers.points = {...buffers.points, vertexData:parts[0].vertexData};
         } else if (filtered || parts.some((p,i)=>p.vertexData!==scans[i].vertexData)) {

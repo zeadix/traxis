@@ -99,12 +99,10 @@ console.log("datalist 预填:", JSON.stringify(precompute), "wasm paths:", JSON.
 // Switching the UI language must refresh an existing legend and leave the series intact.
 const stats = page.locator(".xv-plot [data-plot-count]").first();
 const count = await stats.getAttribute("data-plot-count");
-await page.locator(".xv-look-toggle").click();
-const language = page.locator(".xv-look select");
+const language = page.locator(".xv-appbar .xv-language-select");
 await language.selectOption("en");
 const english = await stats.innerText();
 await language.selectOption("zh");
-await page.keyboard.press("Escape");
 const translated = /Count \d+ · Min .* · Max .* · Mean/.test(english) &&
   (await stats.innerText()).includes("样本数 "+count) && english.includes("Count "+count);
 console.log("中英文统计切换:", translated);

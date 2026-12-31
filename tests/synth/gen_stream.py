@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build local-only, single-file camera-wall samples, never a tracked fixture.
 
-The three views share a timed synthetic highway. Each camera projects the
+All four profiles share a timed synthetic highway. Each camera projects the
 same cars from its own heading. The LiDAR is a surface sampler, not a raw
 scanner simulation. No image assets, system timestamps or sensor files.
 """
@@ -22,8 +22,9 @@ import gen_drive as g
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "apps/web/.dev-samples/showcase"
 SECONDS = 12
-PROFILES = {"light": (1280, 720, 4, 10_000), "standard": (1920, 1080, 9, 10_000),
-            "stress": (1920, 1080, 9, 100_000)}
+# width, height, cameras, points per scan, frames/s, scans/s
+PROFILES = {"light": (1280, 720, 4, 10_000, 15, 5), "standard": (1920, 1080, 9, 10_000, 15, 5),
+            "smooth": (1920, 1080, 9, 10_000, 30, 10), "stress": (1920, 1080, 9, 100_000, 15, 5)}
 YAW = (0, pi, pi/2, -pi/2, pi/4, -pi/4, 3*pi/4, -3*pi/4, 0)
 TRAFFIC = ((15, 0, 3, 0, "#0b9fac"), (4, -3.6, 10, 0, "#f38941"), (-4, 3.6, 9, 2, "#659cdb"),
            (-15, 0, 3, 1, "#997cca"), (22, 3.6, 5, -1, "#e85c57"), (-21, -3.6, 7, 2, "#edc55f"))
@@ -133,9 +134,10 @@ def project(frame, index, i, t):
     # An optical frame counter. It repeats in sync across all cameras.
     unit=width//240
     draw.rectangle((width//2-18*unit, height-8*unit, width//2+18*unit, height-2*unit),fill="#1d3045")
-    for bit in range(8):
-        x=width//2+(4*bit-15)*unit
-        draw.rectangle((x,height-7*unit,x+2*unit,height-3*unit),fill="#8bf2d2" if i & (128>>bit) else "#496680")
+    bits=(g.CAM_FPS*SECONDS-1).bit_length()
+    for bit in range(bits):
+        x=width//2+(4*bit-2*bits+1)*unit
+        draw.rectangle((x,height-7*unit,x+2*unit,height-3*unit),fill="#8bf2d2" if i & (1<<(bits-1-bit)) else "#496680")
 
 
 def cameras(count):
@@ -204,7 +206,7 @@ def points(t, count):
 
 
 def recording(file, profile):
-    g.CAM_W,g.CAM_H,count,size=PROFILES[profile]
+    g.CAM_W,g.CAM_H,count,size,g.CAM_FPS,lidar_hz=PROFILES[profile]
     with file.open("xb") as out:
         w=Writer(out,compression=CompressionType.ZSTD)
         w.start(profile="ros2",library="traxis synth")
@@ -222,7 +224,7 @@ def recording(file, profile):
             streams.append(g.tagged(cid,g.timed(hz,SECONDS,make)))
         sid=w.register_schema(POINT_TYPE,"ros2msg",g.TS.generate_msgdef(POINT_TYPE)[0].encode())
         cid=w.register_channel("/sensors/lidar/points","cdr",sid)
-        streams.append(g.tagged(cid,g.timed(5,SECONDS,lambda t,i:points(t,size))))
+        streams.append(g.tagged(cid,g.timed(lidar_hz,SECONDS,lambda t,i:points(t,size))))
         for ts,cid,data in heapq.merge(*streams,key=lambda item:item[0]):
             w.add_message(cid,log_time=ts,publish_time=ts,data=data)
         w.finish()

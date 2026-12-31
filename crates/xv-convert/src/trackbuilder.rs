@@ -220,13 +220,14 @@ impl TrackBuilder {
 
     /// 追加一条消息（全局 log_time 序）。
     pub fn push(&mut self, msg: MessageRecord<impl AsRef<[u8]>>) -> xv_format::Result<()> {
-        self.push_with_frame(msg, None)
+        self.push_with_frame(msg, None, None)
     }
 
     pub(super) fn push_with_frame(
         &mut self,
         msg: MessageRecord<impl AsRef<[u8]>>,
         _frame: Option<&[u8]>,
+        _frame_crc: Option<u32>,
     ) -> xv_format::Result<()> {
         let record_size = (MESSAGE_PREFIX_LENGTH + msg.data.as_ref().len()) as u64;
         #[cfg(not(target_arch = "wasm32"))]
@@ -249,7 +250,7 @@ impl TrackBuilder {
         let block = self.current.as_mut().unwrap();
         #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
         if let (Some(frame), Some(compress)) = (_frame, &self.compress) {
-            block.push_framed_cell(msg, frame, compress)?;
+            block.push_framed_cell_with_crc(msg, frame, _frame_crc, compress)?;
         } else {
             block.push(msg)?;
         }

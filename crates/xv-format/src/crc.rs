@@ -31,6 +31,14 @@ pub fn extend_payload(crc: u32, data: &[u8]) -> u32 {
     hasher.finalize()
 }
 
+/// Append a previously checksummed byte range without reading it again.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn append_crc(crc: u32, next: u32, len: usize) -> u32 {
+    let mut hasher = crc32fast::Hasher::new_with_initial(crc);
+    hasher.combine(&crc32fast::Hasher::new_with_initial_len(next, len as u64));
+    hasher.finalize()
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn extend_payload(crc: u32, data: &[u8]) -> u32 {
     extend_portable(crc, data)

@@ -1,4 +1,5 @@
 import {scenarioCards,scenarios,scenarioAt} from "../showcase/projects";
+import {streamLevels} from "../showcase/stream";
 import {useEffect, useMemo, useState} from "react";
 import { localText, getLocale, getLang,STRINGS,t } from "../i18n";
 import {isDesktop} from "../tauri-bridge";
@@ -53,7 +54,7 @@ function localized(value:unknown) {
 export function readCatalog(data:unknown,base:URL): Sample[] {
   const doc=data as {schemaVersion:number;samples:Record<string,unknown>[]};
   if(doc?.schemaVersion!==1 || !Array.isArray(doc.samples)) return [];
-  const seen=new Set<string>([...demoIds,...scenarios,"stream-light","stream-standard","stream-stress"]);
+  const seen=new Set<string>([...demoIds,...scenarios,...streamLevels.map(level=>"stream-"+level)]);
   const link=(raw:unknown)=>{
     if(typeof raw!=="string"||!raw.trim())return;
     try {

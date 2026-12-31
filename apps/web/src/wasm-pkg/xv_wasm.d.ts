@@ -363,12 +363,12 @@ export interface InitOutput {
     readonly xvppackage_channel_count: (a: number) => number;
     readonly xvppackage_channel_window_stats_json: (a: number, b: number, c: number, d: number) => [number, number];
     readonly xvppackage_channels_json: (a: number) => [number, number];
+    readonly xvppackage_continue_mcap: (a: number, b: number, c: number) => void;
     readonly xvppackage_covered_spans_json: (a: number, b: number) => [number, number];
     readonly xvppackage_declare_pack: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly xvppackage_decode_live_image: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly xvppackage_decode_live_message: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly xvppackage_decode_live_pointcloud2: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly xvppackage_end_time_ns: (a: number) => number;
     readonly xvppackage_frame_count: (a: number, b: number) => number;
     readonly xvppackage_frame_first: (a: number, b: number) => number;
     readonly xvppackage_frame_is_keyframe: (a: number, b: number) => number;
@@ -411,7 +411,6 @@ export interface InitOutput {
     readonly xvppackage_set_sparse_budget: (a: number, b: number) => void;
     readonly xvppackage_sparse_budget_stats: (a: number) => [number, number];
     readonly xvppackage_sparse_pack_info: (a: number, b: number, c: number) => [number, number];
-    readonly xvppackage_start_time_ns: (a: number) => number;
     readonly xvppackage_take_faults_json: (a: number) => [number, number];
     readonly xvppackage_target_schema: (a: number, b: number) => [number, number];
     readonly xvppackage_tf_snapshot: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
@@ -422,7 +421,8 @@ export interface InitOutput {
     readonly xvppackage_video_extradata: (a: number, b: number) => [number, number];
     readonly xvppackage_video_frame: (a: number, b: number, c: number) => [number, number, number, number];
     readonly xvppackage_video_frame_alone: (a: number, b: number) => [number, number, number, number];
-    readonly xvppackage_continue_mcap: (a: number, b: number, c: number) => void;
+    readonly xvppackage_end_time_ns: (a: number) => number;
+    readonly xvppackage_start_time_ns: (a: number) => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __externref_table_dealloc: (a: number) => void;

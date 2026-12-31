@@ -2,9 +2,17 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync,readdirSync,copyFileSync,existsSync,writeFileSync,readFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import {assembleUniversal} from './universal.mjs';
 
 const env=process.env;
-const [target,platform,formats]=process.argv.slice(2);
+const [target,platform,formats,mode]=process.argv.slice(2);
+const merge=mode==='--merge';
+assert(!mode || (merge && platform==='darwin-universal' && target==='universal-apple-darwin'));
+const output=merge?'out-universal':'out';
+const cli=fileURLToPath(import.meta.resolve('@tauri-apps/cli/tauri.js'));
+const run=(exe,args)=>execFileSync(exe,args,{stdio:'inherit'});
+const tauri=args=>execFileSync(process.execPath,[cli,...args],{cwd:'apps/desktop',stdio:'inherit',env});
 const version=JSON.parse(readFileSync('apps/desktop/src-tauri/tauri.conf.json')).version;
 const signed=!!env.TAURI_SIGNING_PRIVATE_KEY;
 if(env.PUBLISH==='true'){
@@ -23,24 +31,25 @@ if(env.WINDOWS_THUMBPRINT)config.bundle.windows={
 const tmp=resolve('target/traxis-ci.json');
 mkdirSync('target',{recursive:true});
 writeFileSync(tmp,JSON.stringify(config));
-execFileSync('cargo',['tauri','build','--target',target,'--bundles',formats,'--config',tmp],{cwd:'apps/desktop',stdio:'inherit',env});
+if(merge)assembleUniversal({run,tauri,config:tmp,armSlice:env.TRAXIS_VERIFIED_ARM64});
+tauri([merge?'bundle':'build','--target',target,'--bundles',formats,'--config',tmp]);
 const base=join('target',target,'release','bundle');
 const files=readdirSync(base,{recursive:true}).map(f=>join(base,f));
-mkdirSync('out',{recursive:true});
+mkdirSync(output,{recursive:true});
 for(const format of formats.split(',')){
   if(format==='app'&&!signed)continue;
   const suffix=({app:'app.tar.gz',nsis:'exe',appimage:'AppImage'})[format]||format;
   const file=files.find(f=>f.endsWith('.'+suffix)&&(!f.endsWith('.exe')||f.endsWith('-setup.exe')));
   assert(file,'Missing installer '+format);
-  const out='out/traxis-desktop-'+platform+'-'+version+'.'+suffix;
+  const out=output+'/traxis-desktop-'+platform+'-'+version+'.'+suffix;
   copyFileSync(file,out);
   if(signed&&format!=='dmg'){
-    if(!existsSync(file+'.sig'))execFileSync('cargo',['tauri','signer','sign',resolve(file)],{stdio:'inherit'});
+    if(!existsSync(file+'.sig'))tauri(['signer','sign',resolve(file)]);
     copyFileSync(file+'.sig',out+'.sig');
   }
 }
 
-const portable='out/traxis-desktop-'+platform+'-'+version+'.portable.zip';
+const portable=output+'/traxis-desktop-'+platform+'-'+version+'.portable.zip';
 if(platform.startsWith('windows')){
   execFileSync('python',['-m','zipfile','-c',portable,join('target',target,'release','xvdata-desktop.exe'),'LICENSE','NOTICE'],{stdio:'inherit'});
 }else if(platform.startsWith('darwin')){

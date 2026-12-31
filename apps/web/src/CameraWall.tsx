@@ -1,13 +1,14 @@
 import {noteMediaContent, updateReadout} from "./gpu/contentFrames";
 import StreamTiming from "./showcase/StreamTiming";
 import {PluginSurface} from "./extensions/PluginSurface";
+import {contributions, extVersion, subscribeExt} from "./extensions/manager";
 import {prepareMediaCapture} from "./gpu/video-pipeline";
 import {mediaPreference} from "./gpu/useMediaSurface";
 import {trackCapture} from "./updateTasks";
 import { ensurePacksForChannels } from "./loader";
 import { readImage, ImageSwap } from "./imageFetch";
 import type { DataSource } from "./datasource";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { VideoPanel } from "./VideoPanel";
 import { ImagePanel } from "./ImagePanel";
 import { createFrameSource, type FrameSource } from "./frame-source";
@@ -234,7 +235,41 @@ function CameraSync({ root, running }: { root: { current: HTMLDivElement | null 
     </div>
   );
 }
-export function CameraWall({
+type WallProps = ReviewProps & {
+  pkg: XvpPackage;
+  source: FrameSource | null;
+  entries: VideoEntry[];
+  wallCatalog: CameraCatalog;
+  playing: boolean;
+  deferHistory: boolean;
+};
+
+export function CameraWall(props: WallProps) {
+  const {win,wallCatalog,playing,source} = props;
+  const plan = useMemo(()=>readWall(win,wallCatalog),[win,wallCatalog]);
+  const change = useRef(props.set);
+  useLayoutEffect(() => { change.current = props.set; }, [props.set]);
+  const set = useCallback<ReviewProps["set"]>((key,value) => change.current(key,value), []);
+  useSyncExternalStore(subscribeExt,extVersion);
+  const clockDriven = playing && !!source && wallQuality(win) === "original" &&
+    !contributions("imageOverlays").length && plan.rows.every(row => sourceOf(row,wallCatalog)?.track != null);
+  return <WallView {...props} plan={plan} set={set} clockDriven={clockDriven}/>;
+}
+
+type ViewProps = WallProps & {plan: WallPlan; clockDriven: boolean};
+// Original video producers already subscribe to the exact playhead. Keep
+// their controls mounted without reconciling every cell on sensor updates.
+// Paused seeks, preview switches, images and timed plugins need exact props.
+const WallView = memo(CameraWallView, (a:ViewProps,b:ViewProps) =>
+  a.clockDriven && b.clockDriven && a.plan === b.plan && a.win === b.win &&
+  a.wallCatalog === b.wallCatalog && a.channels === b.channels && a.ds === b.ds &&
+  a.pkg === b.pkg && a.source === b.source && a.deferHistory === b.deferHistory &&
+  a.linkedObject === b.linkedObject && a.onLinkObject === b.onLinkObject && a.set === b.set &&
+  a.entries.length === b.entries.length && a.entries.every((entry,i) =>
+    entry.trackId === b.entries[i].trackId && (entry.frameIndex >= 0) === (b.entries[i].frameIndex >= 0)));
+
+function CameraWallView({
+  plan,
   pkg,
   source,
   entries,
@@ -248,14 +283,8 @@ export function CameraWall({
   set,
   linkedObject,
   onLinkObject,
-}: ReviewProps & {
-  pkg: XvpPackage;
-  source: FrameSource | null;
-  entries: VideoEntry[];
-  wallCatalog: CameraCatalog;
-  playing: boolean;
-  deferHistory: boolean;
-}) {
+}: ViewProps) {
+  useSyncExternalStore(subscribeLang, getLocale);
   const root = useRef<HTMLDivElement>(null),
     probe = useRef<HTMLOutputElement>(null);
   const [zoom, setZoom] = useState(1),
@@ -268,7 +297,6 @@ export function CameraWall({
   const [choose, toggle] = useState(false);
   const [cameraQuery, searchCameras] = useState("");
   const [sync, showSync] = useState(false);
-  const plan = useMemo(()=>readWall(win,wallCatalog),[win,wallCatalog]);
   const save = (next: WallPlan) => set("wallPlan",next);
   const {primary,solo,rows:all} = plan;
   const {list,focus} = visibleWall(plan);
@@ -419,6 +447,7 @@ export function CameraWall({
     }
     const grid = root.current!;
     if (!grid.clientWidth || !grid.clientHeight) return;
+    const capturedAt = playing ? getPlayheadValue() : timeNs;
     const canvas = document.createElement("canvas"),
       scale = Math.min(1920 / grid.clientWidth, 1080 / grid.scrollHeight);
     canvas.width = Math.ceil((grid.clientWidth * scale) / 2) * 2;
@@ -426,7 +455,7 @@ export function CameraWall({
     paint(grid, canvas);
     if (!video) {
       canvas.toBlob((b) => {
-        if (b) download("cameras-" + timeNs + ".png", b);
+        if (b) download("cameras-" + capturedAt + ".png", b);
       });
       return;
     }
@@ -456,7 +485,7 @@ export function CameraWall({
       recorder.current = null;
       if (chunks.length)
         download(
-          "cameras-" + timeNs + (rec.mimeType.includes("mp4") ? ".mp4" : ".webm"),
+          "cameras-" + capturedAt + (rec.mimeType.includes("mp4") ? ".mp4" : ".webm"),
           new Blob(chunks, { type: rec.mimeType }),
         );
     };

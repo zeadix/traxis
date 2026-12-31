@@ -4,7 +4,7 @@ The desktop app is the web viewer in a native window, for Windows, macOS and Lin
 
 ## Install
 
-No release has been published yet. The release pipeline produces these installers:
+Choose a build for your operating system and processor on the [download page](https://traxis.zeadix.com/en/download/).
 
 | Platform | Files |
 | --- | --- |
@@ -17,7 +17,7 @@ To try it from source instead, you need a stable Rust toolchain, Node 22, pnpm 1
 ```sh
 pnpm install --frozen-lockfile
 pnpm --dir apps/web dev        # terminal 1
-(cd apps/desktop && cargo tauri dev)   # terminal 2
+(cd apps/desktop && pnpm exec tauri dev)   # terminal 2
 pnpm package:desktop          # independent production build
 ```
 

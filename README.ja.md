@@ -225,8 +225,8 @@ sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-
 ```
 
 ```sh
-cargo install tauri-cli --version "^2" --locked
-(cd apps/desktop && cargo tauri dev)
+pnpm install --frozen-lockfile
+(cd apps/desktop && pnpm exec tauri dev)
 ```
 
 ### Rust 変更後の WASM 再ビルド
@@ -288,8 +288,7 @@ bash packaging/smoke-cli.sh "$smoke/xvdata-$version-$host/xvdata" "$version"
 ### デスクトップ版のインストーラーと更新
 
 ```sh
-pnpm --dir apps/web build
-(cd apps/desktop && cargo tauri build)
+pnpm package:desktop
 ```
 
 スタート画面右下の「traxis について」またはワークスペース右上のバージョン番号をクリックします。作者 [Kunpeng Wang](mailto:msr.rsm@qq.com) への連絡、メールアドレスのコピー、公式サイトや[ソースコード](https://github.com/zeadix/traxis)の閲覧、[問題の報告](https://github.com/zeadix/traxis/issues)ができます。[MIT ライセンス](LICENSE)の全文はオフラインでも確認できます。設定は右上の歯車から開きます。
@@ -407,7 +406,7 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### スタート画面とレイアウト
 
-スタート画面には合成データのプロジェクトが 42 件あります。30 件は必要に応じてブラウザーで生成し、11 件は既存のパッケージから読み込みます。カメラ再生では、単一の XVP ファイルを使う 3 種類の構成を選べます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。言語は設定から変更できます。
+スタート画面には合成データのプロジェクトが 42 件あります。30 件は必要に応じてブラウザーで生成し、11 件は既存のパッケージから読み込みます。カメラ再生では、単一の XVP ファイルを使う 3 種類の構成を選べます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。表示言語は、ライトモードとダークモードを切り替えるボタンの右にある地球アイコンから選べます。
 
 「おすすめ」から追跡、A/B 比較、カメラ再生、異常診断を試せます。「機能別」で絞り込み、各カードの「演習ガイド」で注目シーンに移動して結果を確認できます。ガイドはタイムラインからも開けます。「操作演習」には収録、変換、マスキング、プライベートライブラリ検索など 8 項目があり、進捗は端末に保存されます。
 

@@ -25,6 +25,9 @@ test("contact shadows follow the vehicle independently of the grid and keep vert
   assert.equal(normal.triangles.vertexCount, scene.triangles.vertexCount + normal.shadowTriangleVertices);
   assert.equal(strong.shadowTriangleVertices, normal.shadowTriangleVertices);
   assert.deepEqual(appendEnvTriangles({...scene,showGrid:false}).triangles,normal.triangles);
+  const copy = appendEnvTriangles(scene);
+  copy.triangles.vertexData.fill(0);
+  assert.deepEqual(appendEnvTriangles(scene).triangles,normal.triangles);
   const alpha = (s) => s.triangles.vertexData[s.shadowTriangleVertices * 7 - 1];
   assert.ok(alpha(strong) > alpha(normal) && alpha(normal) > 0);
   assert.equal(normal.triangles.transparent.length, normal.triangles.vertexCount);

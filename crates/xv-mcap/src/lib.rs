@@ -103,6 +103,9 @@ pub struct McapMessageRef<'a> {
 pub struct FramedMessage<'a> {
     pub message: McapMessageRef<'a>,
     pub frame: Option<&'a [u8]>,
+    /// CRC of the complete reframed byte slice, when a large tail was shared
+    /// with the verified MCAP chunk.
+    pub frame_crc: Option<u32>,
 }
 
 impl McapMessageRef<'_> {
@@ -211,12 +214,19 @@ pub fn parse_chunk(payload: &[u8]) -> Result<Vec<u8>> {
 // while processing the rest of a recording.
 const REUSE_LIMIT: usize = 4 * 1024 * 1024;
 
+// MCAP writers often flush a chunk immediately after an oversized message.
+// Allow room for small records ahead of it without parsing the chunk twice.
+#[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+const TAIL_START: usize = 64 * 1024;
+
 #[derive(Default)]
 struct ChunkDecoder {
     #[cfg(feature = "zstd-c")]
     zstd: Option<zstd::bulk::Decompressor<'static>>,
     #[cfg(feature = "zstd-c")]
     prefix: Option<zstd::stream::raw::Decoder<'static>>,
+    #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+    checked_tail: Option<u32>,
 }
 
 /// A planning hint is not a validated message. It must only be used before
@@ -320,11 +330,23 @@ impl ChunkDecoder {
         self.decompress(compression, records, expected, data)?;
         // Full reads always check the decompressed payload.
         // Use runtime CPU dispatch there and keep the WASM reader self-contained.
-        #[cfg(not(target_arch = "wasm32"))]
-        let checksum = crc32fast::hash;
-        #[cfg(target_arch = "wasm32")]
-        let checksum = |bytes: &[u8]| xv_format::crc::extend_payload(0, bytes);
-        if crc != 0 && checksum(data) != crc {
+        #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+        {
+            self.checked_tail = (crc != 0 && data.len() >= 512 * 1024)
+                .then(|| crc32fast::hash(&data[TAIL_START..]));
+        }
+        let checksum = || {
+            #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+            if let Some(tail) = self.checked_tail {
+                return xv_format::crc::append_crc(
+                    crc32fast::hash(&data[..TAIL_START]),
+                    tail,
+                    data.len() - TAIL_START,
+                );
+            }
+            xv_format::crc::extend_payload(0, data)
+        };
+        if crc != 0 && checksum() != crc {
             return Err(FormatError::InconsistentBlock(
                 "MCAP chunk CRC mismatch".into(),
             ));
@@ -665,6 +687,7 @@ impl<R: Read + Seek> MessageStream<R> {
         }
         let item = self.next_payload(None);
         let chunk = &mut self.chunk;
+        let tail = self.decoder.checked_tail;
         let result = item.and_then(move |item| {
             let range = match item {
                 Some(PlanningItem::Message(range)) => range,
@@ -681,17 +704,31 @@ impl<R: Read + Seek> MessageStream<R> {
                 return Ok(Some(FramedMessage {
                     message: parse_message(&chunk[range])?,
                     frame: None,
+                    frame_crc: None,
                 }));
             }
-            let bytes = &mut chunk[range.start - 4..range.end];
+            let start = range.start - 4;
+            // Rewritten headers, including those of earlier messages, must
+            // precede the entire shared suffix and this must be the last record.
+            let intact = range.end == chunk.len() && range.start + HEADER <= TAIL_START;
+            let bytes = &mut chunk[start..range.end];
             bytes.copy_within(4..4 + HEADER, 0);
             bytes[HEADER..HEADER + 4].copy_from_slice(&(len as u32).to_le_bytes());
+            let frame_crc = tail.filter(|_| intact).map(|tail| {
+                let prefix = TAIL_START - start;
+                xv_format::crc::append_crc(
+                    crc32fast::hash(&bytes[..prefix]),
+                    tail,
+                    bytes.len() - prefix,
+                )
+            });
             Ok(Some(FramedMessage {
                 message: McapMessageRef {
                     data: &bytes[HEADER + 4..],
                     ..parse_message(&bytes[..HEADER])?
                 },
                 frame: Some(bytes),
+                frame_crc,
             }))
         });
         if !matches!(result, Ok(Some(_))) {
@@ -1022,6 +1059,46 @@ mod stream_tests {
         records(&mut bad, OP_CHUNK, &single);
         let mut full = MessageStream::open_from(Cursor::new(bad)).unwrap();
         assert!(full.next_ref().unwrap_err().to_string().contains("CRC"));
+    }
+
+    #[cfg(all(feature = "zstd-c", not(target_arch = "wasm32")))]
+    #[test]
+    fn framed_crc_requires_an_intact_verified_suffix_in_the_current_chunk() {
+        let big: Vec<_> = (0..600_000).map(|n| (n % 245) as u8).collect();
+        let mut source = MCAP_MAGIC.to_vec();
+        let mut inner = Vec::new();
+        records(&mut inner, OP_MESSAGE, &big);
+        let mut coded = chunk(&inner);
+        records(&mut source, OP_CHUNK, &coded);
+        // A chunk without its own checksum must not inherit the previous one.
+        coded[24..28].fill(0);
+        records(&mut source, OP_CHUNK, &coded);
+        // The second rewrite starts before the suffix. The first record's
+        // bytes are not part of the second record's XVP checksum.
+        inner.clear();
+        records(&mut inner, OP_MESSAGE, &big[..321]);
+        records(&mut inner, OP_MESSAGE, &big);
+        records(&mut source, OP_CHUNK, &chunk(&inner));
+        // Neither a non-final message nor a later header in the suffix qualifies.
+        records(&mut inner, OP_MESSAGE, &big);
+        records(&mut source, OP_CHUNK, &chunk(&inner));
+        let mut corrupt = chunk(&inner);
+        corrupt[24] ^= 1;
+        records(&mut source, OP_CHUNK, &corrupt);
+        let mut reader = MessageStream::open_from(Cursor::new(source)).unwrap();
+        for shared in [true, false, false, true, false, false, false] {
+            let item = reader.next_framed(0).unwrap().unwrap();
+            assert_eq!(
+                item.frame_crc,
+                shared.then(|| crc32fast::hash(item.frame.unwrap()))
+            );
+        }
+        assert!(reader
+            .next_framed(0)
+            .unwrap_err()
+            .to_string()
+            .contains("CRC"));
+        assert!(reader.next_framed(0).unwrap().is_none());
     }
 
     #[test]

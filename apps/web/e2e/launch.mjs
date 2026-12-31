@@ -13,7 +13,7 @@ try {
   let reads = 0;
   page.on("request", r => {
     const path=new URL(r.url()).pathname;
-    if (path.startsWith("/samples/drive/") || /\/stream-(light|standard|stress)\.xvp$/.test(path)) reads++;
+    if (path.startsWith("/samples/drive/") || /\/stream-(light|standard|smooth|stress)\.xvp$/.test(path)) reads++;
   });
   // A source link or desktop launch must never flash the modal, even during loading.
   await page.addInitScript(() => {
@@ -112,8 +112,9 @@ try {
   };
   await visibleShot(shots.first());
   const level=gallery.locator("[data-stream-level]");
-  for (const profile of ["standard","light","stress","standard"]) {
+  for (const profile of ["standard","light","smooth","stress","standard"]) {
     await level.selectOption(profile);
+    if(profile==="smooth") assert.match(await gallery.locator("[data-sample-id=streaming]").innerText(),/30 FPS · LiDAR 10 Hz/);
     assert.equal(await gallery.locator("[data-sample-id=streaming]").getAttribute("data-launch-sample"),"/showcase/stream-"+profile+".xvp");
   }
   const badge = id => gallery.locator('[data-sample-id="'+id+'"] .xv-sample-art > span').last().innerText();
