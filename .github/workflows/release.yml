@@ -50,7 +50,7 @@ jobs:
       desktop: ${{ steps.plan.outputs.desktop }}
       reuse: ${{ steps.plan.outputs.reuse }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         timeout-minutes: 5
         with:
           ref: ${{ (github.event_name == 'push' || inputs.resume_tag != '') && 'refs/heads/main' || github.sha }}
@@ -61,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 packaging/release_guard.py prepare
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # tag 上的版本号必须与工作区、网页、桌面配置、CHANGELOG 一致（CHANGELOG 里要先有这一版的段落）
@@ -113,12 +113,12 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -133,7 +133,7 @@ jobs:
           pnpm --dir apps/web exec playwright install --with-deps chromium
           node apps/web/scripts/check-distribution.mjs apps/web/dist "$VERSION"
       - run: tar -czf "$RUNNER_TEMP/desktop-ui.tar.gz" -C apps/web/dist .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: traxis-desktop-ui
           path: ${{ runner.temp }}/desktop-ui.tar.gz
@@ -152,12 +152,12 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.prepare.outputs.desktop) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -165,7 +165,7 @@ jobs:
         run: |
           pnpm install --filter traxis-workspace --frozen-lockfile --ignore-scripts
           pnpm exec tauri --version
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: traxis-desktop-ui
       - shell: bash
@@ -212,7 +212,7 @@ jobs:
         run: node packaging/desktop.mjs ${{ matrix.target }} ${{ matrix.platform }} ${{ matrix.formats }}
       - name: Share the current ARM64 executable before smoke tests
         if: matrix.share_arm
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: traxis-arm64-${{ needs.prepare.outputs.source }}
           path: target/aarch64-apple-darwin/release/xvdata-desktop
@@ -266,14 +266,14 @@ jobs:
           args=(darwin-universal out-universal)
           if [[ "$SIGNED_UPDATE" == true ]]; then args+=(--signed); fi
           node apps/desktop/scripts/check-products.mjs "${args[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.universal
         with:
           name: xvdata-desktop-darwin-universal
           path: out-universal/*
           if-no-files-found: error
           overwrite: true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: xvdata-desktop-${{ matrix.platform }}
           path: out/*
@@ -295,11 +295,11 @@ jobs:
       (needs.desktop.result == 'success' || needs.prepare.outputs.desktop == '[]')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Recheck main, CI and publication state on every attempt
@@ -314,7 +314,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REUSE: ${{ needs.prepare.outputs.reuse }}
         run: python3 packaging/recover.py restore
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: steps.guard.outputs.state == 'draft' && needs.desktop.result == 'success'
         with:
           pattern: xvdata-desktop-*
@@ -348,7 +348,7 @@ jobs:
           python3 packaging/release_guard.py seal
       - name: Record immutable evidence before making a stable release public
         if: steps.seal.outputs.create == 'true' && !contains(env.RELEASE_TAG, '-')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.seal.outputs.receipt }}
           path: dist/SHA256SUMS
@@ -384,11 +384,11 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Restore the exact verified GitHub Release by asset ID
