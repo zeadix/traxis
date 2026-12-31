@@ -19,7 +19,7 @@ jobs:
     steps:
       # Execute only the default branch version of the retry policy.
       # Do not load files, caches or artifacts from the triggering run.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           sparse-checkout: packaging
