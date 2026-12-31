@@ -1,5 +1,6 @@
 /** 3D 场景面板 e2e：选择 lane_lines 通道（/map/lane_lines 车道线）-> WebGPU 线渲染 -> 截图验证。 */
 import { chromium } from "playwright";
+import { selectDriveLanes } from "./lib/drive-lanes.mjs";
 const browser = await chromium.launch({
   args: ["--enable-unsafe-webgpu", "--use-angle=swiftshader", "--enable-features=Vulkan"],
 });
@@ -14,38 +15,10 @@ page.on("console", (m) => {
   errors.push("C: " + t.slice(0, 150));
 });
 await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
-await page.waitForTimeout(1000);
-
-// 选 3D 场景通道（下拉：lane_lines · foxglove.SceneUpdate）
-const sceneSelect = await page.evaluate(() => {
-  const sel = document.querySelector("select[data-scene-channel]");
-  return sel ? { options: Array.from(sel.options).map((o) => o.textContent) } : null;
-});
-console.log("场景下拉:", sceneSelect ? "找到" : "未找到");
-const target = sceneSelect ? 0 : -1;
-console.log("场景下拉 index:", target);
-if (target < 0) {
-  console.log("FAIL 未找到场景通道下拉");
-  process.exit(1);
-}
-// 按 DOM 事件选择通道 8（/map/lane_lines，场景通道；solo 后统计行是纯线场景）
-await page.evaluate(() => {
-  const sel = document.querySelector("select[data-scene-channel]");
-  const opt = Array.from(sel.options).find((o) => o.textContent?.startsWith("lane_lines"));
-  sel.value = opt.value;
-  sel.dispatchEvent(new Event("change", { bubbles: true }));
-});
-await page.waitForTimeout(2500);
+await selectDriveLanes(page);
 
 const state = await page.evaluate(async () => {
-  const canvases = Array.from(document.querySelectorAll("canvas"));
-  const c3d = (() => {
-    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
-      t.querySelector(".mosaic-window-title")?.textContent?.includes("3D 场景"),
-    );
-    return tile?.querySelector("canvas") ?? null;
-  })();
+  const c3d = document.querySelector('[data-panel-type="scene3d"] canvas.xv-scene-canvas');
   const info = { found: !!c3d, w: c3d?.width, h: c3d?.height };
   // 数学验证（webgpu canvas 像素在 Chromium 中不可回读——已知限制）：
   // 与渲染器相同的 mat4 逻辑投影场景点，断言 NDC 在视锥内
@@ -100,19 +73,7 @@ const state = await page.evaluate(async () => {
   return info;
 });
 console.log("3D 状态:", JSON.stringify(state, null, 2));
-const c3dBox = await page.evaluate(() => {
-  const canvases = Array.from(document.querySelectorAll("canvas"));
-  const c = (() => {
-    const tile = Array.from(document.querySelectorAll(".mosaic-tile")).find((t) =>
-      t.querySelector(".mosaic-window-title")?.textContent?.includes("3D 场景"),
-    );
-    return tile?.querySelector("canvas") ?? null;
-  })();
-  const r = c.getBoundingClientRect();
-  return { y: r.top + window.scrollY };
-});
-await page.evaluate((y) => window.scrollTo(0, y - 60), c3dBox.y);
-await page.waitForTimeout(300);
+await page.locator('[data-panel-type="scene3d"] canvas.xv-scene-canvas').scrollIntoViewIfNeeded();
 await page.screenshot({ path: "e2e/shot-3d.png" });
 if (errors.length) console.log("页面错误:", errors.slice(0, 3));
 const mathOk =

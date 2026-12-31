@@ -4,6 +4,7 @@
  * 这是 3D 面板首个像素级断言（headless 的 WebGPU canvas 不可回读）。
  */
 import { chromium } from "playwright";
+import { selectDriveLanes } from "./lib/drive-lanes.mjs";
 const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 // 关键：在页面任何脚本前干掉 navigator.gpu
@@ -20,17 +21,7 @@ page.on("console", (m) => {
   errors.push("C: " + t.slice(0, 140));
 });
 await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark&renderer=2d", { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
-await page.waitForTimeout(2500);
-
-// 切 lane_lines（/map/lane_lines：4 条车道线、244 个点）
-await page.evaluate(() => {
-  const sel = document.querySelector("select[data-scene-channel]");
-  const opt = Array.from(sel.options).find((o) => o.textContent?.startsWith("lane_lines"));
-  sel.value = opt.value;
-  sel.dispatchEvent(new Event("change", { bubbles: true }));
-});
-await page.waitForTimeout(1500);
+await selectDriveLanes(page);
 
 // 默认固定帧已自动切到车身系（base_link）；本用例的像素断言基于全局系视距，显式切回 map
 await page.evaluate(() => {

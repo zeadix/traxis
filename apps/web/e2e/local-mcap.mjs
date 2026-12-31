@@ -21,6 +21,9 @@ try {
     });
   } finally { closeSync(fd); }
   const page = await browser.newPage();
+  // Keep browser interception active before the first keyboard shortcut.
+  let pickerCount = 0;
+  page.on("filechooser", () => { pickerCount++; });
   const errors = [];
   page.on("pageerror",e=>errors.push(e.message));
   const leaked = [];
@@ -61,11 +64,14 @@ try {
     await open.click();
     await page.locator(".xv-recording-open").click();
   };
-  await page.locator("dialog[data-launch]").waitFor();
+  await page.locator('dialog[data-launch="gallery"][open] [data-launch-focus]:focus').waitFor();
+  await page.locator('.xv-recording-tools input[type="file"][multiple]').waitFor({state:"attached"});
   await page.waitForFunction(()=>window.__xvOpenConvertedFile);
   const choose=async (action,file)=>{
+    const before=pickerCount;
     const [picker]=await Promise.all([page.waitForEvent("filechooser",{timeout:5000}),action()]);
     await picker.setFiles(file);
+    assert.equal(pickerCount,before+1);
   };
   const active=async (start,count)=>page.waitForFunction(([s,n])=>
     window.__xvPkg?.start_time_ns()===1700000000000000000+s*1e9 &&

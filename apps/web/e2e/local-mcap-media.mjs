@@ -25,10 +25,28 @@ try {
     console.log(errors, await page.evaluate(()=>[document.body.innerText.slice(-600),window.__xvPkg?.channels_json()?.slice(0,850)]));
     throw e;
   }
-  const pixels = async () => Promise.all((await cameras.all()).map(async canvas => {
-    const {width,height,pts,colors} = await displayedPixels(canvas);
-    return [width,height,pts,colors];
-  }));
+  // The lazy recommendation bar resizes both cameras after their first PTS.
+  // Wait for the timeline and camera resize observers before either capture.
+  await page.locator("[data-device-suggestion]").waitFor({timeout:12000});
+  await page.evaluate(() => document.fonts.ready);
+  const pixels = async () => {
+    await page.waitForFunction(async () => {
+      const bounds = () => [...document.querySelectorAll("[data-camera] canvas[data-pts-us]")]
+        .map(c => c.getBoundingClientRect());
+      const first = bounds();
+      if (first.length !== 2 || first.some(b => !b.width || !b.height)) return false;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return JSON.stringify(first) === JSON.stringify(bounds());
+    }, null, {timeout:5000});
+    const frames = [];
+    for (const canvas of await cameras.all()) {
+      const {width,height,pts,colors,sha256} = await displayedPixels(canvas, {digest:true});
+      assert.match(sha256,/^[0-9a-f]{64}$/);
+      frames.push([width,height,pts,colors,sha256,await canvas.boundingBox()]);
+    }
+    assert.equal(frames.length,2);
+    return frames;
+  };
   const start=await pixels();
   assert.ok(start.every(([w,h,t,n])=>w===64 && h===48 && t==="1000000" && n>4));
   await page.locator('button[aria-label="播放"]').click();
