@@ -29,6 +29,13 @@ export function addGps(ds:ExtDataSource) {
     const fix=ok ? {...coord,altitude,heading:p.course,speed:12,accuracy:.4+8*recovery,
       cross_track_m:offset,status:{status:recovery>.25 ? 0 : 2,service:1}} : {status:{status:-1,service:1}};
     ds.ingestJson("/fleet/alpha/gps/fix","sensor_msgs/msg/NavSatFix",tick,fix);
+    // Simulated rack feedback from the bicycle model, independent of the
+    // intermittent GPS. Compass heading increases clockwise, steering left is positive.
+    const yawRate=(heading(t-.05)-heading(t+.05))*rad/.1;
+    const tireAngle=Math.atan(2.8*yawRate/12);
+    ds.ingestJson("/fleet/alpha/vehicle/state","traxis.demo.VehicleState",tick,{
+      speed_kph:12*3.6,gear:"D",tire_angle_rad:tireAngle,steering_deg:tireAngle*14.8/rad,
+    });
     ds.ingestJson("/fleet/alpha/route","traxis.demo.Route",tick,
       {...wgs84(p.x,p.y),altitude,heading:p.course,speed:12});
     ds.ingestJson("/fleet/bravo/gps/fix","traxis.demo.Position",tick,{

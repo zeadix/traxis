@@ -8,6 +8,7 @@
  * 跑在 /samples/drive 的默认规则布局上（&layout=default，2×2 相机等独立窗格、没有预置页签组）；
  * 「Raw」即 Raw · events（raw-3）。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -177,7 +178,7 @@ check("① 面板守恒", ids0 === ids1);
 // ---- ⑤ 外部拖拽（左侧面板库）：精确预览 + 落到预览位置 ----
 {
   const treeBefore = await innerTree();
-  await page.locator('[data-window-switch="panels"]').click();
+  await showSidebar(page, "panels");
   const railLog = page.locator('[data-rail-type="log"]');
   const dst = await tileByTitle("曲线图").boundingBox();
   await railLog.dragTo(tileByTitle("曲线图"), { force: true, targetPosition: { x: dst.width - 4, y: dst.height / 2 } });

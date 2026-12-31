@@ -4,11 +4,12 @@ const panels = {
   regression:"compare version", faults:"health diagnostics", "gps-recovery":"map", acoustics:"audio",
   fusion:"wall image plot", lidar:"scene3d", drive:"video log",
   aeb:"demoAssist demoTracking demoCockpit", regen:"demoPower demoBattery demoMotor",
+  apa:"driveParking", havp:"driveMode", "highway-noa":"driveFunctions", "urban-noa":"driveTimeline", takeover:"driveEvents",
   can:"demoBus demoDbc demoDecoded demoGauges", force:"demoArm demoJointCurve demoWrench",
   arm:"joints jointplot endpose wrench", grasp:"episode gripper", amr:"navigation", humanoid:"robotstate",
   omni:"demoChassis demoVelocity demoPath", quadruped:"proR1 proR2 proR3",
   biped:"proR4", "wheel-leg":"proR5", bimanual:"proR6 proR7", "mobile-pick":"proR8",
-  "quad-load":"proC2","quad-flight":"proA1 proA4 proA3", "gust-flight":"proC4","fixed-wing":"proA2",
+  "quad-load":"proC2","quad-flight":"proA1 proC3 proA4 proA3", "gust-flight":"proC4","fixed-wing":"proA2",
   shoal:"proM4 proM5", "harbor-ais":"proM3", usv:"proM1 proM2",
 };
 
@@ -45,6 +46,11 @@ const projects = {
 };
 
 const analysis = {
+  apa:"切到暂停与恢复布局，核对 17 秒的暂停原因和 19 秒的重新规划。|Open Pause and resume to check why parking paused at 17 s and replanned at 19 s.|In der zweiten Ansicht den Grund für die Pause bei 17 s und die Neuplanung bei 19 s prüfen.|Dans la seconde vue, vérifiez la cause de la pause à 17 s et le nouveau calcul à 19 s.|第 2 レイアウトで、17 秒の停止理由と 19 秒の再計画を確認します。",
+  havp:"切到功能切换布局，比较 2 秒开始巡航和 12 秒开始泊入时的控制权。|In the second layout compare control at the start of cruising at 2 s and parking at 12 s.|In der zweiten Ansicht die Kontrolle bei Fahrtbeginn nach 2 s und beim Einparken ab 12 s vergleichen.|Dans la seconde vue, comparez les commandes au départ à 2 s et au début de la manœuvre à 12 s.|第 2 レイアウトで 2 秒の巡航開始と 12 秒の入庫開始の制御主体を比べます。",
+  "highway-noa":"切到事件时序布局，查看 8 至 13 秒的变道区间。|In the second layout inspect the lane change from 8 to 13 s.|In der zweiten Ansicht den Spurwechsel von 8 bis 13 s prüfen.|Dans la seconde vue, examinez le changement de voie entre 8 et 13 s.|第 2 レイアウトで 8～13 秒の車線変更区間を確認します。",
+  "urban-noa":"切到刹停分析布局，对照制动百分比与车速曲线。|In the second layout compare brake percentage with the speed trace.|In der zweiten Ansicht Bremsanteil und Geschwindigkeit vergleichen.|Dans la seconde vue, comparez le pourcentage de freinage à la courbe de vitesse.|第 2 レイアウトでブレーキ率と車速の推移を比較します。",
+  takeover:"切换布局核对 19 秒之后的制动和车速变化。|Switch layouts and check brake input and speed after 19 s.|Ansicht wechseln und Bremsung sowie Tempo nach 19 s prüfen.|Changez de vue et vérifiez le freinage et la vitesse après 19 s.|レイアウトを切り替え、19 秒以降のブレーキと車速の変化を確認します。",
   aeb:"在 19.6 秒对照制动指令与实测响应，检查前车距离。|At 19.6 s compare requested and measured braking and check the gap to the lead car.|Bei 19,6 s Soll- und Istbremsung sowie Abstand vergleichen.|À 19,6 s comparez le freinage demandé et mesuré ainsi que la distance au véhicule précédent.|19.6 秒で制動指令と実測、先行車との距離を比較します。",
   regen:"在回收阶段对照电芯压差、温差和 recovered_wh。|During regeneration compare cell voltage spread, temperature spread and recovered_wh.|Bei Rückgewinnung Spannungs- und Temperaturspreizung mit recovered_wh vergleichen.|Comparez les écarts de tension et de température à recovered_wh pendant la récupération.|回生時のセル電圧差、温度差、recovered_wh を比較します。",
   can:"核对 /can/rx 原始帧与指令车速、实测车速和制动反馈。|Compare /can/rx frames with commanded speed, measured speed and brake feedback.|Frames von /can/rx mit Soll- und Isttempo und Bremsrückmeldung vergleichen.|Comparez /can/rx aux vitesses demandée et réelle et au freinage mesuré.|/can/rx のフレームを指令速度、実測速度、制動応答と比較します。",

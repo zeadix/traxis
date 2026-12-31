@@ -1,3 +1,4 @@
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -26,7 +27,9 @@ try {
   const panels = await at("[data-panel-id]").evaluateAll(nodes => nodes.map(n=>n.dataset.panelId));
   // Playback should leave the static controls mounted, but switching locales
   // must refresh them even for two locales sharing the English base strings.
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:aeb:0"]').waitFor();
+  await at("[data-layout-search]").press("Escape");
   await page.keyboard.press("Space");
   await page.waitForFunction(() => Number(document.querySelector("canvas.xv-timeline")?.getAttribute("aria-valuenow")) > .2);
   const picker = at(".xv-appbar .xv-language-select");

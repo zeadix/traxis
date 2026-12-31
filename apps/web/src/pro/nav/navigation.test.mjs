@@ -2,9 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { attitude, beamScan, binSpacing, cpa, footprint, mission, normalize, offset, sticks, targets, windTo } from "./navigation.ts";
 import { fields, moments, sample } from "./samples.ts";
+import { merge } from "../signals.ts";
 
 const near = (n, expected, tol = 1e-6) => assert.ok(Math.abs(n - expected) <= tol, n + " vs " + expected);
 const source = (topic, value) => normalize({ $topics: { [topic]: value } });
+
+test("PX4 remapped primary topics retain NED attitude and raw radio calibration requirements",()=>{
+  const payload=(schema,value,primary=7)=>normalize(merge([{
+    channel:{id:7,topic:"/unit/remapped",schemaName:schema,encoding:"cdr"}, ns:1, value,
+  }],{},primary));
+  const pose={q:[Math.SQRT1_2,0,0,Math.SQRT1_2]};
+  near(payload("px4_msgs/msg/VehicleAttitude",pose).heading_deg,90);
+  assert.equal(payload("px4_msgs/VehicleAttitude",{q:[1,2,3,4]}).heading_deg,undefined);
+  assert.equal(payload("other/VehicleAttitude",pose).heading_deg,undefined);
+  assert.equal(payload("px4_msgs/msg/VehicleAttitude",pose,8).heading_deg,undefined);
+  const rc={values:[1530,1600,1000,1400,0],channel_count:4,rc_lost:false,rc_failsafe:false};
+  const radio=payload("px4_msgs/msg/InputRc",rc);
+  assert.deepEqual(radio.rc_raw,rc.values.slice(0,4));
+  assert.ok(sticks(radio,{}).axes.every(n=>n===undefined));
+  assert.equal(payload("px4_msgs/msg/InputRc",{...rc,rc_lost:true}).rc_raw,undefined);
+});
 
 test("PX4 home never becomes the aircraft position, MAVROS local and non-waypoint commands are omitted", () => {
   const home={lat:31,lon:120,valid_hpos:true};

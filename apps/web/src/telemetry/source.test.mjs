@@ -48,7 +48,7 @@ test("cached personal layouts and explicit grid choices survive the preset upgra
 });
 
 test("original projects supply both layouts with playable JSON channels and exact sample bounds", async () => {
-  const counts = {aeb: 5, regen: 3, force: 3, can: 6, omni: 3, steering: 4, motorcycle: 3};
+  const counts = {aeb: 5, regen: 4, force: 3, can: 6, omni: 3, steering: 4, motorcycle: 3};
   assert.equal(originalIds.length, 7);
   for (const id of originalIds) {
     const ds = await open(id);
@@ -69,7 +69,16 @@ test("original projects supply both layouts with playable JSON channels and exac
     for (const index of [0, 1]) {
       const {windows} = demoInner(id, index, channels);
       assert.ok(windows.scene3d);
-      assert.equal(demoInner(id,index,channels,true).tree.children[0],"scene3d");
+      const control = id==="force" ? "demoArm" : id==="omni" ? "demoChassis" : "demoCockpit";
+      assert.ok(windows[control],id+" control, layout "+index);
+      if(id==="motorcycle")assert.equal(windows.demoCockpit.settings.steeringControl,"handlebar");
+      if(id==="can" || id==="regen")assert.equal(windows.demoCockpit.settings.steeringFocus,true);
+      for(const mode of [true,"side"]){
+        const [scene,tabs]=demoInner(id,index,channels,mode).tree.children;
+        assert.equal(scene,"scene3d");
+        assert.equal(tabs.tabs[tabs.activeTabIndex],control,id+" compact "+index);
+        assert.equal(new Set(tabs.tabs).size,Object.keys(windows).length-1);
+      }
       for (const panel of Object.values(windows)) {
         if (panel.type==="scene3d") {
           assert.deepEqual(panel.settings.sceneChannels,[scene.id]);
@@ -89,6 +98,11 @@ test("original projects supply both layouts with playable JSON channels and exac
           assert.ok(sample.size > 0);
           assert.ok(sample.t <= Math.round(t * 1e9));
           if (topic !== "/can/rx") assert.equal(sample.t, Math.round(sampleTime(t, kind) * 1e9));
+          if (kind===0) {
+            const pose=read(ds,scene.topic,t).value;
+            near(sample.value.speed_kph,pose.speed_mps*3.6);
+            near(sample.value.steering_deg*tmD,pose.tire_rad*(id==="motorcycle"?1:14.8));
+          }
         }
       }
     }

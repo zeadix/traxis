@@ -245,14 +245,35 @@ html[data-skin="paper"] .xv-desk .xv-transport-bar .xv-player__btn--primary { bo
 
 /* The three utility tabs share the remaining space after the group controls.
    Measure that space rather than the viewport. Keep the full accessible label. */
-html:is([data-skin="cloud"],[data-skin="paper"]) .xv-desk .mosaic-tab-bar-tabs:has([data-dock-tab-id="panels"]) {
+html[data-skin] .xv-desk .mosaic-tab-bar-tabs:has([data-dock-tab-id="panels"]) {
   container: utility-tabs / inline-size;
+}
+@container windows (max-width: 170px) {
+  .xv-desk .mosaic-tab-bar:has([data-dock-tab-id="panels"]) .mosaic-tab-toolbar-controls {
+    display: none;
+  }
+}
+@container windows (max-width: 109px) {
+  html[data-skin] .xv-desk .xv-mosaic--outer .mosaic-tab-bar:has([data-dock-tab-id="panels"]) .mosaic-tab-bar-controls {display:none}
+  .xv-desk .mosaic-tab-bar-tabs:has([data-dock-tab-id="panels"]) {gap:0}
 }
 @container utility-tabs (max-width: 165px) {
   html[data-skin] .xv-desk .xv-mosaic--outer > .mosaic > .mosaic-root > .mosaic-tabs-container > .mosaic-tab-bar .mosaic-tab-button {
     padding-inline: 3px;
   }
   html[data-skin="cloud"] .xv-desk .mosaic-tab-button .xv-tab-title svg { display: none; }
+}
+/* Keep the selected tool's name and show both neighbours without scrolling. */
+@container utility-tabs (120px < width <= 190px) {
+  html[data-skin] .xv-desk .xv-mosaic--outer .mosaic-tab-bar-tabs:has([data-dock-tab-index="2"]) .mosaic-tab-button:not(.-active) .xv-tab-title {
+    font-size: 0;
+    min-width: 18px;
+    justify-content: center;
+    gap: 0;
+  }
+  html[data-skin] .xv-desk .xv-mosaic--outer .mosaic-tab-bar-tabs:has([data-dock-tab-index="2"]) .mosaic-tab-button:not(.-active) .xv-tab-title svg {
+    display: block;
+  }
 }
 @container utility-tabs (max-width: 120px) {
   html[data-skin] .xv-desk .xv-mosaic--outer .mosaic-tab-bar .mosaic-tab-button .xv-tab-title {

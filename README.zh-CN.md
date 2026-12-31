@@ -25,26 +25,24 @@
 
 **[官网首页](https://traxis.zeadix.com/zh/)**　·　[在线体验](https://traxis.zeadix.com/app/?lang=zh&sample=fusion)　·　[全部示例](https://traxis.zeadix.com/zh/examples/)　·　[下载客户端](https://traxis.zeadix.com/zh/download/)　·　[使用教程](https://traxis.zeadix.com/docs/zh/guide/learn.html)　·　[English docs](https://traxis.zeadix.com/docs/guide/learn.html)
 
-[![多相机行车工作台，左侧为布局列表和 3D 街景点云，右侧为四路相机投影和车速曲线，时间轴停在第 14 秒](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=zh&skin=cloud&theme=light)
+[![多相机行车第 14 秒，左侧为功能面板和 3D 街景点云，右侧为四路相机、方向盘和车速曲线](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=zh&skin=cloud&theme=light)
 
-[四款浅色主题](#四款浅色主题)　·　[项目图集](#项目图集)　·　[产品亮点](#产品亮点)　·　[本地运行](#本地开发)　·　[打包](#构建与打包)　·　[导航](#快速导航)
+[智能驾驶与泊车](#智能驾驶与泊车) · [四款浅色主题](#四款浅色主题)　·　[项目图集](#项目图集)　·　[产品亮点](#产品亮点)　·　[本地运行](#本地开发)　·　[打包](#构建与打包)　·　[导航](#快速导航)
 
-## 0.3.0 · 从一次录制到一份复盘报告
+## 0.3.4 · 智能驾驶与泊车复盘
 
-- **分段录制**　在设备录制中按话题和消息类型保存任务。设置相机编码、分段和空间上限，试录后暂停再继续。调整编码会切到新段并清空事件预录缓存。
-- **跨文件回放**　从「打开」选择多个已封存的 XVP 或多个带索引的本地 MCAP。确保通道定义一致且时间不重叠。拖动时间轴跨过分段边界，核对画面与曲线。
-- **全局事件与诊断**　在时间轴扫描断采、TF 中断与标定问题。用括号组合最多八个条件，例如车速超过 60 km/h 且刹车超过 80%。核对字段单位，跳到命中时刻，再导出完整结果。
-- **定位与验证**　在 3D 中按通道和对象 ID 跟踪目标，按需保留本地 GLB。地图中跳到 GPS 恢复点，核对有效里程。用设备成员 ID 选择信号并放大曲线。
-- **复盘与协作**　按项目整理记录，筛选事件，写入结论并附上最多六张截图，导出 HTML 报告。团队索引支持权限、历史版本和冲突提示。
-- **数据工具**　在数据源的轨道分析中按容量和频率检查异常。用 CLI 校验录制并测试读取速度。仅当单文件目录尾部损坏且数据完好时尝试修复，输出必须为新文件。
-- **在线与离线**　循环播放相机墙，对照点云和曲线。新版复用短片压缩包和点云缓冲，远程读取中断后可在版本一致时续读。离线前先完整缓存并校验示例。
-- **扩展与开发**　核对扩展权限后用 API 3 共享派生话题。Python SDK 可按时间读取本地 XVP 视频包，按需带上解码前缀。桌面更新前先备份工作区。
+打开[人工接管的第 16 秒](https://traxis.zeadix.com/app/?sample=takeover&t=16&lang=zh)。系统在第 13 秒请求接管，驾驶员在第 16 秒转动方向盘，第 19 秒踩下制动踏板。点击转向接管事件旁的回放按钮，查看事件前后各 5 秒，再按事件类型筛选并导出 JSON。
+
+- **五个 3D 工程**　APA 自动泊车、HAVP 记忆泊车、高速 NOA、城市智驾和人工接管各有两套布局、三个关键时刻。两套布局都能对照 3D 场景、驾驶模式和方向盘转角。
+- **复用信号映射**　按消息类型区分 Autoware、Apollo 和自定义报告。字段路径和枚举映射随布局保存，也可应用到当前工作区的其他智驾面板，或导出 JSON 共享。
+- **对照设备仪表**　行车时看方向盘，机器人运动时看关节和足端接触，飞行时对照遥控输入与姿态，航行时比较舵角和左右推进器转速。
+- **从左侧添加面板**　示例默认选中「功能面板」，旁边是「话题」和「布局」。进入空工作区时，功能面板和布局列表同时展开。
 
 [从一次录制到一份复盘报告 ↗](https://traxis.zeadix.com/docs/zh/guide/toolchain.html) · [CLI](docs-site/reference/cli/index.md) · [Python SDK](crates/xvdata-py/README.md)
 
 ## 四款浅色主题
 
-点击截图，按图中的主题、布局和时刻打开示例。用鼠标滚轮拉近 3D 视角，或点击「原图」查看细节。
+工程截图统一使用英文界面。点击图片，以中文界面打开对应的示例、主题、布局和时刻。用鼠标滚轮拉近 3D 视角，或点击「原图」查看细节。
 
 | 自动驾驶 · 转向与变道 | 四足机器人 · 步态与落点 |
 | --- | --- |
@@ -60,7 +58,7 @@
 
 - **在线回放大文件**　把 XVP 放在支持字节范围请求的 HTTP 服务上。拖动播放头时，工作台按时间索引优先读取目标数据块和视频帧组，再预取后续内容。[查看读取过程](https://traxis.zeadix.com/zh/#featured) · [回放与渲染测试](https://traxis.zeadix.com/zh/performance/)
 - **从画面追到信号**　把本地 MCAP 拖入工作台，在同一时刻对照相机投影、3D 目标和原始消息。选中曲线上的异常区间，循环回放前后几秒。[相机墙](https://traxis.zeadix.com/docs/zh/guide/panels/wall.html) · [信号分析](https://traxis.zeadix.com/docs/zh/guide/panels/signals.html)
-- **按任务搭工作台**　拖动窗口分屏或合并成标签，按话题自动布局，导出 JSON 与同事共享。四款皮肤均支持明暗切换，界面可选中、英、德、法、日五种语言。[试排布局](https://traxis.zeadix.com/zh/#workspace) · [61 套布局模板](https://traxis.zeadix.com/zh/templates/)
+- **按任务搭工作台**　拖动窗口分屏或合并成标签，按话题自动布局，导出 JSON 与同事共享。四款皮肤均支持明暗切换，界面可选中、英、德、法、日五种语言。[试排布局](https://traxis.zeadix.com/zh/#workspace) · [71 套布局模板](https://traxis.zeadix.com/zh/templates/)
 - **远程控制设备录制**　在 Linux 设备上用 `traxis-agent` 采集 ROS 1、ROS 2、Foxglove WebSocket 或 rosbridge 数据，在工作台控制录制、分卷和下载。已有 MCAP 可批量转换为 XVP。[设备录制与转换](https://traxis.zeadix.com/docs/zh/guide/toolchain.html)
 - **接入自己的工具**　用扩展 API v3 添加业务面板、独立窗口和菜单命令。已有网页也能嵌入查看器。[开发扩展](https://traxis.zeadix.com/docs/zh/guide/extend.html) · [嵌入查看器](https://traxis.zeadix.com/docs/zh/guide/embed.html)
 
@@ -80,7 +78,7 @@
 
 ## 项目图集
 
-本页的 **36 张项目截图**来自 **28 个合成工程**，展示了 **54 种面板**，其中 12 种为示例专用。下方按项目类型分为 7 组。
+本页可点击回放的 **42 张英文界面截图**来自 **34 个合成工程**，按项目类型分为 7 组。
 
 点击截图打开示例，点击「原图」放大查看。图注中的面板名称可直接打开对应的操作教程。
 
@@ -99,6 +97,21 @@
 | 从[话题关系](https://traxis.zeadix.com/docs/zh/guide/panels/topicGraph.html)查到激光扫描的消息类型，核对[原始消息](https://traxis.zeadix.com/docs/zh/guide/panels/raw.html)。 | 用[机器人导航](https://traxis.zeadix.com/docs/zh/guide/panels/navigation.html)对照代价地图和规划路径，查看绕障过程。 |
 
 ### 汽车、摩托车与能源
+
+| APA 自动泊车 | HAVP 记忆泊车 |
+| --- | --- |
+| [![APA 自动泊车 · 17.5 s](docs/images/projects/apa.webp)](https://traxis.zeadix.com/app/?sample=apa&lang=zh&skin=studio&theme=light&t=17.5) | [![HAVP 记忆泊车 · 22 s](docs/images/projects/havp.webp)](https://traxis.zeadix.com/app/?sample=havp&lang=zh&skin=cloud&theme=dark&t=22) |
+| 17.5 s · 找到让泊车进度停在 42% 的障碍物。 [智能泊车](https://traxis.zeadix.com/docs/zh/guide/panels/driveParking.html) · [原图](docs/images/projects/apa.webp) | 22 s · 核对倒车时谁在控制转向和车速。 [驾驶模式](https://traxis.zeadix.com/docs/zh/guide/panels/driveMode.html) · [原图](docs/images/projects/havp.webp) |
+
+| 高速 NOA | 城市智驾 |
+| --- | --- |
+| [![高速 NOA · 10.5 s](docs/images/projects/highway-noa.webp)](https://traxis.zeadix.com/app/?sample=highway-noa&lang=zh&skin=cockpit&theme=dark&t=10.5) | [![城市智驾 · 13 s](docs/images/projects/urban-noa.webp)](https://traxis.zeadix.com/app/?sample=urban-noa&lang=zh&skin=paper&theme=light&t=13) |
+| 10.5 s · 对照 3D 车辆和自动变道（ALC）状态。 [智驾功能](https://traxis.zeadix.com/docs/zh/guide/panels/driveFunctions.html) · [原图](docs/images/projects/highway-noa.webp) | 13 s · 回看第 11 秒的预警和第 12 秒的制动。 [驾驶模式时间轴](https://traxis.zeadix.com/docs/zh/guide/panels/driveTimeline.html) · [原图](docs/images/projects/urban-noa.webp) |
+
+| 人工接管 | 车队 GPS 定位恢复 |
+| --- | --- |
+| [![人工接管 · 16 s](docs/images/projects/takeover.webp)](https://traxis.zeadix.com/app/?sample=takeover&lang=zh&skin=studio&theme=light&t=16) | [![车队 GPS 定位恢复 · 23 s](docs/images/projects/gps-recovery.webp)](https://traxis.zeadix.com/app/?sample=gps-recovery&lang=zh&skin=cloud&theme=dark&t=23) |
+| 16 s · 核对接管请求与转向干预相隔多久。 [接管与异常事件](https://traxis.zeadix.com/docs/zh/guide/panels/driveEvents.html) · [原图](docs/images/projects/takeover.webp) | 23 s · 对照转向动作和恢复后的 GPS 轨迹。 [地图](https://traxis.zeadix.com/docs/zh/guide/panels/map.html) · [原图](docs/images/projects/gps-recovery.webp) |
 
 | 城市紧急制动 · 19.6 s · [原图](docs/images/projects/aeb.webp) | 摩托车弯道骑行 · 11.95 s · [原图](docs/images/projects/motorcycle.webp) |
 | --- | --- |
@@ -175,7 +188,7 @@
 | [![港口船舶、AIS 目标与会遇距离、地图轨迹和航向](docs/images/projects/harbor-ais.webp)](https://traxis.zeadix.com/app/?sample=harbor-ais&t=15&lang=zh&skin=cloud&theme=light) | [![测量船航迹、多波束声呐回波、水深剖面与航速曲线](docs/images/projects/shoal.webp)](https://traxis.zeadix.com/app/?sample=shoal&t=15&lang=zh&skin=cloud&theme=dark) |
 | 从[AIS 目标与会遇](https://traxis.zeadix.com/docs/zh/guide/panels/proM3.html)选中邻船，在地图上看两船距离最近的位置。 | 在[声呐回波](https://traxis.zeadix.com/docs/zh/guide/panels/proM5.html)里找到 1.8 米的浅滩，沿[水深剖面](https://traxis.zeadix.com/docs/zh/guide/panels/proM4.html)回看减速过程。 |
 
-[全部 42 个示例工程](https://traxis.zeadix.com/zh/examples/)　·　[76 个面板与工具入口](https://traxis.zeadix.com/zh/panels/)　·　[第一次回放](https://traxis.zeadix.com/docs/zh/guide/basics.html)　·　[跟着示例做复盘](https://traxis.zeadix.com/docs/zh/guide/projects.html)
+[全部 47 个示例工程](https://traxis.zeadix.com/zh/examples/)　·　[81 个面板与工具入口](https://traxis.zeadix.com/zh/panels/)　·　[第一次回放](https://traxis.zeadix.com/docs/zh/guide/basics.html)　·　[跟着示例做复盘](https://traxis.zeadix.com/docs/zh/guide/projects.html)
 
 ## 快速导航
 
@@ -183,7 +196,7 @@
 | --- | --- |
 | 在本机运行 | [Web 查看器](#web-查看器) · [官网](#官网与-cloudflare-pages) · [桌面端](#桌面端) · [命令行与实时代理](#rust-命令行与实时代理) |
 | 接入录制 | [打开自己的录制](#打开自己的录制) · [设备录制](#车端录制和远程复盘) · [多路在线播放](#多路在线播放) · [本地专业日志](#本地专业日志) |
-| 调整界面与分析数据 | [启动页与项目布局](#启动页与项目布局) · [城市点云](#城市激光雷达点云) · [机器人回放](#机器人回放) · [工作台扩展](#工作台扩展) |
+| 调整界面与分析数据 | [启动页与项目布局](#启动页与项目布局) · [智能驾驶与泊车](#智能驾驶与泊车) · [城市点云](#城市激光雷达点云) · [机器人回放](#机器人回放) · [工作台扩展](#工作台扩展) |
 | 构建和贡献 | [构建与打包](#构建与打包) · [测试与检查](#测试与检查) · [代码与数据流](#代码与数据流) · [开发计划](docs/dev-plan.md) · [贡献指南](CONTRIBUTING.md) |
 
 > **[下载最新桌面版](https://traxis.zeadix.com/zh/download/)**　也可从源码运行或在本机打包。默认本地构建关闭在线升级。九路原画与高密度点云同时播放时，更新率仍受机器负载影响。参见[测试条件和已知限制](docs/dev-plan.md)。
@@ -206,7 +219,7 @@ python3 scripts/restore-fixtures.py
 pnpm --dir apps/web dev --port 5183 --strictPort
 ```
 
-打开[查看器](http://localhost:5183/)，或直接加载[多相机行车](http://localhost:5183/?sample=fusion&lang=zh)、[城市激光雷达点云](http://localhost:5183/?sample=lidar&lang=zh)和[多路视频解码](http://localhost:5183/?pkg=/samples/drive)。端口被占用时先检查是否已有开发服务。桌面端和浏览器测试都使用 5183。
+打开[查看器](http://localhost:5183/)，或直接加载[人工接管](http://localhost:5183/?sample=takeover&t=16&lang=zh)、[多相机行车](http://localhost:5183/?sample=fusion&lang=zh)、[城市激光雷达点云](http://localhost:5183/?sample=lidar&lang=zh)和[多路视频解码](http://localhost:5183/?pkg=/samples/drive)。端口被占用时先检查是否已有开发服务。桌面端和浏览器测试都使用 5183。
 
 已有本地 XVP 目录可放在 `apps/web/.dev-samples/my-drive/`，通过 [my-drive](http://localhost:5183/?pkg=/my-drive) 打开。开发和预览服务都会提供该目录，生产构建会排除它。私有数据不要放进 `public/`，也不要对外开放带有私有样例的开发服务。
 
@@ -223,9 +236,9 @@ pnpm --dir website preview
 
 官网导航栏可手动切换语言，选择「自动检测」可清除偏好。无语言前缀的网址依次按语言参数、手动偏好、访问 IP 所在地区和浏览器首选语言判断，无法匹配时使用英文。
 
-在[示例工程](http://127.0.0.1:5194/zh/examples/)搜索 42 个合成项目，或从[布局模板](http://127.0.0.1:5194/zh/templates/)按实际分屏预览 61 套内置布局。进入[教程中心](http://127.0.0.1:5194/docs/zh/guide/learn.html)可按基础操作、项目实战、面板、工具链和扩展开发学习。旧版规范与参考文档仍以中英文为主。
+在[示例工程](http://127.0.0.1:5194/zh/examples/)搜索 47 个合成项目，或从[布局模板](http://127.0.0.1:5194/zh/templates/)按实际分屏预览 71 套内置布局。进入[教程中心](http://127.0.0.1:5194/docs/zh/guide/learn.html)可按基础操作、项目实战、面板、工具链和扩展开发学习。旧版规范与参考文档仍以中英文为主。
 
-[功能面板手册](http://127.0.0.1:5194/zh/panels/)覆盖 59 个常驻面板、12 个示例专用面板、5 个工具窗口。工作台标题栏的书本图标打开对应教程。示例链接可以带秒数、面板和布局，如[在第 14 秒查看相机墙](http://127.0.0.1:5194/viewer/?sample=fusion&t=14&panel=wall&lang=zh)。教程会使用临时布局，避免覆盖已保存的工作区。音频练习需要自备含音频的录制。
+[功能面板手册](http://127.0.0.1:5194/zh/panels/)覆盖 64 个常驻面板、12 个示例专用面板、5 个工具窗口。工作台标题栏的书本图标打开对应教程。示例链接可以带秒数、面板和布局，如[在第 14 秒查看相机墙](http://127.0.0.1:5194/app/?sample=fusion&t=14&panel=wall&lang=zh)。教程会使用临时布局，避免覆盖已保存的工作区。音频练习需要自备含音频的录制。
 
 构建配置、方案选择、Wrangler 预览及发布后验证见[官网部署说明](https://github.com/zeadix/traxis-website)。
 
@@ -462,9 +475,9 @@ XV_CSP_PORT=5289 pnpm --dir apps/web check:csp dist telemetry.mjs
 node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 ```
 
-运行 `node apps/web/scripts/capture-portal.mjs --readme --check` 可检查项目截图和示例链接。更新图集前，先准备[机器人](tests/synth/README.md)和 [ROS](tests/ros/README.md) 的公开合成样例。运行 `pnpm --dir apps/web build`，再执行 `node apps/web/scripts/capture-portal.mjs --readme`。脚本在本机按图片链接指定的工程、布局、时刻和皮肤截图，只写入 `docs/images/projects/`。追加 `--missing` 可只生成缺失的图片。
+运行 `node apps/web/scripts/capture-portal.mjs --readme --check` 可检查四语图集、示例链接和两张行车教程截图。更新前，先准备[行车、机器人](tests/synth/README.md)和 [ROS](tests/ros/README.md) 的公开合成样例。执行 `node apps/web/scripts/capture-portal.mjs --readme --dev`，脚本会按链接指定的工程、布局、时刻和皮肤更新 `docs/images/projects/`，并在 `docs/images/` 生成 `workbench.png` 和 `review-event.png`。追加 `--only=drive` 可只更新两张行车教程截图。
 
-正式发布前运行 `node packaging/check-version.mjs 0.2.0`，将版本号替换为拟发布版本。该检查要求 [CHANGELOG](CHANGELOG.md) 已包含相应版本章节。更多检查见[贡献指南](CONTRIBUTING.md)，九路回放与长稳复现步骤见[开发计划](docs/dev-plan.md)。
+正式发布前运行 `node packaging/check-version.mjs 0.3.4`，将版本号替换为拟发布版本。该检查要求 [CHANGELOG](CHANGELOG.md) 已包含相应版本章节。更多检查见[贡献指南](CONTRIBUTING.md)，九路回放与长稳复现步骤见[开发计划](docs/dev-plan.md)。
 
 ## 启动页与项目布局
 
@@ -472,12 +485,12 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 
 右上角的「软件设置 → 语言」支持中文、英语、德语、法语和日语。语言选择保存在本机。用 `?lang=zh`、`?lang=en`、`?lang=de`、`?lang=fr` 或 `?lang=ja` 可临时指定语言。
 
-首次打开时，按 `Esc`、关闭启动页或选择「进入空工作区」都会进入空工作区。左侧默认展开布局列表、功能面板和话题。勾选「下次启动时不再显示」并确认后，后续启动直接进入工作区。已有项目时关闭启动页会回到原项目。点击左上角 traxis 标志或选择「窗口 → 启动页」可以重新浏览示例。「打开」菜单集中提供最近记录、链接、实时连接和对比数据入口。需要转换命令时，选择「工具 → 通过本地服务打开 XVP」。
+首次打开时，按 `Esc`、关闭启动页或选择「进入空工作区」都会进入空工作区。空工作区左侧同时显示功能面板和布局列表，话题与功能面板共用标签组。打开示例时，功能面板、话题、布局合为一组，默认选中最左侧的功能面板。勾选「下次启动时不再显示」并确认后，后续启动直接进入工作区。已有项目时关闭启动页会回到原项目。点击左上角 traxis 标志或选择「窗口 → 启动页」可以重新浏览示例。「打开」菜单集中提供最近记录、链接、实时连接和对比数据入口。需要转换命令时，选择「工具 → 通过本地服务打开 XVP」。
 
 - 点击左上角 traxis 或「窗口 → 启动页」返回。勾选或取消「下次启动时不再显示」后，点「确认设置」才会保存。直接打开数据或按 `Esc` 会放弃未确认的修改。
 - 工作台顶栏依次为「编辑」「窗口」「工具」「打开」、项目名和项目位置。「窗口」管理工作区与停靠窗口，「打开」统一管理文件、目录、链接、实时连接、对比和最近记录。点击项目名可查看位置或复制去掉账号、密码、查询参数和片段的连接地址。浏览器无法获取本地绝对路径时显示「本地文件」或「本地目录」。右侧齿轮管理外观，设备录制和最右侧的版本号分别进入各自窗口。
 - 点击右上角明暗切换按钮右侧的地球图标，选择界面语言。默认面板标题、面板配置和布局预览随语言更新。搜索「曲线图」或 `Plot` 可以找到同一面板。自定义标题、录制中的话题路径、日志原文和导出字段名保持原样。
-- 左侧依次切换话题、功能面板、面板配置、布局列表和时间轴。点亮的按钮可以关闭对应窗口。窗口可以拖动、分屏或合并标签。工作区只能与其他工作区合并，右侧的加号和复制按钮分别新建空工作区和复制当前工作区。关闭前会确认，始终保留至少一个。
+- 左侧依次切换功能面板、话题、布局列表、面板配置和时间轴。点亮的按钮可以关闭对应窗口。窗口可以拖动、分屏或合并标签。工作区只能与其他工作区合并，右侧的加号和复制按钮分别新建空工作区和复制当前工作区。关闭前会确认，始终保留至少一个。
 - 「功能面板」和快速添加菜单先列通用分类，再列汽车、机器人、飞行器、航海与水下、能源与动力、控制与环境。已收藏的常用面板仍然置顶。
 - 「功能面板 → 机器人」下分为关节与运动、机械臂与操作、足式机器人、移动与导航、训练与学习。搜索框右侧可收起或展开全部分类。搜索中文、英文或旧分类名会临时展开匹配项，按 `Esc` 恢复。收藏后面板移到「常用」，仍可按原分类搜索。按 `Ctrl+K` 也能按分类查找并添加面板。示例专用面板仅在对应工程中显示。
 - 「窗口 → 布局列表」依次显示「我的布局」「示例布局」「自动」。未选布局时默认打开「我的布局」，有活动布局时定位到对应标签。「示例布局」直接列出当前工程推荐和全部通用示例，向下滚动即可浏览。缩略图按实际分屏比例绘制，标出面板和堆叠标签。调整示例后会建立个人副本。
@@ -489,7 +502,9 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 
 ### 示例工程与 3D 场景
 
-本地目录有 42 个工程。其中 30 个由浏览器按需生成，11 个读取已有样例包，九路环视另提供三档单文件 XVP。下表按本地样例齐全时的示例布局说明。远程目录可以提供不同的录制。
+本地目录有 47 个工程。其中 35 个由浏览器按需生成，11 个读取已有样例包，环视回放提供三档公开单文件 XVP，本地可另生成九路 1080p30。下表按本地样例齐全时的示例布局说明。远程目录可以提供不同的录制。
+
+47 个示例中，41 个按设备或信号显示专用仪表，其余 6 个 ROS 示例用于检查消息、图像或空间数据。左侧「功能面板」可添加视图，「话题」可查找信号来源，「布局」可切换视图组合。调整窗口大小会保留手动移动或关闭的停靠窗口。
 
 从「精选推荐」进入目标复盘、双源对比、环视回放和故障排查，或用「按功能」筛选。点击卡片的「练习指南」可定位关键时刻、核对预期结果，在时间轴上也能重新打开。「操作练习」提供录制、转换、脱敏和私有库检索等 8 项任务，完成进度保存在本机。
 
@@ -508,30 +523,46 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 | [车队 GPS 定位恢复](http://localhost:5183/?sample=gps-recovery&lang=zh) | 双车轨迹 · 路线偏差 |
 | [多协议原始日志](http://localhost:5183/?sample=protocols&lang=zh) | CAN + DBC · MAVLink · ULog · AIS |
 | [电机声画同步](http://localhost:5183/?sample=acoustics&lang=zh) | 轴承异响 · 振动曲线 |
+| [APA 自动泊车](http://localhost:5183/?sample=apa&lang=zh) | 车位选择 · 暂停 · 重新规划 |
+| [HAVP 记忆泊车](http://localhost:5183/?sample=havp&lang=zh) | 定位 · 记忆路线 · 自动泊入 |
+| [高速 NOA](http://localhost:5183/?sample=highway-noa&lang=zh) | 辅助驾驶 · 自动变道 · 车道居中 |
+| [城市智驾](http://localhost:5183/?sample=urban-noa&lang=zh) | 行人横穿 · 制动 · 恢复通行 |
+| [人工接管](http://localhost:5183/?sample=takeover&lang=zh) | 接管请求 · 方向盘干预 · 制动 |
 | 下列 7 个信号工程、14 个设备工程 | 42 套示例布局都保留 3D，可对照仪表、曲线或设备状态 |
-| [城市激光雷达点云](http://localhost:5183/?sample=lidar) | 3D 点云大图，第二套布局按高度着色并显示车速曲线。无需下载录制 |
-| [多相机行车](http://localhost:5183/?sample=fusion) | 四路同步街景、3D 点云、车辆和行人投影框、车速曲线。无需下载录制 |
-| [多路视频解码](http://localhost:5183/?sample=drive) | 原有 XVP 行车包。四路测试色卡、目标、曲线和消息。附带 ROS 2 PointCloud2 合成点环，每帧 1,440 点，5 Hz |
+| [城市激光雷达点云](http://localhost:5183/?sample=lidar) | 按反射强度或高度查看 3D 点云，两套布局都显示方向盘和车速曲线。无需下载录制 |
+| [多相机行车](http://localhost:5183/?sample=fusion) | 四路同步街景、3D 点云、车辆和行人投影框、方向盘和车速曲线。无需下载录制 |
+| [多路视频解码](http://localhost:5183/?sample=drive) | 原有 XVP 行车包。四路测试色卡、方向盘、目标、曲线和消息。附带 ROS 2 PointCloud2 合成点环，每帧 1,440 点，5 Hz |
 | [机械臂](http://localhost:5183/?sample=arm)、[移动机器人](http://localhost:5183/?sample=amr)、[抓取](http://localhost:5183/?sample=grasp)、[人形机器人](http://localhost:5183/?sample=humanoid) | 关节或移动平台驱动的 3D 模型和对应专业面板，需要各自的样例包 |
 | [ROS 2 目录包](http://localhost:5183/?sample=misc-ros2)、[单文件包](http://localhost:5183/?sample=misc-ros2-bundle)、[标记](http://localhost:5183/?sample=markers-ros2) | 静态快照，在 3D 中对照扫描、路径、栅格或 MarkerArray 和原始消息 |
 | [ROS 1 位姿](http://localhost:5183/?sample=simple-ros1) | 按 PoseStamped 的坐标系和姿态绘制坐标轴与朝向箭头。拖动时间轴时镜头跟随位置 |
 | [ROS 2 图像](http://localhost:5183/?sample=images-ros2) | 彩色、灰度、深度和压缩图像快照及原始消息。仅凭深度图无法确定相机内参 |
 | [ROS 2 基础消息](http://localhost:5183/?sample=simple-ros2) | 数值曲线和文本消息，没有空间话题 |
 
+### 智能驾驶与泊车
+
+在本机打开[APA 自动泊车的第 17.5 秒](http://localhost:5183/?sample=apa&lang=zh&t=17.5)，对照俯视图和 3D 场景中的障碍物。车辆倒入 B23 时，泊车进度停在 42%。继续播放到第 27 秒，确认重新规划后完成泊入，剩余距离为 0 米。点击方向盘的「面板配置」，切换到「驾驶舱」可查看速度表和踏板。
+
+在「功能面板 → 汽车」添加「驾驶模式」「智驾功能」「智能泊车」「驾驶模式时间轴」或「接管与异常事件」。示例中 `/vehicle/adas` 以 10 Hz 报告智驾状态，3D 运动和车辆状态以 20 Hz 更新。宽屏右侧同时显示驾驶模式、方向盘转角、挡位和车速，窄屏可切换面板标签。
+
+- 分别核对横向和纵向控制权、当前功能、执行阶段和原因。Autoware `ControlModeReport.mode`、`OperationModeState.mode` 与 Apollo `Chassis.driving_mode` 的数值 4 分别代表人工驾驶、远程运行和紧急模式。不能由挡位或低速判断自动泊车。
+- 在「面板配置 → 信号映射」选目标信号与话题，输入点分字段路径和枚举，每行一组，例如 `1=SEARCHING`。先用原始消息核对车企定义。映射可保存到本机或通过 JSON 导入导出。扩展可通过 `contributes.drivingProfiles` 提供预设。
+- 「扫描当前录制区间」只覆盖已加载范围，报告过期后时间轴留空。每次最多扫描 25 万条消息、128 MiB 消息内容和 2.4 万个状态区间。导出前检查是否提示部分结果。事件 JSON 中的 `log_time_ns` 为原始记录时间，`workspace_time_ns` 含对比源偏移，两者都是纳秒字符串。
+- 泊车几何 `scene` 以车身中心为原点，x 向前、y 向左，距离单位米。其他坐标系需先变换。超声距离 `uss` 从车头顺时针排列，进度 `progress` 填 0 到 100。
+
 ### 多相机行车
 
 打开[四路环视与点云](http://localhost:5183/?sample=fusion&lang=zh)，在时间轴下方点[行人过街](http://localhost:5183/?sample=fusion&t=14&lang=zh)。第 14 秒车辆已停稳，前视图和点云都能看到斑马线上的行人。点击行人投影框可以在 3D 中联动选中目标。跳到[会车](http://localhost:5183/?sample=fusion&t=24&lang=zh)可以从左侧相机看对向车辆。切换到「示例布局 → 前视投影与车速」可放大前视图。
 
 - 四路 `800 × 450` JPEG、点云、检测目标和车速共用一段 30 秒、10 Hz 的合成街景。相机墙的「3D」可以控制整墙或单路投影。点云与目标框都在 `base_link` 下生成。
-- `/cameras/{front,rear,left,right}/image` 提供按需生成的图像，同目录的 `camera_info` 提供 ROS 2 相机内参。`/tf_static` 提供四路相机外参，`/perception/objects` 提供带标识的 3D 框，`/fusion/state` 提供车速、里程和事件位置。
+- `/cameras/{front,rear,left,right}/image` 提供按需生成的图像，同目录的 `camera_info` 提供 ROS 2 相机内参。`/tf_static` 提供四路相机外参，`/perception/objects` 提供带标识的 3D 框，`/fusion/state` 提供车速、转角、挡位、里程和事件位置。
 - 投影根据几何关系绘制，可能显示被遮挡的目标。要检查 XVP 视频编解码、远程读取和 ROS 2 PointCloud2，请使用[多路视频解码](http://localhost:5183/?pkg=/samples/drive)或相应录制。
 
 ### 城市激光雷达点云
 
 启动页搜索「点云」或 `LiDAR`，选择「城市激光雷达点云」。默认在 [3 秒街区巡航](http://localhost:5183/?sample=lidar&t=3)打开。点时间轴下方的[行人过街](http://localhost:5183/?sample=lidar&t=14)查看车辆在斑马线前停车，或跳到[会车](http://localhost:5183/?sample=lidar&t=24)观察对向车辆。要从头播放可用 [0 秒入口](http://localhost:5183/?sample=lidar&t=0)。
 
-- 在「示例布局」中切换「反射强度」与「高度剖析」。后者把高度和车速曲线放在同一时间轴上。用 3D 面板的点云工具选字段、调点径、裁剪或测距，点「回中」恢复街景视角。
-- `/lidar/points` 是本机合成的 `traxis.demo.PointCloud`，在 `base_link` 坐标系使用米为单位，包含 `x/y/z/intensity`。消息记录扫描参数，按播放时刻生成几何。反射强度是 0 至 255 的相对值。`/lidar/state` 提供车速、里程、行人和对向车相对位置。
+- 在「示例布局」中切换「反射强度」与「高度剖析」。两套布局都能对照方向盘和车速曲线。用 3D 面板的点云工具选字段、调点径、裁剪或测距，点「回中」恢复街景视角。
+- `/lidar/points` 是本机合成的 `traxis.demo.PointCloud`，在 `base_link` 坐标系使用米为单位，包含 `x/y/z/intensity`。消息记录扫描参数，按播放时刻生成几何。反射强度是 0 至 255 的相对值。`/lidar/state` 提供车速、转角、挡位、里程以及行人和对向车的相对位置。
 - 数据跨度 30 秒，10 Hz，含首尾共 301 帧，每帧约 23 万至 29 万点。点数指生成的输入，软件渲染回退和视锥裁剪会影响实际绘制量。街景采用合成表面采样，未模拟遮挡和传感器光学特性。此示例可用于检查视图和交互，无法验证真实 ROS 录制解码和网络吞吐。
 
 ### 七个内置信号工程
@@ -554,7 +585,7 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 - **车辆状态**默认显示轿车，另可选跑车、MPV、SUV、公交车、卡车和摩托车。改变车型只影响示意图。在四轮示例中切换成摩托车外观时，仍按左前、右前、左后、右后显示四路信号。
 - **摩托车弯道骑行**工程有独立的 3D 两轮模型、电子表和车把。前后轮分别发布轮速和胎压。倾角由合成车速和道路曲率求得，左倾为正，右倾为负。第二套布局可在同一时间轴上对照倾角和转角。
 
-宽屏左侧展示两套布局的轮廓和个人副本，窄屏可从「窗口 → 布局列表」切换。首次调整内置布局会在当前工程的「我的布局」中创建同名副本，重名自动追加递增数字。切换前可选择保存、放弃或取消。通用的原始消息和曲线面板可读取合成话题。驾驶舱、车辆状态、跟踪、电池、电芯、电机和移动底盘也可从外部消息绑定。其他配套视图仍按工程启用。CAN 示例使用内置定义，外部 DBC 与日志一起选择。
+点击左侧「布局」标签查看两套布局的轮廓和个人副本，也可以从「窗口 → 布局列表」切换。首次调整内置布局会在当前工程的「我的布局」中创建同名副本，重名自动追加递增数字。切换前可选择保存、放弃或取消。通用的原始消息和曲线面板可读取合成话题。驾驶舱、车辆状态、跟踪、电池、电芯、电机和移动底盘也可从外部消息绑定。其他配套视图仍按工程启用。CAN 示例使用内置定义，外部 DBC 与日志一起选择。
 
 ### 设备复盘工程
 
@@ -584,7 +615,7 @@ node apps/web/scripts/check-nine.mjs --check docs/perf/2026-12-18/nine-retest
 | [双体无人船](http://localhost:5183/?sample=usv) | 航海驾驶台、差速与航迹跟踪 | 比较双推进器，切换声呐瀑布图与九波束扇形图 |
 | [港口会遇](http://localhost:5183/?sample=harbor-ais) | 本船与周边船舶、AIS 目标对照 | 地图和船舶列表双向选中目标，对照最近会遇与信号过期 |
 
-前四个工程的总览下方有两条联动曲线，默认定位到第二个关键时刻。在左侧「布局列表 → 示例布局」切到另一套布局，播放位置保持不变。窄屏下部分面板会合并为标签。机器人数据按关节几何和等效支撑力生成，飞行和测深数据按预设轨迹与传感器模型生成，仅用于演示复盘操作。
+前四个工程的总览各有两条联动曲线，默认定位到第二个关键时刻。在左侧「布局列表 → 示例布局」切到另一套布局，播放位置保持不变。窄屏下部分面板会合并为标签。机器人数据按关节几何和等效支撑力生成，飞行和测深数据按预设轨迹与传感器模型生成，仅用于演示复盘操作。
 
 原有[人形示例](http://localhost:5183/?sample=humanoid)保留全身和双臂布局，可在推荐条或布局列表中使用「支撑与平衡」。在 2.00、2.50、3.50 秒查看双支撑、右脚承重和左脚承重。此录制没有物品交接信号，交接动作见双臂工位。
 
@@ -671,7 +702,7 @@ node e2e/robot-workspaces.mjs
 
 ![工程工作台第 15 秒的点云、多路相机测试图、曲线、日志与时间轴](docs/images/workbench.png)
 
-上图是[多路视频解码的第 15 秒](http://localhost:5183/?pkg=/samples/drive&desk=engineering&t=15&lang=zh&skin=studio&theme=dark)。相机墙里的色条和测试图用于检查多路视频解码与同步。要查看街景和目标投影，请打开[多相机行车](#多相机行车)。
+上图是[多路视频解码的第 15 秒](http://localhost:5183/?pkg=/samples/drive&desk=engineering&t=15&lang=zh&skin=studio&theme=light)。相机墙里的色条和测试图用于检查多路视频解码与同步。要查看街景和目标投影，请打开[多相机行车](#多相机行车)。
 
 用「窗口」菜单切换工作台。默认保留当前数据源的原布局。两个预设各自保存布局，切换时保留播放位置和时间轴范围。用预设旁的「返回原布局」恢复原有面板。链接同时带有 `layout` 和 `desk` 时，优先应用 `layout`。
 

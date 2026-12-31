@@ -1,0 +1,170 @@
+.drv-view {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  container: drive / size;
+  background: var(--xv-canvas-bg);
+  color: var(--xv-text);
+  font-size: var(--xv-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+.drv-view * { box-sizing: border-box; }
+.drv-view [data-tone="active"] { color: var(--xv-ok); }
+.drv-view [data-tone="ready"] { color: var(--xv-accent-strong); }
+.drv-view [data-tone="warn"] { color: var(--xv-warn); }
+.drv-view [data-tone="danger"] { color: var(--xv-danger); }
+.drv-view :is(dt, dd, strong, header span, header time) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+.drv-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 0 16px;
+  padding: 0;
+  margin: 0;
+}
+.drv-readings > div {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: var(--xv-space-6);
+  border-bottom: 1px solid var(--xv-border-subtle);
+}
+.drv-readings dt { color: var(--xv-text-dim); max-width: 56%; }
+.drv-readings dd { margin: 0; font-weight: var(--xv-weight-semibold); }
+.drv-mode, .drv-functions { padding: clamp(8px, 3cqw, 16px); }
+.drv-mode header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: var(--xv-space-6);
+  padding: var(--xv-space-8);
+  background: var(--xv-surface-sunken);
+  border-radius: var(--xv-radius-sm);
+}
+.drv-mode header > svg { width: clamp(26px, 9cqw, 42px); flex: none; }
+.drv-mode header > div { min-width: 0; }
+.drv-mode header > div:last-child { margin-left: auto; text-align: right; color: var(--xv-text); flex-shrink: 0; }
+.drv-mode header strong { font-size: clamp(var(--xv-font-size-sm), 4.8cqw, var(--xv-font-size-xl)); }
+.drv-mode header time { font: var(--xv-font-size-xs) var(--xv-font-mono); }
+.drv-mode header span { font-size: var(--xv-font-size-2xs); color: var(--xv-text-mid); }
+@container drive (min-width: 268px) and (max-width: 330px) {
+  .drv-mode .drv-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+  .drv-mode .drv-readings > div { gap: 4px; }
+}
+.drv-functions { display: grid; gap: 12px; }
+.drv-functions section { min-width: 0; }
+.drv-functions h4 {
+  margin: 0 0 var(--xv-space-6);
+  display: flex;
+  align-items: center;
+  gap: var(--xv-space-6);
+  font-weight: var(--xv-weight-semibold);
+}
+.drv-functions h4 svg { color: var(--xv-text-dim); }
+.drv-functions dl { gap: 4px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr)); }
+.drv-functions dl > div {
+  background: var(--xv-surface-sunken);
+  border: none;
+  padding: 4px 6px;
+  border-radius: var(--xv-radius-sm);
+  gap: 4px;
+}
+.drv-functions dt { flex: none; font: 600 var(--xv-font-size-xs) var(--xv-font-mono); }
+.drv-functions dd { font-size: var(--xv-font-size-2xs); }
+.drv-functions [data-tone] dd::before {
+  display: inline-block;
+  content: "";
+  width: 5px;
+  height: 5px;
+  vertical-align: middle;
+  border-radius: 50%;
+  margin-right: var(--xv-space-4);
+  background: currentColor;
+}
+.drv-parking {
+  height: 100%;
+  min-height: 270px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(156px, 30%, 220px);
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "title title" "map stats" "tools tools";
+  gap: 0 10px;
+  padding: var(--xv-space-8) var(--xv-space-8) var(--xv-space-4);
+}
+.drv-parking header { grid-area: title; display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 2px 0 8px; }
+.drv-parking header span { font-family: var(--xv-font-mono); }
+.drv-progress {
+  grid-column: 1 / -1;
+  background: var(--xv-canvas-grid);
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--xv-radius-full);
+}
+.drv-progress > div { height: 100%; background: var(--xv-series-2); }
+.drv-parking dl { grid-area: stats; align-content: start; grid-template-columns: minmax(0, 1fr); }
+.drv-parking footer { grid-area: tools; display: flex; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.drv-parking footer button[aria-pressed="false"] { text-decoration: line-through; color: var(--xv-text-dim); }
+.drv-map {
+  grid-area: map;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 176px;
+  border: 1px solid var(--xv-border-subtle);
+  border-radius: var(--xv-radius-sm);
+}
+.drv-map > svg { width: 100%; height: 100%; position: absolute; inset: 0; overflow: visible; }
+.drv-map > span {
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  display: grid;
+  text-align: center;
+  color: var(--xv-text-mid);
+}
+.drv-map aside {
+  display: flex;
+  gap: 2px;
+  position: absolute;
+  bottom: var(--xv-space-4);
+  right: var(--xv-space-4);
+}
+.drv-view .drv-planned { stroke: var(--xv-series-1); stroke-dasharray: 5 3; stroke-width: 2; fill: none; }
+.drv-view .drv-actual { stroke: var(--xv-series-2); stroke-width: 2; fill: none; }
+.drv-view .drv-prediction {
+  stroke: var(--xv-series-5);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+  fill: var(--xv-series-5);
+  fill-opacity: .1;
+}
+@container drive (max-width: 440px) {
+  .drv-parking {
+    grid-template-areas: "title" "map" "tools" "stats";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(176px, 1fr) auto auto;
+    min-height: 358px;
+  }
+  .drv-parking dl { grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); gap: 0 8px; }
+  .drv-parking dl > div { padding-block: 4px; }
+  .drv-parking footer button { font-size: var(--xv-font-size-2xs); padding-inline: 4px; }
+}
+@container drive (max-width: 275px) {
+  .drv-mode header { flex-wrap: wrap; gap: 6px; }
+  .drv-mode header > div:last-child { display: flex; gap: 6px; justify-content: space-between; width: 100%; }
+}
+@container drive (max-height: 220px) {
+  .drv-mode, .drv-functions { padding: 6px 8px; }
+  .drv-mode header { margin-bottom: 2px; padding-block: 4px; }
+  .drv-readings > div { padding-block: 3px; }
+}

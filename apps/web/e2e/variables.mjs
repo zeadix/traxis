@@ -1,4 +1,5 @@
 /** Variables 面板 e2e：创建变量 → 存储 → 注入过滤表达式（xv-query 生效）。 */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -9,8 +10,7 @@ await page.waitForFunction(() => document.body.innerText.includes("视频轨"), 
 await page.waitForTimeout(1200);
 
 // 打开"变量"单例窗
-await page.locator('[data-window-switch="panels"]').click();
-await page.waitForTimeout(200);
+await showSidebar(page, "panels");
 await page.locator('[data-panel-tool="variables"]').click();
 await page.waitForTimeout(600);
 const hasVars = await page.evaluate(() => Array.from(document.querySelectorAll(".mosaic-window-title")).some((t) => t.textContent === "变量"));

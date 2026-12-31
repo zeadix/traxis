@@ -1,4 +1,5 @@
 /** Local multi-camera replay, including calibrated overlays, lookahead and shutdown. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
@@ -14,6 +15,8 @@ try {
   const at=s=>page.locator(s);
   const url=new URL("/?sample=fusion&lang=zh&theme=dark",base).href;
   const moment=i=>at('[data-moment="'+i+'"]');
+  const wheel=stopped=>at('.pr-road[data-steering-focus=true] canvas[aria-label*="'+
+    (stopped?"32.0°":"0.0°")+'"][aria-label*="'+(stopped?"0.0":"17.3")+' km/h"]').waitFor();
   const layout=i=>at('[data-demo-layout="demo:fusion:'+i+'"]');
   const exposure=ns=>page.waitForFunction(ns=>{
     const cells=[...document.querySelectorAll("[data-camera]")];
@@ -26,6 +29,7 @@ try {
   },ns);
   await page.goto(url);
   await exposure(3e9);
+  await wheel(false);
   assert.equal(workers.length,2);
   const count=()=>page.evaluate(()=>window.__xvSceneRef.points.vertexCount);
   const camera=()=>page.evaluate(()=>window.__xvCamera.target);
@@ -48,6 +52,7 @@ try {
   for (const [i,seconds] of [[2,24],[1,14],[0,3]]) {
     await moment(i).click();
     await exposure(seconds*1e9);
+    await wheel(i===1);
     assert.deepEqual(await camera(),[9,1.45,1.3]);
     if(i===2) assert.ok((await actors())[2].includes("sedan"));
     if(i===1) assert.ok((await actors())[0].includes("crosswalk"));
@@ -105,9 +110,11 @@ try {
   const person=at('[data-camera] [data-entity=crosswalk]').first();
   await person.press("Enter");
   await at('[data-camera] [data-entity=crosswalk][aria-pressed=true]').waitFor();
+  await showSidebar(page, "layouts");
   await layout(1).click();
   await at('[data-panel-type=image] [data-log-ns="14000000000"]').waitFor();
   await at('[data-panel-type=image] [data-entity=crosswalk]').waitFor();
+  await wheel(true);
   await layout(0).click();
   await exposure(14e9);
   assert.deepEqual(requests,[]);
@@ -115,6 +122,8 @@ try {
   const closed=Promise.all(active.map(w=>new Promise(r=>w.once("close",r))));
   await at("[data-launch-home]").click();
   await at('[data-sample-id="aeb"]').click();
+  await at('[data-demo-project="aeb"]').waitFor();
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:aeb:0"]').waitFor();
   await Promise.race([closed,page.waitForTimeout(3000).then(()=>{throw Error("workers leaked");})]);
 

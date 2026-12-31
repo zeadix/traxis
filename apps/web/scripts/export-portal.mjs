@@ -8,7 +8,10 @@ process.chdir(fileURLToPath(new URL("..",import.meta.url)));
 globalThis.location=new URL("http://localhost/");
 globalThis.document={baseURI:location.href,documentElement:{},addEventListener(){}};
 globalThis.localStorage={getItem:()=>null,setItem(){}};
-const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,ws:false,watch:null},logLevel:"silent"});
+// SSR has a different optimizer graph. Do not overwrite a running workbench's
+// prebundled JSX runtime while refreshing the sample catalogue.
+const vite=await createServer({configFile:false,cacheDir:"node_modules/.vite-portal",
+  server:{middlewareMode:true,hmr:false,ws:false,watch:null},logLevel:"silent"});
 try {
   const load=path=>vite.ssrLoadModule("/src/"+path+".ts");
   const {setLocale,t,languageNames}=await load("i18n");
@@ -26,10 +29,16 @@ try {
   // The public drive generator provides two fixes. The GPS project selects a
   // table for JSON position fields and a raw message for a CDR-only source.
   // Reproduce its channel shape without requiring a recording in the checkout.
-  const drivePosition=[
+  const drive=[
     {id:15,topic:"/localization/pose",encoding:"json",schemaName:"json",paths:["lat","lon"]},
     {id:37,topic:"/vehicle/gps/fix",encoding:"cdr",schemaName:"sensor_msgs/msg/NavSatFix",paths:["latitude","longitude"]},
+    {id:1,topic:"/vehicle/state",encoding:"json",schemaName:"json",paths:["speed_kph","steering_deg"]},
   ];
+  const flight=[{id:1,topic:"/quad-flight/state",encoding:"json",schemaName:"traxis.pro.quad-flight",
+    paths:["roll_deg","pitch_deg","altitude_m","rc.0"]}];
+  const defaults=matchProjects([],[]);
+  const roadViews=matchProjects(drive,[]);
+  const airViews=matchProjects(flight,[]);
   const row=(list,id,fields)=>{if(!list.has(id))list.set(id,{id,...fields,title:{}});return list.get(id)};
   for(const lang of languages){
     await setLocale(lang,false);
@@ -61,9 +70,9 @@ try {
       const item=row(layouts,id,{sample,tree:inner.tree,types});
       item.title[lang]=title;
     };
-    const gps=matchProjects(drivePosition,[]).find(match=>match.id==="gps");
-    for (const match of matchProjects([],[])){
-      layout("project:"+match.id,t(projects[match.id].title),match.id==="gps"?gps.preview:match.preview);
+    for (const {id} of defaults){
+      const views=["parking","perception","gps"].includes(id)?roadViews:id==="px4"?airViews:defaults;
+      layout("project:"+id,t(projects[id].title),views.find(match=>match.id===id).preview);
     }
     for (const def of TEMPLATE_DEFS) {
       if (Object.hasOwn(projects,def.id)&&def.id!=="remote") continue;

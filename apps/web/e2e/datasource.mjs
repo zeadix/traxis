@@ -1,3 +1,4 @@
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -6,8 +7,7 @@ page.on("pageerror", (e) => errors.push(String(e).slice(0, 140)));
 await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark", { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
 await page.waitForTimeout(1200);
-await page.locator('[data-window-switch="panels"]').click();
-await page.waitForTimeout(200);
+await showSidebar(page, "panels");
 await page.locator('[data-panel-tool="datasource"]').click();
 await page.waitForTimeout(600);
 const r = await page.evaluate(() => {

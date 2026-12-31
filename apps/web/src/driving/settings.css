@@ -1,0 +1,9 @@
+.drv-settings :is(label,section,form) {display:grid;gap:6px;grid-template-columns:minmax(0,1fr);min-width:0}
+.drv-settings section {gap:10px}
+.drv-settings :is(label,small,summary) {font-size:var(--xv-font-size-xs);color:var(--xv-text-mid);line-height:1.45;overflow-wrap:anywhere}
+.drv-settings small {color:var(--xv-text-dim)}
+.drv-settings summary {cursor:pointer;padding-block:5px}
+.drv-settings :is(.xv-select,.xv-input) {width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.drv-settings textarea.xv-input {height:auto;resize:vertical;font-family:var(--xv-font-mono)}
+.drv-settings-buttons {display:flex;gap:4px;flex-wrap:wrap}
+.drv-settings .xv-btn {height:auto;white-space:normal;padding-block:5px}

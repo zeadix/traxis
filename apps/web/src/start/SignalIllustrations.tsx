@@ -237,7 +237,51 @@ function SurroundView() {
   </>;
 }
 
-const illustrations={motorcycle:Motorcycle,aeb:Braking,regen:Regeneration,force:ForceControl,can:Bus,omni:Omni,steering:Steering,lidar:CityScan,fusion:SurroundView};
+function TopCar({x,y,angle=0,active=false}:{x:number;y:number;angle?:number;active?:boolean}) {
+  const paint=active?accent:ink;
+  return <g transform={`translate(${x} ${y}) rotate(${angle})`}>
+    <rect x="-11" y="-23" width="22" height="46" rx="6" fill={pale} stroke={paint} strokeWidth="2.5"/>
+    <path d="M-9-13Q0-16 9-13L7-6H-7ZM-8 15 -7 9H7L8 15Z" fill={paint}/>
+    <path d="M-8-3V6M8-3V6" stroke={paint} strokeWidth="2"/>
+  </g>;
+}
+function Parking({memory=false}:{memory?:boolean}) {
+  const target=memory?210:166;
+  return <>
+    <path d="M34 12H266M34 68V124H266V68M78 68V124M122 68V124M166 68V124M210 68V124M254 68V124"
+      stroke={ink} strokeWidth="2" strokeOpacity=".44" fill="none"/>
+    <rect x={target+3} y="69" width="38" height="52" rx="3" fill={signal} fillOpacity=".19" stroke={signal} strokeWidth="2"/>
+    {[56,100,144,188,232].filter(x=>x!==target+22).map(x=><TopCar key={x} x={x} y={96}/>)}
+    <path d={memory?"M36 44H179Q232 44 232 95":"M248 40Q188 40 188 95"} fill="none"
+      stroke={accent} strokeDasharray="5 4" strokeWidth="3"/>
+    {memory&&[36,99,172].map(x=><circle key={x} cx={x} cy="44" r="4" fill={pale} stroke={accent} strokeWidth="2"/>)}
+    <circle cx={target+22} cy="95" r="5" fill={signal}/>
+    <TopCar x={memory?133:223} y={memory?44:42} angle={memory?90:77} active/>
+  </>;
+}
+function LaneChange() {
+  return <>
+    <path d="M39 9V126M263 9V126M114 9V126M189 9V126" stroke={ink} strokeWidth="2" strokeOpacity=".55"
+      strokeDasharray="13 7"/>
+    <path d="M151 110C151 58 76 81 76 22M65 34 76 22 87 34" stroke={signal} strokeWidth="4" fill="none"/>
+    <TopCar x={151} y={33}/><TopCar x={226} y={88}/><TopCar x={143} y={96} angle={-20} active/>
+  </>;
+}
+function Takeover() {
+  return <>
+    <circle cx={110} cy={70} r="45" fill={pale} stroke={ink} strokeWidth={10}/>
+    <path d="M65 64H155M110 64V114" fill="none" stroke={ink} strokeWidth={9}/>
+    <circle cx={110} cy={68} r="16" fill={accent}/>
+    <path d="M70 25A59 59 0 0 1 149 25L147 13M149 25 136 26M81 112 67 82Q66 75 74 78L83 87"
+      fill="none" stroke={signal} strokeWidth={3}/>
+    <path d="M171 97 206 32 241 97Z" fill={pale} stroke={signal} strokeWidth="4"/>
+    <path d="M206 57V72" stroke={ink} strokeWidth="6"/>
+    <circle cx="206" cy="84" r="3" fill={ink}/>
+  </>;
+}
+
+const illustrations={motorcycle:Motorcycle,aeb:Braking,regen:Regeneration,force:ForceControl,can:Bus,omni:Omni,steering:Steering,lidar:CityScan,fusion:SurroundView,
+  apa:Parking,havp:()=> <Parking memory/>,"highway-noa":LaneChange,"urban-noa":Braking,takeover:Takeover};
 
 export function SignalIllustration({id}:{id:keyof typeof illustrations}) {
   const Illustration=illustrations[id];

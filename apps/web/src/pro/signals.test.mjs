@@ -67,8 +67,14 @@ test("an exported custom remap retains the original channel, invalidates a chang
 test("fourteen 30 s projects have two valid layouts, three independent annotated times, indexed data and no URL interception",async()=>{
   const expected={...ground,...waterAir};
   const hardware={"quad-load":"quadruped","gust-flight":"quad-flight",shoal:"usv"};
-  assert.equal(demoIds.length,23);
-  assert.equal(new Set(demoIds).size,23);
+  const control={
+    quadruped:"proR1",hexapod:"proR1",biped:"proR1","quad-load":"proR1",
+    tracked:"proR5","wheel-leg":"proR5",bimanual:"proR6","mobile-pick":"proR8",
+    "quad-flight":"proC3","fixed-wing":"proC3","gust-flight":"proC3",
+    usv:"proM2","harbor-ais":"proM2",shoal:"proM2",
+  };
+  assert.equal(demoIds.length,28);
+  assert.equal(new Set(demoIds).size,28);
   assert.deepEqual(proIds,Object.keys(expected));
   assert.equal(Object.keys(proLabels).length,21);
   for(const id of proIds){
@@ -91,9 +97,16 @@ test("fourteen 30 s projects have two valid layouts, three independent annotated
     assert.equal(demos[id].layouts.length,2);
     for(const index of [0,1]){
       const {windows}=demoInner(id,index,channels);
-      assert.deepEqual(demoInner(id,index,channels,true).windows,windows);
       assert.equal(windows.scene3d.bindId,primary.id);
-      assert.equal(demoInner(id,index,channels,true).tree.children[0],"scene3d",id+" compact layout "+index);
+      assert.equal(windows[control[id]].bindId,primary.id);
+      if(control[id]==="proC3") assert.equal(windows.proA1.bindId,primary.id);
+      for (const mode of [true,"side"]) {
+        const compact=demoInner(id,index,channels,mode);
+        assert.deepEqual(compact.windows,windows);
+        const [scene,tabs]=compact.tree.children;
+        assert.equal(scene,"scene3d",id+" compact layout "+index);
+        assert.equal(tabs.tabs[tabs.activeTabIndex],control[id],id+" first instrument "+index);
+      }
       for(const panel of Object.values(windows)){
         assert.ok(channels.some(c=>c.id===panel.bindId),id+" "+panel.type);
         if(panel.type.startsWith("pro"))assert.deepEqual(channelsFor(panel,channels),[primary]);

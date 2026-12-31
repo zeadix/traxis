@@ -1,6 +1,8 @@
 import {lazy,Suspense,useEffect,useMemo,useState} from "react";
 import {ensurePacksForChannels} from "../loader";
 import {comparison,comparedTime} from "./replay";
+import {streamControls} from "../showcase/stream";
+import {t} from "../i18n";
 import type {ChannelLike,PanelInstance} from "../panels/registry";
 import type {DataSource} from "../datasource";
 import {Button} from "../ui/Button";
@@ -137,13 +139,16 @@ export default function Panel(props:Props){
   const member=obj(settings.deviceMember);
   const ownerGroup=owner+memberGroup(group,settings.deviceMember);
   const {data,history,values}=useSeries(ds??undefined,pool,win.bindId,settings,t0-delta,timeNs-delta,historyKinds.has(kind)||settings.contactThresholdN!=null);
-  const api:ProProps={kind,data,history,t:(timeNs-t0)/1e9,duration:(t1-t0)/1e9,en,settings,live:ds?.kind==="live",
+  const model=kind==="demoCockpit" && settings.streamModel===true && !settings.mapping && ds && pool.length===1
+    ? streamControls(ds.baseUrl,pool[0].topic,data) : undefined;
+  const api:ProProps={kind,data:model??data,history,t:(timeNs-t0)/1e9,duration:(t1-t0)/1e9,en,settings,live:ds?.kind==="live",
     selected:active[ownerGroup]??"",select:id=>choose(ownerGroup,id),set,seek:seconds=>{
       if(!Number.isFinite(seconds))return;
       if(props.playing)props.pause?.();
       onSeek?.(Math.max(t0,Math.min(t1,t0+Math.round(seconds*1e9))));
     }};
   const conflicts=list(data.$conflicts).filter(key=>key!=="header"&&key!=="timestamp");
+  const sourceLabel=model ? t("scene3d.syntheticWorld") : (kind==="demoCockpit" || kind==="demoChassis") && pool.length===1 ? pool[0].topic : group;
   const issue=name&&(!target||status.failed)?l("noSource"):name&&!timeOK?l("outOfRange"):kind==="C1"?"":!pool.length?l("need"):!values.length?l(settings.deviceMember?"memberMissing":"empty"):conflicts.length?l("collision"):"";
   return <section className="xv-pro" data-pro-kind={kind} data-pro-device={group} data-pro-t={api.t}>
     <div className="pr-scene"><Suspense fallback={null}>
@@ -151,7 +156,7 @@ export default function Panel(props:Props){
         <Robot key={JSON.stringify([ownerGroup,ids])} {...api}/>:kind.startsWith("demo")?<Vehicle {...api}/>:<Nav {...api}/>}
     </Suspense></div>
     {(name||kind!=="C1")&&<footer title={pool.map(c=>c.topic).join("\n")}>
-      <span>{name&&name+" · "+delta/1e6+" ms · "}{group||"—"}{member.id?" · "+str(member.id):""}</span><span role="status" title={conflicts.join(", ")}>{issue}</span>
+      <span>{name&&name+" · "+delta/1e6+" ms · "}{sourceLabel||"—"}{member.id?" · "+str(member.id):""}</span><span role="status" title={conflicts.join(", ")}>{issue}</span>
       {kind!=="C1"&&<span>{values.length}/{pool.length}</span>}
     </footer>}
   </section>;

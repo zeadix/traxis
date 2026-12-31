@@ -1,6 +1,7 @@
 /**
  * U6 e2e：3D 交互——视图预设 / 跟随 / 同步视角 / 测量吸附 / 对象检查器。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 import { addCanvasHelper } from "./helpers/canvas.mjs";
 
@@ -126,13 +127,8 @@ try {
   }
 
   // ---- 4. 相机同步：开两个 3D 面板 → 面板 A 转动，面板 B 跟随 ----
-  await page.evaluate(() => {
-    document.querySelector('[data-window-switch="panels"]')?.click();
-  });
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    document.querySelector('[data-rail-type="scene3d"]')?.click();
-  });
+  await showSidebar(page, "panels");
+  await page.locator('[data-rail-type="scene3d"]').click();
   await page.waitForTimeout(1500);
   // 只认 3D 场景叶子磁贴（data-dock-leaf）：外层「工作区 / 设置」视图磁贴的文本里也会出现
   // 「3D 场景」（设置窗会切到点过的面板），按文本过滤再取「最后一个」会选到它们。

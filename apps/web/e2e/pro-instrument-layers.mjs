@@ -1,4 +1,5 @@
 /** Confirm actual SVG paint order, readable IDs and hit testing on both sides. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 const base=process.env.XV_BASE??process.env.APP_URL??"http://localhost:5183";
@@ -11,6 +12,7 @@ try {
   for(const [id,count,skin] of [["quad-flight",4,"studio"],["gust-flight",4,"cloud"],["usv",2,"paper"],["usv",2,"cockpit"]]){
     for(const theme of ["light","dark"]){
       await page.goto(new URL("?sample="+id+"&skin="+skin+"&theme="+theme,base).href);
+      await showSidebar(page, "layouts");
       await page.locator('[data-demo-layout="demo:'+id+':1"]').click();
       const model=page.locator(".pr-model");
       await model.locator("[data-actuator-label]").nth(count-1).waitFor();

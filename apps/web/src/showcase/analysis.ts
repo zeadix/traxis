@@ -1,5 +1,5 @@
 import type {ChannelLike,PanelInstance,WorkspaceLayout} from "../panels/registry";
-import {demoInner} from "../telemetry/projects.ts";
+import {demoInner,isDrivingDemo} from "../telemetry/projects.ts";
 import type {MosaicNode} from "../dock/types";
 
 type Tree=MosaicNode<string>;
@@ -22,17 +22,21 @@ const plots:Record<string,[string,string[],string[]]>={
   drive:["/vehicle/state",["speed_kph"],["steering_deg"]],
 };
 export function hasAnalysis(id:string,channels:ChannelLike[]) {
+  if(isDrivingDemo(id))return channels.some(c=>c.topic==="/"+id+"/state") &&
+    channels.some(c=>c.schemaName==="traxis.demo.DrivingState");
   return id==="fusion" || id==="lidar" ||
     (Object.hasOwn(plots,id)&&channels.some(c=>c.topic===plots[id][0]));
 }
 export function analysisView(id:string,channels:ChannelLike[],base:WorkspaceLayout):WorkspaceLayout|undefined {
   const channel=(topic:string)=>channels.find(c=>c.topic===topic)?.id;
   if(!hasAnalysis(id,channels))return;
+  if(isDrivingDemo(id))return demoInner(id,1,channels);
   if(id==="fusion") {
-    const {image}=demoInner("fusion",1,channels).windows;
+    const {image,demoCockpit}=demoInner("fusion",1,channels).windows;
     const make=(key:string,title:string,topic:string)=>({...image,id:key,title,
       settings:{...image.settings,calibChannel:channel(topic)}});
-    return {version:1,tree:split("row","original","shift"),windows:{
+    return {version:1,tree:split("column",split("row","original","shift"),"demoCockpit",72),windows:{
+      demoCockpit,
       original:make("original","A · Δcx = 0 px","/cameras/front/camera_info"),
       shift:make("shift","B · Δcx = +42 px","/exercise/front/shifted_info"),
     }};
@@ -47,7 +51,9 @@ export function analysisView(id:string,channels:ChannelLike[],base:WorkspaceLayo
     };
     const roof=channel("/lidar/points");
     if(roof===undefined)return;
-    return {version:1,tree:split("row","fused",split("column","roof","near"),58),windows:{
+    const {demoCockpit}=demoInner("lidar",0,channels).windows;
+    return {version:1,tree:split("row",split("column","fused","demoCockpit",71),split("column","roof","near"),58),windows:{
+      demoCockpit,
       fused:make("fused",0,[roof,near]),near:make("near",0,[near]),roof:make("roof",1,[roof]),
     }};
   }
@@ -64,6 +70,14 @@ export function analysisView(id:string,channels:ChannelLike[],base:WorkspaceLayo
     : id==="can"?{id:"detail",type:"table",bindId:channel("/can/rx")??null}
     : {id:"detail",type:"raw",bindId};
   windows.detail=detail;
-  return {version:1,windows,tree:split("row",split("column","scene","detail",62),
+  const instrument:Record<string,PanelInstance["type"]>={
+    arm:"joints",amr:"demoChassis",quadruped:"proR1",biped:"proR1","quad-flight":"proC3","harbor-ais":"proM2",
+  };
+  const type=instrument[id]??"demoCockpit";
+  const device=Object.values(base.windows).find(w=>w.type===type);
+  if(device)windows.device={...device,id:"device",settings:type==="demoCockpit"
+    ?{...device.settings,steeringFocus:true}:device.settings};
+  const detailRow=device ? split("row","device","detail",48) : "detail";
+  return {version:1,windows,tree:split("row",split("column","scene",detailRow,59),
     b.length?split("column","first","second"):"first",48)};
 }

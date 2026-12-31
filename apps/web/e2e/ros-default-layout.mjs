@@ -1,4 +1,5 @@
 /** Public synthetic ROS examples only. Check both available data and restored layouts. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -23,7 +24,7 @@ try {
 
   // A chart added by the user must survive reopening a single-instant project.
   const restoreUserPlot = async (id, primary) => {
-    await page.locator('[data-window-switch="panels"]').click();
+    await showSidebar(page, "panels");
     await page.locator('[data-rail-type="plot"]').click();
     await page.waitForFunction(id => {
       const saved = JSON.parse(localStorage.getItem("xv-layout:/ros-samples/" + id) ?? "null");

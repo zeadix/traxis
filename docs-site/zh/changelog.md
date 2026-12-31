@@ -10,6 +10,22 @@ All notable changes to traxis are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-31
+
+### 中文
+
+- 新增驾驶模式、智驾功能、智能泊车、驾驶模式时间轴和接管与异常事件五个面板。点击模式区间或接管事件即可回到对应时刻，对照 3D 场景和方向盘。
+- 支持识别部分 Autoware 和 Apollo 消息。可自行指定话题、字段路径和枚举值，并通过 JSON 在录制之间复用映射。
+- 新增自动泊车、记忆泊车、高速领航、城市领航和接管复盘五个工程，共十套布局。车辆、机器人、飞行器和船舶示例按设备展示方向盘、关节、摇杆或舵角等仪表。
+- 打开示例时左侧优先显示功能面板。空工作区可同时浏览功能面板和布局。更新多语言教程及英文界面截图。
+
+### English
+
+- Review driving modes, assistance functions and parking in five new panels. Select a time span on the driving timeline or a takeover in the incident list to inspect the steering wheel and 3D scene at that instant.
+- Recognize selected Autoware and Apollo messages automatically. Map custom topics, field paths and enum values, then export a JSON profile to reuse across recordings.
+- Explore five new projects and ten layouts covering automatic parking, memory parking, highway and urban navigation assistance, and driver takeovers. Vehicle, robot, aircraft and marine examples now show the appropriate steering, joint, stick or rudder instruments.
+- Examples open with Panels selected on the left. Blank workspaces show Panels and Layouts together. Updated the multilingual tutorials and English workbench screenshots.
+
 ## [0.3.3] - 2026-12-31
 
 ### 中文

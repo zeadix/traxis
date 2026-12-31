@@ -61,20 +61,21 @@ export function incident(url:string,signal:AbortSignal) {
 }
 
 export function incidentLayout(channels:ChannelLike[]):WorkspaceLayout {
-  const {windows:{scene3d}}=demoInner("fusion",1,channels);
+  const {windows:{scene3d,demoCockpit}}=demoInner("fusion",1,channels);
   const bind=(topic:string)=>channels.find(c=>c.topic===topic)?.id??null;
   const series=[["/can/speed","speed_mps"],["/fusion/state","speed_mps"],["/status","camera_skew_ms"]]
     .map(([topic,path])=>({channelId:bind(topic),path,filter:""}));
   return {version:1,windows:{
-    scene3d,health:{id:"health",type:"health",bindId:null},
+    scene3d,demoCockpit,health:{id:"health",type:"health",bindId:null},
     map:{id:"map",type:"map",bindId:bind("/gps/fix")},
     events:{id:"events",type:"log",bindId:bind("/rosout")},
     diagnostics:{id:"diagnostics",type:"diagnostics",bindId:bind("/diagnostics")},
     states:{id:"states",type:"states",bindId:bind("/status"),settings:{pa:"fault"}},
     plot:{id:"plot",type:"plot",bindId:null,settings:{series}},
-  },tree:{type:"split",direction:"row",splitPercentages:[51,49],children:[
+  },tree:{type:"split",direction:"row",splitPercentages:[49,51],children:[
     {type:"split",direction:"column",splitPercentages:[62,38],children:[
-      {type:"tabs",tabs:["scene3d","map"],activeTabIndex:0},"plot"]},
+      {type:"tabs",tabs:["scene3d","map"],activeTabIndex:0},
+      {type:"split",direction:"row",splitPercentages:[38,62],children:["demoCockpit","plot"]}]},
     {type:"split",direction:"column",splitPercentages:[57,43],children:[
       "health",{type:"tabs",tabs:["events","diagnostics","states"],activeTabIndex:0}]}
   ]}};

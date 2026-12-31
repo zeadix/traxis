@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { lessons } from "./lessons.mjs";
 import { projectExercise } from "./workshops.mjs";
 import { checkTutorials, registry, searchSections, tutorialViewer } from "./pages.mjs";
+import { mapDriving, validateProfile } from "../../../apps/web/src/driving/mapping.ts";
+import { createTelemetrySource } from "../../../apps/web/src/telemetry/source.ts";
 
 test("exercise links support sibling apps, standalone previews and explicit desktop builds", () => {
   assert.equal(tutorialViewer({}, false), "/viewer/");
@@ -86,6 +88,7 @@ test("each gallery entry opens its own exercise with a concrete result in every 
     for(const sample of registry.samples) {
       const section=sections.find(str=>str.startsWith(sample.title[lang]+" {#case-"+sample.id+"}"));
       assert.ok(section,sample.id);
+      if(section.includes("](/learn/"))assert.ok(section.includes("](/learn/"+sample.id+".webp)"),sample.id+" shared English screenshot");
       const task=projectExercise(sample.id,registry.languages.indexOf(lang),lessons);
       assert.ok(section.includes("**"),sample.id);
       assert.ok(section.includes(task.action)&&section.includes(task.result),sample.id);
@@ -108,5 +111,99 @@ test("all eight launcher labs are discoverable from the localized toolchain tuto
       assert.ok(content.includes("{#lab-"+name+"}"));
     for(const task of ["live","record","convert","cloud"])
       assert.ok(content.includes("python3 scripts/practice.py "+task));
+  }
+});
+
+test("driving guides open at a declared moment and include a reusable mapping in every language", () => {
+  const pages = checkTutorials();
+  const exercises = {
+    driveMode:"havp", driveFunctions:"highway-noa", driveParking:"apa",
+    driveTimeline:"urban-noa", driveEvents:"takeover",
+  };
+  for (const [id,sample] of Object.entries(exercises)) {
+    const lesson = lessons.get(id);
+    assert.equal(lesson.sample,sample);
+    assert.ok(registry.samples.find(s=>s.id===sample).events.some(e=>e.time===lesson.time));
+    const guides=pages.filter(p=>p.params.tutorial.endsWith("/panels/"+id));
+    assert.equal(guides.length,registry.languages.length);
+    for (const {content} of guides) {
+      assert.ok(content.includes("/vehicle/adas"));
+      if (id === "driveFunctions") {
+        const profile = validateProfile(JSON.parse(content.split("```json\n")[1].split("\n```")[0]));
+        const example = JSON.parse(content.match(/`(\{"data":.+?\})`/)[1]);
+        const state = mapDriving([{channel:{id:1,topic:"/parking/status",encoding:"json"}, ns:1000n,
+          value:example}],profile);
+        assert.equal(state.phase,"PAUSED");
+        assert.equal(state.target_slot_id,"B23");
+        assert.ok(content.includes("contributes.drivingProfiles"));
+      }
+      if (id === "driveEvents") assert.ok(content.includes("workspace_time_ns"));
+      if (id === "driveTimeline") assert.ok(content.includes("128 MiB"));
+      if (id === "driveMode") assert.ok(content.includes("ControlModeReport.mode"));
+      if (id === "driveParking") assert.ok(content.includes("remaining_distance"));
+    }
+  }
+});
+
+test("localized tutorial shortcuts point to the instrument table, projects and signal mapping", () => {
+  const pages = new Map(checkTutorials().map(({params,content}) => [params.tutorial,content]));
+  for (const lang of registry.languages) {
+    const base = (lang === "en" ? "" : lang + "/") + "guide/";
+    const index = pages.get(base + "learn");
+    const basics = pages.get(base + "basics");
+    for (const list of [registry.samples,registry.panels,registry.layouts]) {
+      assert.ok(index.includes(String(list.length)));
+    }
+    assert.ok(index.includes("/" + base + "basics#instruments"));
+    assert.ok(basics.includes("{#instruments}"));
+    for (const route of ["learn","extend","panels/driveMode","panels/driveParking","panels/driveTimeline","panels/driveEvents"]) {
+      assert.ok(pages.get(base + route).includes("/" + base + "panels/driveFunctions#mapping"),base + route);
+    }
+    assert.ok(pages.get(base + "panels/driveFunctions").includes("{#mapping}"));
+    for (const [sample,panel] of Object.entries({
+      apa:"demoCockpit", arm:"joints", amr:"demoChassis", quadruped:"proR1",
+      "quad-flight":"proC3", usv:"proM2", "harbor-ais":"proM2",
+    })) {
+      const line = basics.split("\n").find(row => row.includes("/" + base + "projects#case-" + sample + ")"));
+      assert.ok(line?.includes("/" + base + "panels/" + panel + ")"),lang + " " + sample);
+      const layout = registry.layouts.find(item => item.id === "demo:" + sample + ":0" || item.id === "project:" + sample);
+      assert.ok(Object.values(layout.types).includes(panel),layout.id);
+    }
+  }
+});
+
+test("lesson readings match the steering, RC, differential and rudder instruments at the exercise time", async () => {
+  const read = async (id, topic) => {
+    const {sample,time} = lessons.get(id);
+    const source = await createTelemetrySource("/samples/" + sample, new AbortController().signal);
+    const channel = source.channelIdOf(topic ?? "/" + sample + "/state");
+    return seconds => source.decodedAt(channel, (seconds ?? time) * 1e9);
+  };
+  const wheel = (await read("driveParking","/vehicle/state"))();
+  const flight = (await read("proC3"))();
+  const boat = await read("proM2");
+  const harbor = (await read("proM3"))();
+  assert.equal(wheel.gear,"R");
+  assert.ok(wheel.steering_deg < 0);
+  assert.equal(boat().drive,"differential");
+  assert.equal(boat().rudder_deg,undefined);
+  assert.doesNotMatch(lessons.get("proM2").input,/rudder_deg/);
+  assert.equal(boat(23).port_rpm,boat(23).starboard_rpm);
+  const pages = checkTutorials();
+  for (const {params,content} of pages) {
+    const decimal = value => /^(de|fr)\//.test(params.tutorial) ? value.replace(".",",") : value;
+    if (params.tutorial.endsWith("guide/basics")) {
+      for (const angle of [-wheel.steering_deg,harbor.rudder_deg,harbor.target_rudder_deg]) {
+        assert.ok(content.includes(decimal(angle.toFixed(1)) + "°"));
+      }
+      assert.ok(content.includes(String(boat().port_rpm - boat().starboard_rpm)));
+    }
+    if (params.tutorial.endsWith("panels/proC3")) {
+      assert.ok(content.includes(decimal(flight.rc[2].toFixed(2))));
+      assert.ok(content.includes(Math.round(flight.roll_deg) + "°"));
+    }
+    if (params.tutorial.endsWith("panels/proM2")) {
+      for (const rpm of [boat().port_rpm,boat().starboard_rpm,boat(23).port_rpm]) assert.ok(content.includes(String(rpm)));
+    }
   }
 });

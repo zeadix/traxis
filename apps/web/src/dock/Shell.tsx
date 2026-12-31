@@ -14,7 +14,7 @@ export const windowIcons:Record<string,IconName>={
   variables:"braces", datasource:"info", compare:"compare", annotations:"target", live:"link", tf:"frames",
   extensions:"box", shortcuts:"table", config:"gauge", batch:"sync"
 };
-const switches = ["topics","panels","settings","layouts","timeline"];
+const switches = ["panels","topics","layouts","settings","timeline"];
 export function WindowRail({tree,toggle,launch,open,selection,details,detailRef}:{
   tree:MosaicNode<string>;toggle:(id:string)=>void;launch?:()=>void; open:(id:string)=>void;
   selection:()=>void;details:boolean;detailRef:React.RefObject<HTMLButtonElement|null>;

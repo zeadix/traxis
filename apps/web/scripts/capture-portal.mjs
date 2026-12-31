@@ -7,6 +7,7 @@ import {createHash} from "node:crypto";
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
+import {checkInstrument} from "../e2e/lib/sample-instruments.mjs";
 process.chdir(fileURLToPath(new URL("..",import.meta.url)));
 const {samples,languages,layouts}=JSON.parse(readFileSync("portal/catalog.json"));
 const readme=process.argv.includes("--readme");
@@ -17,14 +18,13 @@ const ids=process.argv.find(arg=>arg.startsWith("--only="))?.slice(7).split(",")
 const dev=process.argv.includes("--dev");
 const all=[...new Set([...samples.map(s=>s.id),...Object.keys(scenarios)])];
 if(ids) {
-  if(readme) throw Error("--only targets the portal gallery, not the README");
   for(const id of ids) assert.ok(all.includes(id),"Unknown sample "+id);
 }
 const selected=ids?[...new Set(ids)]:all;
 const plain = new Set(["images-ros2","simple-ros2","sequence","gps-recovery","protocols","acoustics"]);
 const output=resolve(readme?"../../docs/images/projects":"../../docs-site/public/learn");
 mkdirSync(output,{recursive:true});
-const times={tracking:14,regression:14,streaming:4,faults:11,sequence:16,"gps-recovery":18,protocols:15,acoustics:12,fusion:14,lidar:3,drive:4,quadruped:12.08,arm:7,grasp:6,amr:8,humanoid:7,regen:19.8,can:19.6,aeb:19.6,force:18.32,shoal:15,"gust-flight":15};
+const times={apa:17.5,havp:22,"highway-noa":9,"urban-noa":13,takeover:16,tracking:14,regression:14,streaming:4,faults:11,sequence:16,"gps-recovery":18,protocols:15,acoustics:12,fusion:14,lidar:3,drive:4,quadruped:12.08,arm:7,grasp:6,amr:8,humanoid:7,regen:19.8,can:19.6,aeb:19.6,force:18.32,shoal:15,"gust-flight":15};
 
 // Besides in-browser generators, only use the public synthetic projects
 // produced by tests/synth and tests/ros. Never navigate to a Markdown URL.
@@ -67,10 +67,10 @@ function readmeProjects(locale){
   }
   return projects;
 }
-const projects=readme?readmeProjects("zh"):null;
+const projects=readme?readmeProjects("en"):null;
 if(readme&&process.argv.includes("--check")){
   for(const locale of Object.keys(readmes)){
-    if(locale==="zh")continue;
+    if(locale==="en")continue;
     const expected=[...projects].map(([name,p])=>[name,{...p,lang:locale}]);
     assert.deepEqual([...readmeProjects(locale)],expected,"Gallery mismatch in "+readmes[locale]);
   }
@@ -80,13 +80,19 @@ if(readme&&process.argv.includes("--check")){
       throw Error("Missing or invalid README screenshot: "+file);
     }
   }
-  console.log("Verified "+projects.size+" README screenshots and example links across four languages");
+  for(const name of ["workbench","review-event"]){
+    const path="docs/images/"+name+".png";
+    assert.equal(readFileSync("../../"+path).toString("hex",0,8),"89504e470d0a1a0a",path);
+    for(const file of Object.values(readmes))assert.ok(readFileSync("../../"+file,"utf8").includes("]("+path+")"),file+" missing "+path);
+  }
+  console.log("Verified "+projects.size+" gallery images, two walkthroughs and example links across four languages");
   process.exit(0);
 }
 // Move closer to the device for the two-column theme previews using the 3D
 // viewport's own wheel control. Keep the full timeline and instruments visible.
 const closeUps={
   "steering-light":3,"quadruped-light":3,"quad-flight-light":9,"force-light":4,
+  "quad-flight":9,"fixed-wing":5,"gust-flight":8,usv:4,shoal:4,
   "wheel-leg":3,"bimanual-alt":4,"quad-flight-alt":9,"usv-alt":5,
   hexapod:3,tracked:3,"quad-load":4,arm:3,humanoid:2,grasp:2,amr:2
 };
@@ -151,9 +157,12 @@ async function prepareScenario(id,page){
 async function capture(name,{id,lang,skin,theme,whole=readme||id==="regression"||id==="misc-ros2-bundle",time=times[id],layout,panel}){
   const file=resolve(output,name+".webp");
   if(!full&&existsSync(file))return;
-  const viewport=!readme?{width:1440,height:900}:
+  // The AMR project also docks the transform inspector next to the workspace.
+  // Keep the last parking row and the longitudinal-control label in frame.
+  const viewport=["apa","havp","highway-noa","urban-noa","takeover"].includes(id)?{width:1680,height:1024}:
+    !readme?(id==="amr"?{width:1720,height:960}:{width:1440,height:900}):
     ["fusion","lidar"].includes(name)?{width:1600,height:964}:{width:1344,height:816};
-  const page=await browser.newPage({viewport,locale:readme?"zh-CN":"en-US",colorScheme:theme});
+  const page=await browser.newPage({viewport,locale:"en-US",colorScheme:theme});
   try{
     await page.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
     if(id==="streaming")await serveStream(page);
@@ -164,13 +173,17 @@ async function capture(name,{id,lang,skin,theme,whole=readme||id==="regression"|
     await page.goto(base+"/?"+params);
     const area=page.locator("[data-xv-workspace]").first();
     await area.waitFor({timeout:12000});
+    if(lang==="en")assert.equal(await page.locator("html").getAttribute("lang"),"en","Expected English capture");
     if(readme){
       if(time!=null)await page.waitForFunction(label=>document.querySelector(".xv-player__time")?.textContent===label,
         time.toFixed(2)+"s",{timeout:10000});
-      if(layout)await page.locator('[data-demo-layout="'+layout+'"][aria-pressed=true]').waitFor({timeout:10000});
+      if(layout){
+        await page.locator('[data-dock-tab-id="layouts"]').click();
+        await page.locator('[data-demo-layout="'+layout+'"][aria-pressed=true]').waitFor({timeout:10000});
+      }
       if(panel)await page.locator('[data-panel-type="'+panel+'"]').first().waitFor({timeout:10000});
       if(name!=="fusion"){
-        // Keep the layout library in the cover only. Close its tab group via
+        // Keep the sidebar in the cover only. Close its tab group via
         // the actual window switches so the panels reflow to the new width.
         const left=page.locator('[data-window-switch][aria-pressed=true]:not([data-window-switch=timeline])');
         for(let n=0;n<4&&await left.count();n++)await left.first().click();
@@ -180,6 +193,7 @@ async function capture(name,{id,lang,skin,theme,whole=readme||id==="regression"|
       await page.evaluate(()=>document.fonts.ready);
     }
     if(Object.hasOwn(scenarios,id))await prepareScenario(id,page);
+    await checkInstrument(page,id);
     if(!plain.has(id)){
       await page.waitForFunction(()=>window.__xvSceneRef && document.querySelector("canvas.xv-scene-canvas")?.width>10,null,{timeout:10000});
     }
@@ -190,7 +204,7 @@ async function capture(name,{id,lang,skin,theme,whole=readme||id==="regression"|
       await overlay.waitFor({timeout:10000});
     }
     await page.waitForTimeout(readme?1000:id==="drive"||id==="grasp"?1300:520);
-    if(readme&&closeUps[name]){
+    if(closeUps[name]&&(readme||["quad-flight","fixed-wing","gust-flight","usv","shoal"].includes(id))){
       await page.locator("canvas.xv-scene-canvas").first().hover();
       for(let i=0;i<closeUps[name];i++){
         await page.mouse.wheel(0,-100);
@@ -200,6 +214,7 @@ async function capture(name,{id,lang,skin,theme,whole=readme||id==="regression"|
       await page.waitForTimeout(380);
     }
     const buff=whole?await page.screenshot():await area.screenshot();
+    assert.ok(buff.readUInt32BE(16)>=960,name+" workspace screenshot is narrower than 960 px");
     const url=await codec.evaluate(async src=>{
       const image=new Image();image.src=src;await image.decode();
       const canvas=document.createElement("canvas");
@@ -213,15 +228,55 @@ async function capture(name,{id,lang,skin,theme,whole=readme||id==="regression"|
   }catch(e){console.error(id,e.message);process.exitCode=1;}
   finally{await page.close();}
 }
+// Reproduce the two README walkthroughs using only the local synthetic drive.
+async function captureDriveReview(){
+  const workbench=resolve(output,"../workbench.png");
+  const review=resolve(output,"../review-event.png");
+  if(!full&&existsSync(workbench)&&existsSync(review))return;
+  const page=await browser.newPage({viewport:{width:1600,height:1024},locale:"en-US"});
+  page.setDefaultTimeout(15000);
+  try{
+    await page.route("**/*",route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+    await page.goto(base+"/?lang=en&skin=studio&theme=light&pkg=/samples/drive&desk=engineering&t=15");
+    await page.locator('[data-desk="engineering"] canvas[data-pts-us]').nth(3).waitFor();
+    await page.locator("[data-camera] img[data-pts-us]").nth(1).waitFor();
+    await page.locator("canvas[data-plot]").first().waitFor();
+    await page.waitForFunction(()=>window.__xvSceneRef && document.querySelector("canvas.xv-scene-canvas")?.width>10);
+    await page.evaluate(()=>document.fonts.ready);
+    await page.waitForTimeout(900);
+    await page.screenshot({path:workbench});
+    await page.locator('[data-window-switch="layouts"]').click();
+    await page.locator('[data-demo-tab="2"]').click();
+    await page.locator('[data-demo-layout="auto"]').click();
+    await page.locator('[data-window-switch="layouts"]').click();
+    const signals=page.locator('[data-panel-type="signals"]');
+    await signals.locator("input[list]").first().fill("speed_kph");
+    await signals.locator("form input").fill("above 30 for 2 s");
+    await signals.locator("form button").first().click();
+    await signals.locator(".xv-lab-events > span").nth(2).locator("button").first().click();
+    await page.getByRole("button",{name:"Event track",exact:true}).click();
+    const track=page.locator("[data-event-track]");
+    await track.getByText("3/5",{exact:true}).waitFor();
+    await track.getByRole("button",{name:"Loop interval"}).click();
+    await page.locator('[data-xv-region="[12.400, 17.600]"]').waitFor();
+    await page.mouse.move(0,0);
+    await page.waitForTimeout(650);
+    await page.screenshot({path:review});
+    console.log("Drive review · 3/5 · 12.400–17.600 s");
+  }finally{await page.close();}
+}
 try{
   if(projects){
-    for(const [name,project] of projects)await capture(name,project);
+    for(const [name,project] of projects)if(!ids||ids.includes(project.id))await capture(name,project);
+    if(!ids||ids.includes("drive"))await captureDriveReview();
   }else{
-    for (const lang of languages)for (const id of selected){
+    // Project images are shared by all translations. Only the interactive
+    // theme preview has a separate, explicitly selectable UI language.
+    for (const id of selected){
       const theme=["misc-ros2-bundle","tracking","streaming","acoustics","protocols","lidar","fusion","gust-flight","quadruped","usv","force","can"].includes(id)?"dark":"light";
-      await capture(lang==="en"?id:id+"-"+lang,{id,lang,skin:"studio",theme});
+      await capture(id,{id,lang:"en",skin:"studio",theme});
     }
-    if(!ids)for (const lang of languages)for(const skin of ["studio","cloud","paper","cockpit"])for(const theme of ["light","dark"])
+    if(!ids||ids.includes("aeb"))for (const lang of process.argv.includes("--skin-languages")?languages:["en"])for(const skin of ["studio","cloud","paper","cockpit"])for(const theme of ["light","dark"])
       await capture(skin+"-"+theme+"-"+lang,{id:"aeb",lang,skin,theme,whole:true});
   }
 }finally{await browser.close();if(dev)await server.close();else{server.httpServer.close();server.httpServer.closeAllConnections();}}

@@ -12,7 +12,7 @@ import "./appearance.css";
 type Props = {
   type: "demoCockpit" | "demoWheels";
   settings?: Record<string, unknown>;
-  set: (key: AppearanceKey, value: string) => void;
+  set: (key: AppearanceKey | "steeringFocus", value: string | boolean) => void;
 };
 
 const Swatch = memo(function Swatch({ value }: { value: Appearance[AppearanceKey] }) {
@@ -32,9 +32,19 @@ export default function AppearanceSettings({ type, settings, set }: Props) {
   const l = labels();
   const selected = readAppearance(settings);
   const bike = useTelemetrySelection()?.project === "motorcycle";
-  const groups: AppearanceKey[] = type === "demoCockpit" ? ["speedometer", "steeringControl"] : ["vehicleModel"];
+  const groups: AppearanceKey[] = type === "demoWheels" ? ["vehicleModel"] :
+    selected.steeringFocus ? ["steeringControl"] : ["speedometer", "steeringControl"];
   return (
     <div className="tm-appearance">
+      {type === "demoCockpit" && <section className="xv-settings-section">
+        <div className="tm-choices" role="group" aria-label={l.mode}>
+          {[false,true].map(focus => <Button key={String(focus)} data-steering-focus={focus}
+            aria-pressed={focus===!!selected.steeringFocus}
+            onClick={()=>{if(focus!==!!selected.steeringFocus)set("steeringFocus",focus);}}>
+            {focus?t("demo.steeringWheel"):t("demo.cockpit")}
+          </Button>)}
+        </div>
+      </section>}
       {groups.map((key) => {
         const choices = appearanceChoices[key];
         return (
@@ -59,7 +69,7 @@ export default function AppearanceSettings({ type, settings, set }: Props) {
                 );
               })}
             </div>
-            {key === "steeringControl" && <p>{selected[key] === "handlebar" ? l.handlebarNote : l.pedalNote}</p>}
+            {key === "steeringControl" && <p>{selected[key] === "handlebar" || selected.steeringFocus ? l.handlebarNote : l.pedalNote}</p>}
             {key === "vehicleModel" && (bike ? <p>{l.bikeChannels}</p> :
               selected[key] === "motorcycle" && <p>{l.bikeNote}</p>)}
           </section>

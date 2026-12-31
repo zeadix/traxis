@@ -1,4 +1,5 @@
 /** Inspect the painted SVG and hit targets using in-memory telemetry only. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import {skinIds} from "./lib/skins.mjs";
@@ -15,7 +16,10 @@ try {
     const theme=i%2?"dark":"light", skin=skinIds[Math.floor(i/2)];
     const lang=i%2?"en":"zh";
     await page.goto(new URL(`?sample=${id}&lang=${lang}&skin=${skin}&theme=${theme}`,base).href);
-    if(id==="biped") await page.locator('[data-demo-layout="demo:biped:1"]').click();
+    if(id==="biped") {
+      await showSidebar(page, "layouts");
+      await page.locator('[data-demo-layout="demo:biped:1"]').click();
+    }
     const kind=id==="bimanual"?"R6":id==="mobile-pick"?"R8":"R1";
     const rig=page.locator('[data-robot-instrument="'+kind+'"] .pr-figure').first();
     await rig.locator(".pr-action").first().waitFor();

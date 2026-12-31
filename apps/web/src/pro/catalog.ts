@@ -80,12 +80,21 @@ type Node = MosaicNode<string>;
 const split=(direction:"row"|"column",first:Node,second:Node,n:number):Node =>
   ({type:"split",direction,children:[first,second],splitPercentages:[n,100-n]});
 
-// Keep the spatial view next to its instruments and give the signal history the full time axis.
-function overview(view: "scene3d" | "map" | "proM5", top: ProType, bottom: ProType): Node {
-  const instruments = split("column", top, bottom, 51);
-  const topRow = view === "scene3d" ? split("row", view, instruments, 57)
-    : split("row", "scene3d", split("row", view, instruments, 50), 42);
-  return split("column", topRow, "plot", 71);
+// The first two leaves are also the scene and active instrument on compact
+// displays. Keep controls visible without replacing a plot, map or analysis.
+function controlGrid(control: ProType, ...keys: [string,string,string,string]): Node {
+  return split("row", split("column", "scene3d", control, 56), grid(...keys), 40);
+}
+
+function balanceOverview(biped: boolean): Node {
+  if (biped) {
+    // A standing biped needs the full height so the head clears the scene tools.
+    const posture = split("row", "proR1", "proR4", 47);
+    const timing = split("column", "proR2", "plot", 50);
+    return split("row", "scene3d", split("column", posture, timing, 45), 37);
+  }
+  const instruments = split("column", "proR1", "proR4", 51);
+  return split("column", split("row", "scene3d", instruments, 57), "plot", 71);
 }
 
 function spatialGrid(...keys: string[]): Node {
@@ -111,7 +120,7 @@ export const proProjects = {
     moments: [[2, "pro.quadruped2"], [12.08, "pro.quadruped3"], [14, "pro.quadruped4"]],
     layouts: [
       {title: "pro.quadruped0", tree: spatialGrid("R1", "R4", "R2", "C2")},
-      {title: "pro.quadruped1", tree: analysisGrid("R3", "R4", "R2", "joints")},
+      {title: "pro.quadruped1", tree: controlGrid("proR1", "R3", "R4", "R2", "joints")},
     ],
   },
   "wheel-leg": {
@@ -119,7 +128,7 @@ export const proProjects = {
     moments: [[2, "pro.wheelleg2"], [12.08, "pro.wheelleg3"], [14, "pro.wheelleg4"]],
     layouts: [
       {title: "pro.wheelleg0", tree: spatialGrid("R5", "C2", "R1")},
-      {title: "pro.wheelleg1", tree: analysisGrid("R4", "R5", "C2", "joints")},
+      {title: "pro.wheelleg1", tree: analysisGrid("R5", "R4", "C2", "joints")},
     ],
   },
   "tracked": {
@@ -127,7 +136,7 @@ export const proProjects = {
     moments: [[2, "pro.tracked2"], [12.08, "pro.tracked3"], [14, "pro.tracked4"]],
     layouts: [
       {title: "pro.tracked0", tree: spatialGrid("R5", "R1", "C2")},
-      {title: "pro.tracked1", tree: analysisGrid("C2", "R5", "R4")},
+      {title: "pro.tracked1", tree: analysisGrid("R5", "C2", "R4")},
     ],
   },
   "hexapod": {
@@ -135,7 +144,7 @@ export const proProjects = {
     moments: [[2, "pro.hexapod2"], [12.08, "pro.hexapod3"], [14, "pro.hexapod4"]],
     layouts: [
       {title: "pro.hexapod0", tree: spatialGrid("R1", "R4", "C2")},
-      {title: "pro.hexapod1", tree: analysisGrid("R2", "R3", "R4", "joints")},
+      {title: "pro.hexapod1", tree: controlGrid("proR1", "R2", "R3", "R4", "joints")},
     ],
   },
   "bimanual": {
@@ -143,7 +152,7 @@ export const proProjects = {
     moments: [[4, "pro.bimanual2"], [12, "pro.bimanual3"], [19, "pro.bimanual4"]],
     layouts: [
       {title: "pro.bimanual0", tree: spatialGrid("R6", "R7", "C2")},
-      {title: "pro.bimanual1", tree: analysisGrid("R7", "C2", "R6")},
+      {title: "pro.bimanual1", tree: analysisGrid("R6", "C2", "R7")},
     ],
   },
   "mobile-pick": {
@@ -151,46 +160,46 @@ export const proProjects = {
     moments: [[4, "pro.mobilepick2"], [12, "pro.mobilepick3"], [19, "pro.mobilepick4"]],
     layouts: [
       {title: "pro.mobilepick0", tree: spatialGrid("R8", "R7", "C2")},
-      {title: "pro.mobilepick1", tree: analysisGrid("C2", "R8", "R7")},
+      {title: "pro.mobilepick1", tree: analysisGrid("R8", "C2", "R7")},
     ],
   },
   "quad-load": {
     group: "robot", initial: 1,
     moments: [[5, "pro.load2"], [13, "pro.load3"], [21, "pro.load4"]],
     layouts: [
-      {title: "pro.load0", tree: overview("scene3d", "proR1", "proR4"), plot: ["left_load_N", "right_load_N"]},
-      {title: "pro.load1", tree: analysisGrid("C2", "joints", "R4")},
+      {title: "pro.load0", tree: balanceOverview(false), plot: ["left_load_N", "right_load_N"]},
+      {title: "pro.load1", tree: analysisGrid("R1", "C2", "joints", "R4")},
     ],
   },
   biped: {
     group: "robot", initial: 1,
     moments: [[6, "pro.biped2"], [12.5, "pro.biped3"], [13.5, "pro.biped4"]],
     layouts: [
-      {title: "pro.biped0", tree: overview("scene3d", "proR4", "proR2"), plot: ["left_force", "right_force"]},
-      {title: "pro.biped1", tree: analysisGrid("R3", "R1", "joints", "C2")},
+      {title: "pro.biped0", tree: balanceOverview(true), plot: ["left_force", "right_force"]},
+      {title: "pro.biped1", tree: analysisGrid("R1", "R3", "joints", "C2")},
     ],
   },
   "quad-flight": {
     group: "air", initial: 1,
     moments: [[3, "pro.quadflight2"], [14, "pro.quadflight3"], [24, "pro.quadflight4"]],
     layouts: [
-      {title: "pro.quadflight0", tree: spatialGrid("A1", "A2", "A4", "A3")},
-      {title: "pro.quadflight1", tree: analysisGrid("C2", "C3", "A3", "C4")},
+      {title: "pro.quadflight0", tree: controlGrid("proC3", "A1", "A2", "A4", "A3")},
+      {title: "pro.quadflight1", tree: controlGrid("proC3", "C2", "A1", "A3", "C4")},
     ],
   },
   "fixed-wing": {
     group: "air", initial: 1,
     moments: [[4, "pro.fixedwing2"], [14, "pro.fixedwing3"], [25, "pro.fixedwing4"]],
     layouts: [
-      {title: "pro.fixedwing0", tree: spatialGrid("A1", "map", "A2", "A3")},
-      {title: "pro.fixedwing1", tree: analysisGrid("A2", "C4", "A1", "C3")},
+      {title: "pro.fixedwing0", tree: controlGrid("proC3", "A1", "map", "A2", "A3")},
+      {title: "pro.fixedwing1", tree: analysisGrid("C3", "A1", "A2", "C4")},
     ],
   },
   "usv": {
     group: "marine", initial: 1,
     moments: [[3, "pro.usv2"], [13, "pro.usv3"], [23, "pro.usv4"]],
     layouts: [
-      {title: "pro.usv0", tree: spatialGrid("M1", "M2", "M4", "C4")},
+      {title: "pro.usv0", tree: spatialGrid("M2", "M1", "M4", "C4")},
       {title: "pro.usv1", tree: analysisGrid("M2", "C2", "M5", "C3")},
     ],
   },
@@ -198,24 +207,24 @@ export const proProjects = {
     group: "marine", initial: 1,
     moments: [[5, "pro.harborais2"], [15, "pro.harborais3"], [25, "pro.harborais4"]],
     layouts: [
-      {title: "pro.harborais0", tree: spatialGrid("M3", "map", "M1", "M4")},
-      {title: "pro.harborais1", tree: analysisGrid("M3", "M2", "C4", "M5")},
+      {title: "pro.harborais0", tree: controlGrid("proM2", "M3", "map", "M1", "M4")},
+      {title: "pro.harborais1", tree: analysisGrid("M2", "M3", "C4", "M5")},
     ],
   },
   "gust-flight": {
     group: "air", initial: 1,
     moments: [[7, "pro.gust2"], [15, "pro.gust3"], [23, "pro.gust4"]],
     layouts: [
-      {title: "pro.gust0", tree: overview("map", "proA1", "proC4"), plot: ["cross_track_m", "wind_mps"]},
-      {title: "pro.gust1", tree: grid("scene3d", "C2", "A2", "C3")},
+      {title: "pro.gust0", tree: controlGrid("proC3", "map", "A1", "plot", "C4"), plot: ["cross_track_m", "wind_mps"]},
+      {title: "pro.gust1", tree: analysisGrid("C3", "C2", "A2", "A1")},
     ],
   },
   shoal: {
     group: "marine", initial: 1,
     moments: [[9, "pro.shoal2"], [15, "pro.shoal3"], [24, "pro.shoal4"]],
     layouts: [
-      {title: "pro.shoal0", tree: overview("proM5", "proM4", "proM1"), plot: ["depth_m", "groundspeed_mps"]},
-      {title: "pro.shoal1", tree: grid("scene3d", "map", "M2", "C2")},
+      {title: "pro.shoal0", tree: controlGrid("proM2", "M5", "M1", "plot", "M4"), plot: ["depth_m", "groundspeed_mps"]},
+      {title: "pro.shoal1", tree: grid("scene3d", "M2", "map", "C2")},
     ],
   },
 } as const;

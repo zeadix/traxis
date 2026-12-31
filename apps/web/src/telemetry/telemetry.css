@@ -49,17 +49,17 @@
   flex: 1;
   min-height: 130px;
 }
-.xv-telemetry:is(
-    [data-telemetry-kind="0"],
-    [data-telemetry-kind="5"],
-    [data-telemetry-kind="8"],
-    [data-telemetry-kind="9"]
-  )
-  .tm-figure {
+.xv-telemetry:is([data-telemetry-kind="5"], [data-telemetry-kind="8"]) .tm-figure {
   min-height: 172px;
 }
 .xv-telemetry:is([data-telemetry-kind="12"], [data-telemetry-kind="13"]) .tm-figure {
   min-height: 192px;
+}
+.xv-telemetry:is([data-telemetry-kind="0"], [data-telemetry-kind="9"]) .tm-panel {
+  min-width: 140px;
+}
+.xv-telemetry:is([data-telemetry-kind="0"], [data-telemetry-kind="9"]) .tm-figure {
+  min-height: 96px;
 }
 .xv-telemetry .tm-figure canvas {
   display: block;

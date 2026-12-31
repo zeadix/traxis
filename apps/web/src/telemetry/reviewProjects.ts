@@ -1,3 +1,4 @@
+import {startDock} from "../dock/workspaces.ts";
 import type { DataSource } from "../datasource";
 import type { MosaicNode } from "../dock/types";
 import type { ChannelLike, WorkspaceLayout } from "../panels/registry";
@@ -126,17 +127,18 @@ const split=(direction:"row"|"column",a:Tree,b:Tree,percent:number):Tree=>({
   type:"split",direction,children:[a,b],splitPercentages:[percent,100-percent],
 });
 
-export const regressionOuter=split("column",split("row","workspace","compare",30),"timeline",82);
+export const regressionOuter=startDock("source",typeof window==="undefined"?1440:window.innerWidth,split("row","workspace","compare",34));
 
 export function reviewLayout(id:Review,channels:ChannelLike[],_tracks:number[]):WorkspaceLayout {
-  const {windows:{scene3d,image,plot}}=demoInner("fusion",1,channels);
+  const {windows:{scene3d,image,plot,demoCockpit}}=demoInner("fusion",1,channels);
   const compact=typeof window!=="undefined" && window.innerWidth<900;
   if (id==="regression") {
-    return {version:1,windows:{scene3d,image},tree:split("column","image","scene3d",44)};
+    return {version:1,windows:{scene3d,image,demoCockpit},
+      tree:split("column",split("column","image","scene3d",47),"demoCockpit",72)};
   }
   const map={id:"map",type:"map" as const,bindId:channels.find(c=>c.topic==="/tracking/ego")?.id??null};
   const tree=compact
-    ? split("column","scene3d",{type:"tabs",tabs:["image","map","plot"],activeTabIndex:0},50)
-    : split("row",split("column","scene3d","plot",66),split("column","image","map",50),55);
-  return {version:1,windows:{scene3d,image,plot,map},tree};
+    ? split("column","scene3d",{type:"tabs",tabs:["demoCockpit","image","map","plot"],activeTabIndex:0},50)
+    : split("row",split("column","scene3d",split("row","demoCockpit","plot",40),65),split("column","image","map",50),58);
+  return {version:1,windows:{scene3d,image,plot,map,demoCockpit},tree};
 }

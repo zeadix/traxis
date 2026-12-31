@@ -16,6 +16,7 @@ test("fault landmarks represent changes in recorded channels, including absence"
   assert.equal(rows("/can/speed",25,25)[0].value.valid,false);
   assert.equal(rows("/status",29,29)[0].value.fault,"OK");
   assert.ok(incidentLayout(channels).windows.events.bindId!=null);
+  assert.equal(incidentLayout(channels).windows.demoCockpit.bindId,source.channelIdOf("/fusion/state"));
   ctl.abort();
   assert.throws(()=>incident("/samples/faults",ctl.signal),/abort/i);
 });

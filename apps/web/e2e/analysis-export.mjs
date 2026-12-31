@@ -3,6 +3,7 @@
  * CSV 头部注释含复算信息（通道/表达式/时间窗），行数据 t/size/content；
  * JSONL 首行元数据、内容为结构化 JSON。可复算 = 文件自带通道/表达式/时间窗 + 原始数据。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch();
@@ -25,8 +26,7 @@ try {
   await page.waitForTimeout(1500);
 
   // 添加查询面板（功能面板窗口）
-  await page.locator('[data-window-switch="panels"]').click();
-  await page.waitForTimeout(200);
+  await showSidebar(page, "panels");
   await page.locator('[data-rail-type="query"]').click();
   await page.waitForTimeout(800);
 

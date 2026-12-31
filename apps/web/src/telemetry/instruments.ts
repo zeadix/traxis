@@ -355,7 +355,45 @@ export function preview(p: CanvasRenderingContext2D, value: Appearance[Appearanc
 }
 
 type Cockpit = Pick<TelemetryFrame,"speed"|"tire"|"steer"|"gas"|"brake"|"turn"|"gear"|"bike">;
+
+function steeringView(z: Kit, s: Cockpit, style: Appearance["steeringControl"]) {
+  const {w,h,tx,ink,mut,rule,blue,line,lab} = z;
+  const angle = style === "handlebar" ? s.tire : s.steer;
+  const known = Number.isFinite(angle);
+  const wide = w >= 148 && w >= h * 1.12;
+  const dialWidth = wide ? Math.min(w * .59, w - (w < 222 ? 86 : 110)) : w;
+  const dialHeight = wide ? h : h - 51;
+  const r = Math.max(0, Math.min(dialWidth, dialHeight) * .405);
+  const x = dialWidth / 2, y = dialHeight / 2;
+  if (r > 0) {
+    // Fixed reference ticks make small corrections visible. The numeric
+    // reading keeps full turns, which matter when reversing into a bay.
+    for (let tick = -6; tick <= 6; tick++) {
+      const rad = tick * 15 * tmD;
+      const dx = Math.sin(rad), dy = -Math.cos(rad);
+      const inner = r * (tick % 3 ? 1.12 : 1.065);
+      line(x + dx*inner, y + dy*inner, x + dx*r*1.18, y + dy*r*1.18,
+        tick === 0 ? blue : tick % 3 ? rule : mut, tick === 0 ? 2.5 : 1.3);
+    }
+    if (known) steering[style](z, x, y, r, angle);
+    else tx(x,y,"—",18,mut);
+  }
+  const cx = wide ? (dialWidth+w)/2 : w/2;
+  const cy = wide ? h/2 : h-36;
+  const size = wide ? Math.min(29, (w-dialWidth)/5.8, h*.21) : 18;
+  const direction = !known ? "—" : Math.abs(angle)<.05 ? lab.centered : angle>0 ? lab.left : lab.right;
+  const reading = known ? Math.abs(angle).toFixed(1)+"°" : "—";
+  if (wide) {
+    tx(cx,cy-size*1.35,direction,13,mut,600);
+    tx(cx,cy-size*.27,reading,size,ink,650);
+    line(dialWidth+10,cy+size*.56,w-10,cy+size*.56,rule);
+  } else tx(cx,cy,known ? direction+"  "+reading : reading,size,ink,650);
+  const speed = Number.isFinite(s.speed) ? s.speed.toFixed(1)+" km/h" : "—";
+  tx(cx,wide?cy+size*1.33:h-13,(s.gear||"—")+"  ·  "+speed,wide?tmBound(size*.65,10,15):12,blue,600);
+}
+
 function tmCockpit(z: Kit, s: Cockpit, appearance: Appearance) {
+  if (appearance.steeringFocus || z.h<162 || z.w<180) return steeringView(z, s, appearance.steeringControl);
   const { w, h, p, rule, ink, mut, blue, mint, line, box, tx, poly } = z;
   const small = w < 360,
     compact = w < 310,
@@ -823,9 +861,10 @@ function tmArm(z: Kit, s: TelemetryFrame) {
 }
 function tmRobot(z: Kit, s: TelemetryFrame) {
   const { w, h, p, tx, box, grad, line, circle, ink, mut, rule, blue, arrow } = z;
+  const footer = Math.max(32, h * .194);
   const cx = w / 2,
-    cy = h * 0.42,
-    k = Math.min(w / 323, h / 242, 1.8);
+    cy = (h-footer) / 2,
+    k = Math.min(w / 323, (h-footer) / 195, 1.8);
   const speeds = tmRpm(s);
   p.save();
   p.translate(cx, cy);
@@ -861,11 +900,11 @@ function tmRobot(z: Kit, s: TelemetryFrame) {
   p.restore();
   speeds.forEach((a, j) => {
     const x = w * (j % 2 ? 0.842 : 0.158),
-      y = cy + (j < 2 ? -37 : 37) * k;
+      y = cy + (j < 2 ? -1 : 1) * Math.max(15,37*k);
     tx(x, y - 7, [z.lab.lf, z.lab.rf, z.lab.lr, z.lab.rr][j], 11, mut);
-    tx(x, y + 9, Math.round(a) + " rpm", w < 310 ? 10.5 : 12, ink, 600, "center", true);
+    tx(x, y + 8, Math.round(a) + " rpm", w < 185 ? 9 : w < 310 ? 10.5 : 12, ink, 600, "center", true);
   });
-  line(10, h * 0.806, w - 10, h * 0.806);
+  line(10, h-footer, w - 10, h-footer);
   (
     [
       [z.lab.forward, s.vx, "m/s"],
@@ -874,8 +913,8 @@ function tmRobot(z: Kit, s: TelemetryFrame) {
     ] as const
   ).forEach(([n, v, u], i) => {
     const x = ((i + 0.5) * w) / 3;
-    tx(x, h * 0.864, n + " " + u, 10.5, mut);
-    tx(x, h * 0.946, v.toFixed(2), 13.5, i === 0 ? blue : ink, 650, "center", true);
+    tx(x, h-footer*.7, n + " " + u, w<200 ? 9 : 10.5, mut);
+    tx(x, h-footer*.28, v.toFixed(2), w<200 ? 12 : 13.5, i === 0 ? blue : ink, 650, "center", true);
   });
 }
 function tmAttitude(z: Kit, s: TelemetryFrame) {

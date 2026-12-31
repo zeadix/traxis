@@ -1,4 +1,5 @@
 // Both workspace modes use the same data, playback clock and layout handlers.
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { skinIds } from "./lib/skins.mjs";
@@ -35,8 +36,7 @@ const mode = async name => {
 };
 const pane = name=>page.locator('[data-panel-type="'+name+'"]').last();
 const open = async name => {
-  if (!await page.locator("[data-panel-dock]").isVisible())
-    await page.locator('[data-window-switch="panels"]').click();
+  await showSidebar(page, "panels");
   await page.locator('[data-rail-type="'+name+'"]').click();
   await pane(name).waitFor();
   await page.locator('.xv-panel-kind--'+name+' .xv-panel-settings-btn').last().click();
@@ -87,7 +87,7 @@ try {
   assert.equal(await pane("log").locator('.xv-seg button[aria-pressed=true]').count(),2);
   await mode("original");
   assert.deepEqual(await original(),originalIds);
-  await page.locator('[data-window-switch="panels"]').click();
+  await showSidebar(page, "panels");
   const search=page.locator("[data-panel-dock] input[type=search]");
   await search.fill("Query");
   assert.equal(await page.locator(".xv-lib-row").count(),1);

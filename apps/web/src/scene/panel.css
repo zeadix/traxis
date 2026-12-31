@@ -471,6 +471,10 @@
   .xv-scene-hud { --inset: var(--xv-space-6); --compass: 54px; }
 }
 @container scene (max-width: 355px) {
+  .xv-scene-overlays [data-device-scene="robot"] .xv-select {
+    min-width: 0;
+    max-width: min(31cqw, 98px);
+  }
   .xv-scene-stream > span, .xv-scene-topic > svg:first-child, .xv-scene-tf-notice > span { display: none; }
   .xv-scene-stream, .xv-scene-preset { min-width: 30px; padding-inline: var(--xv-space-2); gap: var(--xv-space-2); }
   .xv-scene-frame { min-width: 46px; }

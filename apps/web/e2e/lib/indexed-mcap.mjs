@@ -242,3 +242,44 @@ export function targetRecording({ binary = false, pure = false } = {}) {
   const end=record(15,num(0,4));
   return cat(header,channels,...chunks,end,channels,...indexes,record(2,num(offset+end.length),num(0),num(0,4)),magic);
 }
+
+// Both reports use the same raw mode sequence. The value 4 means manual in
+// Autoware and emergency in Apollo, even when a topic is renamed.
+export function drivingRecording(kind) {
+  const header=cat(magic,record(1,str(""),str("traxis-driving-test")));
+  const ros=kind==="autoware";
+  const schema=ros?"autoware_vehicle_msgs/msg/ControlModeReport":"apollo.canbus.Chassis";
+  const topic=ros?"/synthetic/chassis/control":"/synthetic/chassis/status";
+  const variable=n=>n<128 ? Buffer.from([n]) : cat(Buffer.from([(n&127)|128]),variable(Math.floor(n/128)));
+  const integer=(id,n)=>cat(variable(id*8),variable(n));
+  const field=(id,data)=>cat(variable(id*8+2),variable(Buffer.byteLength(data)),Buffer.from(data));
+  // A proto2 FileDescriptorSet with the actual Chassis field number and
+  // nested enum. Include only the fields used by this generated recording.
+  const modes=["COMPLETE_MANUAL","COMPLETE_AUTO_DRIVE","AUTO_STEER_ONLY","AUTO_SPEED_ONLY","EMERGENCY_MODE"];
+  const enumType=cat(field(1,"DrivingMode"),...modes.map((name,id)=>field(2,cat(field(1,name),integer(2,id)))));
+  const modeField=cat(field(1,"driving_mode"),integer(3,21),integer(4,1),integer(5,14),
+    field(6,".apollo.canbus.Chassis.DrivingMode"));
+  const chassis=cat(field(1,"Chassis"),field(2,modeField),field(4,enumType));
+  const definition=ros?Buffer.from(
+    "uint8 MANUAL=4\nuint8 AUTONOMOUS=1\nbuiltin_interfaces/Time stamp\nuint8 mode\n"+
+    "============\nMSG: builtin_interfaces/Time\nint32 sec\nuint32 nanosec\n")
+    :kind==="apollo-bare"?Buffer.alloc(0):field(1,cat(field(1,"chassis.proto"),
+      field(2,"apollo.canbus"),field(4,chassis),field(12,"proto2")));
+  const channels=cat(
+    record(3,num(1,2),str(schema),str(ros?"ros2msg":"protobuf"),num(definition.length,4),definition),
+    record(4,num(1,2),num(1,2),str(topic),str(ros?"cdr":"protobuf"),num(0,4)));
+  const chunks=[],indexes=[];
+  let offset=header.length+channels.length;
+  for(const [index,code] of [4,4,1,1,4,4].entries()){
+    const seconds=1750000000+index;
+    const time=num(BigInt(seconds)*1000000000n);
+    const bytes=ros?cat(Buffer.from([0,1,0,0]),num(seconds,4),num(0,4),num(code,1)):integer(21,code);
+    const body=record(5,num(1,2),num(index,4),time,time,bytes);
+    const chunk=record(6,time,time,num(body.length),num(0,4),str(""),num(body.length),body);
+    chunks.push(chunk);
+    indexes.push(record(8,time,time,num(offset),num(chunk.length),num(0,4),num(0),str(""),num(body.length),num(body.length)));
+    offset+=chunk.length;
+  }
+  const end=record(15,num(0,4));
+  return cat(header,channels,...chunks,end,channels,...indexes,record(2,num(offset+end.length),num(0),num(0,4)),magic);
+}

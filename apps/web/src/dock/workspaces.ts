@@ -4,6 +4,39 @@ import { isWorkspaceId } from "./types.ts";
 import { findLeafPath, findTabsPathByTab, idsOf, mergeWithLeaf, removeAtPath, setTabActive } from "./tree.ts";
 
 type Tree = MosaicNode<string>;
+
+// Keep the work area intact, including a comparison window or TF inspector.
+// Only initial arrangements go through here. Restored docks are user-owned.
+export function startDock(mode:"source"|"blank",width:number,area:Tree="workspace"):Tree {
+  const panels:Tree={type:"tabs",tabs:["panels","topics"],activeTabIndex:0};
+  const pct=width<700 ? 20 : Math.max(15,Math.min(30,Math.round(26400/width)));
+  if(mode==="blank"){
+    // Leave both libraries open while building the first workspace.
+    const wide=width>=1080;
+    const sidebar:Tree={type:"split",direction:wide?"row":"column",children:[panels,"layouts"],splitPercentages:[50,50]};
+    const share=wide?Math.min(48,pct*2):pct;
+    return {type:"split",direction:"row",children:[sidebar,area],splitPercentages:[share,100-share]};
+  }
+  panels.tabs.push("layouts");
+  const row:Tree={type:"split",direction:"row",children:[panels,area],splitPercentages:[pct,100-pct]};
+  return {type:"split",direction:"column",children:[row,"timeline"],splitPercentages:[82,18]};
+}
+
+// A direct example link reopens the default group on Panels. Do not undo a
+// manual split, reorder or closure, or change the selection for a recording.
+export function upgradeStartDock(tree:Tree,example=false):Tree {
+  if(typeof tree==="string"||tree.type!=="split"||tree.direction!=="column"||
+     tree.children.length!==2||tree.children[1]!=="timeline")return tree;
+  const row=tree.children[0];
+  if(typeof row==="string"||row.type!=="split"||row.direction!=="row"||
+     row.children.length!==2||row.children[1]!=="workspace")return tree;
+  const tabs=row.children[0];
+  if(typeof tabs==="string"||tabs.type!=="tabs"||(!example && tabs.activeTabIndex!==0))return tree;
+  const order=tabs.tabs.join(",");
+  if(order!=="layouts,panels,topics" && !(example && order==="panels,topics,layouts" && tabs.activeTabIndex!==0))return tree;
+  const group:Tree={type:"tabs",tabs:["panels","topics","layouts"],activeTabIndex:0};
+  return {...tree,children:[{...row,children:[group,"workspace"]},"timeline"]};
+}
 export const activeId = (layout:Layout) => layout.activeWorkspace ?? "workspace";
 export const workspaceIds = (tree:Tree|null) => [...idsOf(tree)].filter(isWorkspaceId);
 export const workspaceTree = (layout:Layout,id:string) =>
@@ -110,7 +143,7 @@ export function revealUtility(tree:Tree,id:string,viewport:number):Tree {
   const ids=idsOf(tree);
   if(ids.has(id))return focusWindow(tree,id);
   if(id==="timeline")return {type:"split",direction:"column",children:[tree,id],splitPercentages:[82,18]};
-  const peers=["layouts","panels","topics","settings"];
+  const peers=["panels","topics","layouts","settings"];
   if(!peers.includes(id))return {type:"split",direction:"row",children:[tree,id],splitPercentages:[72,28]};
   const peer=peers.find(key=>ids.has(key));
   if(peer)return mergeWithLeaf(tree,peer,[id])!;
@@ -152,7 +185,12 @@ export function fitSidebarWidth(node:Tree,width:number):Tree {
   });
   if(tool<0 || !workspaceIds(node.children[1-tool]).length) return node;
   const pct = node.splitPercentages?.[tool]??50;
-  const min = Math.min(56,19000/width);
+  const side=node.children[tool];
+  // The panel list has a compact rendering. Reserve room for both a scene
+  // and its instrument when a phone switches to landscape.
+  const compact=typeof side!=="string" && side.type==="tabs" && side.tabs[side.activeTabIndex]==="panels";
+  const minPx=compact ? Math.min(190,Math.max(88,width*.23)) : 190;
+  const min = Math.min(56,100*minPx/width);
   if(pct>=min) return node;
   return {...node,splitPercentages:tool===0?[min,100-min]:[100-min,min]};
 }

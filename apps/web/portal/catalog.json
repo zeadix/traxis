@@ -1,5 +1,5 @@
 {
-  "version": "0.3.3",
+  "version": "0.3.4",
   "languages": [
     "zh",
     "en",
@@ -162,6 +162,24 @@
       ]
     },
     {
+      "id": "driving",
+      "title": {
+        "zh": "智驾与泊车",
+        "en": "Driving & parking",
+        "de": "Fahren & Parken",
+        "fr": "Conduite et stationnement",
+        "ja": "運転と駐車"
+      },
+      "samples": [
+        "apa",
+        "havp",
+        "highway-noa",
+        "urban-noa",
+        "takeover",
+        "aeb"
+      ]
+    },
+    {
       "id": "review",
       "title": {
         "zh": "目标与对比",
@@ -279,6 +297,9 @@
         "aeb",
         "regen",
         "can",
+        "takeover",
+        "highway-noa",
+        "urban-noa",
         "force",
         "steering",
         "motorcycle",
@@ -684,6 +705,61 @@
         "de": "Regelverhalten",
         "fr": "Suivi des consignes",
         "ja": "制御追従"
+      }
+    },
+    {
+      "id": "driveMode",
+      "group": "vehicle",
+      "title": {
+        "zh": "驾驶模式",
+        "en": "Driving mode",
+        "de": "Fahrmodus",
+        "fr": "Mode de conduite",
+        "ja": "運転モード"
+      }
+    },
+    {
+      "id": "driveFunctions",
+      "group": "vehicle",
+      "title": {
+        "zh": "智驾功能",
+        "en": "Driving functions",
+        "de": "Fahrfunktionen",
+        "fr": "Fonctions de conduite",
+        "ja": "運転支援機能"
+      }
+    },
+    {
+      "id": "driveParking",
+      "group": "vehicle",
+      "title": {
+        "zh": "智能泊车",
+        "en": "Smart parking",
+        "de": "Parkassistent",
+        "fr": "Stationnement assisté",
+        "ja": "駐車支援"
+      }
+    },
+    {
+      "id": "driveTimeline",
+      "group": "vehicle",
+      "title": {
+        "zh": "驾驶模式时间轴",
+        "en": "Driving timeline",
+        "de": "Fahrmodus-Zeitachse",
+        "fr": "Chronologie de conduite",
+        "ja": "運転タイムライン"
+      }
+    },
+    {
+      "id": "driveEvents",
+      "group": "vehicle",
+      "title": {
+        "zh": "接管与异常事件",
+        "en": "Takeovers and incidents",
+        "de": "Übernahmen und Vorfälle",
+        "fr": "Reprises et incidents",
+        "ja": "運転交代と異常"
       }
     },
     {
@@ -2054,6 +2130,266 @@
       ]
     },
     {
+      "id": "apa",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "车位选择 · 暂停 · 重新规划",
+        "en": "Bay choice · Pause · Replan",
+        "de": "Parkplatzwahl · Pause · Neuplanung",
+        "fr": "Choix de place · Pause · Nouveau trajet",
+        "ja": "駐車枠の選択 · 一時停止 · 再計画"
+      },
+      "local": true,
+      "title": {
+        "zh": "APA 自动泊车",
+        "en": "APA parking assist",
+        "de": "APA-Parkassistent",
+        "fr": "Stationnement APA",
+        "ja": "APA 自動駐車"
+      },
+      "events": [
+        {
+          "time": 9,
+          "title": {
+            "zh": "选中 B23",
+            "en": "Select B23",
+            "de": "B23 auswählen",
+            "fr": "Choisir B23",
+            "ja": "B23 を選択"
+          }
+        },
+        {
+          "time": 17.5,
+          "title": {
+            "zh": "障碍物暂停",
+            "en": "Pause for obstacle",
+            "de": "Stopp vor Hindernis",
+            "fr": "Arrêt devant obstacle",
+            "ja": "障害物で停止"
+          }
+        },
+        {
+          "time": 27,
+          "title": {
+            "zh": "泊入完成",
+            "en": "Parked in B23",
+            "de": "In B23 geparkt",
+            "fr": "Garé en B23",
+            "ja": "B23 に駐車完了"
+          }
+        }
+      ]
+    },
+    {
+      "id": "havp",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "定位 · 记忆路线 · 自动泊入",
+        "en": "Localization · Saved route · Park in",
+        "de": "Ortung · Gespeicherte Route · Einparken",
+        "fr": "Localisation · Trajet enregistré · Manœuvre",
+        "ja": "位置推定 · 記憶経路 · 入庫"
+      },
+      "local": true,
+      "title": {
+        "zh": "HAVP 记忆泊车",
+        "en": "HAVP memory parking",
+        "de": "HAVP-Speicherparken",
+        "fr": "Stationnement mémorisé HAVP",
+        "ja": "HAVP メモリー駐車"
+      },
+      "events": [
+        {
+          "time": 1,
+          "title": {
+            "zh": "车辆定位",
+            "en": "Locate vehicle",
+            "de": "Fahrzeug orten",
+            "fr": "Localiser le véhicule",
+            "ja": "車両位置の推定"
+          }
+        },
+        {
+          "time": 6,
+          "title": {
+            "zh": "沿记忆路线行驶",
+            "en": "Follow saved route",
+            "de": "Gespeicherter Route folgen",
+            "fr": "Suivre le trajet mémorisé",
+            "ja": "記憶経路を走行"
+          }
+        },
+        {
+          "time": 22,
+          "title": {
+            "zh": "倒车入库",
+            "en": "Reverse into bay",
+            "de": "Rückwärts einparken",
+            "fr": "Se garer en marche arrière",
+            "ja": "後退入庫"
+          }
+        }
+      ]
+    },
+    {
+      "id": "highway-noa",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "辅助驾驶 · 自动变道 · 车道居中",
+        "en": "Assistance · Lane change · Centering",
+        "de": "Assistenz · Spurwechsel · Spurführung",
+        "fr": "Assistance · Changement de voie · Centrage",
+        "ja": "運転支援 · 車線変更 · 中央維持"
+      },
+      "local": true,
+      "title": {
+        "zh": "高速 NOA",
+        "en": "Highway NOA",
+        "de": "Autobahn-NOA",
+        "fr": "NOA sur autoroute",
+        "ja": "高速道路 NOA"
+      },
+      "events": [
+        {
+          "time": 3,
+          "title": {
+            "zh": "开启领航辅助",
+            "en": "Enable navigation assist",
+            "de": "Fahrassistenz aktivieren",
+            "fr": "Activer l’aide à la conduite",
+            "ja": "運転支援を開始"
+          }
+        },
+        {
+          "time": 10.5,
+          "title": {
+            "zh": "向左变道",
+            "en": "Change lanes left",
+            "de": "Spurwechsel links",
+            "fr": "Déboîter à gauche",
+            "ja": "左へ車線変更"
+          }
+        },
+        {
+          "time": 13,
+          "title": {
+            "zh": "变道结束",
+            "en": "Lane change complete",
+            "de": "Spurwechsel beendet",
+            "fr": "Changement de voie terminé",
+            "ja": "車線変更完了"
+          }
+        }
+      ]
+    },
+    {
+      "id": "urban-noa",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "行人横穿 · 制动 · 恢复通行",
+        "en": "Crossing · Braking · Restart",
+        "de": "Überweg · Bremsen · Weiterfahrt",
+        "fr": "Passage piéton · Freinage · Reprise",
+        "ja": "歩行者横断 · 制動 · 再発進"
+      },
+      "local": true,
+      "title": {
+        "zh": "城市智驾",
+        "en": "Urban NOA",
+        "de": "Stadt-NOA",
+        "fr": "NOA en ville",
+        "ja": "市街地 NOA"
+      },
+      "events": [
+        {
+          "time": 11,
+          "title": {
+            "zh": "前向碰撞预警",
+            "en": "Forward collision warning",
+            "de": "Frontkollisionswarnung",
+            "fr": "Alerte de collision frontale",
+            "ja": "前方衝突警報"
+          }
+        },
+        {
+          "time": 13,
+          "title": {
+            "zh": "紧急制动介入",
+            "en": "AEB intervention",
+            "de": "AEB-Eingriff",
+            "fr": "Intervention AEB",
+            "ja": "AEB 作動"
+          }
+        },
+        {
+          "time": 18,
+          "title": {
+            "zh": "恢复行驶",
+            "en": "Resume driving",
+            "de": "Weiterfahrt",
+            "fr": "Reprendre la route",
+            "ja": "走行再開"
+          }
+        }
+      ]
+    },
+    {
+      "id": "takeover",
+      "group": "vehicle",
+      "duration": 30,
+      "description": {
+        "zh": "接管请求 · 方向盘干预 · 制动",
+        "en": "Request · Steering override · Brake",
+        "de": "Aufforderung · Lenkeingriff · Bremsen",
+        "fr": "Demande · Braquage · Freinage",
+        "ja": "引継ぎ要求 · 操舵介入 · 制動"
+      },
+      "local": true,
+      "title": {
+        "zh": "人工接管",
+        "en": "Driver takeover",
+        "de": "Fahrerübernahme",
+        "fr": "Reprise en main",
+        "ja": "手動介入"
+      },
+      "events": [
+        {
+          "time": 13,
+          "title": {
+            "zh": "发出接管请求",
+            "en": "Takeover requested",
+            "de": "Übernahme angefordert",
+            "fr": "Reprise demandée",
+            "ja": "引継ぎ要求"
+          }
+        },
+        {
+          "time": 16,
+          "title": {
+            "zh": "方向盘接管",
+            "en": "Driver takes the wheel",
+            "de": "Lenkübernahme",
+            "fr": "Reprise du volant",
+            "ja": "操舵介入"
+          }
+        },
+        {
+          "time": 19,
+          "title": {
+            "zh": "驾驶员制动",
+            "en": "Driver brakes",
+            "de": "Fahrer bremst",
+            "fr": "Freinage manuel",
+            "ja": "運転者による制動"
+          }
+        }
+      ]
+    },
+    {
       "id": "lidar",
       "group": "vehicle",
       "duration": 30,
@@ -3323,11 +3659,22 @@
             "direction": "column",
             "children": [
               "preview-1",
-              "preview-2"
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "preview-2",
+                  "preview-3"
+                ],
+                "splitPercentages": [
+                  60,
+                  40
+                ]
+              }
             ],
             "splitPercentages": [
-              70,
-              30
+              65,
+              35
             ]
           }
         ],
@@ -3339,7 +3686,8 @@
       "types": {
         "preview-0": "wall",
         "preview-1": "scene3d",
-        "preview-2": "plot"
+        "preview-2": "plot",
+        "preview-3": "demoCockpit"
       },
       "title": {
         "zh": "泊车复盘",
@@ -3360,27 +3708,39 @@
             "type": "split",
             "direction": "column",
             "children": [
-              "preview-1",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "preview-1",
+                  "preview-4"
+                ],
+                "splitPercentages": [
+                  55,
+                  45
+                ]
+              },
               "preview-2",
               "preview-3"
             ],
             "splitPercentages": [
-              30,
-              36,
-              34
+              34,
+              34,
+              32
             ]
           }
         ],
         "splitPercentages": [
-          65,
-          35
+          55,
+          45
         ]
       },
       "types": {
         "preview-0": "scene3d",
         "preview-1": "states",
         "preview-2": "plot",
-        "preview-3": "diagnostics"
+        "preview-3": "diagnostics",
+        "preview-4": "demoCockpit"
       },
       "title": {
         "zh": "感知调试",
@@ -3401,7 +3761,18 @@
             "type": "split",
             "direction": "column",
             "children": [
-              "preview-1",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "preview-1",
+                  "preview-3"
+                ],
+                "splitPercentages": [
+                  58,
+                  42
+                ]
+              },
               "preview-2"
             ],
             "splitPercentages": [
@@ -3411,14 +3782,15 @@
           }
         ],
         "splitPercentages": [
-          64,
-          36
+          53,
+          47
         ]
       },
       "types": {
         "preview-0": "map",
         "preview-1": "plot",
-        "preview-2": "table"
+        "preview-2": "table",
+        "preview-3": "demoCockpit"
       },
       "title": {
         "zh": "定位对比",
@@ -3465,11 +3837,22 @@
             "direction": "column",
             "children": [
               "preview-0",
-              "preview-2"
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "preview-2",
+                  "preview-5"
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
             ],
             "splitPercentages": [
-              70,
-              30
+              61,
+              39
             ]
           },
           {
@@ -3493,8 +3876,8 @@
           }
         ],
         "splitPercentages": [
-          56,
-          44
+          60,
+          40
         ]
       },
       "types": {
@@ -3502,7 +3885,8 @@
         "preview-1": "navigation",
         "preview-2": "plot",
         "preview-3": "raw",
-        "preview-4": "wall"
+        "preview-4": "wall",
+        "preview-5": "demoChassis"
       },
       "title": {
         "zh": "移动机器人导航",
@@ -3594,14 +3978,8 @@
             "type": "split",
             "direction": "row",
             "children": [
-              {
-                "type": "tabs",
-                "tabs": [
-                  "preview-2",
-                  "preview-6"
-                ],
-                "activeTabIndex": 0
-              },
+              "preview-6",
+              "preview-2",
               {
                 "type": "tabs",
                 "tabs": [
@@ -3613,15 +3991,16 @@
               "preview-5"
             ],
             "splitPercentages": [
-              34,
-              32,
-              34
+              31,
+              24,
+              22,
+              23
             ]
           }
         ],
         "splitPercentages": [
-          59,
-          41
+          57,
+          43
         ]
       },
       "types": {
@@ -3729,25 +4108,49 @@
             "type": "split",
             "direction": "column",
             "children": [
-              "preview-0",
-              "preview-1"
+              "preview-3",
+              "preview-2"
             ],
             "splitPercentages": [
-              52,
-              48
+              60,
+              40
             ]
           },
-          "preview-2"
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "preview-4",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "preview-0",
+                  "preview-1"
+                ],
+                "splitPercentages": [
+                  42,
+                  58
+                ]
+              }
+            ],
+            "splitPercentages": [
+              60,
+              40
+            ]
+          }
         ],
         "splitPercentages": [
-          38,
-          62
+          59,
+          41
         ]
       },
       "types": {
         "preview-0": "gauge",
         "preview-1": "raw",
-        "preview-2": "plot"
+        "preview-2": "plot",
+        "preview-3": "proA1",
+        "preview-4": "proC3"
       },
       "title": {
         "zh": "PX4 飞行分析",
@@ -4127,7 +4530,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              64,
+              36
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -4164,12 +4578,13 @@
           }
         ],
         "splitPercentages": [
-          42,
-          58
+          38,
+          62
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
         "demoBattery": "demoBattery",
         "demoCells": "demoCells",
         "demoMotor": "demoMotor",
@@ -4190,7 +4605,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              64,
+              36
+            ]
+          },
           {
             "type": "split",
             "direction": "row",
@@ -4222,6 +4648,7 @@
       },
       "types": {
         "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
         "demoCells": "demoCells",
         "demoBattery": "demoBattery",
         "demoPower": "demoPower"
@@ -4343,7 +4770,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              64,
+              36
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -4380,12 +4818,13 @@
           }
         ],
         "splitPercentages": [
-          42,
-          58
+          38,
+          62
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
         "demoBus": "demoBus",
         "demoDbc": "demoDbc",
         "demoDecoded": "demoDecoded",
@@ -4406,7 +4845,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              64,
+              36
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -4438,6 +4888,7 @@
       },
       "types": {
         "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
         "demoBus": "demoBus",
         "demoDbc": "demoDbc",
         "demoDecoded": "demoDecoded"
@@ -4520,7 +4971,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "demoChassis"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "row",
@@ -4552,6 +5014,7 @@
       },
       "types": {
         "scene3d": "scene3d",
+        "demoChassis": "demoChassis",
         "demoPath": "demoPath",
         "demoImu": "demoImu",
         "demoVelocity": "demoVelocity"
@@ -4724,16 +5187,28 @@
               38
             ]
           },
-          "plot"
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "demoCockpit",
+              "plot"
+            ],
+            "splitPercentages": [
+              36,
+              64
+            ]
+          }
         ],
         "splitPercentages": [
-          67,
-          33
+          58,
+          42
         ]
       },
       "types": {
         "scene3d": "scene3d",
         "demoWheels": "demoWheels",
+        "demoCockpit": "demoCockpit",
         "plot": "plot"
       },
       "title": {
@@ -4745,11 +5220,653 @@
       }
     },
     {
+      "id": "demo:apa:0",
+      "sample": "apa",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveParking"
+                ],
+                "splitPercentages": [
+                  52,
+                  48
+                ]
+              },
+              "driveTimeline"
+            ],
+            "splitPercentages": [
+              69,
+              31
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveParking": "driveParking",
+        "driveTimeline": "driveTimeline",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "自动泊车 · 车位与轨迹",
+        "en": "APA · Bays and path",
+        "de": "APA · Parkplätze und Pfad",
+        "fr": "APA · Places et trajectoire",
+        "ja": "APA · 駐車枠と軌跡"
+      }
+    },
+    {
+      "id": "demo:apa:1",
+      "sample": "apa",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveParking"
+                ],
+                "splitPercentages": [
+                  52,
+                  48
+                ]
+              },
+              "driveEvents"
+            ],
+            "splitPercentages": [
+              66,
+              34
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveParking": "driveParking",
+        "driveEvents": "driveEvents",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "自动泊车 · 暂停与恢复",
+        "en": "APA · Pause and resume",
+        "de": "APA · Pause und Fortsetzung",
+        "fr": "APA · Pause et reprise",
+        "ja": "APA · 停止と再開"
+      }
+    },
+    {
+      "id": "demo:havp:0",
+      "sample": "havp",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "scene3d",
+              "driveParking"
+            ],
+            "splitPercentages": [
+              53,
+              47
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveParking": "driveParking",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "记忆泊车 · 路线复盘",
+        "en": "HAVP · Route review",
+        "de": "HAVP · Routenprüfung",
+        "fr": "HAVP · Revue du trajet",
+        "ja": "HAVP · 経路確認"
+      }
+    },
+    {
+      "id": "demo:havp:1",
+      "sample": "havp",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveFunctions"
+                ],
+                "splitPercentages": [
+                  55,
+                  45
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "driveTimeline",
+                  "driveEvents"
+                ],
+                "splitPercentages": [
+                  50,
+                  50
+                ]
+              }
+            ],
+            "splitPercentages": [
+              61,
+              39
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveFunctions": "driveFunctions",
+        "driveTimeline": "driveTimeline",
+        "driveEvents": "driveEvents",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "记忆泊车 · 功能切换",
+        "en": "HAVP · Function changes",
+        "de": "HAVP · Funktionswechsel",
+        "fr": "HAVP · Changements de fonction",
+        "ja": "HAVP · 機能の切替"
+      }
+    },
+    {
+      "id": "demo:highway-noa:0",
+      "sample": "highway-noa",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "driveFunctions"
+            ],
+            "splitPercentages": [
+              59,
+              41
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveFunctions": "driveFunctions",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "高速领航 · 变道与控制",
+        "en": "Highway · Lane change and control",
+        "de": "Autobahn · Spurwechsel und Steuerung",
+        "fr": "Autoroute · Déboîtement et contrôle",
+        "ja": "高速 · 車線変更と制御"
+      }
+    },
+    {
+      "id": "demo:highway-noa:1",
+      "sample": "highway-noa",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveEvents"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              "driveTimeline"
+            ],
+            "splitPercentages": [
+              65,
+              35
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveEvents": "driveEvents",
+        "driveTimeline": "driveTimeline",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "高速领航 · 事件时序",
+        "en": "Highway · Event timing",
+        "de": "Autobahn · Ereignisfolge",
+        "fr": "Autoroute · Chronologie",
+        "ja": "高速 · イベント時系列"
+      }
+    },
+    {
+      "id": "demo:urban-noa:0",
+      "sample": "urban-noa",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveFunctions"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              "driveTimeline"
+            ],
+            "splitPercentages": [
+              66,
+              34
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveFunctions": "driveFunctions",
+        "driveTimeline": "driveTimeline",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "城市智驾 · 预警与制动",
+        "en": "City · Warning and braking",
+        "de": "Stadt · Warnung und Bremsung",
+        "fr": "Ville · Alerte et freinage",
+        "ja": "市街地 · 警報と制動"
+      }
+    },
+    {
+      "id": "demo:urban-noa:1",
+      "sample": "urban-noa",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveEvents"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              "plot"
+            ],
+            "splitPercentages": [
+              62,
+              38
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveEvents": "driveEvents",
+        "plot": "plot",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "城市智驾 · 刹停分析",
+        "en": "City · Stop analysis",
+        "de": "Stadt · Bremsanalyse",
+        "fr": "Ville · Analyse de l’arrêt",
+        "ja": "市街地 · 停止分析"
+      }
+    },
+    {
+      "id": "demo:takeover:0",
+      "sample": "takeover",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveEvents"
+                ],
+                "splitPercentages": [
+                  53,
+                  47
+                ]
+              },
+              "driveTimeline"
+            ],
+            "splitPercentages": [
+              62,
+              38
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveEvents": "driveEvents",
+        "driveTimeline": "driveTimeline",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "人工接管 · 事件复盘",
+        "en": "Takeover · Event review",
+        "de": "Übernahme · Ereignisprüfung",
+        "fr": "Reprise · Analyse des événements",
+        "ja": "運転交代 · イベント確認"
+      }
+    },
+    {
+      "id": "demo:takeover:1",
+      "sample": "takeover",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "scene3d",
+                  "driveFunctions"
+                ],
+                "splitPercentages": [
+                  56,
+                  44
+                ]
+              },
+              "plot"
+            ],
+            "splitPercentages": [
+              65,
+              35
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "driveMode",
+              "demoCockpit"
+            ],
+            "splitPercentages": [
+              51,
+              49
+            ]
+          }
+        ],
+        "splitPercentages": [
+          69,
+          31
+        ]
+      },
+      "types": {
+        "scene3d": "scene3d",
+        "driveFunctions": "driveFunctions",
+        "plot": "plot",
+        "driveMode": "driveMode",
+        "demoCockpit": "demoCockpit"
+      },
+      "title": {
+        "zh": "人工接管 · 车速与制动",
+        "en": "Takeover · Speed and braking",
+        "de": "Übernahme · Tempo und Bremsung",
+        "fr": "Reprise · Vitesse et freinage",
+        "ja": "運転交代 · 速度と制動"
+      }
+    },
+    {
       "id": "demo:lidar:0",
       "sample": "lidar",
-      "tree": "scene3d",
+      "tree": {
+        "type": "split",
+        "direction": "row",
+        "children": [
+          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "demoCockpit",
+              "plot"
+            ],
+            "splitPercentages": [
+              53,
+              47
+            ]
+          }
+        ],
+        "splitPercentages": [
+          72,
+          28
+        ]
+      },
       "types": {
-        "scene3d": "scene3d"
+        "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
+        "plot": "plot"
       },
       "title": {
         "zh": "城市点云 · 反射强度",
@@ -4767,15 +5884,27 @@
         "direction": "column",
         "children": [
           "scene3d",
-          "plot"
+          {
+            "type": "split",
+            "direction": "row",
+            "children": [
+              "demoCockpit",
+              "plot"
+            ],
+            "splitPercentages": [
+              30,
+              70
+            ]
+          }
         ],
         "splitPercentages": [
-          73,
-          27
+          66,
+          34
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "demoCockpit": "demoCockpit",
         "plot": "plot"
       },
       "title": {
@@ -4799,11 +5928,22 @@
             "direction": "column",
             "children": [
               "wall",
-              "plot"
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoCockpit",
+                  "plot"
+                ],
+                "splitPercentages": [
+                  40,
+                  60
+                ]
+              }
             ],
             "splitPercentages": [
-              74,
-              26
+              65,
+              35
             ]
           }
         ],
@@ -4815,6 +5955,7 @@
       "types": {
         "scene3d": "scene3d",
         "wall": "wall",
+        "demoCockpit": "demoCockpit",
         "plot": "plot"
       },
       "title": {
@@ -4838,11 +5979,22 @@
             "direction": "column",
             "children": [
               "image",
-              "plot"
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "demoCockpit",
+                  "plot"
+                ],
+                "splitPercentages": [
+                  40,
+                  60
+                ]
+              }
             ],
             "splitPercentages": [
-              70,
-              30
+              64,
+              36
             ]
           }
         ],
@@ -4854,6 +6006,7 @@
       "types": {
         "scene3d": "scene3d",
         "image": "image",
+        "demoCockpit": "demoCockpit",
         "plot": "plot"
       },
       "title": {
@@ -4934,7 +6087,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "proR1"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -4971,12 +6135,13 @@
           }
         ],
         "splitPercentages": [
-          35,
-          65
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proR1": "proR1",
         "proR3": "proR3",
         "proR4": "proR4",
         "proR2": "proR2",
@@ -5057,8 +6222,8 @@
                 "type": "split",
                 "direction": "row",
                 "children": [
-                  "proR4",
-                  "proR5"
+                  "proR5",
+                  "proR4"
                 ],
                 "splitPercentages": [
                   54,
@@ -5091,8 +6256,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proR4": "proR4",
         "proR5": "proR5",
+        "proR4": "proR4",
         "proC2": "proC2",
         "joints": "joints"
       },
@@ -5167,12 +6332,12 @@
             "type": "split",
             "direction": "row",
             "children": [
-              "proC2",
+              "proR5",
               {
                 "type": "split",
                 "direction": "column",
                 "children": [
-                  "proR5",
+                  "proC2",
                   "proR4"
                 ],
                 "splitPercentages": [
@@ -5194,8 +6359,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proC2": "proC2",
         "proR5": "proR5",
+        "proC2": "proC2",
         "proR4": "proR4"
       },
       "title": {
@@ -5264,7 +6429,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "proR1"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -5301,12 +6477,13 @@
           }
         ],
         "splitPercentages": [
-          35,
-          65
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proR1": "proR1",
         "proR2": "proR2",
         "proR3": "proR3",
         "proR4": "proR4",
@@ -5383,13 +6560,13 @@
             "type": "split",
             "direction": "row",
             "children": [
-              "proR7",
+              "proR6",
               {
                 "type": "split",
                 "direction": "column",
                 "children": [
                   "proC2",
-                  "proR6"
+                  "proR7"
                 ],
                 "splitPercentages": [
                   51,
@@ -5410,9 +6587,9 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proR7": "proR7",
+        "proR6": "proR6",
         "proC2": "proC2",
-        "proR6": "proR6"
+        "proR7": "proR7"
       },
       "title": {
         "zh": "指尖触觉与力控",
@@ -5485,12 +6662,12 @@
             "type": "split",
             "direction": "row",
             "children": [
-              "proC2",
+              "proR8",
               {
                 "type": "split",
                 "direction": "column",
                 "children": [
-                  "proR8",
+                  "proC2",
                   "proR7"
                 ],
                 "splitPercentages": [
@@ -5512,8 +6689,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proC2": "proC2",
         "proR8": "proR8",
+        "proC2": "proC2",
         "proR7": "proR7"
       },
       "title": {
@@ -5585,25 +6762,36 @@
           "scene3d",
           {
             "type": "split",
-            "direction": "row",
+            "direction": "column",
             "children": [
-              "proC2",
               {
                 "type": "split",
-                "direction": "column",
+                "direction": "row",
+                "children": [
+                  "proR1",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
                 "children": [
                   "joints",
                   "proR4"
                 ],
                 "splitPercentages": [
-                  51,
-                  49
+                  54,
+                  46
                 ]
               }
             ],
             "splitPercentages": [
-              55,
-              45
+              54,
+              46
             ]
           }
         ],
@@ -5614,6 +6802,7 @@
       },
       "types": {
         "scene3d": "scene3d",
+        "proR1": "proR1",
         "proC2": "proC2",
         "joints": "joints",
         "proR4": "proR4"
@@ -5631,40 +6820,52 @@
       "sample": "biped",
       "tree": {
         "type": "split",
-        "direction": "column",
+        "direction": "row",
         "children": [
+          "scene3d",
           {
             "type": "split",
-            "direction": "row",
+            "direction": "column",
             "children": [
-              "scene3d",
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proR1",
+                  "proR4"
+                ],
+                "splitPercentages": [
+                  47,
+                  53
+                ]
+              },
               {
                 "type": "split",
                 "direction": "column",
                 "children": [
-                  "proR4",
-                  "proR2"
+                  "proR2",
+                  "plot"
                 ],
                 "splitPercentages": [
-                  51,
-                  49
+                  50,
+                  50
                 ]
               }
             ],
             "splitPercentages": [
-              57,
-              43
+              45,
+              55
             ]
-          },
-          "plot"
+          }
         ],
         "splitPercentages": [
-          71,
-          29
+          37,
+          63
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proR1": "proR1",
         "proR4": "proR4",
         "proR2": "proR2",
         "plot": "plot"
@@ -5693,8 +6894,8 @@
                 "type": "split",
                 "direction": "row",
                 "children": [
-                  "proR3",
-                  "proR1"
+                  "proR1",
+                  "proR3"
                 ],
                 "splitPercentages": [
                   54,
@@ -5727,8 +6928,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proR3": "proR3",
         "proR1": "proR1",
+        "proR3": "proR3",
         "joints": "joints",
         "proC2": "proC2"
       },
@@ -5747,7 +6948,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "proC3"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -5784,12 +6996,13 @@
           }
         ],
         "splitPercentages": [
-          42,
-          58
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proC3": "proC3",
         "proA1": "proA1",
         "proA2": "proA2",
         "proA4": "proA4",
@@ -5810,7 +7023,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "proC3"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -5820,7 +7044,7 @@
                 "direction": "row",
                 "children": [
                   "proC2",
-                  "proC3"
+                  "proA1"
                 ],
                 "splitPercentages": [
                   54,
@@ -5847,14 +7071,15 @@
           }
         ],
         "splitPercentages": [
-          35,
-          65
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
-        "proC2": "proC2",
         "proC3": "proC3",
+        "proC2": "proC2",
+        "proA1": "proA1",
         "proA3": "proA3",
         "proC4": "proC4"
       },
@@ -5873,7 +7098,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "proC3"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -5910,12 +7146,13 @@
           }
         ],
         "splitPercentages": [
-          42,
-          58
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proC3": "proC3",
         "proA1": "proA1",
         "map": "map",
         "proA2": "proA2",
@@ -5945,8 +7182,8 @@
                 "type": "split",
                 "direction": "row",
                 "children": [
-                  "proA2",
-                  "proC4"
+                  "proC3",
+                  "proA1"
                 ],
                 "splitPercentages": [
                   54,
@@ -5957,8 +7194,8 @@
                 "type": "split",
                 "direction": "row",
                 "children": [
-                  "proA1",
-                  "proC3"
+                  "proA2",
+                  "proC4"
                 ],
                 "splitPercentages": [
                   54,
@@ -5979,10 +7216,10 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proA2": "proA2",
-        "proC4": "proC4",
+        "proC3": "proC3",
         "proA1": "proA1",
-        "proC3": "proC3"
+        "proA2": "proA2",
+        "proC4": "proC4"
       },
       "title": {
         "zh": "空速与高度剖面",
@@ -6008,8 +7245,8 @@
                 "type": "split",
                 "direction": "row",
                 "children": [
-                  "proM1",
-                  "proM2"
+                  "proM2",
+                  "proM1"
                 ],
                 "splitPercentages": [
                   54,
@@ -6042,8 +7279,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proM1": "proM1",
         "proM2": "proM2",
+        "proM1": "proM1",
         "proM4": "proM4",
         "proC4": "proC4"
       },
@@ -6125,7 +7362,18 @@
         "type": "split",
         "direction": "row",
         "children": [
-          "scene3d",
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
+              "scene3d",
+              "proM2"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
           {
             "type": "split",
             "direction": "column",
@@ -6162,12 +7410,13 @@
           }
         ],
         "splitPercentages": [
-          42,
-          58
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proM2": "proM2",
         "proM3": "proM3",
         "map": "map",
         "proM1": "proM1",
@@ -6197,8 +7446,8 @@
                 "type": "split",
                 "direction": "row",
                 "children": [
-                  "proM3",
-                  "proM2"
+                  "proM2",
+                  "proM3"
                 ],
                 "splitPercentages": [
                   54,
@@ -6231,8 +7480,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "proM3": "proM3",
         "proM2": "proM2",
+        "proM3": "proM3",
         "proC4": "proC4",
         "proM5": "proM5"
       },
@@ -6249,55 +7498,67 @@
       "sample": "gust-flight",
       "tree": {
         "type": "split",
-        "direction": "column",
+        "direction": "row",
         "children": [
           {
             "type": "split",
-            "direction": "row",
+            "direction": "column",
             "children": [
               "scene3d",
+              "proC3"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
               {
                 "type": "split",
                 "direction": "row",
                 "children": [
                   "map",
-                  {
-                    "type": "split",
-                    "direction": "column",
-                    "children": [
-                      "proA1",
-                      "proC4"
-                    ],
-                    "splitPercentages": [
-                      51,
-                      49
-                    ]
-                  }
+                  "proA1"
                 ],
                 "splitPercentages": [
-                  50,
-                  50
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "plot",
+                  "proC4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
                 ]
               }
             ],
             "splitPercentages": [
-              42,
-              58
+              54,
+              46
             ]
-          },
-          "plot"
+          }
         ],
         "splitPercentages": [
-          71,
-          29
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proC3": "proC3",
         "map": "map",
         "proA1": "proA1",
-        "proC4": "proC4",
-        "plot": "plot"
+        "plot": "plot",
+        "proC4": "proC4"
       },
       "title": {
         "zh": "侧风与航迹偏差",
@@ -6312,26 +7573,37 @@
       "sample": "gust-flight",
       "tree": {
         "type": "split",
-        "direction": "column",
+        "direction": "row",
         "children": [
+          "scene3d",
           {
             "type": "split",
-            "direction": "row",
+            "direction": "column",
             "children": [
-              "scene3d",
-              "proC2"
-            ],
-            "splitPercentages": [
-              54,
-              46
-            ]
-          },
-          {
-            "type": "split",
-            "direction": "row",
-            "children": [
-              "proA2",
-              "proC3"
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proC3",
+                  "proC2"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "proA2",
+                  "proA1"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
+                ]
+              }
             ],
             "splitPercentages": [
               54,
@@ -6340,15 +7612,16 @@
           }
         ],
         "splitPercentages": [
-          54,
-          46
+          35,
+          65
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proC3": "proC3",
         "proC2": "proC2",
         "proA2": "proA2",
-        "proC3": "proC3"
+        "proA1": "proA1"
       },
       "title": {
         "zh": "姿态与电机响应",
@@ -6363,55 +7636,67 @@
       "sample": "shoal",
       "tree": {
         "type": "split",
-        "direction": "column",
+        "direction": "row",
         "children": [
           {
             "type": "split",
-            "direction": "row",
+            "direction": "column",
             "children": [
               "scene3d",
+              "proM2"
+            ],
+            "splitPercentages": [
+              56,
+              44
+            ]
+          },
+          {
+            "type": "split",
+            "direction": "column",
+            "children": [
               {
                 "type": "split",
                 "direction": "row",
                 "children": [
                   "proM5",
-                  {
-                    "type": "split",
-                    "direction": "column",
-                    "children": [
-                      "proM4",
-                      "proM1"
-                    ],
-                    "splitPercentages": [
-                      51,
-                      49
-                    ]
-                  }
+                  "proM1"
                 ],
                 "splitPercentages": [
-                  50,
-                  50
+                  54,
+                  46
+                ]
+              },
+              {
+                "type": "split",
+                "direction": "row",
+                "children": [
+                  "plot",
+                  "proM4"
+                ],
+                "splitPercentages": [
+                  54,
+                  46
                 ]
               }
             ],
             "splitPercentages": [
-              42,
-              58
+              54,
+              46
             ]
-          },
-          "plot"
+          }
         ],
         "splitPercentages": [
-          71,
-          29
+          40,
+          60
         ]
       },
       "types": {
         "scene3d": "scene3d",
+        "proM2": "proM2",
         "proM5": "proM5",
-        "proM4": "proM4",
         "proM1": "proM1",
-        "plot": "plot"
+        "plot": "plot",
+        "proM4": "proM4"
       },
       "title": {
         "zh": "浅滩测深与航速",
@@ -6433,7 +7718,7 @@
             "direction": "row",
             "children": [
               "scene3d",
-              "map"
+              "proM2"
             ],
             "splitPercentages": [
               54,
@@ -6444,7 +7729,7 @@
             "type": "split",
             "direction": "row",
             "children": [
-              "proM2",
+              "map",
               "proC2"
             ],
             "splitPercentages": [
@@ -6460,8 +7745,8 @@
       },
       "types": {
         "scene3d": "scene3d",
-        "map": "map",
         "proM2": "proM2",
+        "map": "map",
         "proC2": "proC2"
       },
       "title": {

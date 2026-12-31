@@ -48,6 +48,8 @@ const SettingsDrawer = lazyTool("SettingsDrawer", async () => (await import("./S
 const ProjectGuide = lazy(()=>import("./start/Guide"));
 const RenderMonitor = lazy(() => import("./monitor/RenderMonitor"));
 const TelemetryPanel = lazy(() => import("./telemetry/TelemetryPanel"));
+import {isDriving} from "./driving/catalog";
+const DrivingPanel = lazy(() => import("./driving/Panel"));
 const DevicePanel = lazy(() => import("./pro/Panel"));
 const DeviceEvents = lazy(() => import("./pro/EventStrip"));
 const Recommend = lazy(() => import("./pro/RecommendationPanel"));
@@ -135,7 +137,7 @@ import { categories, robotSections } from "./layout/panelCatalog";
 import { isWorkspaceId, type DockChangeMeta } from "./dock/types";
 import { getNodeAtPath, mergeWithLeaf } from "./dock/tree";
 import { activeId, activateWorkspace, newWorkspace, closeWorkspace, workspaceTree, workspaceIds, reconcileOuter,
-  removeWindow, revealUtility, separateWorkspaceTabs, singleWorkspace, updateWorkspace } from "./dock/workspaces";
+  removeWindow, revealUtility, separateWorkspaceTabs, upgradeStartDock, singleWorkspace, updateWorkspace } from "./dock/workspaces";
 import { ShellMenus, ShellSearch, WindowRail, windowIcons, CloseWorkspace, type Menu, type Action } from "./dock/Shell";
 import {
   defaultLayout,
@@ -466,7 +468,6 @@ export function Workspace({
   };
   useEffect(() => {
     const narrow = window.matchMedia("(max-width:699px)");
-    const sidebar = window.matchMedia("(min-width:860px)");
     const landscape = window.matchMedia(demoSideQuery);
     const reflow = () => {
       const cur = layoutRef.current;
@@ -478,11 +479,9 @@ export function Workspace({
       setLayoutState(next);
     };
     narrow.addEventListener("change", reflow);
-    if (project) sidebar.addEventListener("change", reflow);
     if (project) landscape.addEventListener("change", reflow);
     return () => {
       narrow.removeEventListener("change", reflow);
-      sidebar.removeEventListener("change", reflow);
       landscape.removeEventListener("change", reflow);
     };
   }, [project, channels]);
@@ -799,7 +798,8 @@ export function Workspace({
               !visibleLeaves(fitted.inner.tree).some(id => fitted.inner.windows[id]?.type === "scene3d")) {
             previousDraft.current = saved;
             seed(initialDemoLayout(project, channels));
-          } else seed(fitted);
+          } else if (fitted.layoutEntry?.startsWith("local:") || sampleStart==="recent") seed(fitted);
+          else seed({...fitted,outerTree:upgradeStartDock(fitted.outerTree,!!sample && new URLSearchParams(location.search).has("sample"))});
           return;
         }
       }
@@ -816,21 +816,31 @@ export function Workspace({
       }
       const fromPkg = pkgKey==="mem:live" || pkgKey.startsWith("mem:local/xvp-") || /\.xvseq(?:[?#]|$)/i.test(pkgKey) || /^wss?:\/\//i.test(pkgKey) ? null : await layoutFromPackage(pkgKey);
       if (cancelled) return;
-      if (fromPkg) {
+      const drive = sample?.id==="drive" || pkgKey==="/samples/drive";
+      if (fromPkg || drive) {
+        const packaged = fromPkg ?? {version:2 as const,...defaultOuter(),inner:defaultLayout(channels,videoTrackIds)};
         // Adapt only the built-in demo on first use. User layouts and shared links retain their proportions.
-        if ((sample?.id==="drive" || pkgKey.endsWith("/samples/drive")) && window.innerWidth <= 1366 &&
+        if (drive && fromPkg && window.innerWidth <= 1366 &&
             typeof fromPkg.inner.tree === "object" && fromPkg.inner.tree?.type === "split" &&
             fromPkg.inner.tree.direction === "column" && fromPkg.inner.tree.children.length === 2) {
-          fromPkg.inner.tree.splitPercentages = [41,59];
-          // Reserve plot space for the legend as well as the graph on short screens.
+          // With the sidebar and wheel visible the plot legend wraps. On a
+          // short display keep room for both the graph and the messages below.
+          const short = window.innerHeight <= 800;
+          fromPkg.inner.tree.splitPercentages = short ? [32,68] : [41,59];
           const lower = fromPkg.inner.tree.children[1];
           const charts = typeof lower === "object" && lower.type === "split" ? lower.children[1] : undefined;
           if (typeof charts === "object" && charts.type === "split" && charts.direction === "column"
               && charts.children.length === 2 && typeof charts.children[0] === "string"
-              && fromPkg.inner.windows[charts.children[0]]?.type === "plot") charts.splitPercentages = [56,44];
-          fromPkg.outerTree = {type:"split", direction:"column", children:[SINGLETON_WORKSPACE,SINGLETON_TIMELINE], splitPercentages:[82,18]};
+              && fromPkg.inner.windows[charts.children[0]]?.type === "plot") charts.splitPercentages = short ? [59,41] : [56,44];
         }
-        seed(fromPkg);
+        // Older drive packages have the signal but predate the steering panel.
+        if (drive) {
+          const {driveInstruments} = await import("./layout/layouts");
+          if (cancelled) return;
+          packaged.inner = driveInstruments(packaged.inner, channels, window.innerWidth < 700);
+        }
+        // Personal sidecars retain their dock and all panel bindings.
+        seed(sample || drive ? {...packaged,...defaultOuter()} : packaged);
         return;
       }
       // Both the local gallery and the public catalogue mark single-instant ROS examples.
@@ -853,8 +863,12 @@ export function Workspace({
         if(project){
           const base=withProjectLayout(project,channels,tracks,{
             version:2,...defaultOuter(),inner:{version:1,windows:{},tree:null},
-            outerTree:{type:"split",direction:"column",children:[SINGLETON_WORKSPACE,SINGLETON_TIMELINE],splitPercentages:[84,16]},
           });
+          // Only the bundled AMR is known to have differential wheel drive.
+          if (sample?.id==="amr" || pkgKey==="/samples/amr") {
+            const chassis=Object.values(base.inner.windows).find(w=>w.type==="demoChassis");
+            if (chassis) chassis.settings={...chassis.settings,baseDrive:"differential"};
+          }
           seed({...base,layoutEntry:"project:"+project});
           return;
         }
@@ -1214,6 +1228,12 @@ export function Workspace({
         delete settings.channel;
         settings.unbound = channelId === null;
       }
+      if (isDriving(win.type)) {
+        settings.unbound=false;
+        delete settings.reviewTopic;
+        delete settings.reviewSource;
+        settings.drivePin=ch?{topic:ch.topic,schemaName:ch.schemaName??"",encoding:ch.encoding}:undefined;
+      }
       if (win.type === "trajectory") settings.unbound = channelId === null;
       if (availableType(win.type)) {
         settings.unbound=false;
@@ -1234,12 +1254,30 @@ export function Workspace({
         },
       };
     },(layoutRef.current?.inner.windows[instanceId]?.type==="map" ||
-      isRobotPanel(layoutRef.current?.inner.windows[instanceId]?.type ?? "")) ? {panel:instanceId} : undefined);
+      isRobotPanel(layoutRef.current?.inner.windows[instanceId]?.type ?? "") ||
+      isDriving(layoutRef.current?.inner.windows[instanceId]?.type ?? "")) ? {panel:instanceId} : undefined);
   }, [channels, setLayout]);
 
   // 通用设置写回（schema 字段）：值存进 win.settings[key]，随布局持久化
   const onSettingChange = useCallback((instanceId: string, key: string, value: unknown) => {
     const type=layoutRef.current?.inner.windows[instanceId]?.type;
+    if (type && isDriving(type) && (key==="driveAll" || key==="driveReset")) {
+      const layout=layoutRef.current!;
+      const targets=key==="driveAll"?[...idsOf(layout.inner.tree)].filter(id=>isDriving(layout.inner.windows[id]?.type)):[instanceId];
+      setLayout(cur=>{
+        if(!cur)return cur;
+        const windows={...cur.inner.windows};
+        for(const id of targets){
+          const win=windows[id];
+          if(!win||!isDriving(win.type))continue;
+          const settings={...win.settings,driveProfile:key==="driveAll"?value:undefined,
+            drivePin:undefined,unbound:false,reviewTopic:undefined};
+          windows[id]={...win,bindId:null,settings};
+        }
+        return {...cur,inner:{...cur.inner,windows}};
+      },{panel:instanceId,also:targets.filter(id=>id!==instanceId)});
+      return;
+    }
     const wall = type === "wall";
     const group = wall && document.activeElement?.matches("[data-wall-row] input[type=text]")
       ? document.activeElement.closest<HTMLElement>("[data-wall-row]")?.dataset.wallRow : undefined;
@@ -1249,14 +1287,16 @@ export function Workspace({
       if (!win) return cur;
       if (Object.is(win.settings?.[key], value)) return cur;
       const settings = { ...win.settings, [key]: value };
-      const resetDevice=(key==="device"||key==="reviewSource") && availableType(win.type);
+      const resetDevice=(key==="device"||key==="reviewSource") && (availableType(win.type)||isDriving(win.type))
+        || key==="driveProfile" && isDriving(win.type);
+      if(isDriving(win.type)&&(key==="driveProfile"||key==="reviewTopic"))delete settings.drivePin;
       if(resetDevice) {settings.unbound=false;settings.singleTopic=false;delete settings.reviewTopic;}
-      if(key==="reviewSource")delete settings.device;
+      if(key==="reviewSource"){delete settings.device;delete settings.drivePin;}
       if(key==="reviewTopic"){
         settings.unbound=false;
         delete settings.device;
       }
-      const next=resetDevice?{...win,title:undefined,bindId:null,settings}:{...win,settings};
+      const next=resetDevice?{...win,title:win.titleMode==="custom"?win.title:undefined,bindId:null,settings}:{...win,settings};
       return { ...cur, inner: { ...cur.inner, windows: { ...cur.inner.windows, [instanceId]: next } } };
     },wall ? {panel:instanceId,group} : type==="map" ? {
       panel:instanceId,group:document.activeElement?.matches("[data-map-field], [data-map-input]") ?
@@ -1264,7 +1304,7 @@ export function Workspace({
     } : type === "scene3d" && key === "sceneStyle" ? {
       // Only coalesce consecutive edits from the same mounted input (e.g. dragging one color swatch).
       panel: instanceId, group: document.activeElement?.getAttribute("data-scene-edit") ?? undefined,
-    } : (availableType(type??"") || isRobotPanel(type ?? "") ||
+    } : (availableType(type??"") || isDriving(type??"") || isRobotPanel(type ?? "") ||
         (type === "scene3d" && ["robot", "models", "spatialView", "spatialLayers", "visibility"].includes(key)) ||
         (type === "version" && key === "visibility")) ? {panel:instanceId} : undefined);
   }, [setLayout]);
@@ -1418,6 +1458,10 @@ export function Workspace({
     const professional=isPro(win.type)||(availableType(win.type)&&!supportsInstrument(project,win.type));
     const gear = professional || !instrument || hasAppearance(win.type) ? settingsButton(id) : null;
     const content = (() => {
+      if(isDriving(win.type))return <Suspense fallback={null}>
+        <DrivingPanel win={win} type={win.type} ds={dataSource} channels={channels} timeNs={timeNs} t0={t0} t1={t1}
+          onSeek={onSeek} playing={!!playing} toggle={onTogglePlay} region={onLoopRegionChange}/>
+      </Suspense>;
       if(professional)return <Suspense fallback={null}>
         <DevicePanel win={win} ds={dataSource} channels={channels} timeNs={timeNs} t0={t0} t1={t1}
           en={lang!=="zh"} onSeek={onSeek} playing={!!playing} pause={onTogglePlay}
@@ -1610,7 +1654,7 @@ export function Workspace({
         </div>
       </DockWindow>
     );
-  }, [extRevision,onDerived,generated,stopDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, reports, activeTarget, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
+  }, [onLoopRegionChange,extRevision,onDerived,generated,stopDerived,project, settingsButton, speed, versions, offsetVersion, annotations, addAnnotation, openField, onBindChange, onVisibilityChange, graph, addPanelForChannel, linkedObject, reports, activeTarget, deferHistory, timelineView, layout, settingsFor, pkg, pkgKey, channels, timeNs, t0, t1, frameSource, videoEntries, videoTrackIds, wallCatalog, playing, plotWorker, packEpoch, vars, onSeek, onTogglePlay, openSingleton, onSettingChange, dataSource, lang]);
 
   /**
    * 把标签组里「当前活动 tab」拆成独立窗格：摘出该 key，与剩余组横向并列。

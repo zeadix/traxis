@@ -70,7 +70,7 @@ export async function visit(browser,url,id) {
     sampleVersion = response.headers()["x-traxis-sample-version"];
     assert.match(sampleVersion ?? "", /^[a-f0-9]{64}$/, "Expected a pinned public sample catalog");
     await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.samples?.length>=11,"traxis.samples:"+catalog);
-    await page.waitForFunction(()=>document.querySelectorAll("[data-sample-id]").length >= 42);
+    await page.waitForFunction(()=>document.querySelectorAll("[data-sample-id]").length >= 47);
     await page.locator('[data-sample-id="'+id+'"]').click();
     await page.locator("dialog[data-launch]").waitFor({state:"hidden"});
     await page.locator("[data-scene-backend]").first().waitFor();

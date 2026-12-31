@@ -3,6 +3,7 @@
  * 通过 window.__xvOpenConvertedFile 钩子走与拖放完全相同的路径。
  * 断言：工作台打开、通道 /cmd 出现、Plot 绑定出曲线（数值来自 CDR 解码的转换包）。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch();
@@ -37,8 +38,7 @@ try {
   // 认菜单开出来的那一个（按面板 id 找新出现的）：布局里本来就可能有别的 Plot，落点规则不保证它在 DOM 里排最前
   const plotsBefore = await page.evaluate(() => Array.from(document.querySelectorAll('[data-panel-type="plot"]')).map((el) => `[data-panel-id="${el.getAttribute("data-panel-id")}"]`));
   const PLOT = `[data-panel-type="plot"]${plotsBefore.map((sel) => `:not(${sel})`).join("")}`;
-  await page.locator('[data-window-switch="panels"]').click();
-  await page.waitForTimeout(200);
+  await showSidebar(page, "panels");
   await page.locator('[data-rail-type="plot"]').click();
   await page.locator(PLOT+" select.xv-plot-field--chan").waitFor({state:"attached",timeout:6000});
   const addedPlots = await page.evaluate((sel) => document.querySelectorAll(sel).length, PLOT);

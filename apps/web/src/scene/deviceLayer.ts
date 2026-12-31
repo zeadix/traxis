@@ -2,7 +2,7 @@ import type {DataSource} from "../datasource";
 import type {Channel} from "../review";
 import {read} from "../pro/read";
 import {navWorld} from "./navWorld";
-import {originalIds} from "../telemetry/projects";
+import {originalIds,isDrivingDemo} from "../telemetry/projects";
 import {roadShape} from "./roadWorld";
 import {SpatialHistory, standardPosition, bodyScale, spatialLayers, type SpatialOptions, type SpatialWorld} from "./spatial";
 import {flightShape} from "./flightPose";
@@ -58,7 +58,7 @@ export class DeviceLayer {
     let shape:DeviceShape|undefined;
     if(standard){
       shape=flightShape(channel,channels,sample,history,(ch,at)=>read(ds,ch,at));
-    }else if(typeof type==="string" && originalIds.some(id=>id===type)){
+    }else if(typeof type==="string" && (originalIds.some(id=>id===type)||isDrivingDemo(type))){
       shape=roadShape(sample,history,selected);
     }else{
       shape=deviceShape(sample,history,selected,this.motion,true);

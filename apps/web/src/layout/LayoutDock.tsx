@@ -291,7 +291,7 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
         data-gallery-entry={id.startsWith("gallery:")?id.slice(8):undefined}
         data-highlighted={highlighted===item} data-pinned={pinned} data-recent={recent.includes(id)}
         aria-pressed={current} onClick={()=>activate(item)}>
-        <LayoutPreview layout={shown.inner} compact/>
+        <LayoutPreview layout={shown.inner} project={project} compact/>
         <span><b>{name}</b><small>
           {current ? <><Icon name="check" size={12}/>{dirty?t("demo.unsaved"):t("library.inUse")} · </> :
             scope===sharedScope ? t("library.shared")+" · " : null}
@@ -337,7 +337,7 @@ export function LayoutDock({project,title,url,layout,channels,tracks,dirty,save,
           const date=new Date(version.updatedAt);
           const timestamp=Number.isNaN(date.getTime()) ? "—" : date.toLocaleString(lang);
           return <li key={`${version.updatedAt}-${index}`}>
-            <LayoutPreview layout={version.layout.inner} compact/>
+            <LayoutPreview layout={version.layout.inner} project={project} compact/>
             <span>{timestamp}</span>
             <Button variant="ghost" size="sm" aria-label={l.restoreCopy+" · "+timestamp}
               onClick={()=>restoreCopy(item,version)}>{l.restoreCopy}</Button>

@@ -15,6 +15,7 @@
  * LaserScan 只有在 /tf_static 并进来之后才会从 laser 原点挪到 (0.5, 0, 0.1)。
  * （场景包围盒按变换后的点算，解析器本身的用例在 scene-bounds 里。）
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 import { packageAvailable } from "./lib/pkg.mjs";
 
@@ -113,8 +114,7 @@ check("两个通道合并成一张树：帧列表是 base_link、laser、map", J
 check("默认固定帧取车身系 base_link，没有 TF 失效提示", init?.text.includes("TF:base_link") && !init.text.includes("TF失效"), init ? (init.text.match(/TF:?\w*/)?.[0] ?? "") : "");
 
 // ───────────────── TF 坐标系窗口 ─────────────────
-await page.locator('[data-window-switch="panels"]').click();
-await page.waitForTimeout(200);
+await showSidebar(page, "panels");
 await page.locator('[data-panel-tool="tf"]').click();
 await page.waitForFunction(
   (title) => Array.from(document.querySelectorAll(".mosaic-tile")).some((t) => t.querySelector(".mosaic-window-title")?.textContent === title),

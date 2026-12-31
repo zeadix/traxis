@@ -80,6 +80,12 @@ try {
   await select("gallery:minimal-drive");
   assert.ok((await titles()).some(t=>t.includes("3D 场景")));
   assert.ok((await titles()).includes("曲线图"));
+  const steering=page.locator('[data-steering-focus=true] canvas[aria-label*="°"]');
+  await steering.waitFor();
+  await open();
+  await select("gallery:drive-review");
+  await steering.waitFor();
+  await page.waitForFunction(()=>document.querySelectorAll('[data-panel-type=video] canvas[data-pts-us]').length===4);
   assert.deepEqual(errors,[]);
   console.log("OK framework templates, diagnostics, Foxglove import and failure, GPS and registry retry");
 } finally {await browser.close();}

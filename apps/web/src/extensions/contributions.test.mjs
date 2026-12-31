@@ -12,6 +12,26 @@ test("valid API 3 manifests round trip",()=>{
     assert.deepEqual(parseExtManifest(manifest),manifest);
   }
 });
+test("driving profiles round-trip as data-only presets with no implicit permissions",()=>{
+  const rule={field:"phase",topic:"/garage/status",path:"apa.stage",values:{"1":"SEARCHING","2":"PARKING_IN"}};
+  const entry={id:"sedan",title:"Sedan",profile:{name:"Garage",rules:[rule]}};
+  const m=parse({drivingProfiles:[entry]});
+  assert.deepEqual(m.permissions,[]);
+  assert.deepEqual(m.contributes,{drivingProfiles:[entry]});
+  assert.deepEqual(parseExtManifest(m),m);
+  rule.values[1]="changed";
+  assert.equal(m.contributes.drivingProfiles[0].profile.rules[0].values[1],"SEARCHING");
+});
+test("driving profile entries reject ambiguous ids, invalid rules and executable references",()=>{
+  const rule={field:"control_mode",topic:"/body",path:"mode"};
+  const profile={name:"Test",rules:[rule]};
+  const entry={id:"sedan",profile};
+  for(const entries of [
+    [entry,entry],[{profile}],[{id:"sedan"}],[{...entry,url:"https://example.com"}],
+    [{...entry,command:"run"}],[{...entry,profile:{...profile,rules:[rule,rule]}}],
+    [{...entry,profile:{...profile,rules:[{...rule,path:"x.constructor.mode"}]}}],
+  ])assert.throws(()=>parse({drivingProfiles:entries}),/drivingProfiles/);
+});
 test("the sandbox and host only recognize API 3 messages",()=>{
   for(const [accept,kind] of [[isHostMessage,"init"],[isSandMessage,"ready"]]){
     for(const xv of [undefined,1,2,"3",4])assert.equal(accept({xv,kind}),false);

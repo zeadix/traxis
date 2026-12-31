@@ -7,6 +7,8 @@ export type SpatialWorld = {
   heading?: number;
   /** Radians from directly behind. Narrow vehicles need more of a side view. */
   followOffset?: number;
+  /** Optional follow-view elevation (radians) for tight manoeuvring scenes. */
+  followPitch?: number;
   kind: "air" | "marine" | "road" | "robot";
   layers: Partial<Record<SpatialLayer, SceneEntity[]>>;
   scale?: number;
@@ -50,7 +52,8 @@ export function worldCamera(world:SpatialWorld,view:SpatialView,aspect:number) {
   // offset so that the model never hides the entire upcoming path.
   const yaw=overview || robot || world.heading==null ? -1.04
     : -Math.PI/2-world.heading*Math.PI/180+(detail ? .86 : world.followOffset ?? .39);
-  const pitch=overview?.94:world.kind==="air"&&!detail?.57:robot?.42:.36;
+  const pitch=view==="follow" && world.followPitch!=null ? world.followPitch :
+    overview?.94:world.kind==="air"&&!detail?.57:robot?.42:.36;
   const range=overview?Math.max(distance,(world.extent??distance)*2.28):
     detail?distance/(world.scale??1)*(robot?.86:.64):distance;
   return {target:[...target] as SpatialWorld["center"],yaw,pitch,

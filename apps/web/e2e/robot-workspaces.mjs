@@ -7,8 +7,8 @@ const base = new URL(process.env.APP_URL || "http://localhost:5183/");
 const browser = await chromium.launch();
 const expected = {
   arm:["scene3d","joints","jointplot","endpose"],
-  amr:["scene3d","plot","navigation","wall"],
-  grasp:["scene3d","wall","toolpath","gripper","episode"],
+  amr:["scene3d","plot","navigation","wall","demoChassis"],
+  grasp:["scene3d","wall","toolpath","gripper","episode","joints"],
   humanoid:["scene3d","joints","toolpath","toolpath","robotstate"],
 };
 try {
@@ -38,6 +38,16 @@ try {
     await p.locator('[data-sample-id="'+id+'"]').click();
     await ready();
     assert.equal(await p.locator('dialog[data-launch]').count(),0);
+    const rig = p.locator(id==="amr" ? '[data-base-drive=differential] svg' :
+      '[data-joint-diagram="'+(id==="humanoid"?"body":"arm")+'"]');
+    await rig.waitFor();
+    const motion=()=>rig.evaluate(svg=>[...svg.querySelectorAll("path")].map(path=>path.getAttribute("d")));
+    const initial=await motion();
+    assert.ok(initial.length>1);
+    assert.ok(await rig.evaluate(svg=>{
+      const rect=svg.getBoundingClientRect(),panel=svg.closest("[data-panel-type]").getBoundingClientRect();
+      return rect.height>64 && rect.width>64 && rect.top>=panel.top && rect.bottom<=panel.bottom+1;
+    }), id+" cropped instrument");
     const stats=await scene.getAttribute("data-scene-stats");
     assert.ok(!stats.includes("NaN"));
     await p.evaluate(()=>{
@@ -51,11 +61,13 @@ try {
     await p.locator('button[aria-label="播放"],button[aria-label="Play"]').first().click();
     await p.waitForFunction(()=> /\b(?:[2-9]|1[0-5])\.\d+ s/.test(document.querySelector("[data-robot-status]")?.innerText ?? ""));
     await p.locator('button[aria-label="暂停"],button[aria-label="Pause"]').first().click();
+    assert.notDeepEqual(await motion(),initial,id+" follows recorded motion");
     if (id==="arm") {
       assert.equal(await p.locator(".rb-joints tbody tr").count(),7);
       await p.waitForFunction(()=>document.querySelector('.rb-graph path:not(.rb-axis)')?.getAttribute("d")?.includes("L"));
       await p.locator(".rb-joints tbody tr button").first().click();
       await p.locator('[data-robot-joint="shoulder_pan"]').waitFor();
+      await rig.locator('[data-joint-pivot=shoulder_pan][data-active=true]').waitFor();
       assert.equal(await p.locator('.rb-joints tr[aria-selected=true]').count(),1);
       // At release the arm is closest to the camera. The initial framing
       // must keep both fingertips inside the canvas without an auto-refit.

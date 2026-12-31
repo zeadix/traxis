@@ -8,10 +8,12 @@ traxis 由三部分组成，三者读取同一种 XVP 包：
 
 ## 安装
 
-目前还没有发布任何版本。在第一个预发布版出来之前，请从源码构建命令行工具。只需要一个稳定版 Rust 工具链，没有其他依赖；[ffmpeg](https://ffmpeg.org/) 可选，只用于视频转码。
+按系统[下载 Windows、macOS 或 Linux 桌面端](https://traxis.zeadix.com/zh/download/)。想直接体验回放，可以先[跟着示例做复盘](./projects)，无需转换文件。
+
+下方命令行练习使用稳定版 Rust 构建的 `xvdata`。需要视频转码时，再安装 [FFmpeg](https://ffmpeg.org/)。
 
 ```sh
-git clone <repository url> xvdata && cd xvdata
+git clone https://github.com/zeadix/traxis.git && cd traxis
 cargo build --release -p xv-cli      # 二进制在 target/release/xvdata
 xvdata --version                     # 加入 PATH 之后
 ```
@@ -45,10 +47,10 @@ xvdata validate out        # 结构、时间单调性、每个块的 CRC
 xvdata serve out --port 8080          # http://127.0.0.1:8080，自带字节区间和 CORS
 ```
 
-然后在查看器里打开 `?pkg=http://127.0.0.1:8080`，或在「打开 → 打开链接」中输入地址。从源码运行查看器需要 Node 22 和 pnpm 10：
+然后在查看器里打开 `?pkg=http://127.0.0.1:8080`，或在「打开 → 打开链接」中输入地址。从源码运行查看器需要 Node.js 22.18 及以上版本和 pnpm 10。
 
 ```sh
-pnpm install              # 在仓库根目录执行
+pnpm install --frozen-lockfile  # 在仓库根目录执行
 cd apps/web && pnpm dev   # http://localhost:5183
 ```
 
@@ -70,7 +72,7 @@ cd apps/web && pnpm dev   # http://localhost:5183
 
 ## 打开示例和切换布局
 
-启动页每页最多显示 60 个工程。在列表内滚动或搜索工程，点击卡片即可进入工作区。也可以打开本地录制、目录、链接或最近记录，或点「进入空工作区」，无需加载数据即可使用左侧的布局列表、功能面板和话题窗口。带数据地址的链接、双击关联文件、`Ctrl+O` 和拖入录制都会跳过启动页。
+启动页每页最多显示 60 个工程。在列表内滚动或搜索工程，点击卡片即可进入工作区。也可以打开本地录制、目录、链接或最近记录，或点「进入空工作区」，左侧同时显示功能面板和布局列表，话题与功能面板共用标签组。示例工程则将「功能面板」「话题」「布局」合为一组，默认选中「功能面板」。带数据地址的链接、双击关联文件、`Ctrl+O` 和拖入录制都会跳过启动页。
 
 选择「自动驾驶」或搜索「点云」可以找到以下三个示例。也可以在 Web 查看器地址后加上示例参数，例如 `http://localhost:5183/?sample=fusion`。
 
@@ -81,6 +83,8 @@ cd apps/web && pnpm dev   # http://localhost:5183
 | 多路视频解码 | `?sample=drive` | 用 XVP 包内的四路测试色卡检查视频解码。搜索 `PointCloud2` 可直接定位此示例，查看 `/sensors/lidar/points` 上的 ROS 2 点云。 |
 
 前两个示例在本机生成同一段 30 秒的街景。在时间轴下方的「关键时刻」中，点击「行人过街」跳到第 14 秒，或点击「会车」跳到第 24 秒。要从头播放，可在这两个示例的地址参数后加上 `&t=0`。
+
+打开 APA 自动泊车，跳到 17.5 秒[复盘泊车暂停](./panels/driveParking)。对照 3D 和俯视图中的障碍物，读取方向盘转角。换用自己的录制时，先[映射信号](./panels/driveFunctions#mapping)，再核对车辆控制权。其他车辆、机器人、飞行器和船舶的练习见[设备仪表指南](./basics#instruments)。
 
 关闭启动页或按 `Esc` 会回到当前项目。尚未打开数据时，工作区提供打开文件、连接数据源、添加面板和浏览示例四个入口。勾选「下次启动时不再显示」并确认后，启动时会跳过示例列表。随时可以点击左上角 traxis 标志重新打开。转换命令和本地服务地址输入框位于「工具 → 通过本地服务打开 XVP」。
 

@@ -9,6 +9,8 @@ import {
 } from "./robotWorldPrimitives.ts";
 import { axleSpacing, commandedPath, laneWidth, roadPoint, wheelRadius } from "./roadWorldSamples.ts";
 import { bikeRadius, bikeWheelbase, tmD } from "../telemetry/model.ts";
+import { isDrivingDemo } from "../telemetry/projects.ts";
+import { drivingWorld } from "./drivingWorld.ts";
 import { motorcycle } from "./motorcycle.ts";
 import { forceShape, omniShape } from "./roadWorldRobot.ts";
 
@@ -148,7 +150,7 @@ function traffic(now:DeviceSample, station:number, nose:Vec, yaw:number) {
     const row = obj(raw), p = vec(row.position_m), a = number(row.yaw_rad), s = number(row.station_m);
     if (!p || a==null || s==null || s-station < -36 || s-station>65) continue;
     const local = transform(p,a);
-    const alert = i===0 && braking;
+    const alert = i===0 && braking && !now.value.pedestrian_m;
     const angle:Vec = [0,0,a];
     const cubes = [
       box(local(0,0,.61),[4.26,1.77,.64],alert?warning:steel,angle,alert?"alert":"vehicle"),
@@ -192,20 +194,26 @@ export function roadShape(now:DeviceSample, history:DeviceSample[], selected:str
   const bike = d.deviceType==="motorcycle";
   const spin = list(d.wheel_rad);
   if (d.frame_id!=="odom" || !p || yaw==null || spin.length!==(bike?2:4) || !spin.every((v):v is number=>number(v)!=null)) return;
-  const trail = [up(p,.065)];
+  const driving=typeof d.deviceType==="string"&&isDrivingDemo(d.deviceType);
+  // The five driving demos publish planned and executed paths at the
+  // vehicle center. Convert their rear axle poses to that same reference.
+  const trackPoint=(at:Vec,heading:number)=>driving?transform(at,heading)(half,0,.065):up(at,.065);
+  const trail = [trackPoint(p,yaw)];
   for (const {value:v} of history) {
     const prev = vec(v.position_m);
     if (!v.synthetic || v.deviceType!==d.deviceType || v.frame_id!==d.frame_id || !prev) break;
-    trail.push(up(prev,.065));
+    const direction=driving?number(v.yaw_rad):0;
+    if(direction==null)break;
+    trail.push(trackPoint(prev,direction));
   }
   const world: SpatialWorld = {
     kind:"road",center:p,heading:(450-yaw*180/Math.PI)%360,synthetic:true,
     layers:{trail:trail.length>1?[{id:"history",lines:[path(trail,accent,false,"path")]}]:[]},
   };
   if (d.deviceType==="omni") return omniShape(now,selected,world,spin,yaw);
-  if (!bike && !["aeb","regen","steering","can"].includes(String(d.deviceType))) return;
+  if (!driving && !bike && !["aeb","regen","steering","can"].includes(String(d.deviceType))) return;
   const station = number(d.station_m), tire = number(d.tire_rad);
-  if (station==null || station<0 || station>300 || tire==null) return;
+  if (station==null || (!driving && (station<0 || station>300)) || tire==null) return;
   const local = transform(p,yaw);
   const speed = number(d.command_speed_mps), steer = number(d.command_tire_rad);
   const plan:Entity[] = [];
@@ -218,7 +226,20 @@ export function roadShape(now:DeviceSample, history:DeviceSample[], selected:str
       path(commandedPath(p,yaw,actual,tire,offset),accent))});
   }
   const nose = bike ? bikeWheelbase+bikeRadius : half+bumper;
-  const layers = {...world.layers,environment:environment(),plan,...traffic(now,station,local(nose,0,0),yaw)};
+  const scan=traffic(now,station,local(nose,0,0),yaw);
+  if(driving){
+    const parking=d.deviceType==="apa"||d.deviceType==="havp";
+    const layers:SpatialWorld["layers"]={...world.layers,...scan,...drivingWorld(now,p)};
+    if(parking)delete layers.sensors;
+    const reach=d.deviceType==="highway-noa"?375:d.deviceType==="takeover"?224:125;
+    return {
+      ...car(now,selected,spin,tire),frame:"odom",mode:"road",origin,rpy:[0,0,yaw],
+      world:{...world,center:local(half,0,origin[2]),layers,distance:parking?14:16,
+        ...(parking && {followOffset:-2.65,followPitch:.88}),
+        overview:parking?[0,-3,0]:[reach,0,0],extent:parking?24:reach+10},
+    };
+  }
+  const layers = {...world.layers,environment:environment(),plan,...scan};
   if (bike) {
     const lean = number(d.lean_deg);
     if (lean==null || Math.abs(lean)>=90) return;

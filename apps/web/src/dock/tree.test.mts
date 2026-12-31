@@ -2,7 +2,7 @@
  * 停靠树引擎单元测试：node --experimental-strip-types --test src/dock/tree.test.mts
  * 重点守住「叶子 id 集合守恒」与「无 0% 隐身节点」两条不变量。
  */
-import { fitSidebarWidth, separateWorkspaceTabs, newWorkspace, closeWorkspace, singleWorkspace } from "./workspaces.ts";
+import { fitSidebarWidth, separateWorkspaceTabs, newWorkspace, closeWorkspace, singleWorkspace, startDock, upgradeStartDock } from "./workspaces.ts";
 import {resolveDropTarget} from "./geometry.ts";
 
 import test from "node:test";
@@ -454,4 +454,34 @@ test("a narrow viewport keeps dock controls usable without changing saved propor
   assert.ok(fitted.splitPercentages[0]*356/100>=189);
   assert.equal(fitSidebarWidth(row,1250),row);
   assert.deepEqual(row.splitPercentages,[18,82]);
+  const demo=startDock("source",600);
+  const [panels,work]=fitSidebarWidth(demo,566).children[0].splitPercentages;
+  assert.ok(panels*566/100>=88 && work*566/100>=420);
+  assert.deepEqual(demo.children[0].splitPercentages,[20,80]);
+});
+
+test("the panel library leads the shared group, except that blank projects also show layouts",()=>{
+  for(const width of [390,920,1440]){
+    const tree=startDock("source",width);
+    assert.deepEqual(tree.children[0].children,[tabs(["panels","topics","layouts"]),"workspace"]);
+    assert.equal(tree.children[1],"timeline");
+    const blank=startDock("blank",width);
+    assert.equal(blank.children[0].direction,width>=1080?"row":"column");
+    assert.deepEqual(blank.children[0].children,[tabs(["panels","topics"]),"layouts"]);
+    assert.equal(blank.children[1],"workspace");
+    const compare=split("row",["workspace","compare"],[34,66]);
+    assert.equal(startDock("source",width,compare).children[0].children[1],compare);
+  }
+});
+
+test("only the legacy unmodified left tab group is reordered during autosave restore",()=>{
+  const layout=(sidebar:MosaicNode<string>)=>split("column",[split("row",[sidebar,"workspace"],[21,79]),"timeline"],[82,18]);
+  const old=["layouts","panels","topics"];
+  assert.deepEqual(upgradeStartDock(layout(tabs(old))),layout(tabs(["panels","topics","layouts"])));
+  const order=["panels","topics","layouts"];
+  assert.deepEqual(upgradeStartDock(layout(tabs(order,2)),true),layout(tabs(order)));
+  for(const custom of [tabs(old,2),tabs(["topics","layouts","panels"]),tabs(["layouts","topics"]),"settings"]){
+    const saved=layout(custom);
+    assert.equal(upgradeStartDock(saved),saved);
+  }
 });

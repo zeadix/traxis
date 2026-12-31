@@ -57,7 +57,8 @@ export function labLayout(id:LabId,channels:ChannelLike[],_tracks:number[]=[]):W
   let tree:Tree;
   if (id==="gps-recovery") {
     const fix="/fleet/alpha/gps/fix";
-    tree=row(map(fix,"/fleet/alpha/route","/fleet/bravo/gps/fix"),
+    tree=row(column(map(fix,"/fleet/alpha/route","/fleet/bravo/gps/fix"),
+      panel("demoCockpit","/fleet/alpha/vehicle/state",{singleTopic:true,steeringFocus:true}),67),
       column(plot([fix,"accuracy"],[fix,"cross_track_m"]),
         column(panel("states",fix,{pa:"status.status"}),panel("raw",fix,{view:"text"}),37),38),61);
   } else if (id==="protocols") {
@@ -73,7 +74,9 @@ export function labLayout(id:LabId,channels:ChannelLike[],_tracks:number[]=[]):W
     const motor="/motor/condition";
     tree=row(column(panel("image","/bearing/image"),panel("audio","/motor/microphone"),68),
       column(plot([motor,"vibration_mm_s"],[motor,"current_a"]),
-      column(panel("states",motor,{pa:"impact"}),panel("raw",motor,{view:"text"}),40),41),58);
+      column(panel("states",motor,{pa:"impact"}),
+        {type:"tabs",tabs:[panel("proC2",motor,{singleTopic:true,mapping:{current:{topic:motor,path:"current_a",schema:"traxis.demo.Condition",encoding:"json"}}}),
+          panel("raw",motor,{view:"text"})],activeTabIndex:0},36),38),58);
   } else {
     const motion="/vehicle/motion";
     tree=row(column(panel("demoCockpit",motion),plot([motion,"speed_kph"],[motion,"brake_pct"]),58),

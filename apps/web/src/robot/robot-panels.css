@@ -45,6 +45,33 @@
 .rb-values dt {color:var(--xv-text-dim)}
 .rb-values dd {margin:var(--xv-space-4) 0 0; font:500 var(--xv-font-size-sm) var(--xv-font-mono); white-space:pre-wrap}
 .rb-scroll {flex:1 0 92px; overflow:auto; background:var(--xv-bg-elevated)}
+.rb-joint-body {display:flex; flex:1 0 106px; min-width:0; min-height:106px}
+.rb-joint-body .rb-scroll {min-width:0; min-height:0}
+.rb-rig {
+  flex:0 0 42%; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--xv-canvas-bg); color:var(--xv-canvas-label); border-right:1px solid var(--xv-border);
+}
+.rb-rig svg {flex:1; min-height:0; width:100%; height:0}
+.rb-rig :is(path,circle) {vector-effect:non-scaling-stroke; stroke:var(--xv-text-mid); stroke-linejoin:round}
+.rb-rig path {fill:color-mix(in srgb,var(--xv-series-1) 18%,var(--xv-bg-elevated))}
+.rb-rig path[data-tone="1"] {fill:color-mix(in srgb,var(--xv-series-1) 30%,var(--xv-border))}
+.rb-rig path[data-tone="2"] {fill:var(--xv-bg-elevated)}
+.rb-rig path[data-tone="4"] {fill:var(--xv-bg-active)}
+.rb-rig circle {fill:var(--xv-canvas-bg)}
+.rb-rig path[data-active=true],.rb-rig circle:last-child {fill:var(--xv-series-1)}
+.rb-rig circle:last-child {stroke:none}
+.rb-rig g[data-active=true] circle:last-child {fill:var(--xv-series-2)}
+@container (max-width:350px) and (min-height:310px) {
+  .rb-joint-body:has(.rb-rig) {flex-direction:column; flex-basis:218px}
+  .rb-rig {flex-basis:55%; border-right:0; border-bottom:1px solid var(--xv-border)}
+}
+@container (max-height:230px) {
+  .xv-robot-panel[data-robot-panel=joints] .rb-bar {
+    flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin;
+  }
+  .xv-robot-panel[data-robot-panel=joints] .rb-binding {flex-basis:104px; flex-shrink:0}
+  .rb-joint-body {flex-basis:77px; min-height:77px}
+}
 .rb-scroll table {border-spacing:0; border-collapse:separate; width:100%; white-space:nowrap; text-align:right}
 .rb-scroll :is(td,th) {padding:var(--xv-space-4) var(--rb-gap);border-bottom:1px solid var(--xv-border-subtle)}
 .rb-scroll td {font-family:var(--xv-font-mono)}

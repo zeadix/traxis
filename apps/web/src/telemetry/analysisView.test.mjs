@@ -13,6 +13,10 @@ test("analysis layouts bind live sampled channels and preserve the saved layout"
     const before=structuredClone(first);
     const view=analysisView(id,channels,first);
     assert.deepEqual(first,before);
+    const instrument={quadruped:"proR1",biped:"proR1","quad-flight":"proC3","harbor-ais":"proM2"}[id]??"demoCockpit";
+    const control=Object.values(view.windows).find(w=>w.type===instrument);
+    assert.ok(control && control.bindId!=null,id+" missing "+instrument);
+    assert.ok(JSON.stringify(view.tree).includes('"'+control.id+'"'));
     for (const panel of Object.values(view.windows)) {
       for (const line of panel.settings?.series??[]) {
         const values=JSON.parse(ds.numeric_series(line.channelId,0,30e9,line.path,""));

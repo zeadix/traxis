@@ -2,10 +2,14 @@ import type { MosaicNode } from "../dock/types";
 import type { ChannelLike, Visibility3D, WorkspaceLayout, WorkspaceLayoutV2 } from "../panels/registry";
 import type { StringKey } from "../i18n";
 import type { IconName } from "../ui/Icon";
+import { isDriving } from "../driving/catalog.ts";
 import { isPro, proIds, proProjects } from "../pro/catalog.ts";
 
 export const originalIds = ["aeb","regen","force","can","omni","steering","motorcycle"] as const;
-export const demoIds = [...originalIds,"lidar","fusion",...proIds] as const;
+export const drivingIds = ["apa","havp","highway-noa","urban-noa","takeover"] as const;
+export type DrivingDemo = typeof drivingIds[number];
+export const isDrivingDemo = (id:string):id is DrivingDemo => drivingIds.some(key=>key===id);
+export const demoIds = [...originalIds,...drivingIds,"lidar","fusion",...proIds] as const;
 export type DemoId = typeof demoIds[number];
 
 export function demoId(url: string): DemoId | undefined {
@@ -71,24 +75,71 @@ function split(direction: "row" | "column", a: Tree, b: Tree, percent: number): 
 
 const row = (a: Tree, b: Tree, percent: number) => split("row", a, b, percent);
 const column = (a: Tree, b: Tree, percent: number) => split("column", a, b, percent);
+// Keep control authority directly above the steering wheel in both views.
+// The scene stays first so compact layouts can keep it alongside the tabs.
+const drivingLayout = (main: Tree) => row(main, column("driveMode", "demoCockpit", 51), 69);
+// Keep the main diagnostics intact and put steering alongside the relevant
+// scene or curve instead of obscuring either with an overlay.
+const vehicleScene = column("scene3d", "demoCockpit", 64);
+const steeringAndSpeed = row("demoCockpit", "plot", 40);
 
 const streetMoments = [[3, "demo.lidarEvent0"], [14, "demo.lidarEvent1"], [24, "demo.lidarEvent2"]] as const;
 export const demos: Record<DemoId, Project> = {
   ...proProjects,
+  apa: {
+    initial: 1,
+    moments: [[9,"demo.apaSlot"],[17.5,"demo.apaPause"],[27,"demo.apaDone"]],
+    layouts: [
+      {title:"demo.apaLayout0",tree:drivingLayout(column(row("scene3d","driveParking",52),"driveTimeline",69))},
+      {title:"demo.apaLayout1",tree:drivingLayout(column(row("scene3d","driveParking",52),"driveEvents",66))},
+    ],
+  },
+  havp: {
+    initial: 1,
+    moments: [[1,"demo.havpLocate"],[6,"demo.havpCruise"],[22,"demo.havpReverse"]],
+    layouts: [
+      {title:"demo.havpLayout0",tree:drivingLayout(row("scene3d","driveParking",53))},
+      {title:"demo.havpLayout1",tree:drivingLayout(column(row("scene3d","driveFunctions",55),row("driveTimeline","driveEvents",50),61))},
+    ],
+  },
+  "highway-noa": {
+    initial: 1,
+    moments: [[3,"demo.noaStart"],[10.5,"demo.noaChange"],[13,"demo.noaEnd"]],
+    layouts: [
+      {title:"demo.highwayLayout0",tree:drivingLayout(column("scene3d","driveFunctions",59))},
+      {title:"demo.highwayLayout1",tree:drivingLayout(column(row("scene3d","driveEvents",56),"driveTimeline",65))},
+    ],
+  },
+  "urban-noa": {
+    initial: 1,
+    moments: [[11,"demo.urbanWarn"],[13,"demo.urbanBrake"],[18,"demo.urbanResume"]],
+    layouts: [
+      {title:"demo.urbanLayout0",tree:drivingLayout(column(row("scene3d","driveFunctions",56),"driveTimeline",66))},
+      {title:"demo.urbanLayout1",tree:drivingLayout(column(row("scene3d","driveEvents",56),"plot",62)),plot:["brake_pct","speed_mps"]},
+    ],
+  },
+  takeover: {
+    initial: 1,
+    moments: [[13,"demo.request"],[16,"demo.steerOverride"],[19,"demo.brakeOverride"]],
+    layouts: [
+      {title:"demo.takeoverLayout0",tree:drivingLayout(column(row("scene3d","driveEvents",53),"driveTimeline",62))},
+      {title:"demo.takeoverLayout1",tree:drivingLayout(column(row("scene3d","driveFunctions",56),"plot",65)),plot:["speed_mps","brake_pct"]},
+    ],
+  },
   lidar: {
     initial: 0,
     moments: streetMoments,
     layouts: [
-      {title: "demo.lidarLayout0", tree: "scene3d"},
-      {title: "demo.lidarLayout1", tree: column("scene3d", "plot", 73), plot: ["speed_mps"]},
+      {title: "demo.lidarLayout0", tree: row("scene3d", column("demoCockpit","plot",53), 72), plot: ["speed_mps"]},
+      {title: "demo.lidarLayout1", tree: column("scene3d", row("demoCockpit","plot",30), 66), plot: ["speed_mps"]},
     ],
   },
   fusion: {
     initial: 0,
     moments: streetMoments,
     layouts: [
-      {title:"demo.fusionLayout0",tree:row("scene3d",column("wall","plot",74),44),plot:["speed_mps"]},
-      {title:"demo.fusionLayout1",tree:row("scene3d",column("image","plot",70),38),plot:["speed_mps"]},
+      {title:"demo.fusionLayout0",tree:row("scene3d",column("wall",steeringAndSpeed,65),44),plot:["speed_mps"]},
+      {title:"demo.fusionLayout1",tree:row("scene3d",column("image",steeringAndSpeed,64),38),plot:["speed_mps"]},
     ],
   },
   aeb: {
@@ -103,8 +154,8 @@ export const demos: Record<DemoId, Project> = {
     initial: 1,
     moments: [[13.6, "demo.regenEvent0"], [19.8, "demo.regenEvent1"], [22.6, "demo.regenEvent2"]],
     layouts: [
-      {title: "demo.regenLayout0", tree: row("scene3d", column(row("demoBattery", "demoCells", 52), row("demoMotor", "demoPower", 52), 57), 42)},
-      {title: "demo.regenLayout1", tree: row("scene3d", row("demoCells", column("demoBattery", "demoPower", 57), 58), 35)},
+      {title: "demo.regenLayout0", tree: row(vehicleScene, column(row("demoBattery", "demoCells", 52), row("demoMotor", "demoPower", 52), 57), 38)},
+      {title: "demo.regenLayout1", tree: row(vehicleScene, row("demoCells", column("demoBattery", "demoPower", 57), 58), 35)},
     ],
   },
   force: {
@@ -119,8 +170,8 @@ export const demos: Record<DemoId, Project> = {
     initial: 0,
     moments: [[12.48, "demo.canEvent0"], [19.6, "demo.canEvent1"], [20.2, "demo.canEvent2"]],
     layouts: [
-      {title: "demo.canLayout0", tree: row("scene3d", column(row("demoBus", "demoDbc", 52), row("demoDecoded", "demoGauges", 52), 54), 42)},
-      {title: "demo.canLayout1", tree: row("scene3d", column(row("demoBus", "demoDbc", 53), "demoDecoded", 54), 35)},
+      {title: "demo.canLayout0", tree: row(vehicleScene, column(row("demoBus", "demoDbc", 52), row("demoDecoded", "demoGauges", 52), 54), 38)},
+      {title: "demo.canLayout1", tree: row(vehicleScene, column(row("demoBus", "demoDbc", 53), "demoDecoded", 54), 35)},
     ],
   },
   omni: {
@@ -128,7 +179,7 @@ export const demos: Record<DemoId, Project> = {
     moments: [[4.28, "demo.omniEvent0"], [11, "demo.omniEvent1"], [18.7, "demo.omniEvent2"]],
     layouts: [
       {title: "demo.omniLayout0", tree: row("scene3d", column(row("demoChassis", "demoPath", 49), row("demoImu", "demoVelocity", 49), 56), 42)},
-      {title: "demo.omniLayout1", tree: row("scene3d", row("demoPath", column("demoImu", "demoVelocity", 51), 54), 35)},
+      {title: "demo.omniLayout1", tree: row(column("scene3d","demoChassis",56), row("demoPath", column("demoImu", "demoVelocity", 51), 54), 35)},
     ],
   },
   motorcycle: {
@@ -136,7 +187,7 @@ export const demos: Record<DemoId, Project> = {
     moments: [[6.38, "demo.steeringEvent0"], [11.95, "demo.steeringEvent1"], [19.6, "demo.bikeBrake"]],
     layouts: [
       {title: "demo.bikeRide", tree: row("scene3d", column("demoCockpit", "demoWheels", 48), 57)},
-      {title: "demo.bikeLean", tree: column(row("scene3d", "demoWheels", 62), "plot", 67), plot: ["lean_deg", "steering_deg"]},
+      {title: "demo.bikeLean", tree: column(row("scene3d", "demoWheels", 62), row("demoCockpit","plot",36), 58), plot: ["lean_deg", "steering_deg"]},
     ],
   },
   steering: {
@@ -166,7 +217,10 @@ function leaves(tree: Tree): string[] {
 }
 
 export function supportsInstrument(project: DemoId | undefined, type: string) {
-  return !!project && Object.hasOwn(instrumentLabels,type) && demos[project].layouts.some(plan => leaves(plan.tree).includes(type));
+  // Only the original projects use tmModel. Street scans and ADAS demos
+  // have their own vehicle motion and must read the bound channel.
+  return !!project && originalIds.some(id=>id===project) && Object.hasOwn(instrumentLabels,type) &&
+    demos[project].layouts.some(plan => leaves(plan.tree).includes(type));
 }
 
 const sideMinWidth = 480;
@@ -223,6 +277,10 @@ export function demoInner(id: DemoId, index: number, channels: ChannelLike[], co
         ?{sceneChannels:bindId==null?[]:[bindId],visibility:{car:false}} : {}};
       continue;
     }
+    if (isDriving(type)) {
+      windows[type] = {id:type,type,bindId:null};
+      continue;
+    }
     if (isPro(type)||type==="map") {
       const ais=type==="map" && id==="harbor-ais";
       windows[type] = {id:type,type,bindId:channels.find(c => c.topic === "/"+id+"/state")?.id ?? null,
@@ -230,8 +288,13 @@ export function demoInner(id: DemoId, index: number, channels: ChannelLike[], co
       continue;
     }
     const instrument = instruments.find(p => p.type === type)!;
-    const bindId = channels.find(channel => channel.topic === instrument.topic)?.id ?? null;
-    const settings = id !== "motorcycle" ? undefined
+    const street = type==="demoCockpit" && (id==="lidar" || id==="fusion");
+    const topic = street ? "/"+id+"/state" : instrument.topic;
+    const bindId = channels.find(channel => channel.topic === topic)?.id ?? null;
+    const settings = type==="demoCockpit" && (isDrivingDemo(id) || street)
+      ? {steeringFocus:true,singleTopic:true,...(bindId==null && {unbound:true})}
+      : type==="demoCockpit" && (id==="regen" || id==="can") ? {steeringFocus:true}
+      : id !== "motorcycle" ? undefined
       : type === "demoWheels" ? {vehicleModel:"motorcycle"}
       : type === "demoCockpit" ? {speedometer:"digital",steeringControl:"handlebar"} : undefined;
     windows[type] = { id: type, type: instrument.type, bindId, ...(settings && {settings}) };
@@ -239,7 +302,11 @@ export function demoInner(id: DemoId, index: number, channels: ChannelLike[], co
   // Both compact modes keep the scene mounted as instruments change. In short
   // windows two rows leave no canvas once the fixed transport and toolbars fit.
   if (!compact || order.length===1) return {version: 1, windows, tree:plan.tree};
-  const tabs: Tree = {type:"tabs",tabs:order.slice(1),activeTabIndex:0};
+  // Put the control first on narrow screens, including when its desktop
+  // position is under the camera or on the far side of a diagnostic panel.
+  const panels = order.slice(1);
+  const controls = ["demoCockpit","driveMode","demoChassis","demoArm"].filter(key=>panels.includes(key));
+  const tabs: Tree = {type:"tabs",tabs:[...controls,...panels.filter(key=>!controls.includes(key))],activeTabIndex:0};
   const tree = compact === "side" ? row(order[0], tabs, 56) : column(order[0], tabs, 60);
   return {version: 1, windows, tree};
 }

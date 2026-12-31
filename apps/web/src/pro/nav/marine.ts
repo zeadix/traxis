@@ -65,6 +65,34 @@ function screw(z:Kit, x:number,y:number,r:number,rpm:unknown) {
   p.restore();
 }
 
+// The dial reads the measured rudder angle directly. Wheel travel cannot be
+// inferred from it without a steering ratio. The outer tick is the set point.
+function rudderDial(z:Kit, x:number, y:number, r:number, actual?:number, command?:number) {
+  const {p, line, circle, bg, muted, blue, amber, ink} = z;
+  p.save();
+  p.translate(x,y);
+  p.lineCap="round";
+  circle(0,0,r*.71,z.fill,muted,2);
+  line(0,-r*1.04,0,-r*.94,muted,2);
+  if(command!=null) {
+    p.save();
+    p.rotate(command*rad);
+    z.poly([[-4,-r*1.14],[4,-r*1.14],[0,-r*.92]],amber);
+    p.restore();
+  }
+  if(actual!=null) {
+    p.rotate(actual*rad);
+    for(let i=0;i<8;i++) {
+      line(0,0,0,-r*.84,i===0?blue:muted,i===0?3:2);
+      circle(0,-r*.84,r*.07,i===0?blue:ink);
+      p.rotate(Math.PI/4);
+    }
+    circle(0,0,r*.15,bg,ink,1.5);
+    circle(0,0,r*.07,blue);
+  } else z.tx(0,0,"—",14,muted);
+  p.restore();
+}
+
 export const drive: Draw = (z, {data,settings}) => {
   const {p,w,h,word,ink,muted,blue,mint,amber,rule,fill,bg,tx,line,poly,box} = z;
   const area=h-48, x=w/2, y=area*.5;
@@ -111,6 +139,11 @@ export const drive: Draw = (z, {data,settings}) => {
   shaftValues.forEach((rpm,i)=>{
     const cx=i?w*.8:w*.2;
     const label=twin?(i?"starboard":"port"):(i?"thruster":"shaft");
+    if (!twin && i===1) {
+      rudderDial(z,cx,y-7,Math.min((y-10)/1.14,w*.133),rudder,target);
+      tx(cx,area-9,word(label)+" "+fmt(rpm," rpm",0),11,muted,550,"center",w*.31);
+      return;
+    }
     tx(cx,y-27,word(label),12,muted,550);
     tx(cx,y-4,fmt(rpm,"",0),clamp(w*.057,15,27),ink,700,"center",half);
     tx(cx,y+14,"rpm",10.5,muted);

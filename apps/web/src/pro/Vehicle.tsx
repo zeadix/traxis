@@ -27,7 +27,7 @@ function Road({kind,data:d,settings,en}:ProProps){
       if(canvas.height!==Math.round(scale*height))canvas.height=Math.round(scale*height);
       ctx.setTransform(scale,0,0,scale,0,0);
       const state={
-        gear:str(d.gear),speed:value(d.speed_kph),steer:value(d.steering_deg),tire:value(d.tire_angle_rad)*180/Math.PI,
+        gear:num(d.gear)!=null?String(d.gear):str(d.gear),speed:value(d.speed_kph),steer:value(d.steering_deg),tire:value(d.tire_angle_rad)*180/Math.PI,
         turn:str(d.turn),brake:value(d.brake_pct),gas:value(d.throttle_pct),door:typeof d.door_open==="boolean"?d.door_open:undefined
       };
       canvas.setAttribute("aria-label",paintRoad(ctx,width,height,state,readAppearance(settings),tires,
@@ -36,7 +36,7 @@ function Road({kind,data:d,settings,en}:ProProps){
     paint();
     return subscribeTheme(paint);
   },[ref,d,en,width,height,settings,tires,wheels]);
-  return <div className="pr-road">
+  return <div className="pr-road" data-steering-focus={!wheels && settings.steeringFocus===true}>
     {wheels&&<div>{[label("wheelSpeed"),label("pressure")].map((text,i)=>
       <Button key={i} size="sm" active={tires===!!i} aria-pressed={tires===!!i} onClick={()=>pickTires(!!i)}>{text}</Button>)}</div>}
     <div><canvas ref={ref} role="img"/></div>
@@ -98,10 +98,12 @@ function Base({data,settings,set}:ProProps){
   const wheels=list(data.wheel_speed_rpm),ids=list(data.wheel_ids);
   const x=num(data["twist.twist.linear.x"]??pick(data,"twist.twist.linear.x"));
   const y=num(data["twist.twist.linear.y"]??pick(data,"twist.twist.linear.y"));
+  const yaw=num(data["twist.twist.angular.z"]??pick(data,"twist.twist.angular.z"));
+  const sweep=yaw!=null ? Math.min(Math.PI*.85, Math.abs(yaw)) : undefined;
   const angle=num(data.steering_deg);
   const vector=x!=null&&y!=null;
   const scale=vector?45/Math.max(1,Math.hypot(x,y)):0;
-  return <div className="pr-base">
+  return <div className="pr-base" data-base-drive={drive}>
     <TopicSelect value={drive} aria-label={label("driveType")} className="xv-select" onChange={e=>set("baseDrive",e.target.value)}>
       {drives.map(d=><option key={d} value={d}>{label(d)}</option>)}
     </TopicSelect>
@@ -119,9 +121,14 @@ function Base({data,settings,set}:ProProps){
         {vector&&<g stroke="var(--xv-accent)" strokeWidth={3} fill="var(--xv-accent)">
           <path d={"M80 75L"+(80-y*scale)+" "+(75-x*scale)}/><circle cx={80-y*scale} cy={75-x*scale} r={3}/>
         </g>}
+        {yaw!=null && sweep!=null && sweep>0 && <g transform={"translate(80 75) scale("+(yaw>0?-1:1)+" 1)"}
+          stroke="var(--xv-series-2)" strokeWidth="3" fill="none" strokeLinecap="round">
+          <path d={"M0 -62 A62 62 0 0 1 "+(62*Math.sin(sweep))+" "+(-62*Math.cos(sweep))}/>
+          <path transform={"rotate("+(sweep*180/Math.PI)+")"} d="M-6 -67L0 -62L-6 -57"/>
+        </g>}
       </svg>
       <section>
-        {fields.demoChassis.slice(2).map(k=><div key={k}><span title={k}>{fieldLabel(k)}</span> <b>{num(data[k]??pick(data,k))?.toFixed(2)??"—"} {units[k]??"°"}</b></div>)}
+        {fields.demoChassis.slice(drive==="differential" ? 3 : 2).map(k=><div key={k}><span title={k}>{fieldLabel(k)}</span> <b>{num(data[k]??pick(data,k))?.toFixed(2)??"—"} {units[k]??"°"}</b></div>)}
         {wheels.map((v,i)=><div key={i}><span>{str(ids[i])||"#"+i}</span> <b>{num(v)?.toFixed(1)??"—"} rpm</b></div>)}
         {wheels.length>0&&!ids.length&&<small>{label("rpmOrder")}</small>}
       </section>

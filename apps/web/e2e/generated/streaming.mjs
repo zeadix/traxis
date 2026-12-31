@@ -83,6 +83,7 @@ try {
         if(view===1) await page.locator('[data-panel-type="scene3d"]').waitFor({state:"detached"});
         else await page.locator('[data-panel-type="'+(view===2?"health":"scene3d")+'"]').first().waitFor();
         assert.equal(await page.locator("[data-camera]").count(),count);
+        await page.locator('[data-steering-focus="true"] canvas[aria-label*="0.0°"][aria-label*="km/h"]').waitFor();
       }
       assert.deepEqual(errors,[]);
       assert.ok(responses.some(([,status])=>status===206));

@@ -1,7 +1,9 @@
+import { validateProfile, type Profile } from "../driving/profile.ts";
+
 // All shell actions have local identifiers. Only the host resolves them into global ids.
 export const points = ["icons","windows","dialogs","commands","menus","toolbars","contextMenus","statusBar",
   "keybindings","settings","languages","layouts","samples","fileHandlers","connections",
-  "decoders","derivedTopics","imageOverlays","mapLayers","mapProviders","timelineTracks","analyzers","exporters","recorders"] as const;
+  "decoders","derivedTopics","imageOverlays","mapLayers","mapProviders","drivingProfiles","timelineTracks","analyzers","exporters","recorders"] as const;
 export type Point = typeof points[number];
 export interface Entry {
   id:string;
@@ -23,6 +25,7 @@ export interface Entry {
   input?:string;
   initial?:string;
   panels?:string[];
+  profile?:Profile;
 }
 export type Contributions = Partial<Record<Point,Entry[]>>;
 const ident=/^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -50,6 +53,13 @@ export function parseContributions(raw:Record<string,unknown>,panels:string[],so
       // Only built-in adapters can contact a map service. A manifest never supplies a credential destination.
       if(kind==="mapProviders"&&(!["google","baidu","amap","tianditu"].includes(id)||
         Object.keys(row).some(k=>k!=="title"&&k!=="id")))bad();
+      // A mapping only contributes a preset. It cannot execute code or
+      // subscribe the extension to any of the mapped topics.
+      if(kind==="drivingProfiles"){
+        if(!row.id || Object.keys(row).some(k=>!["id","title","profile"].includes(k)))bad();
+        try { item.profile=validateProfile(row.profile); }
+        catch { bad(); }
+      }
       if(kind==="icons"&&(!item.path||!/^M[MLHVCSQTAZ0-9., +\-]+$/i.test(item.path)))bad();
       if(kind==="languages"){
         if(!item.locale||!/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*$/.test(item.locale)||["zh","en"].includes(item.locale))bad();

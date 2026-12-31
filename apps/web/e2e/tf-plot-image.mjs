@@ -1,4 +1,5 @@
 /** B7 TF 窗口 + Plot 游标/独立轴 + Image 标注 e2e。 */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 const browser = await chromium.launch();
 // 视口要够高：图像上方浮动的工具条会随面板宽度换成两行，下面还得留出拖拽画框的空间
@@ -124,8 +125,7 @@ const boxesDrawn = await page.evaluate(() => {
 console.log("Image 标注:", JSON.stringify(imgAnnot), JSON.stringify(drawOk), "wrap:", JSON.stringify(wrapBox), "按钮:", boxesDrawn);
 
 // 2) TF 窗口：功能面板窗口打开 → 树形帧列表
-await page.locator('[data-window-switch="panels"]').click();
-await page.waitForTimeout(200);
+await showSidebar(page, "panels");
 await page.locator('[data-panel-tool="tf"]').click();
 await page.waitForTimeout(1200);
 const tf = await page.evaluate(() => {

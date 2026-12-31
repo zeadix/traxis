@@ -17,7 +17,7 @@ try {
   await gallery.waitFor();
   assert.equal(await gallery.locator(".xv-header__brand img:visible").count(),1);
   const projects=await ids();
-  assert.equal(projects.length,42);
+  assert.equal(projects.length,47);
   for(const id of projects) {
     await open(id);
     const dialog=guide(id);
@@ -34,6 +34,19 @@ try {
   }
   await gallery.locator("[data-gallery-mode=featured]").click();
   assert.deepEqual(await ids(),["tracking","regression","streaming","faults"]);
+  await gallery.locator("[data-gallery-mode=topics]").click();
+  await gallery.locator("[data-gallery-feature=driving]").click();
+  assert.deepEqual((await ids()).sort(),["aeb","apa","havp","highway-noa","takeover","urban-noa"]);
+  await gallery.locator("[data-launch-search]").fill("  hAvP  ");
+  assert.deepEqual(await ids(),["havp"]);
+  await open("havp");
+  await guide("havp").locator('[data-guide-time="22"]').click();
+  await page.locator('[data-demo-project="havp"] [data-moment="2"][aria-pressed=true]').waitFor();
+  await page.locator('[data-panel-type="driveParking"] [data-slot="B23"][data-target="true"]').waitFor();
+  await page.locator("[data-analysis-view]").click();
+  await page.locator('[data-panel-type="driveEvents"]').waitFor();
+  await page.locator('[data-panel-type="driveTimeline"]').waitFor();
+  await page.locator("[data-launch-home]").click();
   await gallery.locator("[data-gallery-mode=topics]").click();
   await gallery.locator("[data-gallery-feature=routes]").click();
   assert.ok((await ids()).includes("gps-recovery"));
@@ -52,5 +65,5 @@ try {
   await guide("tracking").locator('[data-guide-time="11"]').click();
   await page.locator('[data-moment="0"][aria-pressed=true]').waitFor();
   assert.deepEqual(errors,[]);
-  console.log("OK 42 local guides, featured projects, route search, Escape, focused jumps from gallery and timeline");
+  console.log("OK 47 local guides, featured projects, route search, Escape, focused jumps from gallery and timeline");
 } finally {await browser.close();}

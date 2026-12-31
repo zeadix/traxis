@@ -1,4 +1,5 @@
 /** Synthetic examples only. Exercise real playback, panel selection and editable copies. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
@@ -32,12 +33,12 @@ try {
   };
   const cases = [
     ["aeb",[0,1,2,3],[0,3,2],19.6,24],
-    ["regen",[4,5,6,17],[5,4,17],19.8,22.6],
+    ["regen",[0,4,5,6,17],[0,5,4,17],19.8,22.6],
     ["force",[8,11,14],[8,14,11],12.48,18.32],
-    ["can",[12,13,18,7],[12,13,18],12.48,20.2],
-    ["omni",[9,15,10,16],[15,10,16],4.28,18.7],
+    ["can",[0,12,13,18,7],[0,12,13,18],12.48,20.2],
+    ["omni",[9,15,10,16],[9,15,10,16],4.28,18.7],
     ["steering",[0,1,2],[1,0,2],11.95,15.92],
-    ["motorcycle",[0,1],[1],11.95,19.6],
+    ["motorcycle",[0,1],[0,1],11.95,19.6],
   ];
   await go("?lang=zh");
   for (const [id,first,second,initial,last] of cases) {
@@ -45,6 +46,11 @@ try {
     await home.click();
     await verify(first);
     await waitForTime(initial);
+    const control=at('[data-telemetry-kind="'+(id==="force"?8:id==="omni"?9:0)+'"] canvas');
+    const reading=await control.getAttribute("aria-label");
+    if(id==="regen" || id==="can")assert.match(reading,/\d+\.\d+° D .*km\/h/);
+    assert.ok(await at("[data-panel-dock]").isVisible(), id+" opens Panels");
+    await showSidebar(page, "layouts");
     const dock=at("[data-demo-dock]");
     assert.equal(await dock.locator('[data-demo-layout^="demo:'+id+':"] > svg').count(),2);
     assert.equal(await dock.locator('[data-demo-layout^="project:"]:visible').count(),10);
@@ -90,6 +96,8 @@ try {
     if (id==="regen") await choice("cell",46).click();
     await layout("demo:"+id+":1").click();
     await verify(second);
+    assert.notEqual(await control.getAttribute("aria-label"),reading,id+" control follows the playhead");
+    if(id==="motorcycle")assert.ok(await at('[data-steering-control="handlebar"]').isVisible());
     assert.equal(await time(),last.toFixed(2)+"s");
     if (id==="regen") assert.equal(await choice("cell",46).getAttribute("aria-pressed"),"true");
     if (id==="can") assert.equal(await choice("frame",2).getAttribute("aria-pressed"),"true");
@@ -166,13 +174,15 @@ try {
   await at('[data-demo-tab="2"]').click();
   await layout("auto").click();
   await at('[data-panel-type="signals"]').waitFor();
-  await at('[data-window-switch="panels"]').click();
+  await showSidebar(page, "panels");
   await at('[data-rail-type="raw"]').click();
   await at('[data-panel-type="raw"] .xv-message-meta span[title]').waitFor();
   await at('[data-rail-type="plot"]').click();
   await at('[data-panel-type="plot"] .xv-plot[data-empty=false]').waitFor();
   await page.setViewportSize({width:390,height:810});
   await go("?sample=can&lang=en&theme=dark&layout=default");
+  await verify([0]);
+  await at('[data-dock-tab-id="demoBus"]').click();
   await verify([12]);
   await scene.waitFor();
   await at('[data-dock-tab-id="demoDbc"]').click();
@@ -185,7 +195,7 @@ try {
   await at("[data-demo-project]").waitFor({state:"detached"});
   assert.deepEqual(network,[]);
   assert.deepEqual(errors,[]);
-  console.log("OK six projects, twelve layouts, playback, linked controls, save/discard, collision suffixes, compact view");
+  console.log("OK seven projects, fourteen layouts, playback, linked controls, save/discard, collision suffixes, compact view");
 } finally {
   await browser.close();
 }

@@ -7,7 +7,7 @@ try {
   await page.route("**/__blank.html", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
   await page.goto(new URL("/__blank.html", process.env.APP_URL ?? "http://localhost:5183").href);
   await page.evaluate(async () => {
-    const { PROJECTS, matchProjects, projectLayout, withProjectLayout } = await import("/src/layout/layouts.ts");
+    const { PROJECTS, matchProjects, projectLayout, withProjectLayout, driveInstruments } = await import("/src/layout/layouts.ts");
     const { previewPanels } = await import("/src/layout/previewArt.ts");
     const thumbnail = inner => previewPanels(inner.tree).map(({id,tabs,...rect}) => ({
       ...rect, type:inner.windows[id].type, tabs:tabs.map(key=>inner.windows[key].type),
@@ -52,6 +52,23 @@ try {
     const vehicle = json(0, "/vehicle/state", "max_speed", "speed_kph", "gear");
     const objects = json(2, "/perception/objects");
     const parking = top("parking", [vehicle, objects], [0, 3]);
+    const steering=json(17,"/vehicle/state","speed_kph","steering_deg");
+    const older=projectLayout("parking",[vehicle,objects],[0,3]);
+    check(!parking.demoCockpit && driveInstruments(older,[vehicle])===older,"Do not fabricate steering");
+    check(driveInstruments(older,[steering,{...steering,id:18}])===older,"Never guess duplicate channels");
+    const adapted=driveInstruments(older,[steering]);
+    check(windows(adapted).demoCockpit.bindId===17 && !windows(older).demoCockpit,"Adapt without mutating package layout");
+    check(driveInstruments(adapted,[steering])===adapted,"Do not duplicate the wheel");
+    for (const preset of ["gps","perception","parking"]) {
+      const wheel=make(preset,[steering]).demoCockpit;
+      check(wheel.bindId===17 && wheel.settings?.singleTopic && wheel.settings?.steeringFocus,preset+" steering");
+    }
+    for(const channel of [
+      json(10,"/fleet/A/vehicle/state","steering_deg"),
+      json(10,"/vehicle/motion","steering_deg"),
+      {...json(10,"/fusion/state","steering_deg"),schemaName:"traxis.demo.StreetState"},
+    ]) check(make("parking",[channel]).demoCockpit.bindId===10,"Namespaced and synthetic vehicle states");
+    check(!make("parking",[json(10,"/robot/odom","steering_deg")]).demoCockpit,"Do not treat a mobile base as a car");
     equal(plotSeriesOf(parking.plot), [{ channelId: 0, path: "speed_kph", filter: "" }], "Vehicle speed");
     check(parking.scene3d.bindId === objects.id && parking.wall, "Parking camera wall and objects");
     const camera = ros(3, "/camera", "sensor_msgs/msg/CompressedImage");
@@ -98,12 +115,13 @@ try {
     equal(generic.scene3d.settings.sceneChannels,[11,10],"Only supported geometry consumes a ROS 3D slot");
     const amr = top("amr", [scan,path,tf,camera,ros(28,"/map","nav_msgs/msg/OccupancyGrid"),
       ros(29,"/odom","nav_msgs/msg/Odometry"),json(30,"/robot/speed","speed_mps")]);
-    check(amr.navigation.bindId===28 && amr.raw.bindId===29,"Grid and odometry");
+    check(amr.navigation.bindId===28 && amr.raw.bindId===29 && amr.demoChassis.bindId===29,"Grid and odometry");
     const grasp = top("grasp", [cmd,joints,pose,force,camera,json(31,"/episode"),json(32,"/gripper")]);
     check(grasp.gripper.bindId===32 && grasp.episode.bindId===31,"Grasp channels");
+    check(arm.joints.settings.jointDiagram==="arm" && grasp.joints.settings.jointDiagram==="arm","Arm diagram and feedback");
     const humanoid = [joints,camera,json(33,"/balance"),json(34,"/right/tool_pose"),json(35,"/left/tool_pose")];
     check(matchProjects(humanoid.filter(c=>c.topic!=="/balance"),[])[0].id!=="humanoid","Dual wrists alone are not human evidence");
-    top("humanoid", humanoid);
+    check(top("humanoid", humanoid).joints.settings.jointDiagram==="body","Human rig");
     const tools = Object.values(projectLayout("humanoid", humanoid, []).windows).filter(w=>w.type==="toolpath");
     equal(tools.map(w=>w.bindId),[35,34],"Left and right never swap");
     const noTf = matchProjects([scan], []).find(m => m.id === "ros");
@@ -135,6 +153,17 @@ try {
     const px4 = ros(17, "/attitude", "px4_msgs/msg/VehicleAttitude");
     px4.paths = ["timestamp", "q.0", "q.1", "q.2", "q.3"];
     equal(plotSeriesOf(make("px4", [px4]).plot).map(s => s.path), px4.paths.slice(1), "Declared quaternion components");
+    const rc=ros(18,"/radio","px4_msgs/msg/InputRc");
+    const flightDeck=make("px4",[px4,rc]);
+    check(flightDeck.proA1.bindId===17 && flightDeck.proC3.bindId===18,"Declared PX4 inputs survive topic remapping");
+    const one=make("px4",[px4]);
+    check(one.proA1.settings.singleTopic && !one.proC3,"No invented RC channels");
+    const mixed=make("px4",[{...px4,topic:"/uavA/fmu/out/vehicle_attitude"},{...rc,topic:"/uavB/fmu/out/input_rc"}]);
+    check(mixed.proA1.settings.unbound && !mixed.proC3,"Do not join sensor inputs across aircraft");
+    const duplicate=make("px4",[px4,{...px4,id:19}]);
+    check(duplicate.proA1.settings.unbound,"Duplicate attitude inputs require a choice");
+    const demo=make("px4",[{...json(23,"/gust-flight/state","roll_deg","pitch_deg","rc.0"),schemaName:"traxis.pro.quad-flight"}]);
+    check(demo.proA1.bindId===23 && demo.proC3.bindId===23,"Flight example supplies both pilots' instruments");
     const remote = top("remote", [json(15, "/system/health", "seq", "cpu_pct"), json(16, "/system/logs")]);
     check(remote.table.bindId === 15 && remote.log.bindId === 16 && plotSeriesOf(remote.plot)[0]?.path === "cpu_pct",
       "Telemetry, logs and table");

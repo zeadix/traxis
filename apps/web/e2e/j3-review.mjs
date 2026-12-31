@@ -5,6 +5,7 @@
  *  - sidecar 随包走：包目录旁 annotations.json 自动读入（HTTP 目录包）；
  *  - 导出 JSON（可分享 sidecar）与报告链接（绝对深链 + 每标注 &t=）。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 import fs from "node:fs";
 
@@ -29,8 +30,7 @@ const watch = (page) => {
 
 /** 打开 标注 单例窗 */
 const openAnnotations = async (page) => {
-  await page.locator('[data-window-switch="panels"]').click();
-  await page.waitForTimeout(200);
+  await showSidebar(page, "panels");
   await page.locator('[data-panel-tool="annotations"]').click();
   await page.waitForTimeout(600);
 };

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { lessons } from "./lessons.mjs";
 import { languages, paths, prefix, text, translator } from "./text.mjs";
 import { courses } from "./courses.mjs";
+import { drivingNotes } from "./driving.mjs";
 
 // Both the site and the tutorials use the viewer's exported registry. The
 // standalone software checkout never needs the separately published website.
@@ -50,9 +51,7 @@ function renderer(lang, viewer) {
   });
   const screenshot = (id, title = samples[id]?.title[lang]) => {
     if (!id || !existsSync(asset(id))) return "";
-    const localized = id + "-" + lang;
-    const filename = lang !== "en" && existsSync(asset(localized)) ? localized : id;
-    return `![${t.preview} · ${title}](/learn/${filename}.webp)`;
+    return `![${t.preview} · ${title}](/learn/${id}.webp)`;
   };
   function open(id, lesson = lessons.get(id)) {
     if (!viewer) {
@@ -79,6 +78,7 @@ function renderer(lang, viewer) {
     const [action, check] = translations[i];
     const layout = layouts[getLayout(lesson)];
     const source = samples[sample];
+    const [notesTitle,...notes] = drivingNotes(id,translator(lang),t);
     const kind = demo ? "demo" : tool ? "tool" : "panel";
     const meta = row([link("learn"), registry.groups[group][lang], t[kind], "`" + id + "`"]);
     return page("panels/" + id, title[lang],
@@ -93,15 +93,26 @@ function renderer(lang, viewer) {
       action,
       "**" + t.goal + "**  \n" + check,
       screenshot(sample),
+      ...(notesTitle ? ["## " + notesTitle,...notes] : []),
       "::: tip " + t.problem + "\n" + t.errors[issue] + "\n:::",
       "## " + t.related,
       row(related.split(" ").map(panelLink)),
+      notesTitle && id !== "driveFunctions" && link("panels/driveFunctions#mapping", t.mapping),
       row([link("projects#case-"+sample,t.projects), link("learn")]),
     );
   }
   function index() {
+    const tr = translator(lang);
+    const {samples, panels, layouts} = registry;
     return page("learn", t.learn, t.intro,
-      link("toolchain", "0.3.0 · " + translator(lang)("从一次录制到一份复盘报告|From capture to a review report|Von der Aufnahme zum Prüfbericht|De la capture au rapport d’analyse|収録から検証レポートまで")),
+      row([
+        "traxis " + registry.version,
+        link("projects", samples.length + tr(" 个示例| examples| Beispiele| exemples| 件のサンプル")),
+        panels.length + tr(" 个面板与工具| panels and tools| Panels und Werkzeuge| panneaux et outils| 件のパネルとツール"),
+        layouts.length + tr(" 套布局| layouts| Layouts| dispositions| 種類のレイアウト"),
+      ]),
+      row([link("basics#instruments", t.instruments), panelLink("driveParking"), panelLink("driveEvents"), link("panels/driveFunctions#mapping",t.mapping)]),
+      link("toolchain", tr("从一次录制到一份复盘报告|From capture to a review report|Von der Aufnahme zum Prüfbericht|De la capture au rapport d’analyse|収録から検証レポートまで")),
       '<div class="learn-tracks">', paths.slice(1).map(id => link(id)).join(" "), "</div>",
       open("wall"), screenshot("fusion"),
       ...groups.flatMap(group => [

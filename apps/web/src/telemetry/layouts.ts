@@ -1,8 +1,7 @@
 import {deviceTitle} from "../pro/recommend";
 import { t } from "../i18n";
 import { toast } from "../ui/Toast";
-import { defaultOuter, getNamedLayout, listNamedLayouts, putNamedLayout, SINGLETON_LAYOUTS,
-  SINGLETON_PANELS, SINGLETON_TIMELINE, TEMPLATE_DEFS, SINGLETON_TOPICS, SINGLETON_WORKSPACE, type ChannelLike,
+import { defaultOuter, getNamedLayout, listNamedLayouts, putNamedLayout, TEMPLATE_DEFS, type ChannelLike,
   type WorkspaceLayoutV2 } from "../panels/registry";
 import { singleWorkspace } from "../dock/workspaces";
 import { projects } from "../layout/projects";
@@ -15,22 +14,9 @@ import { copyName, demoArrangement, demoEntry, demoInner, demoId, demos, type De
 const arrangement = () => demoArrangement(window.innerWidth, window.innerHeight);
 
 export function initialDemoLayout(project: DemoId, channels: ChannelLike[]): WorkspaceLayoutV2 {
-  const compact = arrangement();
-  const sidebar = window.innerWidth >= 860;
-  const width = Math.max(17, Math.min(28, Math.round(26000 / window.innerWidth)));
   return {
     version: 2, ...defaultOuter(), layoutEntry: demoEntry(project, 0),
-    inner: demoInner(project, 0, channels, compact),
-    outerTree: {
-      type: "split", direction: "column", splitPercentages: [82,18],
-      children: [
-        sidebar ? {
-          type: "split", direction: "row", splitPercentages: [width,100-width],
-          children: [{ type: "tabs", tabs:[SINGLETON_LAYOUTS,SINGLETON_PANELS,SINGLETON_TOPICS], activeTabIndex:0 }, SINGLETON_WORKSPACE],
-        } : SINGLETON_WORKSPACE,
-        SINGLETON_TIMELINE,
-      ],
-    },
+    inner: demoInner(project, 0, channels, arrangement()),
   };
 }
 
@@ -38,25 +24,13 @@ export function initialDemoLayout(project: DemoId, channels: ChannelLike[]): Wor
 export function fitDemo(project: DemoId, channels: ChannelLike[], current: WorkspaceLayoutV2) {
   const index = demos[project].layouts.findIndex((_, i) => current.layoutEntry === demoEntry(project,i));
   if (current.desk || Object.keys(current.extraWorkspaces ?? {}).length || index < 0) return current;
-  const base = initialDemoLayout(project,channels);
   const inner = demoInner(project,index,channels,arrangement());
   const sameShape = (a: unknown, b: unknown) => {
     const key = (x:unknown) => JSON.stringify(x, (k,v) => k === "activeTabIndex" || k === "splitPercentages" ? undefined : v);
     return key(a) === key(b);
   };
-  // A user closing, splitting or moving a dock must survive a reload. Only
-  // switch between the original wide and compact arrangements at a breakpoint.
-  const compact = {type:"split",direction:"column",children:[SINGLETON_WORKSPACE,SINGLETON_TIMELINE]};
-  const wide = {type:"split",direction:"column",children:[
-    {type:"split",direction:"row",children:[{type:"tabs",tabs:[SINGLETON_LAYOUTS,SINGLETON_PANELS,SINGLETON_TOPICS]},SINGLETON_WORKSPACE]},
-    SINGLETON_TIMELINE,
-  ]};
-  const original = sameShape(window.innerWidth < 860 ? wide : compact, current.outerTree);
-  return {
-    ...current,
-    outerTree: original ? base.outerTree : current.outerTree,
-    inner: sameShape(inner.tree,current.inner.tree) ? current.inner : inner,
-  };
+  // Sidebar sizing is a display concern. Never undo a closed or moved dock on resize.
+  return sameShape(inner.tree,current.inner.tree) ? current : {...current, inner};
 }
 
 export function recommendedLayouts(project: DemoId, channels: ChannelLike[], current: WorkspaceLayoutV2) {

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createTelemetrySource} from "./source.ts";
-import {demoInner, demoId} from "./projects.ts";
+import {demoInner, demoId, supportsInstrument} from "./projects.ts";
+import {channelsFor} from "../pro/signals.ts";
 import {readImage} from "../imageFetch.ts";
 import {cameras} from "./cityRig.ts";
 
@@ -31,18 +32,29 @@ test("fusion exposes four indexed cameras, calibrated scene, cloud and speed in 
   }
   assert.equal(ds.image_message(cloud,0),"");
   assert.equal(ds.decodedAt(state,14e9).speed_mps,0);
+  assert.equal(ds.decodedAt(state,14e9).steering_deg,32);
+  assert.equal(supportsInstrument("fusion","demoCockpit"),false);
+  const unrelated=[{id:77,topic:"/vehicle/state",paths:["speed_kph","steering_deg"]}];
+  for (const id of ["fusion","lidar"]) {
+    const {demoCockpit}=demoInner(id,0,unrelated).windows;
+    assert.equal(demoCockpit.bindId,null);
+    assert.deepEqual(channelsFor(demoCockpit,unrelated),[]);
+  }
   for (const mode of [false,true,"side"]) {
-    const {windows:a}=demoInner("fusion",0,channels,mode);
-    const {windows:b}=demoInner("fusion",1,channels,mode);
-    for (const w of [a,b]) {
+    const a=demoInner("fusion",0,channels,mode);
+    const b=demoInner("fusion",1,channels,mode);
+    for (const {windows:w,tree} of [a,b]) {
       assert.deepEqual(w.scene3d.settings.sceneChannels,[scene,cloud]);
       assert.equal(w.scene3d.settings.robotFixedFrame,"base_link");
       assert.equal(w.plot.bindId,state);
       assert.equal(w.plot.settings.series[0].path,"speed_mps");
+      assert.equal(w.demoCockpit.settings.steeringFocus,true);
+      assert.deepEqual(channelsFor(w.demoCockpit,channels).map(c=>c.id),[state]);
+      if(mode)assert.equal(tree.children[1].tabs[0],"demoCockpit");
     }
-    assert.equal(a.wall.settings.wallPlan.projection.scene,"/perception/objects");
-    assert.equal(b.image.bindId,image[0].id);
-    assert.equal(b.image.settings.overlayScene,scene);
+    assert.equal(a.windows.wall.settings.wallPlan.projection.scene,"/perception/objects");
+    assert.equal(b.windows.image.bindId,image[0].id);
+    assert.equal(b.windows.image.settings.overlayScene,scene);
   }
   ctl.abort();
   await assert.rejects(createTelemetrySource(url,ctl.signal),{name:"AbortError"});

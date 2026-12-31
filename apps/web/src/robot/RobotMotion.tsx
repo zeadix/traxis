@@ -8,6 +8,7 @@ import "../pro/robot/limbs.css";
 import { Button } from "../ui/Button";
 import { TopicSelect } from "../ui/TopicSelect";
 import { poses } from "./kinematics";
+import { jointDiagram } from "./jointDiagram";
 import { isJointFeedback } from "./robotSignals";
 import { useRobot, type Robot } from "./useRobot";
 import { angleError, atOrBefore, commandAgeNs, display, distance, jointSide, jointValues, list, pose,
@@ -37,12 +38,37 @@ function select(robot:Robot, channel:Input, name:string) {
   robot.selectJoint(name);
 }
 
+function JointFigure({robot,rows,body}:{robot:Robot;rows:Map<string,Joint>;body:boolean}) {
+  const {model,selectedJoint}=robot;
+  const drawing=useMemo(()=>model && jointDiagram(model,rows,body),[model,rows,body]);
+  if (!drawing) return <div className="rb-rig">{word("incompleteJoints")}</div>;
+  const {pieces,pivots,viewBox,radius,missing}=drawing;
+  return <div className="rb-rig">
+    <svg data-joint-diagram={body?"body":"arm"} viewBox={viewBox} role="img"
+      aria-label={word("joints")+" · "+word("actual")+" · "+model?.name}>
+      {pieces.map(({outline,tone,link,joint},index)=>
+        <path key={index} data-tone={tone} data-active={!!joint&&joint===selectedJoint} d={outline}>
+          <title>{link}</title>
+        </path>)}
+      {pivots.map(({x,y,joint})=><g key={joint} transform={"translate("+x+" "+y+")"}
+        data-joint-pivot={joint} data-active={joint===selectedJoint}>
+        <title>{joint}</title>
+        <circle r={radius*(joint===selectedJoint?1.6:1)}/>
+        <circle r={radius*.54}/>
+      </g>)}
+    </svg>
+    {missing && <small>{word("incompleteJoints")}</small>}
+  </div>;
+}
+
 export function JointPanel(p:Main) {
   const {input,ds,timeNs,channels,win,set}=p;
   const robot=useRobot(ds,channels,timeNs);
   const command=useInput(p,"jointCommand","commandChannel",input.channel,input.ns);
   const linked=aligned(input.ns,command.ns);
-  const rows=useMemo(()=>jointValues(input.value),[input.value]);
+  // An unmatched desired-only command cannot drive the feedback diagram.
+  const rows=useMemo(()=>jointValues(input.value.desired != null && input.value.actual == null
+    ? {...input.value,desired:undefined} : input.value),[input.value]);
   const commands=useMemo(()=>jointValues(command.value),[command.value]);
   const specs=useMemo(()=>new Map(robot.model?.joints.map(j=>[j.name,j])),[robot.model]);
   const [query,search]=useState("");
@@ -62,6 +88,13 @@ export function JointPanel(p:Main) {
       name.toLowerCase().includes(query.trim().toLowerCase());
   }),[known,query,side]);
   const plot=win.type==="jointplot";
+  const diagram=win.settings?.jointDiagram;
+  // Limit the secondary SVG view to primitive-based, reasonably sized models.
+  // The full feedback table remains usable for mesh robots and larger rigs.
+  const rig=useMemo(()=>!plot && (diagram==="arm" || diagram==="body") &&
+    robot.model && robot.model.joints.length<=128 &&
+    robot.model.links.some(link=>link.visuals.some(v=>v.type!=="mesh")) &&
+    robot.model.links.reduce((count,link)=>count+link.visuals.length,0)<=256,[robot.model,diagram,plot]);
   const l=robotLabels(getLang()!=="zh");
   const groups=useMemo(()=>limbGroups(labels),[labels]);
   const grouped=groups.size>1;
@@ -107,6 +140,8 @@ export function JointPanel(p:Main) {
         value={query} onChange={e=>search(e.target.value)}/>
     </Bar>}
     {plot ? <JointHistory p={p} command={command} robot={robot} names={labels} focusJoint={focusJoint}/> :
+      <div className="rb-joint-body">
+      {rig && <JointFigure robot={robot} body={diagram==="body"} rows={rows}/>}
       <div className="rb-scroll">
         <table className="rb-joints" ref={table}>
           <thead><tr>
@@ -155,6 +190,7 @@ export function JointPanel(p:Main) {
               })}</tbody>;
           })}
         </table>
+      </div>
       </div>}
     {plot ? <Notice>{issue}</Notice> :
       <small className="rb-explain" data-warning={!!issue}>{issue || word("units")}</small>}

@@ -39,6 +39,7 @@ type Leaf = Exclude<Category, "pinned" | "robot"> | RobotSection;
 export const locations = {
   video: "vision", wall: "vision", image: "vision",
   scene3d: "space", map: "space", trajectory: "space",
+  driveMode:"vehicle", driveFunctions:"vehicle", driveParking:"vehicle", driveTimeline:"vehicle", driveEvents:"vehicle",
   demoCockpit: "vehicle", demoWheels: "vehicle", demoTracking: "vehicle", demoAssist: "vehicle",
   joints: "motion", jointplot: "motion", robotstate: "motion", demoJointCurve: "motion", demoImu: "motion",
   demoArm: "manipulation", endpose: "manipulation", toolpath: "manipulation", gripper: "manipulation",
@@ -63,6 +64,7 @@ const aliases: Partial<Record<Category | RobotSection, StringKey>> = {
   mobility: "ux.mobileAlias", air: "ux.airAlias", marine: "ux.marineAlias", can: "ux.busAlias",
 };
 const panelAliases: Partial<Record<PanelType, StringKey>> = {
+  demoCockpit: "demo.steeringWheel",
   proC2: "ux.actuatorAlias", demoImu: "ux.inertialAlias", joints: "ux.jointAlias", jointplot: "ux.jointAlias",
 };
 
@@ -80,7 +82,7 @@ export function catalogEntry(
   const group = robot ? "robot" : leaf;
   const terms = searchNames(title, categories[group], aliases[group], section && robotSections[section],
     section && aliases[section], alias, panelAliases[type]);
-  return { type, icon, title, group, section, keywords: [type, terms, topic, keywords[type]].join(" ") } as const;
+  return { type, icon, title, group, section, keywords: [type, terms, topic, keywords[type], type.startsWith("drive") ? "ADAS APA RPA AVP HAVP NOA ACC AEB Autoware Apollo" : ""].join(" ") } as const;
 }
 
 function isRobotSection(leaf: Leaf): leaf is RobotSection {

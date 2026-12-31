@@ -203,7 +203,12 @@ export function normalize(data: Signals): Signals {
   };
   for (const [topic, payload] of topics) {
     const src = object(payload);
-    add(topicValues(topic, src));
+    // A remapped PX4 topic keeps its declared message type. Other sensor
+    // arrays named "q" or "values" have no implied frame or calibration.
+    const schema=topic===data.$primary ? data.$primarySchema : undefined;
+    if (typeof schema==="string" && /^px4_msgs\/(?:msg\/)?VehicleAttitude$/.test(schema)) add(attitude(src.q,"NED"));
+    else if (typeof schema==="string" && /^px4_msgs\/(?:msg\/)?InputRc$/.test(schema)) add(topicValues("/fmu/out/input_rc",src));
+    else add(topicValues(topic, src));
     if (/signal_?k/i.test(topic)) {
       add(signalK(src));
       for (const update of list(src.updates)) {

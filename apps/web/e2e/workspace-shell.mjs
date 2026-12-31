@@ -1,3 +1,4 @@
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183";
@@ -58,7 +59,7 @@ try {
   assert.equal(await space("workspace").locator("[data-panel-id]").count(),5);
   await click("[data-workspace-add]");
   await space("workspace-3").locator(".xv-blank-workspace").waitFor();
-  await click("[data-window-switch=panels]");
+  await showSidebar(page, "panels");
   await click("[data-rail-type=raw]");
   assert.equal(await space("workspace-3").locator('[data-panel-type="raw"]').count(),1);
   await page.reload();

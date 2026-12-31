@@ -25,26 +25,24 @@ In the desktop app, open the multi-camera drive, seek to 14 seconds and select t
 
 [Website](https://traxis.zeadix.com/en/)　·　[Try in your browser](https://traxis.zeadix.com/app/?lang=en&sample=fusion)　·　[All examples](https://traxis.zeadix.com/en/examples/)　·　[Download](https://traxis.zeadix.com/en/download/)　·　[Tutorials](https://traxis.zeadix.com/docs/guide/learn.html)
 
-[![Multi-camera drive — Four camera views, a street point cloud and vehicle speed at 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=en&skin=cloud&theme=light)
+[![Multi-camera drive at 14 s with the panel list, street point cloud, four cameras, steering wheel and speed plot](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=en&skin=cloud&theme=light)
 
-[Light themes](#light-themes) · [Highlights](#highlights) · [Project gallery](#project-gallery) · [Local development](#local-development) · [Build and packaging](#build-and-packaging) · [Tests](#tests) · [Using traxis](#using-traxis) · [Extensions](#extensions)
+[Driving and parking](#driving-and-parking) · [Light themes](#light-themes) · [Highlights](#highlights) · [Project gallery](#project-gallery) · [Local development](#local-development) · [Build and packaging](#build-and-packaging) · [Tests](#tests) · [Using traxis](#using-traxis) · [Extensions](#extensions)
 
-## 0.3.0 · From capture to a review report
+## 0.3.4 · Driver assistance and parking
 
-- **Segmented recording**　Save a device recording task by topic and message type. Set camera encoding, segment duration and storage limits. Pause and resume a test run. Changing encoding starts a segment and clears the event prebuffer.
-- **Continuous replay**　Use Open to select sealed XVP segments or local indexed MCAP files. Match channel definitions and avoid overlapping times. Scrub across a boundary to compare the cameras and plots.
-- **Global events and diagnostics**　Scan the timeline for missing data, TF gaps and calibration issues. Group up to eight conditions, such as speed above 60 km/h AND braking above 80%. Check field units, jump to a match and export all results.
-- **Inspect the scene**　Follow a target by channel and object ID in 3D and optionally keep its GLB locally. Jump to GPS recovery on the map and check the valid distance. Select a device by ID and zoom into its signal.
-- **Share findings**　Group recordings by project. Filter events, add conclusions and up to six screenshots, then export an HTML report. Team indexes track permissions, revisions and conflicts.
-- **Data tools**　Inspect sizes and rates in Data source → Track analysis. Verify the recording and benchmark reads with the CLI. Use repair only for a truncated directory with intact payloads and choose a new output file.
-- **Online and offline**　Loop the camera wall alongside point clouds and plots. Short clips reuse compressed inputs and point clouds reuse GPU buffers. Interrupted reads can resume on matching resource versions. Cache and verify examples before going offline.
-- **Extensions and development**　Review extension permissions and share derived topics with API 3. Read local XVP video packets by timestamp with optional decoder preroll in Python. Back up the workspace before desktop updates.
+Open [Driver takeover at 16 s](https://traxis.zeadix.com/app/?sample=takeover&t=16&lang=en). The system requests a takeover at 13 s. The driver steers at 16 s and brakes at 19 s. Use the replay button beside the steering event to review the five seconds on either side, then filter the events and export them as JSON.
+
+- **Review five 3D drives.** Try APA parking assist, HAVP memory parking, highway and urban NOA, or driver takeover. Each example has two layouts and three key moments. Both layouts show driving mode and steering alongside the scene.
+- **Map your own signals.** Match Autoware, Apollo or custom reports by message type. Save field paths and enum mappings with the layout, apply them across driving panels or share a JSON profile.
+- **Inspect device inputs.** In the examples, compare steering with the road, robot joint angles with foot contacts, RC inputs with aircraft attitude, or rudder angle with propeller speeds.
+- **Set up the workspace.** Examples open on **Panels**, next to **Topics** and **Layouts** on the left. In a blank workspace the panel list and layout list are both visible.
 
 [From capture to a review report ↗](https://traxis.zeadix.com/docs/guide/toolchain.html) · [CLI](docs-site/reference/cli/index.md) · [Python SDK](crates/xvdata-py/README.md)
 
 ## Light themes
 
-Click a screenshot to open the same example, layout and theme in English. The shared screenshots show the Chinese interface.
+All project screenshots use the English interface. Select an image to open that example at the same time, with the same layout and theme.
 
 | Steering and lane changes | Quadruped inspection |
 | --- | --- |
@@ -60,7 +58,7 @@ Click a screenshot to open the same example, layout and theme in English. The sh
 
 - **Stream large recordings.** Seek to a timestamp and traxis fetches the indexed XVP chunks and video frames first, then prefetches the next interval over HTTP Range. [Playback measurements](https://traxis.zeadix.com/en/performance/)
 - **Trace an event.** Drop an MCAP file into the viewer. Compare camera overlays, 3D objects and raw messages, then loop an interval on the plot. [Signal analysis](https://traxis.zeadix.com/docs/guide/panels/signals.html)
-- **Arrange your workspace.** Split windows, stack tabs or generate layouts from topics. Share layouts as JSON. Four skins support light and dark modes in five languages. [61 layouts](https://traxis.zeadix.com/en/templates/)
+- **Arrange your workspace.** Split windows, stack tabs or generate layouts from topics. Share layouts as JSON. Four skins support light and dark modes in five languages. [71 layouts](https://traxis.zeadix.com/en/templates/)
 - **Record remotely.** Control a Linux recorder from the viewer, split recordings and download the results. Convert MCAP files in batches. [Tools](https://traxis.zeadix.com/docs/guide/toolchain.html)
 - **Integrate your tools.** Add panels, windows and menu commands with API v3 or embed the viewer in your own page. [Extension guide](https://traxis.zeadix.com/docs/guide/extend.html)
 
@@ -78,6 +76,8 @@ Open **3D → Models and devices**. Try the city braking example, choose **Built
 
 ## Project gallery
 
+The 42 linked screenshots cover 34 synthetic projects in seven groups. Select an image to open the example or a panel name to read its guide.
+
 [Sensors and ROS](#sensors-and-ros) · [Vehicles and energy](#vehicles-and-energy) · [Arms and tactile sensing](#arms-and-tactile-sensing) · [Legged robots and humanoids](#legged-robots-and-humanoids) · [Mobile bases and loads](#mobile-bases-and-loads) · [Aircraft and flight control](#aircraft-and-flight-control) · [Marine navigation and sonar](#marine-navigation-and-sonar)
 
 ### Sensors and ROS
@@ -93,6 +93,21 @@ Open **3D → Models and devices**. Try the city braking example, choose **Built
 | Trace a laser scan to its source message. [Topic graph](https://traxis.zeadix.com/docs/guide/panels/topicGraph.html) · [Raw](https://traxis.zeadix.com/docs/guide/panels/raw.html) · [Full size](docs/images/projects/misc-ros2.webp) | Compare the planned route with odometry. [Robot navigation](https://traxis.zeadix.com/docs/guide/panels/navigation.html) · [Full size](docs/images/projects/amr.webp) |
 
 ### Vehicles and energy
+
+| APA parking assist | HAVP memory parking |
+| --- | --- |
+| [![APA parking assist · 17.5 s](docs/images/projects/apa.webp)](https://traxis.zeadix.com/app/?sample=apa&lang=en&skin=studio&theme=light&t=17.5) | [![HAVP memory parking · 22 s](docs/images/projects/havp.webp)](https://traxis.zeadix.com/app/?sample=havp&lang=en&skin=cloud&theme=dark&t=22) |
+| 17.5 s · Find the obstacle that pauses parking at 42%. [Smart parking](https://traxis.zeadix.com/docs/guide/panels/driveParking.html) · [Full size](docs/images/projects/apa.webp) | 22 s · Check who controls steering and speed in reverse. [Driving mode](https://traxis.zeadix.com/docs/guide/panels/driveMode.html) · [Full size](docs/images/projects/havp.webp) |
+
+| Highway NOA | Urban NOA |
+| --- | --- |
+| [![Highway NOA · 10.5 s](docs/images/projects/highway-noa.webp)](https://traxis.zeadix.com/app/?sample=highway-noa&lang=en&skin=cockpit&theme=dark&t=10.5) | [![Urban NOA · 13 s](docs/images/projects/urban-noa.webp)](https://traxis.zeadix.com/app/?sample=urban-noa&lang=en&skin=paper&theme=light&t=13) |
+| 10.5 s · Check automatic lane change (ALC) in 3D. [Driving functions](https://traxis.zeadix.com/docs/guide/panels/driveFunctions.html) · [Full size](docs/images/projects/highway-noa.webp) | 13 s · Trace the warning at 11 s and braking at 12 s. [Driving timeline](https://traxis.zeadix.com/docs/guide/panels/driveTimeline.html) · [Full size](docs/images/projects/urban-noa.webp) |
+
+| Driver takeover | Fleet GPS recovery |
+| --- | --- |
+| [![Driver takeover · 16 s](docs/images/projects/takeover.webp)](https://traxis.zeadix.com/app/?sample=takeover&lang=en&skin=studio&theme=light&t=16) | [![Fleet GPS recovery · 23 s](docs/images/projects/gps-recovery.webp)](https://traxis.zeadix.com/app/?sample=gps-recovery&lang=en&skin=cloud&theme=dark&t=23) |
+| 16 s · Measure the delay between request and steering. [Takeovers and incidents](https://traxis.zeadix.com/docs/guide/panels/driveEvents.html) · [Full size](docs/images/projects/takeover.webp) | 23 s · Compare the turn with the recovered GPS track. [Map](https://traxis.zeadix.com/docs/guide/panels/map.html) · [Full size](docs/images/projects/gps-recovery.webp) |
 
 | Urban emergency braking | Motorcycle cornering |
 | --- | --- |
@@ -185,7 +200,7 @@ python3 scripts/restore-fixtures.py
 pnpm --dir apps/web dev --port 5183 --strictPort
 ```
 
-[Viewer](http://localhost:5183/?lang=en) · [Multi-camera drive](http://localhost:5183/?lang=en&sample=fusion) · [Urban LiDAR point cloud](http://localhost:5183/?lang=en&sample=lidar) · [Video decoding](http://localhost:5183/?lang=en&pkg=/samples/drive)
+[Viewer](http://localhost:5183/?lang=en) · [Driver takeover](http://localhost:5183/?sample=takeover&t=16&lang=en) · [Multi-camera drive](http://localhost:5183/?lang=en&sample=fusion) · [Urban LiDAR point cloud](http://localhost:5183/?lang=en&sample=lidar) · [Video decoding](http://localhost:5183/?lang=en&pkg=/samples/drive)
 
 The desktop app and browser tests use port 5183. Keep private XVP directories in `apps/web/.dev-samples/my-drive/` and open `?pkg=/my-drive`. Development and preview serve these files locally. Keep them out of `public/` and never expose the server to the internet.
 
@@ -408,7 +423,9 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### Start page and layouts
 
-The start page lists 42 synthetic projects. The browser generates 30 on demand. Eleven use existing sample packages. The camera replay offers three single-file XVP profiles. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. To change the interface language, open the globe menu to the right of the light/dark toggle.
+The start page lists 47 synthetic projects. The browser generates 35 on demand. Eleven use existing sample packages. Camera replay offers three published single-file XVP profiles plus a local 9 × 1080p30 profile. Choose a card for its recommended layout or a recent project to resume your draft. Press `Esc` to enter the workspace. Click the traxis logo to return. To change the interface language, open the globe menu to the right of the light/dark toggle.
+
+Of the 47 examples, 41 show instruments for the device or signals involved. The six ROS examples focus on messages, images and spatial data. Use **Panels** on the left to add a view, **Topics** to find the source signal and **Layouts** to switch views. Resizing the window preserves docks you moved or closed.
 
 Open **Featured** for tracking, A/B comparison, camera replay or fault diagnosis. Use **By feature** to find other projects. Each **Quick guide** links to a specific time and explains what to check. Reopen it from the timeline. **Hands-on labs** offers eight exercises, including recording, conversion, redaction and private library search. Progress stays on this device.
 
@@ -420,10 +437,10 @@ Drag a window to split it or stack it as a tab. Workspaces can stack only with o
 
 Use `Ctrl+K` to find panels, topics and fields. Topic search ignores case and surrounding spaces. `VhStAtE` matches `/vehicle/state`. Confirm with Enter. For custom devices, bind fields in panel settings and verify units. A multiplier of `3.6` converts m/s to km/h. Coordinate labels alone do not transform data.
 
-[Basics](https://traxis.zeadix.com/docs/guide/basics.html) · [Projects](https://traxis.zeadix.com/docs/guide/projects.html) · [Panel reference](https://traxis.zeadix.com/en/panels/)
+[Basics](https://traxis.zeadix.com/docs/guide/basics.html) · [Projects](https://traxis.zeadix.com/docs/guide/projects.html) · [81 panels and tools](https://traxis.zeadix.com/en/panels/)
 
 <details>
-<summary>Local shortcuts for all 42 projects</summary>
+<summary>Local shortcuts for all 47 projects</summary>
 
 | Project | What to inspect |
 | --- | --- |
@@ -435,6 +452,11 @@ Use `Ctrl+K` to find panels, topics and fields. Topic search ignores case and su
 | [Fleet GPS recovery](http://localhost:5183/?sample=gps-recovery&lang=en) | Two vehicles, route deviation |
 | [Raw protocol logs](http://localhost:5183/?sample=protocols&lang=en) | CAN + DBC · MAVLink · ULog · AIS |
 | [Motor audio and video](http://localhost:5183/?sample=acoustics&lang=en) | Bearing rattle and vibration |
+| [APA parking assist](http://localhost:5183/?sample=apa&lang=en) | Bay choice · Pause · Replan |
+| [HAVP memory parking](http://localhost:5183/?sample=havp&lang=en) | Localization · Saved route · Park in |
+| [Highway NOA](http://localhost:5183/?sample=highway-noa&lang=en) | Assistance · Lane change · Centering |
+| [Urban NOA](http://localhost:5183/?sample=urban-noa&lang=en) | Crossing · Braking · Restart |
+| [Driver takeover](http://localhost:5183/?sample=takeover&lang=en) | Request · Steering override · Brake |
 | [Urban emergency braking](http://localhost:5183/?sample=aeb&lang=en) | Cockpit · Brake response · AEB |
 | [Regenerative braking](http://localhost:5183/?sample=regen&lang=en) | 96 cells · Current · Motor |
 | [Robot arm force control](http://localhost:5183/?sample=force&lang=en) | Joint angles · Wrist force and torque |
@@ -474,9 +496,19 @@ Use `Ctrl+K` to find panels, topics and fields. Topic search ignores case and su
 
 [Full walkthrough in Chinese](README.zh-CN.md#启动页与项目布局)
 
+### Driving and parking
+
+Open [APA parking assist at 17.5 s](http://localhost:5183/?sample=apa&lang=en&t=17.5) locally. Compare the obstacle in the overhead and 3D views. The car is reversing into B23 and pauses at 42%. Play to 27 s to see the car finish parking after replanning, with 0 m remaining. In the steering wheel settings, choose **Cockpit** to show the speedometer and pedals.
+
+Under **Panels → Automotive**, add **Driving mode**, **Driving functions**, **Smart parking**, **Driving timeline** or **Takeovers and incidents**. Check who controls steering and speed separately from the active function, phase and reason.
+
+- **Panel settings → Signal mapping** lets you assign a topic, a dotted field path and one value per line, such as `1=SEARCHING`. Check the schema first. The value `4` means manual in Autoware `ControlModeReport.mode`, remote operation in `OperationModeState.mode` and emergency mode in Apollo `Chassis.driving_mode`. You can save profiles locally or load presets from extensions via `contributes.drivingProfiles`.
+- **Scan loaded recording range** covers only the current window of a segmented recording. Expired reports leave gaps. Check for partial results before exporting. A scan covers up to 250,000 messages, 128 MiB of payloads and 24,000 state intervals.
+- In the event JSON, `log_time_ns` is the original log time and `workspace_time_ns` includes the comparison offset. Both are nanosecond strings.
+
 ### Cameras and LiDAR
 
-The 30-second street scene runs at 10 Hz with four 800 × 450 cameras. Seek to 14 s for the crossing or 24 s for oncoming traffic. Use the 3D control on the camera wall to toggle projections. Geometric overlays can include occluded objects. In the LiDAR example, switch between height and intensity on `/lidar/points`.
+The 30-second street scene runs at 10 Hz with four 800 × 450 cameras. Seek to 14 s for the crossing or 24 s for oncoming traffic. Use the 3D control on the camera wall to toggle projections. Geometric overlays can include occluded objects. In the LiDAR example, switch between height and intensity on `/lidar/points`. Both layouts keep steering and the speed plot visible.
 
 The render monitor reports actual refresh rates and fallback reasons. Automatic 3D rendering tries WebGPU, WebGL2 and Canvas 2D in order. WebCodecs alone does not confirm hardware decoding. Each 3D panel can follow the app theme or use custom colors.
 
@@ -498,11 +530,13 @@ node e2e/robot-workspaces.mjs
 
 ### Review a drive
 
-[Engineering workspace](http://localhost:5183/?lang=en&pkg=/samples/drive&desk=engineering&t=15) · [Focus mode](http://localhost:5183/?lang=en&pkg=/samples/drive&desk=focus&t=15)
+[Engineering workspace](http://localhost:5183/?lang=en&pkg=/samples/drive&desk=engineering&t=15&skin=studio&theme=light) · [Focus mode](http://localhost:5183/?lang=en&pkg=/samples/drive&desk=focus&t=15)
 
 ![Point cloud, camera test patterns and plots at 15 s](docs/images/workbench.png)
 
-The test patterns help check video synchronization. Double-click a camera to enlarge it or drag its title to swap positions. In signal analysis, find intervals where `speed_kph` on `/vehicle/state` exceeds 30 for two seconds. Select the third hit and loop 12.4–17.6 s.
+The test patterns help check video synchronization. Double-click a camera to enlarge it or drag its title to swap positions.
+
+Select **Layouts → Auto → From signals**. In **Signal analysis**, choose `speed_kph` on `/vehicle/state`. Enter `above 30 for 2 s` and select **Find events**. Select the third of five matches, then choose **Event track → Loop interval** to replay 12.4–17.6 s.
 
 ![Third speed event and loop selection](docs/images/review-event.png)
 

@@ -1,4 +1,5 @@
 /** Synthetic devices only. Run against a local dev server. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
@@ -57,6 +58,7 @@ try {
   assert.match(await wind.locator("canvas").getAttribute("aria-label"),/True to/);
   await wind.getByRole("button",{name:"Speed"}).click();
   await open("usv");
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:usv:1"]').click();
   const drive=at('[data-nav-kind=M2]');
   await drive.locator("select").selectOption("differential");
@@ -78,6 +80,7 @@ try {
   assert.equal(await mode("waterfall").getAttribute("aria-pressed"),"true");
   assert.match(await drawing.getAttribute("aria-label"),/Echo level/);
   await open("harbor-ais");
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:harbor-ais:1"]').click();
   await mode("fan").click();
   await sonar.locator('canvas[aria-label*="Beam angles"]').waitFor();

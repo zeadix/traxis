@@ -12,6 +12,7 @@
  * 跑在 /samples/drive 的默认规则布局上（&layout=default）：所有窗格独立、没有预置页签组，
  * 「Raw」即 Raw · events（raw-3，标题栏的关闭按钮可见），页签组相关计数才是被测操作自己的。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 
 const browser = await chromium.launch();
@@ -76,7 +77,7 @@ const s1 = await settle();
 check("回到起点", s1.tree === base.tree);
 
 // ---- 2. 功能面板窗口添加面板 + 「编辑」菜单里的按钮 ----
-await page.locator('[data-window-switch="panels"]').click();
+await showSidebar(page, "panels");
 await page.locator('[data-rail-type="plot"]').click();
 const added = await settle();
 check("加一个曲线面板", added.ids.split(",").length === base.ids.split(",").length + 1, added.ids);

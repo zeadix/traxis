@@ -10,6 +10,7 @@ import { gpsCandidates, gpsFields } from "../map/gps";
  */
 import { useMemo, useState } from "react";
 import type { MosaicNode } from "../dock/types";
+import {startDock} from "../dock/workspaces";
 import { STRINGS, t, type StringKey } from "../i18n";
 import {nextNamedLayout,type NamedLayoutState} from "../layout/revisions";
 import { isRosImageChannel, isRosPoseStamped, isRosSceneChannel, isRosTfChannel } from "../ros/scene";
@@ -22,7 +23,10 @@ export type { TemplatePack };
 import { demoIds, instrumentLabels, type Instrument } from "../telemetry/projects";
 import { deviceProfile, isPro, isProId, proLabels, type ProType } from "../pro/catalog";
 
+import {driveLabels, isDriving, type DriveType} from "../driving/catalog";
+
 export type PanelType =
+  | DriveType
   | ProType
   | Instrument
   | RobotType
@@ -243,6 +247,11 @@ export function visibilityOf(instance: PanelInstance | undefined): Visibility3D 
 }
 
 export const PANEL_LIBRARY: {type:PanelType; icon:import("../ui/Icon").IconName; alias?:StringKey}[] = [
+  {type:"driveMode", icon:"gauge"},
+  {type:"driveFunctions", icon:"sliders"},
+  {type:"driveParking", icon:"route"},
+  {type:"driveTimeline", icon:"activity"},
+  {type:"driveEvents", icon:"warning"},
   {type:"video", icon:"video", alias:"ux.cameraAlias"},
   {type:"wall", icon:"layers", alias:"ux.cameraAlias"},
   {type:"image", icon:"image"},
@@ -278,6 +287,7 @@ export const PANEL_LIBRARY: {type:PanelType; icon:import("../ui/Icon").IconName;
 
 export const PANEL_LABEL: Record<PanelType, StringKey> = {
   ...proLabels,
+  ...driveLabels,
   ...instrumentLabels,
   video: "panel.video",
   raw: "panel.raw",
@@ -395,7 +405,7 @@ export const hasTopicBinding = (type: string) => isRobotPanel(type) ||
   ["video","image","scene3d","raw","table","log","gauge","states","map","trajectory","query","diagnostics","audio"].includes(type);
 
 export function channelCandidates(type: string, channels: ChannelLike[]): ChannelLike[] {
-  if (isPro(type) || Object.hasOwn(instrumentLabels,type)) return channels.filter(c=>!["image","video","pointcloud","audio"].includes(c.kind??""));
+  if (isDriving(type) || isPro(type) || Object.hasOwn(instrumentLabels,type)) return channels.filter(c=>!["image","video","pointcloud","audio"].includes(c.kind??""));
   if (isRobotPanel(type)) return robotChannels(type, channels);
   if (!hasTopicBinding(type) && type !== "plot") return [];
   if (type === "video") return channels.filter(isVideoTrackChannel);
@@ -549,7 +559,8 @@ function buildVideoGrid(ids: string[]): Node | null {
 
 /** Resolve display text without mutating saved layouts or their dirty state. */
 export function panelTitle(win: PanelInstance, channels: ChannelLike[], videoTrackIds?: number[]): string {
-  const key = PANEL_LABEL[win.type];
+  const key = win.type==="demoCockpit" && win.settings?.steeringFocus===true
+    ? "demo.steeringWheel" : PANEL_LABEL[win.type];
   const base = t(key);
   if (win.type === "extension") return win.title || String(win.settings?.extType ?? base);
   if (win.title && win.titleMode === "custom") return win.title;
@@ -801,7 +812,7 @@ export function defaultOuter(mode: "source" | "blank" = "source"): { outerWindow
     outerWindows: {
       [SINGLETON_WORKSPACE]: { id: SINGLETON_WORKSPACE, title: "view.workspace" },
       [SINGLETON_PANELS]: { id: SINGLETON_PANELS, title: "menu.panels" },
-  [SINGLETON_SETTINGS]: { id: SINGLETON_SETTINGS, title: "view.settings" },
+      [SINGLETON_SETTINGS]: { id: SINGLETON_SETTINGS, title: "view.settings" },
       [SINGLETON_LAYOUTS]: { id: SINGLETON_LAYOUTS, title: "view.layouts" },
       [SINGLETON_CONFIG]: { id: SINGLETON_CONFIG, title: "view.config" },
       [SINGLETON_VARIABLES]: { id: SINGLETON_VARIABLES, title: "view.variables" },
@@ -812,24 +823,14 @@ export function defaultOuter(mode: "source" | "blank" = "source"): { outerWindow
       [SINGLETON_COMPARE]: { id: SINGLETON_COMPARE, title: "view.compare" },
       [SINGLETON_LIVE]: { id: SINGLETON_LIVE, title: "view.live" },
       [SINGLETON_TIMELINE]: { id: SINGLETON_TIMELINE, title: "view.timeline" },
-      ...(mode === "blank" ? { [SINGLETON_TOPICS]: VIEW_SINGLETONS[SINGLETON_TOPICS] } : {}),
+      [SINGLETON_TOPICS]: VIEW_SINGLETONS[SINGLETON_TOPICS],
     },
-    outerTree: mode === "blank" ? split("row", [
-      split("column", [SINGLETON_LAYOUTS, SINGLETON_PANELS, SINGLETON_TOPICS], [38, 42, 20]),
-      SINGLETON_WORKSPACE,
-    ], [24, 76]) : split("column", [
-      typeof window !== "undefined" && window.innerWidth < 860 ? SINGLETON_WORKSPACE :
-      split("row", [
-        {type:"tabs",tabs:[SINGLETON_LAYOUTS,SINGLETON_PANELS,SINGLETON_TOPICS],activeTabIndex:0},
-        SINGLETON_WORKSPACE,
-      ], [21,79]),
-      SINGLETON_TIMELINE,
-    ], [82, 18]),
+    outerTree: startDock(mode,typeof window === "undefined" ? 1440 : window.innerWidth),
   };
 }
 
 // A static ROS scene has one message per topic and no signal history.
-// Keep its bytes alongside the matching geometry, without an empty chart or sidebar.
+// Keep its bytes alongside the matching geometry, without an empty chart.
 export function rosSnapshotLayout(channels: ChannelLike[]): WorkspaceLayoutV2 | undefined {
   const layer = channels.find(isRosSceneChannel);
   if (!layer) return;
@@ -846,7 +847,6 @@ export function rosSnapshotLayout(channels: ChannelLike[]): WorkspaceLayoutV2 | 
   return {
     version: 2,
     ...defaultOuter(),
-    outerTree: split("column", [SINGLETON_WORKSPACE, SINGLETON_TIMELINE], [84, 16]),
     inner: {
       version: 1,
       windows: {

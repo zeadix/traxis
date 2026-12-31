@@ -47,27 +47,21 @@ try {
     assert.equal(await page.locator("dialog[open],[data-layout-library]").count(),0);
   }
   const workspace = page.locator("[data-xv-workspace]");
-  const sidebar = id => page.locator(`[data-dock-leaf="${id}"]`);
+  const sidebar = id => page.locator(`[data-panel-key="${id}"]`);
   async function checkBlankSidebar() {
-    const panes = [];
-    for (const id of ["layouts", "panels", "topics"]) {
-      const pane = sidebar(id);
-      await pane.waitFor();
-      panes.push(await pane.boundingBox());
-    }
-    const center = await workspace.boundingBox();
-    assert.ok(center);
-    for (const [index, pane] of panes.entries()) {
-      assert.ok(pane && pane.x + pane.width <= center.x + 1, "The sidebar stays left of the canvas");
-      if (index > 0) {
-        const previous = panes[index - 1];
-        assert.ok(pane.y >= previous.y + previous.height - 1, "The sidebar lists are stacked");
-      }
-    }
-    await sidebar("layouts").locator("[data-demo-dock]").waitFor();
     await sidebar("panels").locator("[data-panel-dock]").waitFor();
+    await sidebar("layouts").locator("[data-demo-dock]").waitFor();
+    const tabs=page.locator('[data-dock-tabs]:has([data-dock-tab-id="panels"])');
+    const [panels,layouts,center]=await Promise.all([tabs,sidebar("layouts"),workspace].map(el=>el.boundingBox()));
+    assert.ok(panels && layouts && center);
+    assert.ok(panels.x+panels.width<=layouts.x+1 && layouts.x+layouts.width<=center.x+1);
+    assert.ok(Math.abs(panels.y-layouts.y)<=1);
+    assert.deepEqual(await tabs.locator("[data-dock-tab-id]").evaluateAll(nodes=>nodes.map(n=>n.dataset.dockTabId)),["panels","topics"]);
+    await tabs.locator('[data-dock-tab-id="topics"]').click();
     await sidebar("topics").getByText("没有匹配的话题", {exact:true}).waitFor();
     assert.equal(await sidebar("topics").locator("[data-xv-topic-row]").count(),0);
+    assert.ok(await sidebar("layouts").isVisible());
+    await tabs.locator('[data-dock-tab-id="panels"]').click();
   }
   const map = page.locator('[data-panel-type="map"] [data-map-state="ready"]');
   const layout = () => page.evaluate(() =>
@@ -93,7 +87,7 @@ try {
   const scenarios=["tracking","regression","streaming","faults","sequence","gps-recovery","protocols","acoustics"];
   const demos = [
     ...scenarios,
-    "aeb","regen","force","can","omni","steering","motorcycle","lidar","fusion",
+    "aeb","regen","force","can","omni","steering","motorcycle","apa","havp","highway-noa","urban-noa","takeover","lidar","fusion",
     "drive","arm","amr","grasp","humanoid","misc-ros2",...robots,
     "quad-flight","fixed-wing","usv","harbor-ais","gust-flight","shoal",
     "misc-ros2-bundle","markers-ros2","images-ros2","simple-ros1","simple-ros2",

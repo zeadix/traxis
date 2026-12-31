@@ -25,26 +25,24 @@
 
 [Startseite](https://traxis.zeadix.com/de/)　·　[Im Browser ausprobieren](https://traxis.zeadix.com/app/?lang=de&sample=fusion)　·　[Alle Beispiele](https://traxis.zeadix.com/de/examples/)　·　[Download](https://traxis.zeadix.com/de/download/)　·　[Anleitungen](https://traxis.zeadix.com/docs/de/guide/learn.html)
 
-[![Fahrt mit mehreren Kameras — Vier Kameras, Straßenpunktwolke und Geschwindigkeit bei 14 s](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=de&skin=cloud&theme=light)
+[![Fahrt mit mehreren Kameras bei 14 s mit Panel-Liste, 3D-Punktwolke, vier Kamerabildern, Lenkrad und Geschwindigkeitskurve](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=de&skin=cloud&theme=light)
 
-[Helle Designs](#helle-designs) · [Funktionen](#funktionen) · [Projektgalerie](#projektgalerie) · [Lokale Entwicklung](#lokale-entwicklung) · [Build und Pakete](#build-und-pakete) · [Tests](#tests) · [Arbeiten mit traxis](#arbeiten-mit-traxis) · [Erweiterungen](#erweiterungen)
+[Fahrassistenz und Parken](#fahrassistenz-und-parken) · [Helle Designs](#helle-designs) · [Funktionen](#funktionen) · [Projektgalerie](#projektgalerie) · [Lokale Entwicklung](#lokale-entwicklung) · [Build und Pakete](#build-und-pakete) · [Tests](#tests) · [Arbeiten mit traxis](#arbeiten-mit-traxis) · [Erweiterungen](#erweiterungen)
 
-## 0.3.0 · Von der Aufnahme zum Prüfbericht
+## 0.3.4 · Fahrassistenz und Parkmanöver auswerten
 
-- **Segmentierte Aufnahme**　Speichere unter Geräteaufnahme eine Aufgabe mit Topics und Nachrichtentypen. Lege Kameraformat, Segmentdauer und Speicherlimit fest. Pausiere die Probeaufnahme und setze sie fort. Ein Codecwechsel startet ein neues Segment und leert den Ereignisvorlauf.
-- **Dateiübergreifende Wiedergabe**　Wähle unter Öffnen abgeschlossene XVP-Segmente oder lokale MCAP-Dateien mit Index. Die Kanaldefinitionen müssen übereinstimmen und die Zeiten dürfen sich nicht überschneiden. Vergleiche Bilder und Kurven an der Segmentgrenze.
-- **Globale Ereignisse und Diagnose**　Prüfe die Zeitachse auf Datenlücken, TF-Ausfälle und Kalibrierfehler. Gruppiere bis zu acht Bedingungen, etwa Tempo über 60 km/h UND Bremse über 80 %. Prüfe die Einheiten, springe zum Treffer und exportiere alle Ergebnisse.
-- **Szene prüfen**　Verfolge ein Objekt über Kanal und ID in 3D und speichere bei Bedarf das GLB lokal. Springe in der Karte zum nächsten gültigen GPS-Punkt und prüfe die Strecke. Wähle die Geräte-ID und zoome in die Kurve.
-- **Ergebnisse teilen**　Gruppiere Aufnahmen nach Projekt. Filtere Ereignisse, ergänze das Fazit und bis zu sechs Screenshots und exportiere den HTML-Bericht. Der Teamindex verwaltet Rechte, Versionen und Konflikte.
-- **Datenwerkzeuge**　Prüfe Größe und Frequenz in der Spuranalyse der Datenquelle. Validiere die Aufnahme und miss die Lesegeschwindigkeit per CLI. Repariere nur ein abgeschnittenes Verzeichnis mit intakten Daten und wähle eine neue Zieldatei.
-- **Online und offline**　Vergleiche die Kamerawand in der Schleife mit Punktwolken und Kurven. Kurze Clips verwenden komprimierte Daten erneut, Punktwolken ihre GPU-Puffer. Unterbrochene Abrufe können bei gleicher Version fortgesetzt werden. Prüfe die Beispiele vor der Offline-Nutzung.
-- **Erweiterungen und Entwicklung**　Prüfe die Rechte der Erweiterung und teile abgeleitete Topics mit API 3. Lies lokale XVP-Videopakete nach Zeitstempel mit optionalem Decodervorlauf in Python. Sichere vor Updates den Arbeitsbereich.
+Öffnen Sie die [Fahrerübernahme bei 16 s](https://traxis.zeadix.com/app/?sample=takeover&t=16&lang=de). Bei 13 s fordert das System zur Übernahme auf. Bei 16 s greift der Fahrer in die Lenkung ein, bei 19 s bremst er. Spielen Sie über die Schaltfläche neben dem Lenkeingriff die fünf Sekunden davor und danach ab. Filtern Sie anschließend die Ereignisse und exportieren Sie die Auswahl als JSON.
+
+- **Fünf 3D-Beispiele.** APA-Parkassistent, HAVP-Speicherparken, Autobahn-NOA, Stadt-NOA und Fahrerübernahme bieten jeweils zwei Layouts und drei Zeitmarken. Beide Layouts zeigen Fahrmodus und Lenkrad zusammen mit der 3D-Szene.
+- **Signalzuordnungen wiederverwenden.** Der Nachrichtentyp bestimmt, wie traxis Daten von Autoware, Apollo oder einem eigenen System liest. Speichern Sie Feldpfade und Wertezuordnungen im Layout, übernehmen Sie sie für weitere Fahrassistenz-Panels oder teilen Sie das Profil als JSON.
+- **Gerätespezifische Instrumente.** Vergleichen Sie Lenkwinkel und Fahrweg, Gelenkstellungen und Fußkontakte eines Roboters, Fernsteuersignale und Fluglage oder Ruderwinkel und Propellerdrehzahlen.
+- **Arbeitsbereich einrichten.** In Beispielen öffnet sich links der erste Tab **Panels** neben **Themen** und **Layouts**. Im leeren Arbeitsbereich sind die Panel- und die Layoutliste gleichzeitig sichtbar.
 
 [Von der Aufnahme zum Prüfbericht ↗](https://traxis.zeadix.com/docs/de/guide/toolchain.html) · [CLI](docs-site/reference/cli/index.md) · [Python SDK](crates/xvdata-py/README.md)
 
 ## Helle Designs
 
-Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf Deutsch. Die gemeinsamen Bildschirmfotos zeigen die chinesische Oberfläche.
+Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf Deutsch. Die Bildschirmfotos zeigen die englische Oberfläche.
 
 | Lenkung und Spurwechsel | Inspektion mit Vierbeiner |
 | --- | --- |
@@ -60,7 +58,7 @@ Ein Klick auf ein Bild öffnet das Beispiel mit demselben Layout und Design auf 
 
 - **Große Aufzeichnungen streamen.** Beim Springen lädt traxis zuerst die benötigten XVP-Blöcke und Videobilder per HTTP Range und danach den nächsten Abschnitt. [Messwerte](https://traxis.zeadix.com/de/performance/)
 - **Ereignisse untersuchen.** Eine MCAP-Datei hineinziehen, Bildprojektionen mit 3D-Objekten und Rohdaten vergleichen und einen Kurvenabschnitt wiederholen. [Signalanalyse](https://traxis.zeadix.com/docs/de/guide/panels/signals.html)
-- **Arbeitsbereich einrichten.** Fenster teilen, Tabs gruppieren oder Layouts aus Topics erzeugen und als JSON teilen. Vier Designs mit hellem und dunklem Modus und fünf Sprachen stehen bereit. [61 Vorlagen](https://traxis.zeadix.com/de/templates/)
+- **Arbeitsbereich einrichten.** Fenster teilen, Tabs gruppieren oder Layouts aus Topics erzeugen und als JSON teilen. Vier Designs mit hellem und dunklem Modus und fünf Sprachen stehen bereit. [71 Vorlagen](https://traxis.zeadix.com/de/templates/)
 - **Fernaufzeichnung.** Den Linux-Rekorder im Viewer steuern, Aufzeichnungen aufteilen und herunterladen. MCAP-Dateien stapelweise konvertieren. [Werkzeuge](https://traxis.zeadix.com/docs/de/guide/toolchain.html)
 - **Eigene Werkzeuge einbinden.** Mit API v3 Panels, Fenster und Menübefehle ergänzen oder den Viewer in eine Webseite einbetten. [Erweiterungen](https://traxis.zeadix.com/docs/de/guide/extend.html)
 
@@ -75,6 +73,8 @@ Weitere Geräte lassen sich an einen TF-Frame oder ein Pose-Topic binden. Ein ei
 [![LiDAR-Punktwolke einer Stadt — Straßenscan nach Reflexionsintensität eingefärbt](docs/images/projects/lidar.webp)](https://traxis.zeadix.com/app/?sample=lidar&t=3&lang=de&skin=cockpit&theme=dark)
 
 ## Projektgalerie
+
+Die 42 verlinkten Bildschirmfotos zeigen 34 synthetische Projekte in sieben Gruppen. Ein Klick auf ein Bild öffnet das Beispiel, ein Klick auf einen Panelnamen die Anleitung.
 
 [Sensoren und ROS](#sensoren-und-ros) · [Fahrzeuge und Energie](#fahrzeuge-und-energie) · [Roboterarme und Tastsensorik](#roboterarme-und-tastsensorik) · [Laufroboter und Humanoide](#laufroboter-und-humanoide) · [Fahrwerke und Lasten](#fahrwerke-und-lasten) · [Luftfahrzeuge und Flugsteuerung](#luftfahrzeuge-und-flugsteuerung) · [Schifffahrt und Sonar](#schifffahrt-und-sonar)
 
@@ -91,6 +91,21 @@ Weitere Geräte lassen sich an einen TF-Frame oder ein Pose-Topic binden. Ein ei
 | Einen Laserscan bis zur Rohmeldung zurückverfolgen. [Themengraph](https://traxis.zeadix.com/docs/de/guide/panels/topicGraph.html) · [Rohdaten](https://traxis.zeadix.com/docs/de/guide/panels/raw.html) · [Vollbild](docs/images/projects/misc-ros2.webp) | Geplante Route mit der Odometrie vergleichen. [Roboternavigation](https://traxis.zeadix.com/docs/de/guide/panels/navigation.html) · [Vollbild](docs/images/projects/amr.webp) |
 
 ### Fahrzeuge und Energie
+
+| APA-Parkassistent | HAVP-Speicherparken |
+| --- | --- |
+| [![APA-Parkassistent · 17,5 s](docs/images/projects/apa.webp)](https://traxis.zeadix.com/app/?sample=apa&lang=de&skin=studio&theme=light&t=17.5) | [![HAVP-Speicherparken · 22 s](docs/images/projects/havp.webp)](https://traxis.zeadix.com/app/?sample=havp&lang=de&skin=cloud&theme=dark&t=22) |
+| 17,5 s · Welches Hindernis stoppt das Einparken bei 42 %? [Parkassistent](https://traxis.zeadix.com/docs/de/guide/panels/driveParking.html) · [Vollbild](docs/images/projects/apa.webp) | 22 s · Wer steuert beim Rückwärtsfahren Lenkung und Tempo? [Fahrmodus](https://traxis.zeadix.com/docs/de/guide/panels/driveMode.html) · [Vollbild](docs/images/projects/havp.webp) |
+
+| Autobahn-NOA | Stadt-NOA |
+| --- | --- |
+| [![Autobahn-NOA · 10,5 s](docs/images/projects/highway-noa.webp)](https://traxis.zeadix.com/app/?sample=highway-noa&lang=de&skin=cockpit&theme=dark&t=10.5) | [![Stadt-NOA · 13 s](docs/images/projects/urban-noa.webp)](https://traxis.zeadix.com/app/?sample=urban-noa&lang=de&skin=paper&theme=light&t=13) |
+| 10,5 s · Den automatischen Spurwechsel (ALC) in 3D prüfen. [Fahrfunktionen](https://traxis.zeadix.com/docs/de/guide/panels/driveFunctions.html) · [Vollbild](docs/images/projects/highway-noa.webp) | 13 s · Die Warnung bei 11 s und die Bremsung bei 12 s vergleichen. [Fahrmodus-Zeitachse](https://traxis.zeadix.com/docs/de/guide/panels/driveTimeline.html) · [Vollbild](docs/images/projects/urban-noa.webp) |
+
+| Fahrerübernahme | GPS-Wiedererfassung |
+| --- | --- |
+| [![Fahrerübernahme · 16 s](docs/images/projects/takeover.webp)](https://traxis.zeadix.com/app/?sample=takeover&lang=de&skin=studio&theme=light&t=16) | [![GPS-Wiedererfassung · 23 s](docs/images/projects/gps-recovery.webp)](https://traxis.zeadix.com/app/?sample=gps-recovery&lang=de&skin=cloud&theme=dark&t=23) |
+| 16 s · Zeit von der Aufforderung bis zum Lenkeingriff messen. [Übernahmen und Vorfälle](https://traxis.zeadix.com/docs/de/guide/panels/driveEvents.html) · [Vollbild](docs/images/projects/takeover.webp) | 23 s · Lenkbewegung mit der wiederhergestellten GPS-Spur vergleichen. [Karte](https://traxis.zeadix.com/docs/de/guide/panels/map.html) · [Vollbild](docs/images/projects/gps-recovery.webp) |
 
 | Notbremsung in der Stadt | Kurvenfahrt mit dem Motorrad |
 | --- | --- |
@@ -183,7 +198,7 @@ python3 scripts/restore-fixtures.py
 pnpm --dir apps/web dev --port 5183 --strictPort
 ```
 
-[Viewer](http://localhost:5183/?lang=de) · [Fahrt mit mehreren Kameras](http://localhost:5183/?lang=de&sample=fusion) · [LiDAR-Punktwolke einer Stadt](http://localhost:5183/?lang=de&sample=lidar) · [Videodekodierung](http://localhost:5183/?lang=de&pkg=/samples/drive)
+[Viewer](http://localhost:5183/?lang=de) · [Fahrerübernahme](http://localhost:5183/?sample=takeover&t=16&lang=de) · [Fahrt mit mehreren Kameras](http://localhost:5183/?lang=de&sample=fusion) · [LiDAR-Punktwolke einer Stadt](http://localhost:5183/?lang=de&sample=lidar) · [Videodekodierung](http://localhost:5183/?lang=de&pkg=/samples/drive)
 
 Die Desktop-App und Browsertests nutzen Port 5183. Legen Sie private XVP-Verzeichnisse in `apps/web/.dev-samples/my-drive/` ab und öffnen Sie `?pkg=/my-drive`. Entwicklungsserver und Vorschau liefern diese Dateien lokal aus. Legen Sie sie nie in `public/` ab und stellen Sie den Server nicht ins Internet.
 
@@ -406,7 +421,9 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### Startseite und Layouts
 
-Die Startseite enthält 42 synthetische Projekte. Der Browser erzeugt 30 bei Bedarf. Elf nutzen bestehende Datenpakete. Für die Kamerawiedergabe stehen drei Profile mit je einer XVP-Datei zur Wahl. Eine Karte öffnet das empfohlene Layout. Über die zuletzt geöffneten Projekte setzen Sie Ihren Entwurf fort. Mit `Esc` gelangen Sie zur Arbeitsfläche, über das Logo zurück. Die Sprache wählen Sie über das Globussymbol rechts neben dem Schalter für den hellen und dunklen Modus.
+Die Startseite enthält 47 synthetische Projekte. Der Browser erzeugt 35 bei Bedarf. Elf nutzen bestehende Datenpakete. Die Kamerawiedergabe bietet drei veröffentlichte Einzeldatei-Profile und ein lokales Profil mit 9 × 1080p30. Eine Karte öffnet das empfohlene Layout. Über die zuletzt geöffneten Projekte setzen Sie Ihren Entwurf fort. Mit `Esc` gelangen Sie zur Arbeitsfläche, über das Logo zurück. Die Sprache wählen Sie über das Globussymbol rechts neben dem Schalter für den hellen und dunklen Modus.
+
+In 41 der 47 Beispiele sehen Sie die zum Gerät oder Signal passenden Instrumente. Die sechs ROS-Beispiele zeigen Nachrichten, Bilder oder räumliche Daten. Fügen Sie links über **Panels** eine Ansicht hinzu, suchen Sie unter **Themen** die Signalquelle und wechseln Sie unter **Layouts** die Anordnung. Beim Ändern der Fenstergröße behält traxis Ihre Anordnung bei und lässt geschlossene Fenster geschlossen.
 
 Unter **Empfohlen** finden Sie Objektverfolgung, A/B-Vergleich, Kamerawiedergabe und Fehlerdiagnose. Über **Funktionen** filtern Sie die übrigen Projekte. Die **Kurzanleitung** jeder Karte springt zur passenden Stelle und nennt das erwartete Ergebnis. Sie lässt sich in der Zeitleiste erneut öffnen. Die acht **Übungen** behandeln unter anderem Aufnahme, Konvertierung, Anonymisierung und die Suche in der privaten Bibliothek. Der Fortschritt bleibt lokal.
 
@@ -416,10 +433,10 @@ Ziehen Sie Fenster zum Teilen oder Gruppieren als Tabs. Arbeitsbereiche können 
 
 `Ctrl+K` durchsucht Panels, Topics und Felder. Die Suche ignoriert Großschreibung und Leerzeichen am Rand. `VhStAtE` findet `/vehicle/state`. Bestätigen Sie mit Enter. Ordnen Sie bei eigenen Geräten Felder in den Panel-Einstellungen zu und prüfen Sie die Einheiten. Der Faktor `3.6` wandelt m/s in km/h um. Die Angabe eines Koordinatensystems allein bewirkt keine Transformation.
 
-[Grundlagen](https://traxis.zeadix.com/docs/de/guide/basics.html) · [Projekte](https://traxis.zeadix.com/docs/de/guide/projects.html) · [Panel-Handbuch](https://traxis.zeadix.com/de/panels/)
+[Grundlagen](https://traxis.zeadix.com/docs/de/guide/basics.html) · [Projekte](https://traxis.zeadix.com/docs/de/guide/projects.html) · [81 Panels und Werkzeuge](https://traxis.zeadix.com/de/panels/)
 
 <details>
-<summary>Lokale Links zu allen 42 Projekten</summary>
+<summary>Lokale Links zu allen 47 Projekten</summary>
 
 | Projekt | Prüfpunkte |
 | --- | --- |
@@ -431,6 +448,11 @@ Ziehen Sie Fenster zum Teilen oder Gruppieren als Tabs. Arbeitsbereiche können 
 | [GPS-Wiedererfassung](http://localhost:5183/?sample=gps-recovery&lang=de) | Zwei Fahrzeuge, Kursabweichung |
 | [Rohdatenprotokolle](http://localhost:5183/?sample=protocols&lang=de) | CAN + DBC · MAVLink · ULog · AIS |
 | [Motorbild und Ton](http://localhost:5183/?sample=acoustics&lang=de) | Lagerschaden und Vibration |
+| [APA-Parkassistent](http://localhost:5183/?sample=apa&lang=de) | Parkplatzwahl · Pause · Neuplanung |
+| [HAVP-Speicherparken](http://localhost:5183/?sample=havp&lang=de) | Ortung · Gespeicherte Route · Einparken |
+| [Autobahn-NOA](http://localhost:5183/?sample=highway-noa&lang=de) | Assistenz · Spurwechsel · Spurführung |
+| [Stadt-NOA](http://localhost:5183/?sample=urban-noa&lang=de) | Überweg · Bremsen · Weiterfahrt |
+| [Fahrerübernahme](http://localhost:5183/?sample=takeover&lang=de) | Aufforderung · Lenkeingriff · Bremsen |
 | [Notbremsung in der Stadt](http://localhost:5183/?sample=aeb&lang=de) | Cockpit · Bremsverhalten · AEB |
 | [Rekuperation](http://localhost:5183/?sample=regen&lang=de) | 96 Zellen · Strom · Motor |
 | [Kraftregelung des Roboterarms](http://localhost:5183/?sample=force&lang=de) | Gelenkwinkel · Kraft und Drehmoment am Handgelenk |
@@ -470,9 +492,19 @@ Ziehen Sie Fenster zum Teilen oder Gruppieren als Tabs. Arbeitsbereiche können 
 
 [Ausführliche Anleitung auf Chinesisch](README.zh-CN.md#启动页与项目布局)
 
+### Fahrassistenz und Parken
+
+Öffnen Sie lokal den [APA-Parkassistenten bei 17,5 s](http://localhost:5183/?sample=apa&lang=de&t=17.5). Vergleichen Sie das Hindernis in der Draufsicht und in 3D. Beim Rückwärtseinparken in B23 hält das Fahrzeug bei 42 % des Manövers an. Spielen Sie bis 27 s weiter. Nach der Neuplanung ist das Fahrzeug eingeparkt, der Restweg beträgt 0 m. Wählen Sie in den Lenkradeinstellungen **Cockpit**, um Tacho und Pedale einzublenden.
+
+Unter **Panels → Automobile** finden Sie **Fahrmodus**, **Fahrfunktionen**, **Parkassistent**, **Fahrmodus-Zeitachse** und **Übernahmen und Vorfälle**. Prüfen Sie getrennt, wer die Lenkung und die Geschwindigkeit steuert, welche Funktion aktiv ist und welchen Grund das System für die aktuelle Phase meldet.
+
+- Unter **Panel-Einstellungen → Signalabbildung** wählen Sie ein Topic und geben den Feldpfad mit Punkten sowie je eine Zuordnung pro Zeile ein, etwa `1=SEARCHING`. Prüfen Sie den Nachrichtentyp. Der Wert `4` bedeutet bei Autoware in `ControlModeReport.mode` manuelle Steuerung und in `OperationModeState.mode` Fernbetrieb. Bei Apollo steht er in `Chassis.driving_mode` für den Notfallmodus. Profile können Sie lokal speichern. Erweiterungen können über `contributes.drivingProfiles` Vorlagen bereitstellen.
+- **Geladenen Bereich durchsuchen** erfasst bei segmentierten Aufnahmen nur das aktuelle Zeitfenster. Nach Ablauf der Gültigkeit eines Zustands bleibt die Zeitachse leer, bis neue Daten vorliegen. Prüfen Sie vor dem Export, ob das Ergebnis vollständig ist. Pro Durchlauf gelten Grenzen von 250.000 Nachrichten, 128 MiB Nutzdaten und 24.000 Zustandsintervallen.
+- Die JSON-Datei enthält die ursprüngliche Aufzeichnungszeit als `log_time_ns` und die um den Vergleichsversatz korrigierte Zeit als `workspace_time_ns`. Beide Werte sind Zeichenketten in Nanosekunden.
+
 ### Kameras und LiDAR
 
-Die 30 Sekunden lange Straßenszene läuft mit 10 Hz und vier Kameras mit je 800 × 450 Pixeln. Bei 14 s überquert ein Fußgänger die Straße, bei 24 s kommt Gegenverkehr. Schalten Sie die Projektionen über die 3D-Option der Kamerawand ein. Geometrische Projektionen können verdeckte Objekte zeigen. Im LiDAR-Beispiel können Sie für `/lidar/points` zwischen Höhe und Intensität wechseln.
+Die 30 Sekunden lange Straßenszene läuft mit 10 Hz und vier Kameras mit je 800 × 450 Pixeln. Bei 14 s überquert ein Fußgänger die Straße, bei 24 s kommt Gegenverkehr. Schalten Sie die Projektionen über die 3D-Option der Kamerawand ein. Geometrische Projektionen können verdeckte Objekte zeigen. Im LiDAR-Beispiel können Sie für `/lidar/points` zwischen Höhe und Intensität wechseln. In beiden Layouts bleiben Lenkrad und Geschwindigkeitskurve sichtbar.
 
 Die Renderüberwachung zeigt Aktualisierungsraten und Gründe für einen Wechsel des Renderers. Der 3D-Automatikmodus versucht nacheinander WebGPU, WebGL2 und Canvas 2D. WebCodecs allein belegt keine Hardwaredekodierung. Jedes 3D-Panel kann dem Design der App folgen oder eigene Farben verwenden.
 
@@ -494,11 +526,13 @@ node e2e/robot-workspaces.mjs
 
 ### Eine Fahrt auswerten
 
-[Technischer Arbeitsbereich](http://localhost:5183/?lang=de&pkg=/samples/drive&desk=engineering&t=15) · [Fokusansicht](http://localhost:5183/?lang=de&pkg=/samples/drive&desk=focus&t=15)
+[Technischer Arbeitsbereich](http://localhost:5183/?lang=de&pkg=/samples/drive&desk=engineering&t=15&skin=studio&theme=light) · [Fokusansicht](http://localhost:5183/?lang=de&pkg=/samples/drive&desk=focus&t=15)
 
 ![Punktwolke, Kameratestbilder und Kurven bei 15 s](docs/images/workbench.png)
 
-Die Testbilder dienen der Synchronisationsprüfung. Vergrößern Sie eine Kamera per Doppelklick oder tauschen Sie Ansichten durch Ziehen des Titels. Suchen Sie in der Signalanalyse nach Abschnitten, in denen `speed_kph` auf `/vehicle/state` zwei Sekunden lang über 30 liegt. Wählen Sie den dritten Treffer und wiederholen Sie 12,4–17,6 s.
+Mit den Testbildern prüfen Sie, ob die Videos synchron laufen. Vergrößern Sie eine Kamera per Doppelklick oder tauschen Sie Ansichten durch Ziehen des Titels.
+
+Öffnen Sie **Layouts → Auto → Aus Signalen**. Wählen Sie in der **Signalanalyse** das Feld `speed_kph` aus `/vehicle/state` und suchen Sie mit `above 30 for 2 s` nach Abschnitten mit mehr als 30 km/h für mindestens zwei Sekunden. Wählen Sie den dritten der fünf Treffer. Über **Ereignisstrecke → Loop-Intervall** wiederholen Sie den Abschnitt von 12,4 bis 17,6 s.
 
 ![Dritter Geschwindigkeitstreffer mit Schleifenbereich](docs/images/review-event.png)
 

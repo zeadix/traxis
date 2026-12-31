@@ -1,4 +1,5 @@
 /** Default layouts, world motion and layers. Uses only local generators. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -8,6 +9,10 @@ const groups={
   marine:["usv","harbor-ais","shoal"],
   road:["aeb","regen","can","steering","motorcycle"],
   robot:["force","omni","quadruped","wheel-leg","tracked","hexapod","bimanual","mobile-pick","biped","quad-load"],
+};
+const robotInstrument={
+  force:"demoArm",omni:"demoChassis","wheel-leg":"proR5",tracked:"proR5",
+  bimanual:"proR6","mobile-pick":"proR8",
 };
 const browser=await chromium.launch();
 const page=await browser.newPage({viewport:{width:1480,height:930}});
@@ -46,7 +51,17 @@ try {
     await page.goto(new URL("?sample="+id+"&lang=en",base).href);
     await ready(kind);
     assert.equal(await view.inputValue(),"follow");
+    await showSidebar(page, "layouts");
     assert.ok(await at('[data-demo-layout="demo:'+id+':0"][aria-pressed="true"]').isVisible());
+    const control = kind==="road" ? "demoCockpit" : kind==="air" ? "proC3" : kind==="marine" ? "proM2"
+      : robotInstrument[id] ?? "proR1";
+    for(const index of [0,1]){
+      const glyph=at('[data-demo-layout="demo:'+id+':'+index+'"] [data-panel-preview="'+control+'"]');
+      assert.equal(await glyph.locator("svg").count(),1,id+" instrument preview "+index);
+      if(control==="proR1")assert.equal(await glyph.locator("circle").count(),id==="hexapod"?6:id==="biped"?2:4);
+      if(control==="demoCockpit")assert.equal((await glyph.locator("title").textContent()).trim(),
+        id==="can" || id==="regen" ? "Steering wheel" : "Cockpit");
+    }
     const initial=await target(), first=await geometry();
     const initialMoment=Number(await at('[data-moment][aria-pressed="true"]').getAttribute("data-moment"));
     await seek(initialMoment===0?1:0);
@@ -152,6 +167,7 @@ try {
   await page.setViewportSize({width:390,height:810});
   await page.goto(new URL("?sample=fixed-wing&lang=zh",base).href);
   await ready("air");
+  assert.ok(await at("[data-panel-dock]").isVisible());
   assert.ok(await view.isVisible());
   assert.ok(await at(".xv-scene-canvas").evaluate(el=>el.clientHeight>140 && el.clientWidth>240));
   assert.deepEqual(errors,[]);

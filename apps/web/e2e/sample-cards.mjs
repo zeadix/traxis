@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium } from "playwright";
+import { checkInstrument } from "./lib/sample-instruments.mjs";
 
 const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183";
 const browser = await chromium.launch();
@@ -21,9 +22,9 @@ try {
       return {id,url};
     });
   },legacy);
-  assert.equal(cards.length,42);
-  assert.equal(new Set(cards.map(c=>c.id)).size,42);
-  assert.equal(new Set(cards.map(c=>c.url)).size,42);
+  assert.equal(cards.length,47);
+  assert.equal(new Set(cards.map(c=>c.id)).size,47);
+  assert.equal(new Set(cards.map(c=>c.url)).size,47);
   const simulateMissing=(process.env.XV_E2E_ASSUME_MISSING??"").split(",").includes("stream-standard.xvp");
   const streamAvailable=!simulateMissing && existsSync(new URL("../.dev-samples/showcase/stream-standard.xvp",import.meta.url));
   if(simulateMissing)await page.route("**/stream-standard.xvp",route=>route.fulfill({status:404,body:"Not found"}));
@@ -62,6 +63,14 @@ try {
       await gallery.waitFor({state:"hidden"});
       await page.waitForFunction(({previous,url}) => window.__xvPkg && window.__xvPkg !== previous.pkg &&
         document.querySelector(".xv-status")?.title.includes(url), {previous,url});
+      const library=page.locator('[data-dock-tabs]:has([data-dock-tab-id="panels"])');
+      await library.locator('[data-panel-dock]').waitFor();
+      assert.deepEqual(await library.locator('[data-dock-tab-id]').evaluateAll(tabs =>
+        tabs.map(tab => [tab.dataset.dockTabId,tab.getAttribute("aria-pressed")])),
+        [["panels","true"],["topics","false"],["layouts","false"]],id);
+      const [side,work]=await Promise.all([library.boundingBox(),page.locator("[data-xv-workspace]").boundingBox()]);
+      assert.ok(side && work && side.x+side.width<=work.x+1,id+" panel library must open on the left");
+      await checkInstrument(page,id);
       const canvas = page.locator('[data-panel-type="scene3d"] canvas.xv-scene-canvas');
       if (Object.hasOwn(labs,id)) {
         await page.locator('[data-lab-files="'+id+'"]').waitFor();
@@ -101,8 +110,8 @@ try {
       await previous.dispose();
     }
   }
-  assert.equal(spatial,streamAvailable?36:35);
-  console.log("OK 42 gallery cards with old autosaves,",spatial,"visible scenes, four labs and two non-spatial ROS examples");
+  assert.equal(spatial,streamAvailable?41:40);
+  console.log("OK 47 gallery cards with old autosaves,",spatial,"visible scenes, four labs and two non-spatial ROS examples");
 } finally {
   await browser.close();
 }

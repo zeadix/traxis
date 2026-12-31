@@ -1,4 +1,5 @@
 /** A gallery card must be able to show its scene even after a personal layout removed it. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -20,6 +21,8 @@ try {
     await gallery.waitFor({state:"hidden"});
     await at('[data-demo-project="'+id+'"] canvas.xv-scene-canvas').waitFor();
     await page.waitForFunction(() => window.__xvScene?.lines.vertexCount > 0);
+    assert.ok(await at("[data-panel-dock]").isVisible(), "A fresh gallery selection opens Panels, including after a same-source preview");
+    await showSidebar(page, "layouts");
     await at('[data-demo-layout="demo:'+id+':0"][aria-pressed=true]').waitFor();
   }
   async function closeScene() {
@@ -101,7 +104,7 @@ try {
       .find(ch => ch.topic==="/"+id+"/state").id,id);
     assert.equal(auto.bindId,state);
     await closeScene();
-    await at('[data-window-switch="panels"]').click();
+    await showSidebar(page, "panels");
     await at('[data-rail-type="scene3d"]').click();
     await at('[data-world="'+world+'"]').waitFor();
     const added = Object.values((await saved(id)).inner.windows).find(w=>w.type==="scene3d");

@@ -1,3 +1,4 @@
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
@@ -15,7 +16,10 @@ try {
     ["gust-flight","attitude",4,"second"],["shoal","heading",2,"second"],
   ]) {
     await page.goto(new URL("?sample="+id+"&lang=en",base).href);
-    if(layout!=="first")await page.locator('[data-demo-layout="demo:'+id+':1"]').click();
+    if(layout!=="first") {
+      await showSidebar(page, "layouts");
+      await page.locator('[data-demo-layout="demo:'+id+':1"]').click();
+    }
     const overlay=page.locator('[data-device-scene="'+mode+'"]');
     await overlay.waitFor();
     assert.equal(await page.locator(".xv-scene:visible").count(),1,id);

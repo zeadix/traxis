@@ -1,0 +1,198 @@
+{
+  "source": [
+    "录制来源",
+    "Recording source"
+  ],
+  "primary": [
+    "主录制",
+    "Primary recording"
+  ],
+  "auto": [
+    "自动识别",
+    "Auto-detect"
+  ],
+  "pin": [
+    "限定话题",
+    "Limit to topic"
+  ],
+  "profile": [
+    "信号映射",
+    "Signal mapping"
+  ],
+  "field": [
+    "目标信号",
+    "Target signal"
+  ],
+  "path": [
+    "字段路径",
+    "Field path"
+  ],
+  "enum": [
+    "枚举映射，每行一个，例如 1=ACTIVE",
+    "Map values, one per line, e.g. 1=ACTIVE"
+  ],
+  "rule": [
+    "保存字段",
+    "Save field"
+  ],
+  "remove": [
+    "移除映射",
+    "Remove mapping"
+  ],
+  "import": [
+    "导入 JSON",
+    "Import JSON"
+  ],
+  "export": [
+    "导出 JSON",
+    "Export JSON"
+  ],
+  "apply": [
+    "应用到本工作区的智驾面板",
+    "Apply to driving panels in this workspace"
+  ],
+  "applied": [
+    "已应用，可撤销",
+    "Applied. Undo is available."
+  ],
+  "name": [
+    "配置名称",
+    "Profile name"
+  ],
+  "save": [
+    "保存到本机",
+    "Save on this device"
+  ],
+  "saved": [
+    "已保存到本机",
+    "Saved on this device"
+  ],
+  "storage": [
+    "无法保存，请检查存储空间或更换名称",
+    "Cannot save. Check storage or choose another name."
+  ],
+  "invalid": [
+    "映射无效，请检查话题、路径和枚举",
+    "Invalid mapping. Check topic, path and values."
+  ],
+  "missing": [
+    "没有匹配的信号，请在面板配置中选择话题或映射",
+    "No matching signal. Select a topic or mapping in panel settings."
+  ],
+  "stale": [
+    "当前时刻缺少有效报告",
+    "No valid report at this time"
+  ],
+  "age": [
+    "信号有效期（秒）",
+    "Signal validity (s)"
+  ],
+  "controls": [
+    "车辆控制权",
+    "Vehicle control"
+  ],
+  "geometry": [
+    "泊车几何（米，前 X 左 Y）",
+    "Parking geometry (m, X forward, Y left)"
+  ],
+  "functions": [
+    "功能状态表",
+    "Function states"
+  ],
+  "scan": [
+    "扫描当前录制区间",
+    "Scan loaded recording range"
+  ],
+  "loading": [
+    "正在分析状态变化",
+    "Analyzing transitions"
+  ],
+  "partial": [
+    "部分结果，存在无效数据或达到扫描上限",
+    "Partial results. Invalid data or scan limit reached."
+  ],
+  "failed": [
+    "无法读取记录，请检查数据源后重试",
+    "Could not read recording. Check source and retry."
+  ],
+  "noEvents": [
+    "未检出明确事件",
+    "No reported incidents"
+  ],
+  "noHistory": [
+    "未检测到状态区间",
+    "No state intervals found"
+  ],
+  "history": [
+    "已扫描消息",
+    "Messages scanned"
+  ],
+  "live": [
+    "实时源仅显示当前信号，历史分析请打开录制",
+    "Live source. Open a recording for history."
+  ],
+  "all": [
+    "全部事件",
+    "All incidents"
+  ],
+  "before": [
+    "事件前 5 秒",
+    "5 s before incident"
+  ],
+  "after": [
+    "事件后 5 秒",
+    "5 s after incident"
+  ],
+  "more": [
+    "显示更多",
+    "Show more"
+  ],
+  "reset": [
+    "恢复自动识别",
+    "Restore auto-detection"
+  ],
+  "preset": [
+    "载入已存配置或扩展规则",
+    "Load a saved or extension profile"
+  ],
+  "pick": [
+    "选择配置",
+    "Select profile"
+  ],
+  "gap": [
+    "空白表示无有效报告",
+    "Gaps indicate missing reports"
+  ],
+  "edit": [
+    "编辑映射",
+    "Edit mapping"
+  ],
+  "tooMany": [
+    "候选话题过多，请限定车辆或话题",
+    "Too many topics. Select a vehicle or topic."
+  ],
+  "channels": [
+    "识别话题",
+    "Matched topics"
+  ],
+  "requested": [
+    "已请求",
+    "Requested"
+  ],
+  "clear": [
+    "无请求",
+    "No request"
+  ],
+  "unresolved": [
+    "部分映射话题未匹配",
+    "Some mapped topics are missing"
+  ],
+  "replay": [
+    "回放事件前后各 5 秒",
+    "Replay 5 s before and after"
+  ],
+  "delayed": [
+    "正在解码，显示上次有效报告",
+    "Decoding. Showing the last valid report."
+  ]
+}

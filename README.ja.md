@@ -25,26 +25,24 @@
 
 [公式サイト](https://traxis.zeadix.com/ja/)　·　[ブラウザで試す](https://traxis.zeadix.com/app/?lang=ja&sample=fusion)　·　[全サンプル](https://traxis.zeadix.com/ja/examples/)　·　[ダウンロード](https://traxis.zeadix.com/ja/download/)　·　[チュートリアル](https://traxis.zeadix.com/docs/ja/guide/learn.html)
 
-[![マルチカメラ走行 — 14 秒時点のカメラ 4 台、街路の点群、車速](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=ja&skin=cloud&theme=light)
+[![マルチカメラ走行の 14 秒地点。機能パネルの一覧、街路の 3D 点群、カメラ 4 台の映像、ステアリング、車速グラフ](docs/images/projects/fusion.webp)](https://traxis.zeadix.com/app/?sample=fusion&t=14&lang=ja&skin=cloud&theme=light)
 
-[ライトテーマ](#ライトテーマ) · [主な機能](#主な機能) · [プロジェクト集](#プロジェクト集) · [ローカル開発](#ローカル開発) · [ビルドとパッケージ作成](#ビルドとパッケージ作成) · [テスト](#テスト) · [基本操作](#基本操作) · [拡張機能](#拡張機能)
+[運転支援と駐車](#運転支援と駐車) · [ライトテーマ](#ライトテーマ) · [主な機能](#主な機能) · [プロジェクト集](#プロジェクト集) · [ローカル開発](#ローカル開発) · [ビルドとパッケージ作成](#ビルドとパッケージ作成) · [テスト](#テスト) · [基本操作](#基本操作) · [拡張機能](#拡張機能)
 
-## 0.3.0 · 収録から検証レポートまで
+## 0.3.4 · 運転支援と駐車の記録を検証する
 
-- **分割収録**　機器の収録でトピックとメッセージ型を指定してタスクを保存します。カメラの符号化、分割時間、容量を設定し、一時停止と再開を試します。符号化を変更すると新しい区間に切り替わり、イベント前のバッファが消去されます。
-- **連続再生**　「開く」で確定済みの XVP 群または索引付きのローカル MCAP 群を選びます。チャンネル定義をそろえ、時刻の重複を避けます。境界をまたいで再生し、映像とグラフを照合します。
-- **イベント検索と診断**　タイムラインで欠測、TF の途切れ、較正の問題を調べます。速度 60 km/h 超かつブレーキ 80% 超など、最大 8 条件を括弧でまとめます。単位を確認し、該当時刻へ移動して全結果を書き出します。
-- **シーンの検証**　3D でチャンネルと ID から対象を追跡し、必要なら GLB を端末に保存します。地図で GPS 復帰点へ移動し、有効な走行距離を確認します。機器 ID を選び、信号を拡大します。
-- **検証結果の共有**　記録をプロジェクトごとに分類し、イベントを絞り込みます。所見と最大 6 枚の画像を添えて HTML レポートを出力します。チーム索引では権限、履歴、競合を確認できます。
-- **データツール**　データソースのトラック分析で容量と頻度を確認し、CLI で検証と読み取り計測を行います。データ本体が無傷で末尾のディレクトリだけが欠損した場合に限り、新規ファイルへ修復します。
-- **オンラインとオフライン**　カメラウォールをループ再生し、点群とグラフを比較します。短い映像の圧縮データと点群の GPU バッファを再利用します。同じ版なら中断した通信を再開できます。オフライン利用前にサンプルを保存して検証します。
-- **拡張と開発**　拡張の権限を確認し、API 3 で派生トピックを共有します。Python SDK ではローカル XVP の映像パケットを時刻で取得し、必要な先行フレームも読めます。更新前に作業環境をバックアップします。
+[手動介入の 16 秒地点](https://traxis.zeadix.com/app/?sample=takeover&t=16&lang=ja)を開きます。13 秒でシステムが運転の引き継ぎを要求し、16 秒で運転者がハンドルを切り、19 秒でブレーキを踏みます。操舵介入の横にある再生ボタンで前後 5 秒ずつを確認し、イベントを種類で絞り込んで JSON に書き出せます。
+
+- **5 つの 3D サンプル**　APA 自動駐車、HAVP メモリー駐車、高速道路 NOA、市街地 NOA、手動介入に、それぞれ 2 種類のレイアウトと 3 つの注目時点があります。どちらのレイアウトでも、3D シーンと運転モード、操舵角を見比べられます。
+- **信号の割り当てを再利用**　メッセージ型で Autoware、Apollo、独自の信号を区別します。フィールドのパスと列挙値の対応をレイアウトに保存し、ほかの運転支援パネルに適用したり、JSON で共有したりできます。
+- **機器別の計器表示**　車両の進路と操舵角、ロボットの関節角と足先の接地、航空機の操縦入力と姿勢、船舶の舵角と左右の推進器の回転数を見比べられます。
+- **左側からパネルを追加**　サンプルを開くと、左側の「機能パネル」「トピック」「レイアウト」のうち、先頭の「機能パネル」が選択されます。空のワークスペースではパネル一覧とレイアウト一覧が同時に開きます。
 
 [収録から検証レポートまで ↗](https://traxis.zeadix.com/docs/ja/guide/toolchain.html) · [CLI](docs-site/reference/cli/index.md) · [Python SDK](crates/xvdata-py/README.md)
 
 ## ライトテーマ
 
-画像をクリックすると、同じサンプル、レイアウト、テーマを日本語で開きます。各言語版で共通のスクリーンショットには中国語の画面を使用しています。
+画像をクリックすると、同じサンプル、レイアウト、テーマを日本語で開きます。スクリーンショットは英語表示で統一しています。
 
 | 操舵と車線変更 | 四足ロボットによる点検 |
 | --- | --- |
@@ -60,7 +58,7 @@
 
 - **大容量データのオンライン再生。** シーク先に必要な XVP のブロックと映像を HTTP Range で優先取得し、次の区間を先読みします。 [再生性能](https://traxis.zeadix.com/ja/performance/)
 - **イベントの追跡。** MCAP をドロップし、カメラへの投影、3D 物体、生メッセージを照合。グラフ上で区間を選び、繰り返し再生できます。 [信号解析](https://traxis.zeadix.com/docs/ja/guide/panels/signals.html)
-- **ワークスペースのカスタマイズ。** 分割やタブ化、トピックからの自動配置、JSON 共有に対応。4 種のスキンに明暗モードがあり、表示言語は 5 種類です。 [61 種のレイアウト](https://traxis.zeadix.com/ja/templates/)
+- **ワークスペースのカスタマイズ。** 分割やタブ化、トピックからの自動配置、JSON 共有に対応。4 種のスキンに明暗モードがあり、表示言語は 5 種類です。 [71 種のレイアウト](https://traxis.zeadix.com/ja/templates/)
 - **リモート収録。** ビューアーから Linux 端末の収録、分割、ダウンロードを操作。MCAP の一括変換にも対応します。 [ツール](https://traxis.zeadix.com/docs/ja/guide/toolchain.html)
 - **ツール連携。** API v3 でパネル、ウィンドウ、メニューを追加できます。自分のサイトにビューアーを埋め込むこともできます。 [拡張ガイド](https://traxis.zeadix.com/docs/ja/guide/extend.html)
 
@@ -76,6 +74,8 @@
 
 ## プロジェクト集
 
+リンク付きの画像 42 枚で、合成データを使った 34 件のプロジェクトを 7 グループに分けて紹介します。画像を選ぶとサンプルが、パネル名を選ぶと操作ガイドが開きます。
+
 [センサーと ROS](#センサーと-ros) · [車両とエネルギー](#車両とエネルギー) · [ロボットアームと触覚](#ロボットアームと触覚) · [脚式ロボットとヒューマノイド](#脚式ロボットとヒューマノイド) · [移動台車と荷重](#移動台車と荷重) · [航空機と飛行制御](#航空機と飛行制御) · [船舶とソナー](#船舶とソナー)
 
 ### センサーと ROS
@@ -85,12 +85,27 @@
 | [![マルチカメラ走行 — 対向バスを画像と点群の両方で特定。](docs/images/projects/fusion-alt.webp)](https://traxis.zeadix.com/app/?sample=fusion&lang=ja&skin=studio&theme=light&t=24&layout=demo:fusion:1) | [![市街地のLiDAR点群 — 高さで色分けし、停車した時点に移動。](docs/images/projects/lidar-alt.webp)](https://traxis.zeadix.com/app/?sample=lidar&lang=ja&skin=cloud&theme=light&t=14&layout=demo:lidar:1) |
 | 対向バスを画像と点群の両方で特定。 [画像](https://traxis.zeadix.com/docs/ja/guide/panels/image.html) · [原寸](docs/images/projects/fusion-alt.webp) | 高さで色分けし、停車した時点に移動。 [3D シーン](https://traxis.zeadix.com/docs/ja/guide/panels/scene3d.html) · [原寸](docs/images/projects/lidar-alt.webp) |
 
-| ROS2 ミックスミックス | モバイルナビゲーション |
+| ROS 2 混在データ | モバイルナビゲーション |
 | --- | --- |
-| [![ROS2 ミックスミックス — レーザースキャンの元のメッセージを確認。](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/app/?sample=misc-ros2&lang=ja&skin=studio&theme=light&panel=topicGraph) | [![モバイルナビゲーション — 計画経路とオドメトリを比較。](docs/images/projects/amr.webp)](https://traxis.zeadix.com/app/?sample=amr&lang=ja&skin=studio&theme=light&t=8) |
+| [![ROS 2 混在データ — レーザースキャンの元のメッセージを確認。](docs/images/projects/misc-ros2.webp)](https://traxis.zeadix.com/app/?sample=misc-ros2&lang=ja&skin=studio&theme=light&panel=topicGraph) | [![モバイルナビゲーション — 計画経路とオドメトリを比較。](docs/images/projects/amr.webp)](https://traxis.zeadix.com/app/?sample=amr&lang=ja&skin=studio&theme=light&t=8) |
 | レーザースキャンの元のメッセージを確認。 [トピックグラフ](https://traxis.zeadix.com/docs/ja/guide/panels/topicGraph.html) · [生データ](https://traxis.zeadix.com/docs/ja/guide/panels/raw.html) · [原寸](docs/images/projects/misc-ros2.webp) | 計画経路とオドメトリを比較。 [ロボットナビゲーション](https://traxis.zeadix.com/docs/ja/guide/panels/navigation.html) · [原寸](docs/images/projects/amr.webp) |
 
 ### 車両とエネルギー
+
+| APA 自動駐車 | HAVP メモリー駐車 |
+| --- | --- |
+| [![APA 自動駐車 · 17.5 s](docs/images/projects/apa.webp)](https://traxis.zeadix.com/app/?sample=apa&lang=ja&skin=studio&theme=light&t=17.5) | [![HAVP メモリー駐車 · 22 s](docs/images/projects/havp.webp)](https://traxis.zeadix.com/app/?sample=havp&lang=ja&skin=cloud&theme=dark&t=22) |
+| 17.5 秒 · 駐車を進捗 42% で中断させた障害物を探します。 [駐車支援](https://traxis.zeadix.com/docs/ja/guide/panels/driveParking.html) · [原寸](docs/images/projects/apa.webp) | 22 秒 · 後退時に誰が操舵と速度を制御しているか確認します。 [運転モード](https://traxis.zeadix.com/docs/ja/guide/panels/driveMode.html) · [原寸](docs/images/projects/havp.webp) |
+
+| 高速道路 NOA | 市街地 NOA |
+| --- | --- |
+| [![高速道路 NOA · 10.5 s](docs/images/projects/highway-noa.webp)](https://traxis.zeadix.com/app/?sample=highway-noa&lang=ja&skin=cockpit&theme=dark&t=10.5) | [![市街地 NOA · 13 s](docs/images/projects/urban-noa.webp)](https://traxis.zeadix.com/app/?sample=urban-noa&lang=ja&skin=paper&theme=light&t=13) |
+| 10.5 秒 · 自動車線変更（ALC）の状態を 3D 表示と照合します。 [運転支援機能](https://traxis.zeadix.com/docs/ja/guide/panels/driveFunctions.html) · [原寸](docs/images/projects/highway-noa.webp) | 13 秒 · 11 秒の警報と 12 秒の制動を確認します。 [運転タイムライン](https://traxis.zeadix.com/docs/ja/guide/panels/driveTimeline.html) · [原寸](docs/images/projects/urban-noa.webp) |
+
+| 手動介入 | 車両の GPS 復旧 |
+| --- | --- |
+| [![手動介入 · 16 s](docs/images/projects/takeover.webp)](https://traxis.zeadix.com/app/?sample=takeover&lang=ja&skin=studio&theme=light&t=16) | [![車両の GPS 復旧 · 23 s](docs/images/projects/gps-recovery.webp)](https://traxis.zeadix.com/app/?sample=gps-recovery&lang=ja&skin=cloud&theme=dark&t=23) |
+| 16 秒 · 引き継ぎ要求から操舵介入までの時間を測ります。 [運転交代と異常](https://traxis.zeadix.com/docs/ja/guide/panels/driveEvents.html) · [原寸](docs/images/projects/takeover.webp) | 23 秒 · GPS 復旧後の軌跡と操舵を照合します。 [地図](https://traxis.zeadix.com/docs/ja/guide/panels/map.html) · [原寸](docs/images/projects/gps-recovery.webp) |
 
 | 市街地での緊急ブレーキ | オートバイの旋回 |
 | --- | --- |
@@ -183,7 +198,7 @@ python3 scripts/restore-fixtures.py
 pnpm --dir apps/web dev --port 5183 --strictPort
 ```
 
-[ビューアー](http://localhost:5183/?lang=ja) · [マルチカメラ走行](http://localhost:5183/?lang=ja&sample=fusion) · [市街地のLiDAR点群](http://localhost:5183/?lang=ja&sample=lidar) · [映像デコード](http://localhost:5183/?lang=ja&pkg=/samples/drive)
+[ビューアー](http://localhost:5183/?lang=ja) · [手動介入](http://localhost:5183/?sample=takeover&t=16&lang=ja) · [マルチカメラ走行](http://localhost:5183/?lang=ja&sample=fusion) · [市街地のLiDAR点群](http://localhost:5183/?lang=ja&sample=lidar) · [映像デコード](http://localhost:5183/?lang=ja&pkg=/samples/drive)
 
 デスクトップ版とブラウザーテストはポート 5183 を使います。非公開の XVP は `apps/web/.dev-samples/my-drive/` に置き、`?pkg=/my-drive` で開きます。開発・プレビューサーバーから読み取れるため、外部公開は避け、`public/` には置かないでください。
 
@@ -406,7 +421,9 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 ### スタート画面とレイアウト
 
-スタート画面には合成データのプロジェクトが 42 件あります。30 件は必要に応じてブラウザーで生成し、11 件は既存のパッケージから読み込みます。カメラ再生では、単一の XVP ファイルを使う 3 種類の構成を選べます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。表示言語は、ライトモードとダークモードを切り替えるボタンの右にある地球アイコンから選べます。
+スタート画面には合成データのプロジェクトが 47 件あります。35 件は必要に応じてブラウザーで生成し、11 件は既存のパッケージから読み込みます。カメラ再生では公開済みの単一 XVP ファイル 3 種に加え、ローカルで 9 × 1080p30 を選べます。カードから推奨レイアウトを、履歴から前回の下書きを開けます。`Esc` で作業画面に進み、ロゴで戻ります。表示言語は、ライトモードとダークモードを切り替えるボタンの右にある地球アイコンから選べます。
+
+47 件のうち 41 件には機器や信号に応じた計器があり、残りの 6 件は ROS のメッセージや画像、空間データを確認するサンプルです。左側の「機能パネル」で表示を追加し、「トピック」で信号の出所を確認し、「レイアウト」で配置を切り替えます。画面のサイズを変えても、移動したウィンドウの位置や閉じた状態は維持されます。
 
 「おすすめ」から追跡、A/B 比較、カメラ再生、異常診断を試せます。「機能別」で絞り込み、各カードの「演習ガイド」で注目シーンに移動して結果を確認できます。ガイドはタイムラインからも開けます。「操作演習」には収録、変換、マスキング、プライベートライブラリ検索など 8 項目があり、進捗は端末に保存されます。
 
@@ -416,10 +433,10 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 `Ctrl+K` でパネル、トピック、フィールドを検索できます。大文字小文字と前後の空白を無視するので、`VhStAtE` で `/vehicle/state` が見つかります。Enter で確定します。独自デバイスはパネル設定でフィールドを割り当て、単位を確認してください。倍率 `3.6` で m/s から km/h に換算できます。座標系名だけでは座標は変換されません。
 
-[基本操作](https://traxis.zeadix.com/docs/ja/guide/basics.html) · [プロジェクト](https://traxis.zeadix.com/docs/ja/guide/projects.html) · [パネル一覧](https://traxis.zeadix.com/ja/panels/)
+[基本操作](https://traxis.zeadix.com/docs/ja/guide/basics.html) · [プロジェクト](https://traxis.zeadix.com/docs/ja/guide/projects.html) · [81 種類のパネルとツール](https://traxis.zeadix.com/ja/panels/)
 
 <details>
-<summary>全 42 プロジェクトのローカルリンク</summary>
+<summary>全 47 プロジェクトのローカルリンク</summary>
 
 | プロジェクト | 確認できる内容 |
 | --- | --- |
@@ -431,6 +448,11 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 | [車両の GPS 復旧](http://localhost:5183/?sample=gps-recovery&lang=ja) | 2 台の走行軌跡・経路偏差 |
 | [プロトコルの生ログ](http://localhost:5183/?sample=protocols&lang=ja) | CAN + DBC · MAVLink · ULog · AIS |
 | [モーターの映像と音](http://localhost:5183/?sample=acoustics&lang=ja) | 軸受の異音と振動 |
+| [APA 自動駐車](http://localhost:5183/?sample=apa&lang=ja) | 駐車枠の選択 · 一時停止 · 再計画 |
+| [HAVP メモリー駐車](http://localhost:5183/?sample=havp&lang=ja) | 位置推定 · 記憶経路 · 入庫 |
+| [高速道路 NOA](http://localhost:5183/?sample=highway-noa&lang=ja) | 運転支援 · 車線変更 · 中央維持 |
+| [市街地 NOA](http://localhost:5183/?sample=urban-noa&lang=ja) | 歩行者横断 · 制動 · 再発進 |
+| [手動介入](http://localhost:5183/?sample=takeover&lang=ja) | 引継ぎ要求 · 操舵介入 · 制動 |
 | [市街地での緊急ブレーキ](http://localhost:5183/?sample=aeb&lang=ja) | コックピット · ブレーキ応答 · AEB |
 | [回生ブレーキ](http://localhost:5183/?sample=regen&lang=ja) | 96 セル · 電流 · モーター |
 | [ロボットアームの力制御](http://localhost:5183/?sample=force&lang=ja) | 関節角度 · 手首の力とトルク |
@@ -445,7 +467,7 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 | [モバイルナビゲーション](http://localhost:5183/?sample=amr&lang=ja) | グリッドマップ · プラン · オドメトリー |
 | [ビジョンガイド型把持](http://localhost:5183/?sample=grasp&lang=ja) | カメラ · グリップパー · エピソード |
 | [ヒューマノイドとデュアルアーム](http://localhost:5183/?sample=humanoid&lang=ja) | ツールパス · ジョイント · バランス |
-| [ROS2 ミックスミックス](http://localhost:5183/?sample=misc-ros2&lang=ja) | レーザースキャン/パス/占領グリッド/ TF: 参照 2D 軌跡と 3D シーンパネル |
+| [ROS 2 混在データ](http://localhost:5183/?sample=misc-ros2&lang=ja) | レーザースキャン/パス/占領グリッド/ TF: 参照 2D 軌跡と 3D シーンパネル |
 | [ROS2 単一ファイル束](http://localhost:5183/?sample=misc-ros2-bundle&lang=ja) | 同じ混合される ROS 1つのファイルとして2つのサンプル:単一の .xvp file はパッケージ全体です |
 | [ROS マーカー](http://localhost:5183/?sample=markers-ros2&lang=ja) | MarkerArray すべての種類 + 車モデル |
 | [ROS 2 イメージ](http://localhost:5183/?sample=images-ros2&lang=ja) | カラー画像と深度画像のスナップショット |
@@ -470,9 +492,19 @@ node apps/web/scripts/capture-portal.mjs --readme --check
 
 [中国語版の詳細な操作ガイド](README.zh-CN.md#启动页与项目布局)
 
+### 運転支援と駐車
+
+ローカルで [APA 自動駐車の 17.5 秒地点](http://localhost:5183/?sample=apa&lang=ja&t=17.5)を開き、俯瞰図と 3D で障害物の位置を見比べます。車両は B23 に後退で入る途中、進捗 42% で一時停止します。27 秒まで再生すると、経路の再計画を経て入庫が完了し、残りの距離が 0 m になります。ステアリングの設定で「コックピット」に切り替えると、速度計とペダルも確認できます。
+
+「機能パネル → 自動車産業」から「運転モード」「運転支援機能」「駐車支援」「運転タイムライン」「運転交代と異常」を追加できます。操舵と速度をそれぞれ誰が制御しているか、作動中の機能、動作段階、理由を個別に確認します。
+
+- 「パネル設定 → 信号マッピング」でトピックを選び、ドット区切りのフィールドパスと、`1=SEARCHING` のような値の対応を 1 行ずつ入力します。先にメッセージ型を確認してください。値 `4` は Autoware の `ControlModeReport.mode` では手動運転、`OperationModeState.mode` では遠隔操作、Apollo の `Chassis.driving_mode` では緊急モードを表します。プロファイルは端末に保存でき、拡張機能からは `contributes.drivingProfiles` でプリセットを提供できます。
+- 「読み込み範囲を走査」の対象は、分割して読み込む記録では現在の区間に限られます。状態の有効期限が切れるとタイムラインに空白が残ります。1 回の上限はメッセージ 25 万件、データ本体 128 MiB、状態区間 24,000 件です。書き出す前に部分結果の表示がないか確認してください。
+- イベントの JSON には、元の記録時刻を `log_time_ns`、比較用のオフセットを反映した時刻を `workspace_time_ns` として保存します。どちらもナノ秒単位の文字列です。
+
 ### カメラと LiDAR
 
-30 秒間の街路シーンは 800 × 450 のカメラ 4 台を 10 Hz で再生します。14 秒地点で歩行者の横断、24 秒地点で対向車を確認できます。カメラウォールの 3D ボタンで投影を切り替えます。幾何学的な投影には遮蔽物の裏側の物体も表示される場合があります。LiDAR サンプルでは `/lidar/points` を高さと反射強度で色分けできます。
+30 秒間の街路シーンは 800 × 450 のカメラ 4 台を 10 Hz で再生します。14 秒地点で歩行者の横断、24 秒地点で対向車を確認できます。カメラウォールの 3D ボタンで投影を切り替えます。幾何学的な投影には遮蔽物の裏側の物体も表示される場合があります。LiDAR サンプルでは `/lidar/points` を高さと反射強度で色分けできます。どちらのレイアウトにもステアリングと車速グラフが表示されます。
 
 レンダリングモニターで実際の更新頻度とフォールバックの理由を確認できます。3D の自動モードは WebGPU、WebGL2、Canvas 2D の順に試します。WebCodecs の表示だけではハードウェアデコードの使用は判断できません。3D パネルごとにテーマ連動または独自配色を選べます。
 
@@ -494,11 +526,13 @@ node e2e/robot-workspaces.mjs
 
 ### 走行データの解析
 
-[解析ワークスペース](http://localhost:5183/?lang=ja&pkg=/samples/drive&desk=engineering&t=15) · [集中表示](http://localhost:5183/?lang=ja&pkg=/samples/drive&desk=focus&t=15)
+[解析ワークスペース](http://localhost:5183/?lang=ja&pkg=/samples/drive&desk=engineering&t=15&skin=studio&theme=light) · [集中表示](http://localhost:5183/?lang=ja&pkg=/samples/drive&desk=focus&t=15)
 
 ![15 秒時点の点群、カメラのテスト画像、グラフ](docs/images/workbench.png)
 
-テストパターンで映像の同期を確認します。ダブルクリックで拡大し、タイトルをドラッグして入れ替えます。信号解析で `/vehicle/state` の `speed_kph` が 30 を 2 秒間超える区間を探し、3 番目の結果を選んで 12.4～17.6 秒をループ再生します。
+テストパターンで映像の同期を確認します。ダブルクリックで拡大し、タイトルをドラッグして入れ替えます。
+
+「レイアウト → 自動 → 信号から」を開き、「信号解析」で `/vehicle/state` の `speed_kph` を選びます。`above 30 for 2 s` と入力し、車速が 30 km/h を 2 秒以上超えた区間を検索します。5 件のうち 3 番目を選び、「イベントトラック → ループ間隔」で 12.4～17.6 秒を繰り返し再生します。
 
 ![3 番目の速度イベントとループ範囲](docs/images/review-event.png)
 

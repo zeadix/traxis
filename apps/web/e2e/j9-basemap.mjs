@@ -5,6 +5,7 @@
  *  - 关闭 → 底图消失（回到栅格背景）；
  *  - 设置随布局持久化：刷新后底图仍开启。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 import http from "node:http";
 
@@ -65,8 +66,7 @@ try {
   await page.waitForTimeout(1500);
 
   // 打开轨迹图面板（功能面板窗口）
-  await page.locator('[data-window-switch="panels"]').click();
-  await page.waitForTimeout(200);
+  await showSidebar(page, "panels");
   await page.locator('[data-rail-type="trajectory"]').click();
   await page.waitForTimeout(1000);
 

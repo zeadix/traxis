@@ -8,10 +8,12 @@ traxis has three parts, and all three read the same XVP package:
 
 ## Install
 
-No release has been published yet. Until the first pre-release is out, build the command line from source. You need a stable Rust toolchain and nothing else; [ffmpeg](https://ffmpeg.org/) is optional and only used for video transcoding.
+[Download the desktop app](https://traxis.zeadix.com/en/download/) for Windows, macOS or Linux. To try a replay without converting a file, start with the [guided projects](./projects).
+
+For the command-line steps below, build `xvdata` with stable Rust. Install [FFmpeg](https://ffmpeg.org/) if you plan to transcode video.
 
 ```sh
-git clone <repository url> xvdata && cd xvdata
+git clone https://github.com/zeadix/traxis.git && cd traxis
 cargo build --release -p xv-cli      # the binary is target/release/xvdata
 xvdata --version                     # after putting it on PATH
 ```
@@ -45,10 +47,10 @@ xvdata validate out        # structure, monotonic time, every block's CRC
 xvdata serve out --port 8080          # http://127.0.0.1:8080, byte ranges and CORS included
 ```
 
-Then open the viewer at `?pkg=http://127.0.0.1:8080`, or type the address into **Open → Open URL**. To run the viewer from source you need Node 22 and pnpm 10:
+Then open the viewer at `?pkg=http://127.0.0.1:8080`, or type the address into **Open → Open URL**. To run the viewer from source use Node.js 22.18+ and pnpm 10.
 
 ```sh
-pnpm install              # from the repository root
+pnpm install --frozen-lockfile  # from the repository root
 cd apps/web && pnpm dev   # http://localhost:5183
 ```
 
@@ -70,7 +72,7 @@ The file needs ChunkIndex records, repeated channel definitions and up to 16 MiB
 
 ## Open a sample and switch layouts
 
-The start page shows up to 60 projects per page. Scroll inside the list or search for a project, then select its card. You can also open a local file, directory, link or recent recording, or choose **Open empty workspace** to start without data. Layouts, Panels and Topics open on the left. Data links, associated files, `Ctrl+O` and file drops bypass the start page.
+The start page shows up to 60 projects per page. Scroll inside the list or search for a project, then select its card. You can also open a local file, directory, link or recent recording, or choose **Open empty workspace** to start without data. An empty workspace shows both the panel list and the layout list. Examples open with **Panels** selected on the left, followed by the **Topics** and **Layouts** tabs. Data links, associated files, `Ctrl+O` and file drops bypass the start page.
 
 Choose **Driving** or search for `LiDAR` to find these three projects. You can also append the sample query to the web viewer address, for example `http://localhost:5183/?sample=fusion`.
 
@@ -81,6 +83,8 @@ Choose **Driving** or search for `LiDAR` to find these three projects. You can a
 | Multi-stream video decoding | `?sample=drive` | Check four video streams with color test patterns in an XVP package. Search for `PointCloud2` to find this sample and inspect the ROS 2 point cloud on `/sensors/lidar/points`. |
 
 The first two projects generate the same 30-second street scene on your device. Use **Key moments** below the timeline to jump to **Pedestrian crossing** at 14 seconds or **Oncoming traffic** at 24 seconds. To start at the beginning, append `&t=0` to either query.
+
+To review a [parking pause](./panels/driveParking), open APA at 17.5 s. Compare the obstacle in 3D with the overhead view and read the steering angle. For a different vehicle, [map its signals](./panels/driveFunctions#mapping) before checking control authority. The [instrument guide](./basics#instruments) covers vehicles, robots, aircraft and vessels.
 
 Close the start page or press `Esc` to return to the current project. With no data open, the workspace lets you open a file, connect a source, add a panel or browse examples. Select **Don't show at startup** and confirm to skip the gallery on future launches. Click the traxis logo to reopen it. For conversion commands and the local server address field, choose **Tools → Serve an XVP package locally**.
 

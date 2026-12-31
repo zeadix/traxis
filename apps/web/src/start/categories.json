@@ -1,11 +1,12 @@
 [
   ["featured","精选推荐|Featured|Empfohlen|Sélection|おすすめ","tracking regression streaming faults"],
+  ["driving","智驾与泊车|Driving & parking|Fahren & Parken|Conduite et stationnement|運転と駐車","apa havp highway-noa urban-noa takeover aeb"],
   ["review","目标与对比|Tracking & A/B|Tracking & Vergleich|Suivi et comparaison|追跡と比較","tracking regression fusion harbor-ais aeb arm"],
   ["cameras","图像与音频|Cameras & audio|Bild und Ton|Image et son|映像と音声","streaming fusion tracking regression acoustics drive grasp images-ros2"],
   ["cloud","3D 与点云|3D & clouds|3D & Punktwolken|3D et nuages|3D と点群","lidar streaming fusion tracking regression faults drive misc-ros2 misc-ros2-bundle markers-ros2"],
   ["routes","地图与轨迹|Maps & routes|Karten und Routen|Cartes et trajets|地図と経路","gps-recovery tracking amr omni quad-flight fixed-wing gust-flight usv harbor-ais shoal simple-ros1"],
   ["health","故障诊断|Diagnostics|Diagnose|Diagnostic|異常診断","faults sequence acoustics gps-recovery aeb regen quadruped biped quad-load gust-flight"],
-  ["signals","信号分析|Signals|Signale|Signaux|信号分析","aeb regen can force steering motorcycle protocols simple-ros2 quad-load acoustics"],
+  ["signals","信号分析|Signals|Signale|Signaux|信号分析","aeb regen can takeover highway-noa urban-noa force steering motorcycle protocols simple-ros2 quad-load acoustics"],
   ["motion","运动控制|Motion|Bewegung|Mouvement|運動制御","amr arm force omni grasp humanoid quadruped wheel-leg tracked hexapod bimanual mobile-pick quad-load biped quad-flight fixed-wing usv"],
   ["formats","协议与录制|Formats & recording|Formate|Formats et capture|形式と収録","sequence protocols can misc-ros2 misc-ros2-bundle images-ros2 simple-ros1 simple-ros2 markers-ros2"]
 ]

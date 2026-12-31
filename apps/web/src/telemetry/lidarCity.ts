@@ -19,8 +19,14 @@ export function streetState(index: number) {
   const speed = (4800 - 120 * brake + 120 * start)/1000;
   const x = (480 * Math.min(index,120) - 6 * brake**2 + 6 * start**2 + 480 * Math.max(0,index-210))/1000;
   const walker = Math.max(-6.7, Math.min(10.3, (t - 14) * 1.6));
+  // The survey follows a straight line. While stopped, the driver turns
+  // the wheel and centres it again before pulling away at 17 s.
+  const steering = t>12 && t<16 ? 16*(1-Math.cos((t-12)*tau/4)) : 0;
   return {
-    synthetic:true, scan:index, speed_mps:speed, distance_m:x,
+    synthetic:true, scan:index, speed_mps:speed, speed_kph:speed*3.6, distance_m:x,
+    steering_deg:steering, tire_angle_rad:steering*Math.PI/(180*14.8), gear:"D",
+    brake_pct:t<8 || t>=17 ? 0 : t<12 ? 42 : 18,
+    throttle_pct:t<8 || t>=21 ? 12 : t>=17 ? 45 : 0,
     crossing_x_m:walkX-x, pedestrian_y_m:walker, oncoming_x_m:72 + (24-t)*6 - x,
   };
 }

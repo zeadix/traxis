@@ -1,7 +1,7 @@
 import type { DataSource } from "../datasource";
 import type { PackageInfo } from "../loader";
 import { ExtDataSource, pathValue } from "../extensions/extDataSource.ts";
-import { demoId, type originalIds } from "./projects.ts";
+import { demoId, isDrivingDemo, type originalIds } from "./projects.ts";
 import { labels } from "./labels.ts";
 import { deviceProfile, isProId, proProjects } from "../pro/catalog.ts";
 import { demoMotion, sceneHz } from "../scene/roadWorldSamples.ts";
@@ -13,7 +13,7 @@ import {
 /** The demo bus also exposes the originating channels for independent comparisons. */
 const topics: Record<(typeof originalIds)[number], readonly TelemetryTopic[]> = {
   aeb: ["/vehicle/state", "/vehicle/wheels", "/vehicle/control", "/vehicle/adas"],
-  regen: ["/battery_state", "/vehicle/motor"],
+  regen: ["/battery_state", "/vehicle/motor", "/vehicle/state"],
   force: ["/joint_states", "/robot/wrench"],
   can: ["/can/rx", "/vehicle/state", "/battery_state", "/vehicle/motor", "/vehicle/wheels"],
   omni: ["/robot/odom", "/imu/data"],
@@ -163,6 +163,10 @@ export async function createTelemetrySource(url: string, signal: AbortSignal): P
   const project = demoId(url);
   if (!project) throw new Error(labels().unknownSample);
   const ds = new TelemetrySource(url);
+  if (isDrivingDemo(project)) {
+    const { openDriving } = await import("./drivingSamples.ts");
+    return openDriving(ds, project, signal);
+  }
   if (project === "fusion") {
     const { openFusion } = await import("./fusion.ts");
     signal.throwIfAborted();

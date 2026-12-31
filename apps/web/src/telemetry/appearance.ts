@@ -6,7 +6,7 @@ export const appearanceChoices = {
 } as const;
 
 export type AppearanceKey = keyof typeof appearanceChoices;
-export type Appearance = { [K in AppearanceKey]: (typeof appearanceChoices)[K][number] };
+export type Appearance = { [K in AppearanceKey]: (typeof appearanceChoices)[K][number] } & { steeringFocus?: true };
 export type VehicleModel = Appearance["vehicleModel"];
 
 export function hasAppearance(type?: string): type is "demoCockpit" | "demoWheels" {
@@ -19,6 +19,7 @@ export function readAppearance(settings?: Record<string, unknown>): Appearance {
   const choice = <T extends string>(options: readonly T[], value: unknown) =>
     options.find((option) => option === value) ?? options[0];
   return {
+    ...(settings?.steeringFocus === true && { steeringFocus: true }),
     speedometer: choice(appearanceChoices.speedometer, settings?.speedometer),
     steeringControl: choice(appearanceChoices.steeringControl, settings?.steeringControl),
     vehicleModel: choice(appearanceChoices.vehicleModel, settings?.vehicleModel),

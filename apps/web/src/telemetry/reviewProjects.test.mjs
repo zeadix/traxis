@@ -24,6 +24,8 @@ test("tracking reports the same occlusion across JSON, ROS1, CDR and Protobuf at
   assert.equal(windows.scene3d.bindId,ds.channelIdOf(detections));
   assert.equal(windows.map.bindId,ds.channelIdOf("/tracking/ego"));
   assert.equal(windows.plot.bindId,ds.channelIdOf("/fusion/state"));
+  assert.equal(windows.demoCockpit.bindId,windows.plot.bindId);
+  assert.equal(idAt(ds,"/fusion/state",14e9).steering_deg,32);
   assert.equal(idAt(ds,trackGeo.topic,12.5e9).entities.some(a=>a.id==="crosswalk"),false);
   const geo=idAt(ds,trackGeo.topic,14e9).entities.find(a=>a.id==="crosswalk");
   const ego=idAt(ds,"/tracking/ego",14e9);
@@ -65,6 +67,8 @@ test("regression opens independent sources with aligned scan clocks, known diffe
   const {ds:a,compare}=await openReview("regression",url("regression"),ctl.signal);
   const b=compare.pkg;
   assert.equal(reviewRole(a),"regression");
+  const {windows}=reviewLayout("regression",JSON.parse(a.channels_json()),[]);
+  assert.equal(windows.demoCockpit.bindId,a.channelIdOf("/fusion/state"));
   assert.equal(reviewRole(b),"candidate");
   assert.notEqual(a.recordingIdentity,b.recordingIdentity);
   assert.equal(compare.offsetMs,-120);

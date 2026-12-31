@@ -29,7 +29,17 @@ export function streamUrl(level: StreamLevel) {
   return dir + "/stream-" + level + ".xvp";
 }
 
-/** 0: fusion view. 1: full camera wall. 2: sensor timing beside live frame timing. */
+// gen_stream.py moves strictly along +X: station(t) changes but yaw and
+// curvature are constant. The published bundles contain speed and station,
+// not steering feedback. Expose that *simulation* only for these fixtures.
+export function streamControls(url:string,topic:string,data:Record<string,unknown>) {
+  if(topic!=="/vehicle/state" || !streamLevels.some(level=>streamUrl(level)===url) ||
+    !Number.isFinite(data.station_m) || !Number.isFinite(data.speed_mps) ||
+    !Number.isFinite(data.front_distance_m) || "steering_deg" in data) return;
+  return {...data,speed_kph:Number(data.speed_mps)*3.6,gear:"D",steering_deg:0,tire_angle_rad:0};
+}
+
+/** 0: fusion view. 1: camera wall. 2: sensor timing beside live frame timing. */
 export function streamLayout(channels:ChannelLike[], index=0): WorkspaceLayout {
   const id=(topic:string)=>channels.find(c=>c.topic===topic)?.id ?? null;
   const windows: WorkspaceLayout["windows"] = {};
@@ -49,21 +59,25 @@ export function streamLayout(channels:ChannelLike[], index=0): WorkspaceLayout {
     fit:"contain",quality:"original",showName:true,showRate:true,showDelta:true,showTimestamp:index===2,streamReadout:true,
     wallPlan:{auto:true,primary:false,rows,grid:count===4?"2x2":count===9?"3x3":"auto"},
   }};
-  if(index===1)return {version:1,windows,tree:"wall"};
+  const state=id("/vehicle/state");
+  windows.demoCockpit={id:"demoCockpit",type:"demoCockpit",bindId:state,
+    settings:{steeringFocus:true,singleTopic:true,streamModel:true}};
+  if(index===1)return {version:1,windows,tree:{type:"split",direction:"row",children:["wall","demoCockpit"],splitPercentages:[80,20]}};
   if(index===2) {
     windows.health={id:"health",type:"health",bindId:null};
-    return {version:1,windows,tree:{type:"split",direction:"row",children:["wall","health"],splitPercentages:[65,35]}};
+    return {version:1,windows,tree:{type:"split",direction:"row",children:["wall",
+      {type:"split",direction:"column",children:["health","demoCockpit"],splitPercentages:[68,32]}],splitPercentages:[65,35]}};
   }
   const sceneChannels=["/planning/scene/objects","/map/lane_lines","/sensors/lidar/points"].map(id).filter(n=>n!==null);
   windows.scene3d={id:"scene3d",type:"scene3d",bindId:sceneChannels[0]??null,settings:{
     sceneChannels,robotFixedFrame:"base_link",initialView:{yaw:-2.75,pitch:.58,dist:32,target:[5,0,1]},
     sceneStyle:{preset:"wireframe",cloud:{mode:"field",field:"intensity",palette:"icefire",min:0,max:255,size:1.5}},
   }};
-  const state=id("/vehicle/state");
   windows.plot={id:"plot",type:"plot",bindId:state,settings:{
     series:state===null?[]:["speed_mps","front_distance_m"].map(path=>({channelId:state,path,filter:""})),
   }};
   return {version:1,windows,tree:{type:"split",direction:"row",splitPercentages:[60,40],children:[
-    "wall",{type:"split",direction:"column",children:["scene3d","plot"],splitPercentages:[68,32]},
+    "wall",{type:"split",direction:"column",children:["scene3d",
+      {type:"split",direction:"row",children:["demoCockpit","plot"],splitPercentages:[42,58]}],splitPercentages:[65,35]},
   ]}};
 }

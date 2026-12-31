@@ -22,7 +22,9 @@ try {
   await openPanels();
   const types = await page.locator("[data-rail-type]").evaluateAll(nodes => nodes.map(n => n.dataset.railType));
   assert.equal(types.length, new Set(types).size, "A panel must not appear in multiple groups");
-  assert.equal(types.filter(type => !type.startsWith("demo") && !type.startsWith("pro")).length, 31);
+  const driving = ["driveEvents", "driveFunctions", "driveMode", "driveParking", "driveTimeline"];
+  assert.equal(types.filter(type => !type.startsWith("demo") && !type.startsWith("pro") && !driving.includes(type)).length, 31);
+  assert.deepEqual(types.filter(type => driving.includes(type)).sort(), driving);
   assert.deepEqual(types.filter(type => type.startsWith("demo")).sort(), [
     "demoBattery", "demoCells", "demoChassis", "demoCockpit", "demoMotor", "demoTracking", "demoWheels",
   ]);
@@ -53,6 +55,7 @@ try {
     await drawer.waitFor();
     // The drawer mounts before its lazy settings modules on a cold production load.
     if (type.startsWith("demo") || type.startsWith("pro")) await drawer.locator(".pr-settings").waitFor();
+    if (driving.includes(type)) await drawer.locator(".drv-settings").waitFor();
     if (type === "demoCockpit" || type === "demoWheels") await drawer.locator(".tm-appearance").waitFor();
     if (type==="map") await drawer.locator("[data-map-add]").waitFor();
     // Topic pickers keep their native option data, with a searchable trigger.

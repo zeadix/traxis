@@ -26,6 +26,11 @@ try {
   assert.equal(await selectedTab(),"我的布局");
   await at("[data-demo-dock] [role=status]").filter({hasText:"还没有保存的布局"}).waitFor();
   await page.goto(new URL("?sample=aeb&lang=zh",base).href);
+  await field.waitFor();
+  assert.equal(await rail("panels").getAttribute("aria-pressed"),"true");
+  await at('[data-dock-tab-id="topics"]').click();
+  await at('[data-panel-key="topics"]').waitFor();
+  await at('[data-dock-tab-id="layouts"]').click();
   await layout("demo:aeb:0").waitFor();
   assert.deepEqual(await at("[data-demo-tab]").allTextContents(),["我的布局","示例布局","自动"]);
   assert.equal(await selectedTab(),"示例布局");

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createTelemetrySource} from "./source.ts";
-import {demoId,demoInner,demos} from "./projects.ts";
+import {demoId,demoInner,demos,supportsInstrument} from "./projects.ts";
+import {channelsFor} from "../pro/signals.ts";
 import {lastScan,scanPeriodNs,streetState,cityScan} from "./lidarCity.ts";
 import {scanCache} from "./lidar.ts";
 import {paintCloud} from "../scene/cloudPaint.ts";
@@ -45,17 +46,18 @@ test("urban LiDAR is local, indexed and reproducible across seeks and layouts", 
     assert.deepEqual(original,frame.vertexData.slice(0,7));
   }
   assert.deepEqual(read(0).vertexData,first.vertexData);
+  assert.equal(supportsInstrument("lidar","demoCockpit"),false);
   for (const mode of [true,false,"side"]) {
     for(const index of [0,1]) {
       const {tree,windows} = demoInner("lidar",index,channels,mode);
       assert.equal(windows.scene3d.bindId,points.id);
       assert.deepEqual(windows.scene3d.settings.sceneChannels,[points.id]);
       assert.equal(windows.scene3d.settings.sceneStyle.cloud.field,index===0?"intensity":"z");
-      if (index===0) assert.equal(tree,"scene3d");
-      else {
-        assert.equal(windows.plot.bindId,state.id);
-        assert.equal(windows.plot.settings.series[0].path,"speed_mps");
-      }
+      assert.equal(windows.demoCockpit.settings.steeringFocus,true);
+      assert.deepEqual(channelsFor(windows.demoCockpit,channels),[state]);
+      assert.equal(windows.plot.bindId,state.id);
+      assert.equal(windows.plot.settings.series[0].path,"speed_mps");
+      if (mode) assert.equal(tree.children[1].tabs[0],"demoCockpit");
     }
   }
   ctl.abort();
@@ -69,11 +71,16 @@ test("each event has a physical counterpart and the vehicle yields at the crossi
   const [cruise,walk,pass] = demos.lidar.moments.map(([s])=>streetState(s*10));
   assert.ok(cruise.speed_mps>0);
   assert.equal(walk.speed_mps,0);
+  assert.equal(walk.steering_deg,32);
   assert.equal(walk.pedestrian_y_m,0);
   assert.equal(walk.crossing_x_m,8);
   assert.equal(pass.oncoming_x_m,0);
   for (let i=1;i<=lastScan;i++) {
     const prev = streetState(i-1), now = streetState(i);
+    assert.equal(now.speed_kph,now.speed_mps*3.6);
+    if(now.speed_mps>0)assert.equal(now.steering_deg,0);
+    assert.equal(now.tire_angle_rad,now.steering_deg*Math.PI/(180*14.8));
+    assert.equal(now.brake_pct*now.throttle_pct,0);
     assert.ok(Math.abs(now.distance_m-prev.distance_m-(prev.speed_mps+now.speed_mps)/20)<1e-8);
     if (Math.abs(now.pedestrian_y_m)<1.5) assert.equal(now.speed_mps,0);
   }

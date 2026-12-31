@@ -19,7 +19,7 @@ async function reader(id:string) {
 }
 
 test("all generated signal scenes render both themes, stay bounded and support backwards seeks",async()=>{
-  for(const id of ["aeb","regen","can","steering","force","omni","motorcycle"]){
+  for(const id of ["aeb","regen","can","steering","force","omni","motorcycle","apa","havp","highway-noa","urban-noa","takeover"]){
     const read=await reader(id);
     const first=roadShape(read(0),[],"")!;
     const history=Array.from({length:100},(_,i)=>read(19.5-i/10));

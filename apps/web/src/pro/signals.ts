@@ -236,7 +236,9 @@ export function merge(values:ValueAt[], settings:Signals, primary:number|null):S
     applyParts(res,settings.partNames);
     res.$topics=topics;
     res.$mapped=Object.keys(obj(settings.mapping));
-    res.$primary=values.find(row=>row.channel.id===primary)?.channel.topic;
+    const primaryChannel=values.find(row=>row.channel.id===primary)?.channel;
+    res.$primary=primaryChannel?.topic;
+    res.$primarySchema=primaryChannel?.schemaName;
     res.$conflicts=[...conflicts];
     res.$times=Object.fromEntries(values.filter(v=>!ambiguousTopics.has(v.channel.topic)).map(v=>[v.channel.topic,v.ns]));
   }

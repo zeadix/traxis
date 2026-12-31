@@ -1,23 +1,24 @@
 /** No external data. Exercise both arrangements, late contact, gaps and replay. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
 const base=process.env.XV_BASE??process.env.APP_URL??"http://localhost:5183";
 const cases=[
-  ["quadruped",["R1","R2","R4","C2"],["R3","R4","R2"],12.08],
+  ["quadruped",["R1","R2","R4","C2"],["R1","R3","R4","R2"],12.08],
   ["wheel-leg",["R5","C2","R1"],["R4","R5","C2"],12.08],
   ["tracked",["R5","R1","C2"],["C2","R5","R4"],12.08],
-  ["hexapod",["R1","R4","C2"],["R2","R3","R4"],12.08],
+  ["hexapod",["R1","R4","C2"],["R1","R2","R3","R4"],12.08],
   ["bimanual",["R6","R7","C2"],["R7","C2","R6"],12],
   ["mobile-pick",["R8","R7","C2"],["C2","R8","R7"],12],
-  ["quad-flight",["A1","A2","A3","A4"],["C2","C3","A3","C4"],14],
-  ["fixed-wing",["A1","A2","A3"],["A2","C4","A1","C3"],14],
-  ["usv",["M1","M2","M4","C4"],["M2","C2","M5","C3"],13],
-  ["harbor-ais",["M3","M1","M4"],["M3","M2","C4","M5"],15],
-  ["quad-load",["R1","R4"],["C2","R4"],13,["left_load_N","right_load_N"]],
-  ["biped",["R4","R2"],["R3","R1","C2"],12.5,["left_force","right_force"]],
-  ["gust-flight",["A1","C4"],["C2","A2","C3"],15,["cross_track_m","wind_mps"]],
-  ["shoal",["M5","M1","M4"],["M2","C2"],15,["depth_m","groundspeed_mps"]],
+  ["quad-flight",["C3","A1","A2","A3","A4"],["C3","A1","C2","A3","C4"],14],
+  ["fixed-wing",["C3","A1","A2","A3"],["C3","A1","C4","A2"],14],
+  ["usv",["M2","M1","M4","C4"],["M2","C2","M5","C3"],13],
+  ["harbor-ais",["M2","M3","M1","M4"],["M2","M3","C4","M5"],15],
+  ["quad-load",["R1","R4"],["R1","C2","R4"],13,["left_load_N","right_load_N"]],
+  ["biped",["R1","R4","R2"],["R3","R1","C2"],12.5,["left_force","right_force"]],
+  ["gust-flight",["C3","A1","C4"],["C3","A1","C2","A2"],15,["cross_track_m","wind_mps"]],
+  ["shoal",["M2","M5","M1","M4"],["M2","C2"],15,["depth_m","groundspeed_mps"]],
 ];
 const browser=await chromium.launch();
 try {
@@ -41,11 +42,25 @@ try {
       node.querySelector(".pr-scene>:first-child")&&node.querySelector("footer span[role=status]")?.textContent===""));
   },keys);
   const late=at('[data-pro-kind=R2] [data-leg=RR] [data-delay="80"]');
+  const instrument=async kind=>{
+    const panel=at('[data-pro-kind="'+kind+'"]');
+    if(kind==="C3" || kind==="M2"){
+      const canvas=panel.locator('canvas[aria-label]');
+      await canvas.waitFor();
+      const reading=await canvas.getAttribute("aria-label");
+      if(kind==="C3")assert.match(reading,/L\s+-?\d\.\d\d\s+-?\d\.\d\d.*R\s+-?\d\.\d\d\s+-?\d\.\d\d/);
+      else assert.match(reading,/\d+ rpm|\d+\.\d°/);
+      return reading;
+    }
+    await panel.locator("[data-rig-leg],[data-tool]").first().waitFor();
+  };
   for (const [id,first,second,start,paths] of cases) {
     if(paths)await page.setViewportSize({width:1366,height:860});
     await page.goto(new URL("?sample="+id+"&lang="+(id==="fixed-wing"?"en":"zh"),base).href);
     await ready(first);
+    const initialReading=await instrument(first[0]);
     assert.equal(await at("[data-moment]").count(),3);
+    await showSidebar(page, "layouts");
     assert.equal(await at('[data-demo-layout^="demo:'+id+':"]').count(),2);
     assert.equal(await at('[data-demo-layout^="project:"]:visible').count(),10);
     assert.equal(await at("[data-demo-more],[data-layout-library]").count(),0);
@@ -65,6 +80,7 @@ try {
     await at(".xv-player__btn--primary").click();
     await page.waitForFunction(t=>Number(document.querySelector("[data-pro-kind]")?.dataset.proT)>t+.08,start);
     await seek(2);
+    if(initialReading)assert.notEqual(await instrument(first[0]),initialReading,id+" control readings must follow seeks");
     if(id==="biped")await at(".pr-phase[data-leg=R][data-active=true]").waitFor();
     await seek(0);
     await seek(1);
@@ -80,6 +96,7 @@ try {
     }
     await at('[data-demo-layout="demo:'+id+':1"]').click();
     await ready(second);
+    await instrument(first[0]);
     if(id==="gust-flight")await at('[data-device-scene="attitude"]').waitFor();
     if(id==="shoal"){
       await at('[data-device-scene="heading"]').waitFor();
@@ -98,12 +115,15 @@ try {
   await page.goto(new URL("?sample=biped&lang=en&skin=cloud",base).href);
   // Reopening restores the detailed joint layout selected in the loop.
   await ready(["R3","R1","C2"]);
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:biped:1"][aria-pressed=true]').waitFor();
   await at('[data-demo-layout="demo:biped:0"]').click();
-  await ready(["R4","R2"]);
+  await ready(["R1","R4","R2"]);
   const balance=at('[data-robot-instrument="R4"]');
   await balance.locator(".pr-values dd").last().waitFor();
   assert.ok(await balance.evaluate(el=>el.scrollHeight<=el.clientHeight),"show both balance readings without scrolling");
+  // Evaluate the compact scene beside the default panel list after choosing a layout.
+  await showSidebar(page, "panels");
   await page.setViewportSize({width:390,height:800});
   await at('[data-dock-tab-id="plot"]').click();
   await at('.xv-plot-legend span[title*="n=3001"]').nth(1).waitFor();

@@ -1,5 +1,5 @@
 import type { FrameXform } from "../scene/parse";
-import { rpyToQuat, type UrdfJoint, type UrdfModel } from "../ros/urdf";
+import { rpyToQuat, type UrdfJoint, type UrdfModel } from "../ros/urdf.ts";
 
 type Vec = [number, number, number];
 export type RobotMode = "auto" | "tf" | "fk";

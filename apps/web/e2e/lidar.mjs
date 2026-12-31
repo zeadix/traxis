@@ -1,4 +1,5 @@
 /** Fully generated street survey. No XVP/MCAP, external site or recording required. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import {chromium} from "playwright";
 
@@ -13,6 +14,8 @@ try {
   page.on("worker",worker=>{if(worker.url().includes("lidar.worker"))workers.push(worker);});
   const at = s=>page.locator(s);
   const moment = i=>at('[data-moment="'+i+'"]');
+  const wheel = stopped=>at('.pr-road[data-steering-focus=true] canvas[aria-label*="'+
+    (stopped?"32.0°":"0.0°")+'"][aria-label*="'+(stopped?"0.0":"17.3")+' km/h"]').waitFor();
   const points = ()=>page.evaluate(()=>window.__xvSceneRef.points.vertexCount);
   const waitScan = (previous=0)=>page.waitForFunction(n=>{
     const count = window.__xvSceneRef?.points?.vertexCount;
@@ -21,6 +24,7 @@ try {
 
   await page.goto(new URL("/?sample=lidar&lang=zh",base).href);
   await waitScan();
+  await wheel(false);
   assert.equal(workers.length,1);
   const closed = new Promise(resolve=>workers[0].once("close",resolve));
   assert.equal(await at('[data-panel-type="scene3d"]').count(),1);
@@ -34,12 +38,15 @@ try {
     const count=await points();
     await moment(i).click();
     await waitScan(count);
+    await wheel(i===1);
     assert.equal(await moment(i).getAttribute("aria-pressed"),"true");
     assert.deepEqual(await view(),camera);
   }
   assert.equal(await points(),initial);
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:lidar:1"]').click();
   await at("[data-cloud-legend=z]").waitFor();
+  await wheel(false);
   await at('[data-panel-type="plot"] [data-plot-count]').first().waitFor();
   assert.equal(await points(),initial);
 
@@ -73,6 +80,8 @@ try {
   assert.deepEqual(requests,[]);
   await at("[data-launch-home]").click();
   await at('[data-sample-id="aeb"]').click();
+  await at('[data-demo-project="aeb"]').waitFor();
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:aeb:0"]').waitFor();
   await Promise.race([closed,page.waitForTimeout(3000).then(()=>{throw Error("worker still active after close");})]);
   if (process.env.XV_LIDAR_LOOP === "1") {

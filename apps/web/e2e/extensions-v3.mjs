@@ -1,4 +1,5 @@
 // Real menu and preferences flow. Uses isolated Chromium and the bundled synthetic recording.
+import { showSidebar } from "./lib/sidebar.mjs";
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
 import {zipStore} from "../../../tools/xvext.mjs";
@@ -117,7 +118,7 @@ try{
   await visible('[data-extension-layer="signal-lab/quarters"] rect');
   const raw=el("[data-panel-type=raw] select");
   if(!(await raw.isVisible())){
-    await click('[data-window-switch="panels"]');
+    await showSidebar(page, "panels");
     await click('[data-rail-type="raw"]');
   }
   await raw.selectOption({label:"/lab/value"});

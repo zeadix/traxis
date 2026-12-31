@@ -1,3 +1,4 @@
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 const browser = await chromium.launch();
@@ -17,6 +18,10 @@ try{
   const height=await page.locator("canvas[data-plot]").evaluate(el=>el.clientHeight);
   console.log("Plot height",height);
   assert.ok(height>=80);
+  // Make sure the graph fits alongside the wheel without hiding the camera row or log.
+  await page.locator('[data-panel-type="demoCockpit"]').waitFor();
+  assert.equal(await page.locator('[data-panel-type="video"]:visible').count(),4);
+  assert.ok(await page.locator('[data-panel-type="log"]').evaluate(el=>el.clientHeight>=80));
   for(const [width,h] of [[800,600],[1024,768],[1280,720],[1440,900]]){
     await page.setViewportSize({width,height:h});
     const overflow=await page.locator(".xv-header").evaluate(h=>h.scrollWidth-h.clientWidth);
@@ -51,9 +56,9 @@ try{
   await page.locator('[data-panel-type="signals"] input[list]').waitFor();
   assert.equal(await page.locator('[data-panel-type="signals"] input[list]').inputValue(),"speed_kph");
   await page.keyboard.press("Control+z");
-  await page.locator('[data-window-switch="panels"]').click();
-  // Generic recordings expose 31 core, 7 telemetry and 21 device panels.
-  assert.equal(await page.locator(".xv-lib-row [data-rail-type]").count(), 31 + 7 + 21);
+  await showSidebar(page, "panels");
+  // Generic recordings expose 31 core, 5 driving, 7 telemetry and 21 device panels.
+  assert.equal(await page.locator(".xv-lib-row [data-rail-type]").count(), 31 + 5 + 7 + 21);
   assert.equal(await page.locator(".xv-lib-row [data-panel-tool]").count(),5);
   await page.locator('[data-window-switch="layouts"]').click();
   await page.locator('[data-demo-tab="2"]').click();
@@ -136,8 +141,7 @@ try{
   await page.goto(base+"/?pkg=/samples/drive&skin=cockpit&theme=dark&lang=en");
   await button("Selection details").waitFor();
   assert.ok(await page.locator(".xv-header").evaluate(h=>h.scrollWidth<=h.clientWidth+1));
-  if (!await page.locator("[data-panel-dock]").isVisible())
-    await page.locator('[data-window-switch="panels"]').click();
+  await showSidebar(page, "panels");
   const bounds=await page.locator(".xv-panel-library").boundingBox();
   assert.ok(bounds.x>=0&&bounds.x+bounds.width<=800);
   assert.deepEqual(errors,[]);

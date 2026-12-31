@@ -22,6 +22,37 @@ Change the source ID and suffix if you install it alongside Signal Lab.
 
 No dependencies; Node 18 or later.
 
+### Driving profiles in API 3
+
+In `manifest.json`, add a preset to `contributes.drivingProfiles`. A user can select it in the settings of a driving or parking panel. Traxis validates and applies the field mappings locally. Declaring a preset grants no permission to read messages or control playback.
+
+```json
+{
+  "drivingProfiles": [{
+    "id": "garage",
+    "title": "Garage parking",
+    "profile": {
+      "name": "Garage",
+      "rules": [
+        {
+          "field": "phase", "topic": "/garage/status", "path": "apa.stage",
+          "schema": "example.ParkingStatus", "encoding": "protobuf",
+          "values": {"1": "SEARCHING", "2": "PARKING_IN", "3": "COMPLETED"}
+        },
+        {
+          "field": "functions.APA", "topic": "/garage/status", "path": "apa.enabled",
+          "values": {"false": "OFF", "true": "READY"}
+        }
+      ]
+    }
+  }]
+}
+```
+
+Use a unique preset ID and a single rule for each destination field. The `profile` object has the same shape as a JSON export from the panel. Each rule matches an exact topic, optionally narrowed by schema name and encoding. Use dot paths such as `reports.0.mode` and string keys and values for enum translations. Unmapped fields retain automatic recognition. If the topic or path of an explicit rule is missing, the panel leaves that reading empty.
+
+Use separate fields for control authority (`control_mode`, `lateral`, `longitudinal`), running function (`active_function`), execution phase (`phase`) and incidents (`takeover_request`, `event`, `reason`, `fault_code`). Map a complete `functions` object or individual `functions.APA` style fields. Use `scene` only for coordinates in metres relative to the vehicle centre, with X forward and Y left. See the [driving state definition](../../apps/web/src/driving/types.ts) for geometry and function codes.
+
 ### Recorded media in API 3
 
 Use `await api.publishMessage(message)` in the data source open callback. The result is a boolean. Check every reply and call `await api.finishSource()` before returning. Track boundaries are finalized at that point. Keep log time and presentation time in nanoseconds on the same timeline.

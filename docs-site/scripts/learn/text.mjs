@@ -32,6 +32,8 @@ const labels = {
   open: "打开数据|Open data|Daten öffnen|Ouvrir des données|データを開く",
   seek: "播放与定位|Replay and seek|Abspielen und suchen|Lecture et navigation|再生と移動",
   bind: "添加和绑定面板|Add and bind a panel|Panel hinzufügen und verbinden|Ajouter et lier un panneau|パネルの追加と設定",
+  instruments: "按设备查看仪表|Read instruments by device|Instrumente nach Gerät ablesen|Lire les instruments par appareil|機器別に計器を読む",
+  mapping: "映射自定义字段|Map vendor signals|Eigene Signale zuordnen|Associer les signaux du constructeur|独自の信号を割り当てる",
   skin: "语言和外观|Language and appearance|Sprache und Darstellung|Langue et apparence|言語と外観",
   record: "先试录五秒|Record five seconds|Fünf Sekunden aufnehmen|Enregistrer cinq secondes|5 秒間の試験収録",
   ros: "采集 ROS 2|Record ROS 2|ROS 2 aufnehmen|Capturer ROS 2|ROS 2 から収録",

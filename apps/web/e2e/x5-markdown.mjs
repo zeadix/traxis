@@ -2,6 +2,7 @@
  * V3 Markdown 面板 e2e：菜单开面板 → 设置里写 Markdown → 渲染出标题/列表/代码块；
  * 随布局保存（换页重开仍在）。
  */
+import { showSidebar } from "./lib/sidebar.mjs";
 import { chromium } from "playwright";
 const BASE = process.env.XV_BASE ?? "http://localhost:5183";
 const browser = await chromium.launch();
@@ -20,8 +21,7 @@ try {
   await page.waitForTimeout(1200);
 
   // 开面板
-  await page.locator('[data-window-switch="panels"]').click();
-  await page.waitForTimeout(250);
+  await showSidebar(page, "panels");
   await page.locator('[data-rail-type="markdown"]').click();
   await page.waitForTimeout(900);
   const panelId = await page.evaluate(() => {

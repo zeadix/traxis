@@ -66,6 +66,8 @@ const SERIES_VARS = [
 const MapSettings=lazy(()=>import("./map/MapSettings"));
 const SceneAppearanceSettings=lazy(()=>import("./scene/AppearanceSettings"));
 const AppearanceSettings=lazy(()=>import("./telemetry/AppearanceSettings"));
+import {isDriving} from "./driving/catalog";
+const DrivingSettings=lazy(()=>import("./driving/Settings"));
 const DeviceSettings=lazy(()=>import("./pro/Settings"));
 
 export function SettingsDrawer({
@@ -271,6 +273,9 @@ export function SettingsDrawer({
       {instance.type === "wall" && <WallSettings key={instance.id} win={instance} catalog={wallCatalog} channels={channels} set={set}/>}
       {hasAppearance(instance.type) && <Suspense fallback={<span>{t("player.loadingHistory")}</span>}>
         <AppearanceSettings type={instance.type} settings={instance.settings} set={set}/>
+      </Suspense>}
+      {isDriving(instance.type)&&<Suspense fallback={null}>
+        <DrivingSettings key={instance.id} win={instance} channels={channels} set={set} bind={id=>onBindChange?.(instance.id,id)}/>
       </Suspense>}
       {availableType(instance.type)&&!supportsInstrument(demoProject,instance.type)&&<Suspense fallback={null}>
         <DeviceSettings key={instance.id} win={instance} channels={channels} set={set} bind={id=>onBindChange?.(instance.id,id)}/>

@@ -8,6 +8,8 @@ const defaults = { speedometer: "dial", steeringControl: "round", vehicleModel: 
 test("older layouts and unrecognized options keep the original instruments", () => {
   assert.deepEqual(readAppearance(), defaults);
   assert.deepEqual(readAppearance({}), defaults);
+  assert.deepEqual(readAppearance({steeringFocus:"false"}), defaults);
+  assert.deepEqual(readAppearance({steeringFocus:true}), {...defaults,steeringFocus:true});
   assert.deepEqual(readAppearance({ speedometer: "handlebar", steeringControl: 3, vehicleModel: null }), defaults);
   const saved = Object.freeze({ vehicleModel: "unknown", steeringControl: "square", speedometer: "digital" });
   assert.deepEqual(readAppearance(saved), { ...saved, vehicleModel: "sedan" });

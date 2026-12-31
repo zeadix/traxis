@@ -33,3 +33,18 @@
   .xv-panel-dock .xv-panel-children {padding-left:6px}
   .xv-panel-dock .xv-dock-add>svg:last-child,.xv-panel-dock footer {display:none}
 }
+@container panel-dock (max-width:150px) {
+  .xv-panel-dock .xv-lib-search {margin:5px 3px;gap:0}
+  .xv-panel-dock .xv-lib-search input {padding-inline:6px}
+  .xv-panel-dock .xv-lib-search>svg:first-child,.xv-panel-dock .xv-dock-add>svg:first-child {display:none}
+  .xv-panel-dock .xv-panel-library {padding-inline:4px}
+  .xv-panel-dock .xv-dock-add {padding-inline:3px}
+  .xv-panel-dock .xv-dock-add>span {font-size:var(--xv-font-size-xs)}
+  .xv-panel-dock :is(.xv-panel-group,.xv-panel-subgroup) {justify-content:space-between;gap:0}
+  .xv-panel-dock :is(.xv-panel-group,.xv-panel-subgroup) b {font-size:var(--xv-font-size-xs)}
+  .xv-panel-dock :is(.xv-panel-group,.xv-panel-subgroup) small {display:none}
+  .xv-panel-dock .xv-lib-row {position:relative}
+  .xv-panel-dock .xv-lib-row .xv-dock-pin {position:absolute;right:0;pointer-events:none;opacity:0}
+  .xv-panel-dock .xv-lib-row:is(:hover,:focus-within) .xv-dock-pin {pointer-events:auto;opacity:1;background:var(--xv-bg-elevated)}
+  .xv-panel-dock .xv-dock-add[data-pinned=true] {color:var(--xv-accent-strong)}
+}

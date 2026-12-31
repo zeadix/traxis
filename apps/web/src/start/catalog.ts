@@ -21,6 +21,7 @@ export const word = (key:keyof typeof words) => (getLang()==="zh" ? words[key][0
 // These are reserved in-memory sources. A remote catalogue must never replace them.
 const groups:Record<Exclude<DemoId,keyof typeof proProjects>, SampleGroup> = {
   aeb:"vehicle", regen:"energy", force:"robot", can:"ros", omni:"robot", steering:"vehicle", motorcycle:"vehicle",
+  apa:"vehicle", havp:"vehicle", "highway-noa":"vehicle", "urban-noa":"vehicle", takeover:"vehicle",
   lidar:"vehicle", fusion:"vehicle",
 };
 

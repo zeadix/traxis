@@ -20,6 +20,10 @@ try {
       const box = gauge?.getBoundingClientRect();
       if (!rect || !box || !window.__xvScene?.lines.vertexCount) return false;
       if (rect.width < 220 || rect.height < minHeight || box.height < 70) return false;
+      if (gauge.matches('[data-telemetry-kind="0"],[data-telemetry-kind="9"]')) {
+        const dial = gauge.querySelector("canvas[aria-label]")?.getBoundingClientRect();
+        if (!dial || dial.width>box.width+1 || dial.height>box.height+1) return false;
+      }
       if (side ? box.left < rect.right : box.top < rect.bottom) return false;
       // Intermediate splits can briefly pass the scene checks during a rotation.
       // The fixed timeline must also have reached the bottom of the resized dock.

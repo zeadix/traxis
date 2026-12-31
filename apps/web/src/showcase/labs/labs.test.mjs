@@ -87,6 +87,12 @@ test("the production WASM converter accepts standalone parts and a page crossing
 
 test("map breaks only the missing fixes and CSV never invents coordinates",async()=>{
   const {ds,channels,panels}=await project("gps-recovery");
+  const wheel=panels.find(w=>w.type==="demoCockpit");
+  assert.equal(wheel.settings.steeringFocus,true);
+  assert.equal(wheel.bindId,ds.channelIdOf("/fleet/alpha/vehicle/state"));
+  assert.ok(ds.decodedAt(wheel.bindId,7e9).steering_deg < -75);
+  assert.ok(ds.decodedAt(wheel.bindId,23e9).steering_deg > 75);
+  assert.equal(ds.decodedAt(wheel.bindId,12e9).gear,"D");
   const bindings=mapSources(panels.find(w=>w.type==="map"),channels);
   assert.equal(bindings.length,3);
   for (const [index,{ch,binding}] of bindings.entries()) {
@@ -140,6 +146,7 @@ test("audio waveform, exposure and motor telemetry are on one clock and cancella
   assert.equal(ds.latest_log_time(image,12e9+1),12e9);
   assert.equal(ds.latest_log_time(mic,12e9+1),0);
   const motor=ds.channelIdOf("/motor/condition");
+  assert.equal(panels.find(w=>w.type==="proC2").bindId,motor);
   assert.equal(ds.decodedAt(motor,12e9-1).impact,0);
   assert.equal(ds.decodedAt(motor,12e9).impact,1);
   assert.equal(ds.decodedAt(motor,19e9).impact,0);

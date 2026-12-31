@@ -1,4 +1,5 @@
 /** Catalog tutorials are transient previews. Exercise the real viewer and the complete ID catalog. */
+import { showSidebar } from "./lib/sidebar.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 const base = process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183";
@@ -83,7 +84,7 @@ try {
       failures.push("tab focus");
     return {count,seen:seen.size,failures};
   });
-  assert.deepEqual(summary, {count:61,seen:76,failures:[]});
+  assert.deepEqual(summary, {count:71,seen:81,failures:[]});
 
   await go("sample=aeb&lang=zh");
   await guide("scene3d").waitFor();
@@ -103,6 +104,7 @@ try {
   assert.equal(await guide("raw").count(),0);
   assert.equal(await saved(),draft);
   await go("sample=aeb&layout=demo:aeb:1&lang=fr");
+  await showSidebar(page, "layouts");
   await at('[data-demo-layout="demo:aeb:1"][aria-pressed=true]').waitFor();
   assert.match(await guide("scene3d").getAttribute("title"), /guide/);
   await go("sample=aeb&panel=tf&lang=ja");
@@ -139,7 +141,7 @@ try {
   await guide("demoCockpit").click();
   assert.match(await page.evaluate(()=>window.copied),/^https:\/\/traxis\.zeadix\.com\/docs\/fr\/guide\/panels\/demoCockpit\.html\?v=\d+\.\d+\.\d+$/);
   assert.deepEqual(errors,[]);
-  console.log("OK tutorial links, 76 guide targets, 61 layouts, localized help and draft restoration");
+  console.log("OK tutorial links, 81 guide targets, 71 layouts, localized help and draft restoration");
 } finally {
   await browser.close();
 }

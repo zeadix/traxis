@@ -10,6 +10,7 @@ import {
   type PanelType, type WorkspaceLayout, type WorkspaceLayoutV2,
 } from "../panels/registry";
 import { cameraCatalog } from "../panels/wallPlan";
+import { scope } from "../pro/signals";
 
 export const ROBOT_PROJECTS = ["amr", "arm", "grasp", "humanoid"] as const;
 export const PROJECTS = ["parking", "perception", "gps", "ros", ...ROBOT_PROJECTS, "px4", "remote"] as const;
@@ -36,6 +37,29 @@ function panel(type: PanelType, channel?: ChannelLike, settings?: PanelInstance[
 
 function scene(layers: ChannelLike[]): Slot {
   return panel("scene3d", layers[0], { sceneChannels: layers.map(c => c.id) });
+}
+
+// Older public drive packages predate the steering instrument. Adapt their
+// initial workbench in memory, leaving user layouts and package bytes intact.
+function steeringSlot(channels: ChannelLike[]): Slot[] {
+  const found = channels.filter(c => c.paths?.includes("steering_deg") &&
+    (/(^|\/)vehicle\/(?:state|motion)$/.test(c.topic) || c.schemaName==="traxis.demo.StreetState"));
+  return found.length === 1 ? [panel("demoCockpit", found[0], { steeringFocus:true, singleTopic:true })] : [];
+}
+
+export function driveInstruments(inner: WorkspaceLayout, channels: ChannelLike[], compact=false): WorkspaceLayout {
+  const windows = Object.values(inner.windows);
+  const plot = windows.find(w => w.type === "plot");
+  const [wheel] = steeringSlot(channels);
+  if (!plot || !wheel || windows.some(w => w.type === "demoCockpit")) return inner;
+  const id = nextPanelId(wheel.type, Object.keys(inner.windows));
+  const main = compact && windows.find(w=>w.type==="scene3d");
+  const tree = main ? split("column", [main.id,{type:"tabs",activeTabIndex:0,
+    tabs:[id,...windows.filter(w=>w!==main).map(w=>w.id)]}],55,45) :
+    insertBesideShare(inner.tree, plot.id, id, "right", .39);
+  if (!tree || tree === inner.tree) return inner;
+  const { type, bindId, settings } = wheel;
+  return { ...inner, tree, windows: { ...inner.windows, [id]: { id, type, bindId, settings } } };
 }
 
 function message(c?: ChannelLike): Slot {
@@ -75,14 +99,18 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
   const geometry = new Set(layers);
   // Generated devices also carry GPS, speed and telemetry in the scene message.
   const signals = data.filter(c => !geometry.has(c) || isDeviceScene(c));
-  const px4: ChannelLike[] = [], ground: ChannelLike[] = [];
+  const aircraft: ChannelLike[] = [], ground: ChannelLike[] = [];
   for (const c of signals) {
-    const flight = /(^|[/. ])(fmu|px4|uorb)([/_ .]|$)/i.test(c.topic + " " + c.schemaName);
-    (flight ? px4 : ground).push(c);
+    const flight = /(^|[/. ])(fmu|px4|uorb)([/_ .]|$)/i.test(c.topic + " " + c.schemaName) ||
+      /^traxis\.pro\.(quad-flight|fixed-wing)$/.test(c.schemaName ?? "");
+    (flight ? aircraft : ground).push(c);
   }
+  // Never combine one aircraft's flight deck with a second aircraft's sticks.
+  const px4 = new Set(aircraft.map(scope)).size===1 ? aircraft : [];
   const vehicle = ground.filter(c => /(^|[/_.])(vehicle|car|ego|chassis|can|drive|speed|state|odom)([/_.]|$)/i.test(c.topic) ||
     c.paths?.some(p => /(^|\.)(vehicle|ego)_?speed/i.test(p)));
   const speed = fields(vehicle, /(^|\.)(?:(?:vehicle|ego)_?)?speed(_?(kph|mps|kmh|m_s))?$/i);
+  const steering = steeringSlot(ground);
   const parkingScene = layers.find(c => /objects?|obstacles?/i.test(c.topic)) ??
     layers.find(c => /sceneupdate/i.test(c.schemaName ?? ""));
   const cloud = layers.find(c => c.kind === "pointcloud" || /pointcloud/i.test(c.schemaName ?? ""));
@@ -123,6 +151,7 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
   const left = sidePose("left"), right = sidePose("right");
   const map = robotMatch("navigation", channels);
   const odom = robotMatch("pose", channels);
+  const chassis = odom && (/\/Odometry$/i.test(odom.schemaName ?? "") || odom.paths?.includes("twist.twist.linear.x")) ? odom : undefined;
   const velocity = fields(channels.filter(c => /(?:^|\/)(?:speed|odom|cmd_vel)$/i.test(c.topic)),
     /(^|\.)(?:speed_mps|angular_rps|linear\.x|angular\.z)$/i, 2);
   const camera = (arrangement = "grid") => ({...panel("wall", undefined, { arrangement }), matched:cameras});
@@ -137,8 +166,14 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
     });
   };
 
-  const attitude = fields(px4, /(^|\.)(roll|pitch|yaw)(_(deg|rad))?$/i, 3);
+  const attitude = fields(px4, /(^|\.)(roll|pitch|yaw|heading)(_(deg|rad))?$/i, 3);
   const q = fields(px4.filter(c => /attitude/i.test(c.topic + " " + c.schemaName)), /(^|\.)q\.[0-3]$/i, 4, true);
+  const attitudeSources = px4.filter(c=> /\/fmu\/out\/vehicle_attitude(?:_v\d+)?$/i.test(c.topic) ||
+    /^px4_msgs\/(?:msg\/)?VehicleAttitude$/.test(c.schemaName ?? "") ||
+    c.paths?.includes("roll_deg") && c.paths.includes("pitch_deg"));
+  const horizon = attitudeSources.length===1 ? attitudeSources[0] : undefined;
+  const controls = px4.filter(c=>/\/fmu\/out\/input_rc(?:_v\d+)?$/i.test(c.topic) ||
+    /^px4_msgs\/(?:msg\/)?InputRc$/.test(c.schemaName ?? "") || c.paths?.some(p=>/^rc(_raw)?(\.|$)/.test(p)));
   const flight = fields(px4, /(^|\.)(nav_state|arming_state|flight_mode|altitude|alt|alt_msl|altitude_m)$/i)[0];
   const telemetry = px4.find(c => /telemetry|vehicle_?status/i.test(c.topic + " " + c.schemaName)) ?? px4[0];
   const log = ground.find(c => c.recommendedPanel === "log" || /(^|\/)(logs?|rosout|events?)$/i.test(c.topic)
@@ -150,7 +185,7 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
     parking: {
       slots: [
         { ...panel("wall", undefined, { arrangement: "grid" }), matched: cameras },
-        scene(parkingScene ? [parkingScene] : layers.slice(0, 1)), plot(speed),
+        scene(parkingScene ? [parkingScene] : layers.slice(0, 1)), plot(speed), ...steering,
       ],
       bonus: cameras ? 40 : 0,
     },
@@ -159,7 +194,7 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
         scene(objects.length ? [...new Set(objects)] : layers.slice(0, 1)),
         panel("states", stateChannels.find(c => c.id === state?.channelId), { pa: state?.path }),
         stats.length ? trend(stats) : plot(speed),
-        panel("diagnostics", diagnostic),
+        panel("diagnostics", diagnostic), ...steering,
       ],
       bonus: cloud || parkingScene ? 20 : 0,
     },
@@ -167,7 +202,7 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
       slots: [
         panel("map", fix, { unbound: !fix, mapPrimary: { topic: fix?.topic },
           mapExtra: second ? [{ channel: second.id, topic: second.topic }] : [] }),
-        plot(errors.length ? errors : accuracy), position ? panel("table", position) : message(fix),
+        plot(errors.length ? errors : accuracy), position ? panel("table", position) : message(fix), ...steering,
       ],
       missingSecond: !second, bonus: second ? 20 : fix ? 10 : 0,
     },
@@ -176,28 +211,31 @@ function plans(channels: ChannelLike[], tracks: number[]): Record<Project, Plan>
       missingTf: !tf, bonus: tf && ros.length ? 25 : 0,
     },
     amr: {
-      slots: [renderRobot(true), panel("navigation", map), plot(velocity), message(odom), camera()],
+      slots: [renderRobot(true), panel("navigation", map), plot(velocity), message(odom), camera(),
+        panel("demoChassis", chassis, {singleTopic:true, unbound:!chassis})],
       missingTf: !tf, bonus: map && odom && (path || scan) ? (robotMatch("plan", channels) || channels.some(c => /\/robot\/speed$/i.test(c.topic)) ? 55 : 30) : 0,
     },
     arm: {
-      slots: [renderRobot(), panel("joints", joints), motion("endpose"), panel("jointplot", joints),
+      slots: [renderRobot(), panel("joints", joints, {jointDiagram:"arm"}), motion("endpose"), panel("jointplot", joints),
         motion("toolpath"), panel("wrench", forces)],
       bonus: joints && (tool || robotMatch("jointCommand", channels) || fk) ? 45 : 0,
     },
     grasp: {
       slots: [renderRobot(), camera("primary"), motion("toolpath"), panel("gripper", hand),
-        panel("wrench", forces), panel("episode", episode), panel("joints", joints)],
+        panel("wrench", forces), panel("episode", episode), panel("joints", joints, {jointDiagram:"arm"})],
       bonus: cameras && (episode || hand) && joints ? 75 : 0,
     },
     humanoid: {
-      slots: [renderRobot(), panel("joints", joints), panel("robotstate", balance),
+      slots: [renderRobot(), panel("joints", joints, {jointDiagram:"body"}), panel("robotstate", balance),
         panel("toolpath", left), panel("toolpath", right), camera(), panel("jointplot", joints)],
       bonus: joints && balance && /\/(?:balance|foot_pressure)$/i.test(balance.topic)
         && [balance, left, right].every(c => c && c.topic.startsWith(joints.topic.slice(0,joints.topic.lastIndexOf("/")+1))) ? 80 : 0,
     },
     px4: {
       slots: [panel("gauge", px4.find(c => c.id === flight?.channelId), { pa: flight?.path }),
-        message(telemetry), plot(attitude.length ? attitude : q)],
+        message(telemetry), plot(attitude.length ? attitude : q),
+        panel("proA1",horizon,{singleTopic:true,unbound:!horizon}),
+        ...(controls.length===1 ? [panel("proC3",controls[0],{singleTopic:true})] : [])],
       bonus: px4.length ? 40 : 0,
     },
     remote: {
@@ -247,21 +285,23 @@ function buildProject(id: Project, slots: Slot[], taken?: string[]): WorkspaceLa
   const tabs = (...ids: string[]): Tree => ({type:"tabs", tabs:ids, activeTabIndex:0});
   const [a, b, c, d, e, f, g] = slots.map(({ type, bindId, settings }, index) => {
     const key = taken ? nextPanelId(type, taken) : "preview-"+index;
-    windows[key] = taken ? { id: key, type, bindId, settings } : { id: key, type, bindId: null };
+    windows[key] = taken ? { id: key, type, bindId, settings } :
+      { id: key, type, bindId: null, settings:settings?.steeringFocus ? {steeringFocus:true} : undefined };
     return key;
   });
   let tree: Tree;
   switch (id) {
-    case "parking": tree = split("row", [a, split("column", [b, c], 70, 30)], 48, 52); break;
-    case "perception": tree = split("row", [a, split("column", [b, c, d], 30, 36, 34)], 65, 35); break;
-    case "gps": tree = split("row", [a, split("column", [b, c], 55, 45)], 64, 36); break;
+    case "parking": tree = split("row", [a, split("column", [b, d ? split("row", [c,d], 60,40) : c], 65,35)], 48, 52); break;
+    case "perception": tree = split("row", [a, split("column", [e ? split("row", [b,e],55,45) : b, c, d], 34, 34, 32)], e?55:65, e?45:35); break;
+    case "gps": tree = split("row", [a, split("column", [d ? split("row", [b,d],58,42) : b, c], 55, 45)], d?53:64,d?47:36); break;
     case "ros": tree = split("row", [a, b], 68, 32); break;
-    case "amr": tree = split("row", [split("column", [a,c], 70,30), split("column", [b,tabs(e,d)], 65,35)], 56,44); break;
+    case "amr": tree = split("row", [split("column", [a,split("row",[c,f],50,50)], 61,39), split("column", [b,tabs(e,d)], 65,35)], 60,40); break;
     case "arm": tree = split("row", [split("column", [a,d], 60,40), split("column", [b,tabs(c,e,f)], 52,48)], 61,39); break;
-    case "grasp": tree = split("column", [split("row", [a,b], 46,54), split("row", [tabs(c,g),tabs(d,e),f], 34,32,34)], 59,41); break;
+    case "grasp": tree = split("column", [split("row", [a,b], 46,54), split("row", [g,c,tabs(d,e),f], 31,24,22,23)], 57,43); break;
     case "humanoid": tree = split("row", [split("column", [a,split("row", [d,e],50,50)], 55,45),
       split("column", [tabs(b,g),tabs(c,f)], 55,45)], 57,43); break;
-    case "px4": tree = split("row", [split("column", [a, b], 52, 48), c], 38, 62); break;
+    case "px4": tree = split("row", [split("column",[d,c],60,40),
+      e ? split("column",[e,split("row",[a,b],42,58)],60,40) : split("column",[a,b],45,55)], 59,41); break;
     case "remote": tree = split("column", [a, split("row", [b, c], 60, 40)], 52, 48); break;
   }
   return { version: 1, windows, tree };
@@ -272,9 +312,12 @@ export function withProjectLayout(id: Project, channels: ChannelLike[], tracks: 
   const compact = typeof window !== "undefined" && window.innerWidth < 700;
   if (compact) {
     const ids = Object.keys(inner.windows);
-    const main = id === "px4" ? ids.pop()! : ids.shift()!;
-    const tools: Tree = ids.length === 1 ? ids[0] : { type: "tabs", tabs: ids, activeTabIndex: 0 };
-    inner.tree = split("column", [main, tools], 58, 42);
+    const primary = id === "px4" ? ids.findIndex(key=>inner.windows[key].type==="proA1") : 0;
+    const main = ids.splice(primary,1)[0];
+    const focus = ids.findIndex(key => ["demoCockpit","demoChassis","joints","proC3"].includes(inner.windows[key].type));
+    const tools: Tree = ids.length === 1 ? ids[0] : { type: "tabs", tabs: ids, activeTabIndex: Math.max(0,focus) };
+    const diagram = focus >= 0 && inner.windows[ids[focus]].type==="joints";
+    inner.tree = split("column", [main, tools], diagram?48:58, diagram?52:42);
   }
   const defaults = defaultOuter().outerWindows;
   const outerWindows = { ...layout.outerWindows };

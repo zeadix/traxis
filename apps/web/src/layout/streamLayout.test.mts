@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {streamBytes,streamChoices,streamLevels,streamLayout,streamUrl} from "../showcase/stream.ts";
+import {streamBytes,streamChoices,streamControls,streamLevels,streamLayout,streamUrl} from "../showcase/stream.ts";
 import {cameraCatalog,readWall} from "../panels/wallPlan.ts";
 
 const headings=["front","rear","left","right","front_left","front_right","rear_left","rear_right","roof"];
@@ -19,20 +19,43 @@ test("stream presets bind by optical axes, not converter track order",()=>{
     if(count===9)assert.equal(plan.rows[4].topic,cameras[8].topic);
     assert.deepEqual(windows.scene3d.settings?.sceneChannels,[23,22,21]);
     assert.equal(windows.plot.bindId,20);
-    assert.deepEqual(Object.keys(streamLayout(channels,1).windows),["wall"]);
-    assert.deepEqual(Object.keys(streamLayout(channels,2).windows),["wall","health"]);
+    for (const index of [0,1,2]) {
+      const layout=streamLayout(channels,index);
+      assert.equal(layout.windows.demoCockpit.bindId,20);
+      assert.equal(layout.windows.demoCockpit.settings?.steeringFocus,true);
+      assert.equal(JSON.stringify(layout.tree).includes('"demoCockpit"'),true);
+      assert.deepEqual(layout.windows.wall, index===2 ? {...windows.wall,settings:{...windows.wall.settings,showTimestamp:true}} : windows.wall);
+      assert.equal("health" in layout.windows,index===2);
+      assert.equal("scene3d" in layout.windows,index===0);
+    }
   }
 });
 
 test("unbound layouts do not invent channels and only reviewed URLs resolve",()=>{
   const layout=streamLayout([]);
   assert.equal(layout.windows.scene3d.bindId,null);
+  assert.equal(layout.windows.demoCockpit.bindId,null);
   assert.deepEqual(layout.windows.plot.settings?.series,[]);
   for (const level of streamLevels) {
     assert.ok(streamBytes[level]>0);
     assert.equal(streamUrl(level),"https://traxis.zeadix.com/samples/stream-"+level+".xvp");
   }
   assert.throws(()=>streamUrl("../untrusted" as never));
+});
+
+test("the displayed straight-line simulation is limited to the bundled highway model",()=>{
+  const topic="/vehicle/state";
+  const state={speed_mps:10,station_m:12,front_distance_m:13};
+  for(const level of streamLevels){
+    const url=streamUrl(level);
+    assert.equal(streamControls(url,topic,state)?.speed_kph,36);
+    assert.equal(streamControls(url,topic,state)?.steering_deg,0);
+    assert.equal(streamControls(url,topic,{...state,steering_deg:24}),undefined);
+    assert.equal(streamControls(url,"/other",state),undefined);
+    assert.equal(streamControls(url,topic,{}),undefined);
+  }
+  assert.equal(streamControls("/user/stream-standard.xvp",topic,state),undefined);
+  assert.ok(!("steering_deg" in state));
 });
 
 test("the local 1080p30 fixture is not offered by the remote gallery",()=>{

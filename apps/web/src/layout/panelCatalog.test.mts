@@ -47,6 +47,8 @@ test("search retains aliases, topics and the original section of pinned items", 
   const ids = (query: string) => find(query).flatMap(g => g.rows.map(r => r.key));
   assert.deepEqual(ids("  /IMU/data  "), ["demoImu"]);
   assert.deepEqual(ids("  gaIt   TiMing "), ["proR2"]);
+  assert.deepEqual(ids("方向盘"),["demoCockpit"]);
+  assert.deepEqual(ids("  steering WHEEL "),["demoCockpit"]);
   assert.deepEqual(ids("  AMR  "), ["demoChassis", "demoPath", "demoVelocity"]);
   assert.deepEqual(ids("quadruped"), ["proR1", "proR2", "proR3", "proR4", "proR5"]);
   for (const query of ["汽车", "车辆", "Automotive", "Vehicles", "Vehicle and control"]) {
