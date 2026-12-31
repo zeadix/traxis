@@ -12,7 +12,7 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
+    "typescript": "^7.1.2",
     "vitepress": "^1.6.4"
   }
 }
