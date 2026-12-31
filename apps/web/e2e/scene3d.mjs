@@ -73,7 +73,7 @@ const state = await page.evaluate(async () => {
   return info;
 });
 console.log("3D 状态:", JSON.stringify(state, null, 2));
-await page.locator('[data-panel-type="scene3d"] canvas.xv-scene-canvas').scrollIntoViewIfNeeded();
+await page.locator('[data-panel-type="scene3d"]').scrollIntoViewIfNeeded();
 await page.screenshot({ path: "e2e/shot-3d.png" });
 if (errors.length) console.log("页面错误:", errors.slice(0, 3));
 const mathOk =

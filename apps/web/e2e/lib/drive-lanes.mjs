@@ -6,5 +6,12 @@ export async function selectDriveLanes(page) {
   const lanes = channels.locator('option[data-topic="/map/lane_lines"]');
   await lanes.waitFor({ state: "attached", timeout: 15000 });
   await channels.selectOption(await lanes.getAttribute("value"));
-  await scene.locator('[data-scene-stats*="线 4(244)"] canvas.xv-scene-canvas').waitFor({timeout: 10000});
+  // Scene statistics can arrive before GPU initialization. A fallback replaces
+  // the canvas, so look up the current renderer on every animation frame.
+  await page.waitForFunction(() => {
+    const host = document.querySelector('[data-panel-type="scene3d"] [data-scene-backend]');
+    const canvas = host?.querySelector("canvas.xv-scene-canvas");
+    return host?.dataset.sceneStats?.includes("线 4(244)") && host.dataset.sceneBackend &&
+      Number(host.dataset.mediaFrames) > 0 && canvas?.clientWidth > 0 && canvas.clientHeight > 0;
+  }, null, {timeout: 30000});
 }
