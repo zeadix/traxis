@@ -20,4 +20,4 @@ zstd = "0.13"
 
 base64 = "0.22"
 [ target.'cfg(unix)'.dependencies ]
-signal-hook = "0.3"
+signal-hook = "0.4"
