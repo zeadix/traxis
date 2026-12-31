@@ -56,26 +56,27 @@ try {
   await page.evaluate(() => localStorage.clear());
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120_000 });
-  await page.waitForTimeout(2000);
-
-  // ---- 1. 初始：设置窗口在默认布局里，显示空状态提示 ----
+  // ---- 1. 初始显示功能面板，打开面板配置后显示空状态提示 ----
+  await page.locator('[data-window-switch="panels"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-window-switch="settings"]').click();
+  await page.locator(".xv-settings-empty").waitFor();
   const hint = await page.locator(".xv-settings-empty").getByText(/点击工作区中的面板/).isVisible();
   check("设置窗口显示空状态提示", hint && (await setWinOpen()));
 
   // ---- 2. 点面板即切换 ----
   await clickPanel("曲线图");
-  await page.waitForTimeout(300);
+  await page.locator('.xv-settings-drawer[data-editing="plot"]').waitFor();
   let drawer = await tileText("面板配置");
   check("点 Plot → 设置切到 Plot", drawer?.includes("绘制") && drawer.includes("线宽") && drawer.includes("曲线"), drawer?.slice(0, 50));
   const sceneTitle = await page.evaluate(() =>
     Array.from(document.querySelectorAll(".mosaic-window-title")).map((t) => t.textContent).find((t) => t?.startsWith("3D 场景")),
   );
   await clickPanel(sceneTitle);
-  await page.waitForTimeout(400);
+  await page.locator('.xv-settings-drawer[data-editing="scene3d"]').waitFor();
   drawer = await tileText("面板配置");
   check("点 3D → 设置切到 3D", drawer?.includes("物体可见性") && drawer.includes("场景通道"));
   await clickPanel("曲线图");
-  await page.waitForTimeout(300);
+  await page.locator('.xv-settings-drawer[data-editing="plot"]').waitFor();
 
   // ---- 3. number：线宽（持久化到刷新后） ----
   await page.fill('.xv-settings-drawer input[type="number"]', "3");

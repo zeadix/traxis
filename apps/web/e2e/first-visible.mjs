@@ -23,6 +23,8 @@ try {
   await page.waitForSelector("canvas[data-plot]");
   await page.waitForSelector("[data-scene-backend]");
   await page.waitForFunction(() => document.querySelector(".xv-plot-legend")?.textContent.includes("speed_kph"));
+  await page.locator('[data-panel-type="demoCockpit"]').waitFor();
+  await page.locator('[data-window-switch="panels"][aria-pressed=true]').waitFor();
   await page.waitForFunction(() => window.__xvScene?.points?.vertexCount >= 1440, null, { timeout: 10000 });
   const cloud = await page.evaluate(() => {
     const points = window.__xvScene.points;
@@ -37,9 +39,11 @@ try {
   const bounds = await page.evaluate(() => ({
     legend: document.querySelector(".xv-plot-legend").getBoundingClientRect().bottom,
     plot: document.querySelector("canvas[data-plot]").getBoundingClientRect().top,
+    graphHeight: document.querySelector("canvas[data-plot]").getBoundingClientRect().height,
     video: document.querySelector("[data-xv-video] canvas").getBoundingClientRect().height,
   }));
   assert.ok(bounds.legend <= bounds.plot && bounds.video >= 144, JSON.stringify(bounds));
+  assert.ok(bounds.graphHeight >= 80, JSON.stringify(bounds));
   // On a fresh load, seek before deferred history has drained. Its completion
   // must not restore the old camera indices while the timeline shows 20.82s.
   await page.reload({ waitUntil: "domcontentloaded" });

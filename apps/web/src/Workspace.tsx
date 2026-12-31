@@ -816,22 +816,27 @@ export function Workspace({
       }
       const fromPkg = pkgKey==="mem:live" || pkgKey.startsWith("mem:local/xvp-") || /\.xvseq(?:[?#]|$)/i.test(pkgKey) || /^wss?:\/\//i.test(pkgKey) ? null : await layoutFromPackage(pkgKey);
       if (cancelled) return;
-      const drive = sample?.id==="drive" || pkgKey==="/samples/drive";
+      // A mirror may serve the same bundled drive layout over HTTP. Match the
+      // original panel bindings as well as the path before adapting a sidecar.
+      const bundled = fromPkg?.inner.windows;
+      const mirroredDrive = /^https?:\/\/[^/]+\/samples\/drive\/?(?:[?#].*)?$/.test(pkgKey)
+        && bundled?.["plot-2"]?.type === "plot" && bundled["scene3d-1"]?.type === "scene3d"
+        && [0,1,2,3].every(id => bundled["video-"+id]?.type === "video" && bundled["video-"+id].bindId === id);
+      const drive = sample?.id==="drive" || pkgKey==="/samples/drive" || mirroredDrive;
       if (fromPkg || drive) {
         const packaged = fromPkg ?? {version:2 as const,...defaultOuter(),inner:defaultLayout(channels,videoTrackIds)};
         // Adapt only the built-in demo on first use. User layouts and shared links retain their proportions.
         if (drive && fromPkg && window.innerWidth <= 1366 &&
             typeof fromPkg.inner.tree === "object" && fromPkg.inner.tree?.type === "split" &&
             fromPkg.inner.tree.direction === "column" && fromPkg.inner.tree.children.length === 2) {
-          // With the sidebar and wheel visible the plot legend wraps. On a
-          // short display keep room for both the graph and the messages below.
-          const short = window.innerHeight <= 800;
-          fromPkg.inner.tree.splitPercentages = short ? [32,68] : [41,59];
+          // Reserve the top row for all four cameras. Short plots keep their
+          // series in one scrollable row alongside the steering wheel.
+          fromPkg.inner.tree.splitPercentages = [41,59];
           const lower = fromPkg.inner.tree.children[1];
           const charts = typeof lower === "object" && lower.type === "split" ? lower.children[1] : undefined;
           if (typeof charts === "object" && charts.type === "split" && charts.direction === "column"
               && charts.children.length === 2 && typeof charts.children[0] === "string"
-              && fromPkg.inner.windows[charts.children[0]]?.type === "plot") charts.splitPercentages = short ? [59,41] : [56,44];
+              && fromPkg.inner.windows[charts.children[0]]?.type === "plot") charts.splitPercentages = [56,44];
         }
         // Older drive packages have the signal but predate the steering panel.
         if (drive) {

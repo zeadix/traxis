@@ -35,13 +35,16 @@ try {
   check("首屏无残留中文菜单文案", en.noZhLeft);
 
   // ---- 2. 设置窗口文案 ----
+  await page.locator('[data-window-switch="panels"][aria-pressed="true"]').waitFor();
+  await page.locator('[data-window-switch="settings"]').click();
+  await page.locator(".xv-settings-empty").waitFor();
   await page.evaluate(() => {
     const el = Array.from(document.querySelectorAll(".mosaic-tile"))
       .filter((x) => !x.querySelector(".mosaic-tile"))
       .find((x) => x.querySelector(".mosaic-window-title")?.textContent?.startsWith("Plot"));
     el?.querySelector("[data-panel-id]")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
   });
-  await page.waitForTimeout(400);
+  await page.locator('.xv-settings-drawer[data-editing="plot"]').waitFor();
   const drawer = await page.evaluate(() => document.querySelector(".xv-settings-drawer")?.textContent?.slice(0, 200));
   // Plot 抽屉：绘制 + 曲线分组（Plot 无数据绑定节）
   check("设置窗口英文", await page.getByRole("button", { name: "Panel settings", exact: true }).first().isVisible() && drawer?.includes("Drawing") && drawer.includes("Curves"), drawer?.slice(0, 60));

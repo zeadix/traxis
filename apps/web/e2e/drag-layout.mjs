@@ -13,6 +13,7 @@
  * 与 3D 场景窗格，没有预置页签组。
  */
 import { chromium } from "playwright";
+import { showSidebar } from "./lib/sidebar.mjs";
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -24,7 +25,8 @@ await page.goto("http://localhost:5183/?pkg=/samples/drive&theme=dark&layout=def
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.body.innerText.includes("视频轨"), { timeout: 120000 });
-await page.waitForTimeout(2000);
+// 先激活跨层拖拽的目标，再记录初始窗格，避免切换侧栏影响守恒检查。
+await showSidebar(page, "layouts");
 
 // 叶子 tile：排除包含子 tile 的祖先（外层工作区 tile 的后代含所有内层标题）
 const leafTiles = page.locator(".mosaic-tile").filter({ hasNot: page.locator(".mosaic-tile") });

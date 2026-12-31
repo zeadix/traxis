@@ -1,5 +1,6 @@
 /** Test a full synthetic catalogue with the same viewer served locally. */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const base = new URL(process.env.XV_BASE ?? process.env.APP_URL ?? "http://localhost:5183");
@@ -9,6 +10,8 @@ const samples = Array.from({length:121},(_,i)=>({
   description:(i<60?" Sixty":"")+(i<61?" SixtyOne":""),
 }));
 const scenarios=["tracking","regression","streaming","faults","sequence","gps-recovery","protocols","acoustics"];
+const {samples:projects}=JSON.parse(readFileSync(new URL("../portal/catalog.json",import.meta.url),"utf8"));
+const builtIns=projects.filter(project=>project.local || scenarios.includes(project.id)).map(project=>project.id);
 // Published tiers are resources of one reviewed project. A remote entry
 // with a colliding ID must never replace any of the reserved scenarios.
 const catalogue=[...samples,...[...scenarios,"stream-light","stream-standard","stream-smooth","stream-stress"].map(id=>({
@@ -58,13 +61,15 @@ try {
   assert.deepEqual((await ids()).slice(0,8),scenarios);
   assert.equal(await results.locator('[data-launch-sample$="/fixtures/untrusted"]').count(),0);
   const allIds=[];
-  for (const count of [60,60,32]) {
+  const total=samples.length+builtIns.length;
+  for (let offset=0; offset<total; offset+=60) {
     const current=await ids();
-    assert.equal(current.length,count);
+    assert.equal(current.length,Math.min(60,total-offset));
     allIds.push(...current);
-    if(count===60)await next.click();
+    if(offset+60<total)await next.click();
   }
-  assert.equal(new Set(allIds).size,121+23+scenarios.length);
+  assert.equal(new Set(allIds).size,total);
+  assert.deepEqual(allIds.filter(id=>!id.startsWith("row-")).sort(),[...builtIns].sort());
   assert.deepEqual(allIds.filter(id=>id.startsWith("row-")),expected);
   assert.ok(await next.isDisabled());
   await prev.click();
