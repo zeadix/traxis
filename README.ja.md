@@ -11,15 +11,17 @@
 
 **すべてのセンサーを一つのタイムラインで。** traxis は車両、ロボット、航空機、船舶のためのオープンソースのデータ可視化ツールです。カメラ映像、3D 点群、制御信号を同期再生し、異常が起きた瞬間をコマ単位で調べられます。
 
-[MIT ライセンス、商用利用も無料](LICENSE)　·　Windows / Linux / macOS
+[MIT ライセンス、商用利用も無料](LICENSE)　·　Windows / Linux / macOS (Intel x64)
 
 ## [デスクトップ版をダウンロード](https://traxis.zeadix.com/ja/download/)
 
 **インストーラーとポータブル版**
 
-| Windows | macOS | Linux |
+| Windows x64 / ARM64 | macOS Intel x64 | Linux x64 / ARM64 |
 | --- | --- | --- |
-| EXE · MSI · ZIP | DMG · ZIP | DEB · RPM · AppImage |
+| EXE · MSI (x64) · ZIP | DMG · ZIP | DEB · RPM · AppImage |
+
+0.3.4 以降、macOS 版の配布と更新は Intel Mac のみが対象です。Apple シリコン向けネイティブ版と Universal 版の配布は終了しました。Apple シリコン搭載の Mac では[ブラウザ版](https://traxis.zeadix.com/app/?lang=ja)をご利用ください。
 
 デスクトップアプリで複数カメラの走行サンプルを開き、14 秒の前方映像で歩行者を選ぶと点群でも同じ対象を確認できます。
 
@@ -256,7 +258,7 @@ pnpm --dir apps/web check:wasm
 
 ## ビルドとパッケージ作成
 
-`pnpm package` でデスクトップアプリをビルドします。[リリースワークフロー](.github/workflows/release.yml) は Windows、macOS、Linux 向けインストーラー、ポータブル版、署名付き更新を公開します。追加ツールはソースから個別にビルドできます。
+`pnpm package` でデスクトップアプリをビルドします。[リリースワークフロー](.github/workflows/release.yml) は Windows、Intel Mac、Linux 向けインストーラー、ポータブル版、署名付き更新を公開します。追加ツールはソースから個別にビルドできます。
 
 ```sh
 pnpm package:desktop

@@ -35,7 +35,6 @@ jobs:
           node scripts/test-index.mjs
           python3 packaging/test_release_guard.py
           python3 packaging/test_capacity_retry.py
-          python3 packaging/test_mac_slice.py
       - name: Check the private recording service
         run: |
           python3 scripts/test-cloud-recordings.py

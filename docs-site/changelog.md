@@ -18,6 +18,7 @@ All notable changes to traxis are documented here. The format follows
 - 支持识别部分 Autoware 和 Apollo 消息。可自行指定话题、字段路径和枚举值，并通过 JSON 在录制之间复用映射。
 - 新增自动泊车、记忆泊车、高速领航、城市领航和接管复盘五个工程，共十套布局。车辆、机器人、飞行器和船舶示例按设备展示方向盘、关节、摇杆或舵角等仪表。
 - 打开示例时左侧优先显示功能面板。空工作区可同时浏览功能面板和布局。更新多语言教程及英文界面截图。
+- 从 0.3.4 起，macOS 仅提供 Intel x64 安装包、免安装包和更新，停止发布 Apple 芯片原生版（ARM64）和 Universal 版。Windows 和 Linux 继续提供 x64 与 ARM64 版本。
 
 ### English
 
@@ -25,6 +26,7 @@ All notable changes to traxis are documented here. The format follows
 - Recognize selected Autoware and Apollo messages automatically. Map custom topics, field paths and enum values, then export a JSON profile to reuse across recordings.
 - Explore five new projects and ten layouts covering automatic parking, memory parking, highway and urban navigation assistance, and driver takeovers. Vehicle, robot, aircraft and marine examples now show the appropriate steering, joint, stick or rudder instruments.
 - Examples open with Panels selected on the left. Blank workspaces show Panels and Layouts together. Updated the multilingual tutorials and English workbench screenshots.
+- Starting with 0.3.4, macOS installers, portable builds and updates are available for Intel x64 only. Native Apple silicon (ARM64) and Universal builds are discontinued. Windows and Linux still support both x64 and ARM64.
 
 ## [0.3.3] - 2026-12-31
 

@@ -10,23 +10,6 @@ import sys
 from zipfile import ZipFile
 
 targets = json.loads(Path(__file__).with_name("targets.json").read_text())
-PAIRED_MAC = "Desktop darwin-x86_64 + darwin-universal"
-
-
-def schedule(builds):
-    """Run Intel and ARM natively in parallel. Bundle Universal on the Intel host."""
-    if not {"darwin-x86_64", "darwin-aarch64", "darwin-universal"} <= {v["platform"] for v in builds}:
-        return builds  # Single-platform rehearsals and partial draft recovery.
-    rows = []
-    for item in builds:
-        if item["platform"] == "darwin-universal":
-            continue
-        if item["platform"] == "darwin-x86_64":
-            item = dict(item, universal=True, job=PAIRED_MAC)
-        elif item["platform"] == "darwin-aarch64":
-            item = dict(item, share_arm=True)
-        rows.append(item)
-    return rows
 
 
 def run(*args):
@@ -94,11 +77,10 @@ def plan():
             passed, available = checked_artifacts(previous, tag, revision)
             for item in targets["desktop"]:
                 name = "xvdata-desktop-" + item["platform"]
-                paired = item["platform"] in ("darwin-universal", "darwin-x86_64") and PAIRED_MAC in passed
-                if (paired or "Desktop " + item["platform"] in passed) and name in available:
+                if "Desktop " + item["platform"] in passed and name in available:
                     selected.setdefault(name, available[name])
     values = {
-        "desktop": [] if published else schedule([v for v in builds if "xvdata-desktop-" + v["platform"] not in selected]),
+        "desktop": [] if published else [v for v in builds if "xvdata-desktop-" + v["platform"] not in selected],
         "reuse": selected,
     }
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:

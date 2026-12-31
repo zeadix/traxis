@@ -11,7 +11,8 @@ export async function promote({token,gateway,tag,dir,fetch}){
   const site='https://traxis.zeadix.com';
   assert(token&&/^https:\/\/traxis-publisher\.[\w-]+\.workers\.dev$/.test(gateway));
   const release=JSON.parse(readFileSync(join(dir,'latest.json')));
-  verifyCoverage(release);
+  const entries=readdirSync(dir);
+  verifyCoverage(release,entries);
   assert(tag==='v'+release.version&&/^v\d+\.\d+\.\d+$/.test(tag));
   const hash=b=>createHash('sha256').update(b).digest('hex');
   const remote=name=>site+'/downloads/'+name;
@@ -50,7 +51,7 @@ export async function promote({token,gateway,tag,dir,fetch}){
     const diff=after.map((n,i)=>n-before[i]).find(n=>n!==0)??0;
     assert(diff>=0,'Refusing to promote an older version');
   }
-  for(const name of readdirSync(dir))await upload(name,readFileSync(join(dir,name)));
+  for(const name of entries)await upload(name,readFileSync(join(dir,name)));
   for(const asset of release.assets){
     assert.equal(files[asset.name].sha256,asset.sha256);
     asset.url=remote(asset.name);
@@ -59,9 +60,6 @@ export async function promote({token,gateway,tag,dir,fetch}){
     const name=p.url.split('/').pop();
     assert(files[name]&&files[name+'.sig']&&p.signature);
     p.url=remote(name);
-  }
-  for(const os of ['windows-x86_64','windows-aarch64','darwin-x86_64','darwin-aarch64','darwin-universal']){
-    assert(files['traxis-desktop-'+os+'-'+release.version+'.portable.zip']);
   }
   if(previous?.version!==release.version){
     await request('/activate','POST',JSON.stringify({...release,files}));

@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from recover import PAIRED_MAC
 
 REPO = "zeadix/traxis"
 LIMIT = 6
@@ -30,10 +29,10 @@ def recover(event, call=api):
         return
     ref = run["head_branch"]
     if run["path"] == ".github/workflows/rust.yml" and ref in ("main", "develop"):
-        names = {"test (macos-latest)", "desktop crate (macos-latest)"}
+        names = {"test (macos-15-intel)"}
         branch = ref
     elif run["path"] == ".github/workflows/release.yml" and re.fullmatch(r"v\d+\.\d+\.\d+", ref):
-        names = {"Desktop darwin-universal", "Desktop darwin-aarch64", "Desktop darwin-x86_64", PAIRED_MAC}
+        names = {"Desktop darwin-x86_64"}
         branch = "main"
         tag = call(f"git/ref/tags/{ref}")["object"]
         if tag["type"] == "tag":

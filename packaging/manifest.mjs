@@ -3,31 +3,34 @@ import {createReadStream,readFileSync,readdirSync,statSync,writeFileSync} from '
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
+import {releaseProducts} from './targets.mjs';
 
 export async function manifest(dir,repo,version,notes){
   assert(/^[\w.-]+\/[\w.-]+$/.test(repo)&&!repo.startsWith('OWNER/'),'Configure the official repository');
   assert(/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(version),'Invalid release version');
   const base='https://github.com/'+repo+'/releases/download/v'+version+'/';
   const platforms={},assets=[];
+  const expected=new Map(releaseProducts(version).map(item=>[item.name,item.update]));
   for(const name of readdirSync(dir).sort()){
-    if(/\.sig$|^(SHA256SUMS|latest.json)$/.test(name))continue;
+    if(name==='SHA256SUMS'||name==='latest.json')continue;
+    assert(name.startsWith('traxis-desktop-'),'Only desktop assets may be published');
+    if(name.endsWith('.sig')){
+      assert(expected.get(name.slice(0,-4)),'Unexpected signature '+name);
+      continue;
+    }
+    assert(expected.has(name),'Unexpected desktop package or version '+name);
     const file=join(dir,name);
     assert(statSync(file).isFile() && /^[a-zA-Z0-9_.+-]+$/.test(name),'Invalid asset');
     const hash=createHash('sha256');
     for await(const chunk of createReadStream(file))hash.update(chunk);
     const url=base+encodeURIComponent(name);
-    assert(name.startsWith('traxis-desktop-'),'Only desktop assets may be published');
     const kind='desktop';
     assets.push({kind,name,url,bytes:statSync(file).size,sha256:hash.digest('hex')});
-    const prefix=name.match(/^traxis-desktop-((?:linux|windows|darwin)-(?:x86_64|aarch64|universal))-/)?.[1];
-    assert(prefix&&name.startsWith('traxis-desktop-'+prefix+'-'+version+'.'),'Wrong desktop version');
-    const suffix=name.slice(('traxis-desktop-'+prefix+'-'+version+'.').length);
-    if(suffix==='portable.zip'&&!prefix.startsWith('linux-'))continue;
-    if(suffix==='dmg'&&prefix.startsWith('darwin-'))continue;
-    const type=({AppImage:'appimage',deb:'deb',rpm:'rpm',msi:'msi',exe:'nsis','app.tar.gz':'app'})[suffix];
+    const type=expected.get(name);
+    if(!type)continue;
     const signature=readFileSync(file+'.sig','utf8').trim();
-    assert(type && signature && !platforms[prefix+'-'+type],'Missing or duplicate signed installer');
-    platforms[prefix+'-'+type]={url,signature};
+    assert(signature&&!platforms[type],'Missing or duplicate signed installer');
+    platforms[type]={url,signature};
   }
   return {version,notes,pub_date:new Date().toISOString(),platforms,assets};
 }
@@ -55,16 +58,18 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   }
 }
 
-export function verifyCoverage(result){
-  for(const arch of ['aarch64','x86_64']){
-    for(const type of ['deb','rpm','appimage'])assert(result.platforms['linux-'+arch+'-'+type]);
-    assert(result.platforms['darwin-'+arch+'-app']);
-    assert(result.platforms['windows-'+arch+'-nsis']);
+export function verifyCoverage(result,files){
+  const required=releaseProducts(result.version);
+  const assets=required.map(p=>p.name);
+  const updates=required.filter(p=>p.update);
+  assert.deepEqual(result.assets.map(a=>a.name).sort(),assets.sort(),'Unexpected desktop asset list');
+  assert.deepEqual(Object.keys(result.platforms).sort(),updates.map(p=>p.update).sort(),'Unexpected update targets');
+  for(const {update,name} of updates){
+    const item=result.platforms[update];
+    assert(item.signature&&item.url.endsWith('/'+encodeURIComponent(name)),'Wrong installer for '+update);
   }
-  assert(result.platforms['windows-x86_64-msi']);
-  assert(result.platforms['darwin-universal-app']);
-  for (const arch of ['aarch64','x86_64','universal']){
-    const dmg='traxis-desktop-darwin-'+arch+'-'+result.version+'.dmg';
-    assert(result.assets.some(a=>a.name===dmg),'Missing '+dmg);
+  if(files){
+    const expected=[...assets,...updates.map(p=>p.name+'.sig'),'latest.json','SHA256SUMS'];
+    assert.deepEqual([...files].sort(),expected.sort(),'Unexpected release files');
   }
 }

@@ -1128,7 +1128,7 @@ Traxis 在这组输入上启动更早、路间更齐，持续更新率接近，W
 本轮在 Ubuntu 22.04 x86_64 验证 0.2.0 本地构建。构建说明见[项目说明](../README.zh-CN.md#构建与打包)，正式发行按[签名配置](../packaging/README.md)和[平台清单](desktop-release-checklist.md)执行。
 
 - [x] 默认打包桌面应用。CLI、Linux Agent 和 Python SDK 保留按需本地构建入口。
-- [x] 发布矩阵涵盖 Windows x64/ARM64、macOS Intel/Apple Silicon/Universal 和 Linux x64/ARM64。
+- [x] 发布矩阵涵盖 Windows x64/ARM64、macOS Intel x86_64 和 Linux x64/ARM64。
 - [x] 采集支持 ROS 1、ROS 2 原生订阅和 WebSocket 适配器。隔离的 ROS 1 Master、ROS 2 Humble 域各发布 30 条合成消息，均完整收录，校验零警告。模拟 rosbridge 和 Foxglove 重连均通过。Linux Agent 容器禁网运行两秒，录到 100 条合成消息。未安装系统服务。
 - [x] 浏览器连接临时设备，验证话题搜索、开始、分段、保存事件、停止、下载及授权回放。设备 API 测试覆盖无效授权、只读权限和断点续传。验证录制尾部截断恢复、损坏块拒绝、磁盘保留空间、单文件和批量转换、已有输出保护、报告与校验。
 - [x] 执行 Rust 格式与 Clippy、工作区和桌面测试合计 326 项，工作台单元测试 162 项，类型、界面、许可、Git 索引、WASM、文档生成与中英文官网检查。主 WASM gzip 213.6 KiB。官网测试通过 146 项布局检查。生产 CSP 检查首轮 102 套中 101 套通过，单文件 sidecar 用例未识别 CARGO_TARGET_DIR。修复测试脚本后，单文件包、预压缩和 XVP 实时流三套复跑全部通过。发布和录制专项复现命令见[打包验收](../packaging/README.md#acceptance-commands)。
@@ -1137,7 +1137,7 @@ Traxis 在这组输入上启动更早、路间更齐，持续更新率接近，W
 
 ### GitHub、Cloudflare 与客户端发版改造计划
 
-**发行范围**　GitHub 正式版只提供桌面安装包、免安装包和更新校验文件。官网在同一个 Pages 项目内构建产品页、浏览器工作台、教程和示例入口。桌面发布不含 Docker 镜像或 Web 下载包。
+**发行范围**　GitHub 正式版只提供桌面安装包、免安装包和更新校验文件。从 0.3.4 起，macOS 仅发行 Intel x86_64，不再构建、复用或发布 Apple 芯片原生版（ARM64）和 Universal 版。Windows 和 Linux 保留 x64 与 ARM64。官网在同一个 Pages 项目内构建产品页、浏览器工作台、教程和示例入口。桌面发布不含 Docker 镜像或 Web 下载包。
 
 #### 1. 首次上传与拆仓
 
@@ -1166,7 +1166,7 @@ Traxis 在这组输入上启动更早、路间更齐，持续更新率接近，W
 | `/tests/<归档摘要>.zip` | 独立测试目录与固定版本下载地址。测试按锁文件取数，损坏负例不进入演示列表 |
 
 - [x] 官网单独构建产品页与多语言教程，发行流程仅打包桌面内嵌界面。
-- [x] 制品只允许 20 个桌面文件、12 个更新签名和 2 份校验清单，R2 上传完成后逐一回读并核对。
+- [x] 制品只允许 14 个桌面文件、10 个更新签名和 2 份校验清单，R2 上传完成后逐一回读并核对。
 - [ ] **双端共用目录**。新目录已提供五语标题、版本、来源、许可、每个文件的长度与摘要，客户端使用响应头固定对象版本。后续检查预览与最低兼容版本等可选字段。`catalog.json` 包含 `schemaVersion`、目录版本、每项稳定 ID、数据版本、双语标题与说明、场景、格式、字节数、时长、入口 URL、预览、布局、模型、最低兼容版本、来源和许可。每个数据版本提供文件清单、大小和 SHA-256。目录用 ETag 重新验证，打开后锁定版本，播放中不换源。
 - [x] Web 与桌面启动界面共用示例目录和场景入口，支持内置示例、`?sample=`、可选版本校验与 `?pkg=` 优先。布局选择移入工作台，保留原有的命名布局。验证见[启动页](../apps/web/e2e/launch.mjs)、[布局管理](../apps/web/e2e/layouts.mjs)及[跨数据重绑](../apps/web/src/layout/portable.test.mts)。
 - [x] [七个内置信号工程](../README.zh-CN.md#七个内置信号工程)由浏览器按需生成，各有两套布局和三个关键时刻。配套面板共用播放时钟，关节选择、CAN 字节与曲线联动。覆盖[合成源与采样测试](../apps/web/src/telemetry/source.test.mjs)和[播放、布局与个人副本回归](../apps/web/e2e/telemetry.mjs)。
@@ -1188,7 +1188,7 @@ Traxis 在这组输入上启动更早、路间更齐，持续更新率接近，W
 
 #### 5. 自动编译、签名与切换
 
-本地已验证锁定版 Tauri CLI 和 Linux DEB 打包。在隔离目录用同一构建和临时密钥演练更新，启动失败后可回滚并重启，篡改包会被拒绝。macOS 全量打包由三个任务减至两个，Intel 和 Apple Silicon 分别编译，Intel 任务校验同次构建的 ARM64 文件后合并 Universal。若文件迟迟未到，只补编 ARM64。来源、摘要或架构错误时停止。Linux 上已用 LLVM 验证两种 Mach-O 文件的合并和错误架构拒绝。下次 macOS 实机验收需单独记录排队、构建、签名和各包启动耗时。
+本地已验证锁定版 Tauri CLI 和 Linux DEB 打包。在隔离目录用同一构建和临时密钥演练更新，启动失败后可回滚并重启，篡改包会被拒绝。macOS 全量打包、单平台重试和草稿恢复仅允许 `darwin-x86_64`。检查 DMG、ZIP 和更新归档内的 Mach-O 均仅含 x86_64 架构，更新清单不得将 ARM64 客户端重定向到 Intel 包。下次 macOS 实机验收需单独记录排队、构建、签名和各包启动耗时。
 
 | 发出的指令 | 目标动作 |
 | --- | --- |
@@ -1200,7 +1200,7 @@ Traxis 在这组输入上启动更早、路间更齐，持续更新率接近，W
 
 1. 核对 Git 远端、差异、分支、GitHub Release、在途任务和线上版本。生成真实中英文更新说明，核对 Cargo 工作区、Cargo.lock、Web、Tauri、Python wheel、CHANGELOG 及生成文档版本，执行变更范围内的检查。按锁文件恢复测试数据，检查源码历史和待发布产物。仅推送已审核的文件，保留其他工作。
 2. 日常软件开发和版本准备都在 `develop` 进行。收到发版指令后，先确认远端 `develop` 候选提交的 Rust、Web 等全部 CI 通过，再将该提交快进合并到 `main`。有分叉时先将 `main` 整合回 `develop` 并重新验证，禁止强推。推送后等待 `main` 上全部 CI 通过，确认远端 `main` 仍指向通过检查的候选 SHA，再推同一 SHA 的带注释标签 `vX.Y.Z`。已存在、倒退或冲突的标签不移动。手动演练继续保留无发布模式。
-3. [release.yml](../.github/workflows/release.yml) 编译并检查内嵌界面，全量构建用 6 个桌面任务生成 7 组产物。官网提供 17 个安装及免安装文件，另有 3 个 macOS 更新包、12 份签名、latest.json 和 SHA256SUMS。校验签名、格式、版本、架构和完整性，详见[打包矩阵](../packaging/README.md#release-matrix)。
+3. [release.yml](../.github/workflows/release.yml) 编译并检查内嵌界面，全量构建用 5 个桌面任务生成 5 组产物。官网提供 13 个安装及免安装文件，另有 1 个 macOS 更新包、10 份签名、`latest.json` 和 `SHA256SUMS`，共 26 个文件。校验签名、格式、版本、架构和完整性，详见[打包矩阵](../packaging/README.md#release-matrix)。
 4. 自动模式在草稿校验后发布 GitHub Release。手动审批模式保留草稿，并跳过 R2 分发。稳定版逐文件上传、读回并校验 SHA-256。GitHub 保留历史版本。Beta 使用独立预发布源。
 5. R2 对象按 `releases/vX.Y.Z/<文件名>` 存储。发布 Worker 检查文件集合和线上版本，使用旧对象 ETag 条件写入 `channels/stable.json`。并发发布发生冲突时拒绝切换。
 6. 官网和更新接口读取同一份生效清单。软件发版无需重建官网。逐项核实新版本、下载链接、大小、摘要和签名，再按上一版清单清理安装包。官网旧版本链接指向 GitHub。

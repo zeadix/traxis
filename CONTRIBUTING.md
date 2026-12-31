@@ -150,7 +150,7 @@ focused. Include reproduction steps and mention skipped tests, failures and cove
 
 Maintainers merge `develop` into `main` only for a release, after all checks pass on the
 candidate commit. Wait for all checks on `main` to pass before tagging that exact commit.
-Review the [desktop checklist](docs/desktop-release-checklist.md) for Windows, macOS and Linux.
+Review the [desktop checklist](docs/desktop-release-checklist.md) for Windows (x64 and ARM64), macOS (Intel x64) and Linux (x64 and ARM64).
 Verify the source history with `python3 scripts/inspect-source.py` before publishing. Release
 the desktop installers, portable packages, updates and signatures separately from the public
 sample catalog and the website.
